@@ -58,7 +58,7 @@ jobs:
           session = requests.Session()
           session.headers["User-Agent"] = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
           endpoints = [
-              ("https://drive.usercontent.google.com/download", {"id": file_id, "export": "download"}),
+              ("https://drive.usercontent.google.com/download", {"id": file_id, "export": "download", "confirm": "t"}),
               ("https://drive.google.com/uc", {"id": file_id, "export": "download"}),
           ]
           diagnostic = "No response received"

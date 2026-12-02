@@ -24,20 +24,79 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils unzip
-          python -m pip install --upgrade gdown
+          python -m pip install --upgrade requests
 
-      - name: Download APK privately to runner
+      - name: Download APK privately from Google Drive
         env:
           DRIVE_FILE_ID: ${{ inputs.drive_file_id }}
         run: |
           python - <<'PY'
-          import os, re, subprocess, sys
+          import os, re, sys, html
+          from html.parser import HTMLParser
+          import requests
+
           file_id = os.environ["DRIVE_FILE_ID"].strip()
           if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", file_id):
               sys.exit("Invalid Google Drive file ID.")
-          subprocess.run(["gdown", file_id, "-O", "/tmp/game.apk"], check=True)
-          if not os.path.isfile("/tmp/game.apk") or os.path.getsize("/tmp/game.apk") < 1024:
-              sys.exit("Download failed or file is unexpectedly small.")
+
+          class FormParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.action = None
+                  self.inputs = {}
+                  self.in_form = False
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == "form" and (attrs.get("id") == "download-form" or "download" in attrs.get("action", "")):
+                      self.in_form = True
+                      self.action = attrs.get("action")
+                  elif tag == "input" and self.in_form and attrs.get("name"):
+                      self.inputs[attrs["name"]] = attrs.get("value", "" )
+              def handle_endtag(self, tag):
+                  if tag == "form" and self.in_form:
+                      self.in_form = False
+
+          session = requests.Session()
+          session.headers["User-Agent"] = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+          url = "https://drive.google.com/uc"
+          response = session.get(url, params={"export": "download", "id": file_id}, stream=True, timeout=(30, 180))
+          content_type = response.headers.get("Content-Type", "").lower()
+
+          if "text/html" in content_type:
+              body = response.text
+              parser = FormParser()
+              parser.feed(body)
+              confirm = next((v for k, v in session.cookies.items() if k.startswith("download_warning")), None)
+              if parser.action:
+                  action = html.unescape(parser.action)
+                  response.close()
+                  response = session.get(requests.compat.urljoin(response.url, action), params=parser.inputs, stream=True, timeout=(30, 180))
+              elif confirm:
+                  response.close()
+                  response = session.get(url, params={"export": "download", "id": file_id, "confirm": confirm}, stream=True, timeout=(30, 180))
+              else:
+                  low = body.lower()
+                  if "quota" in low or "too many users" in low:
+                      sys.exit("Google Drive download quota/rate limit reached. Try again later or provide a direct mirror link.")
+                  if "request access" in low or "you need access" in low:
+                      sys.exit("Google Drive says this file is not publicly accessible to the runner.")
+                  sys.exit("Google Drive returned an HTML confirmation/error page; no APK was saved.")
+
+          response.raise_for_status()
+          content_type = response.headers.get("Content-Type", "").lower()
+          if "text/html" in content_type:
+              sys.exit("Google Drive confirmation did not complete; received HTML instead of APK bytes.")
+
+          total = 0
+          with open("/tmp/game.apk", "wb") as out:
+              for chunk in response.iter_content(chunk_size=1024 * 1024):
+                  if chunk:
+                      out.write(chunk)
+                      total += len(chunk)
+          response.close()
+          if total < 1024:
+              sys.exit(f"Download failed or file is unexpectedly small ({total} bytes).")
+          print(f"Downloaded APK privately to runner ({total} bytes).")
           PY
 
       - name: Verify and inspect APK
@@ -45,7 +104,7 @@ jobs:
           EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
         run: |
           python - <<'PY'
-          import hashlib, json, os, re, subprocess, zipfile
+          import hashlib, os, re, subprocess, zipfile
           apk = "/tmp/game.apk"
           h = hashlib.sha256()
           with open(apk, "rb") as f:
@@ -64,22 +123,19 @@ jobs:
               names = z.namelist()
               libs = [n for n in names if n.startswith("lib/") and n.endswith(".so")]
               report = [
-                  "# Falkana-GD APK inspection",
-                  "",
+                  "# Falkana-GD APK inspection", "",
                   f"- File size: {os.path.getsize(apk)} bytes",
                   f"- SHA-256: {digest}",
-                  f"- Archive integrity: passed",
-                  f"- Native libraries found: {len(libs)}",
-                  "",
+                  "- Archive integrity: passed",
+                  f"- Native libraries found: {len(libs)}", "",
                   "## Native library paths",
               ]
               report += ["- " + n for n in libs] or ["- No packaged native .so libraries found."]
               report += ["", "## ELF / graphics linkage"]
               for name in libs:
-                  data = z.read(name)
                   tmp = "/tmp/inspect.so"
                   with open(tmp, "wb") as out:
-                      out.write(data)
+                      out.write(z.read(name))
                   hdr = subprocess.run(["readelf", "-h", tmp], text=True, capture_output=True).stdout
                   dyn = subprocess.run(["readelf", "-d", tmp], text=True, capture_output=True).stdout
                   machine = next((x.strip() for x in hdr.splitlines() if "Machine:" in x), "Machine: unknown")
@@ -88,7 +144,7 @@ jobs:
                   report += ["- " + x for x in needed] or ["- No dynamic dependency entries parsed."]
                   if "libvulkan" in dyn:
                       report.append("- Vulkan loader dependency detected.")
-                  if "libGLESv3" in dyn or "libGLESv2" in dyn or "libEGL" in dyn:
+                  if any(x in dyn for x in ("libGLESv3", "libGLESv2", "libEGL")):
                       report.append("- OpenGL ES / EGL dependency detected.")
               with open("apk-inspection.md", "w") as f:
                   f.write("\n".join(report) + "\n")

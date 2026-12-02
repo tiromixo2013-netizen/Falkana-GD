@@ -1,0 +1,110 @@
+name: Inspect Geometry Dash APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      drive_file_id:
+        description: "Google Drive file ID for the APK (not the whole URL)"
+        required: true
+        type: string
+      expected_sha256:
+        description: "Optional expected SHA-256 (leave blank to calculate only)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils unzip
+          python -m pip install --upgrade gdown
+
+      - name: Download APK privately to runner
+        env:
+          DRIVE_FILE_ID: ${{ inputs.drive_file_id }}
+        run: |
+          python - <<'PY'
+          import os, re, subprocess, sys
+          file_id = os.environ["DRIVE_FILE_ID"].strip()
+          if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", file_id):
+              sys.exit("Invalid Google Drive file ID.")
+          url = "https://drive.google.com/uc?id=" + file_id
+          subprocess.run(["gdown", "--fuzzy", url, "-O", "/tmp/game.apk"], check=True)
+          if not os.path.isfile("/tmp/game.apk") or os.path.getsize("/tmp/game.apk") < 1024:
+              sys.exit("Download failed or file is unexpectedly small.")
+          PY
+
+      - name: Verify and inspect APK
+        env:
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, re, subprocess, zipfile
+          apk = "/tmp/game.apk"
+          h = hashlib.sha256()
+          with open(apk, "rb") as f:
+              for block in iter(lambda: f.read(1024 * 1024), b""):
+                  h.update(block)
+          digest = h.hexdigest()
+          expected = os.environ.get("EXPECTED_SHA256", "").strip().lower()
+          if expected and (not re.fullmatch(r"[0-9a-f]{64}", expected) or digest != expected):
+              raise SystemExit("SHA-256 mismatch; refusing to inspect this file.")
+          if not zipfile.is_zipfile(apk):
+              raise SystemExit("Downloaded file is not a valid ZIP/APK.")
+          with zipfile.ZipFile(apk) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit("APK archive integrity check failed at: " + bad)
+              names = z.namelist()
+              libs = [n for n in names if n.startswith("lib/") and n.endswith(".so")]
+              report = [
+                  "# Falkana-GD APK inspection",
+                  "",
+                  f"- File size: {os.path.getsize(apk)} bytes",
+                  f"- SHA-256: {digest}",
+                  f"- Archive integrity: passed",
+                  f"- Native libraries found: {len(libs)}",
+                  "",
+                  "## Native library paths",
+              ]
+              report += ["- " + n for n in libs] or ["- No packaged native .so libraries found."]
+              report += ["", "## ELF / graphics linkage"]
+              for name in libs:
+                  data = z.read(name)
+                  tmp = "/tmp/inspect.so"
+                  with open(tmp, "wb") as out:
+                      out.write(data)
+                  hdr = subprocess.run(["readelf", "-h", tmp], text=True, capture_output=True).stdout
+                  dyn = subprocess.run(["readelf", "-d", tmp], text=True, capture_output=True).stdout
+                  machine = next((x.strip() for x in hdr.splitlines() if "Machine:" in x), "Machine: unknown")
+                  needed = [x.strip() for x in dyn.splitlines() if "(NEEDED)" in x]
+                  report += ["", f"### {name}", "- " + machine]
+                  report += ["- " + x for x in needed] or ["- No dynamic dependency entries parsed."]
+                  if "libvulkan" in dyn:
+                      report.append("- Vulkan loader dependency detected.")
+                  if "libGLESv3" in dyn or "libGLESv2" in dyn or "libEGL" in dyn:
+                      report.append("- OpenGL ES / EGL dependency detected.")
+              with open("apk-inspection.md", "w") as f:
+                  f.write("\n".join(report) + "\n")
+          print("APK verified. SHA-256:", digest)
+          PY
+          cat apk-inspection.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish inspection report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-apk-inspection
+          path: apk-inspection.md
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove downloaded APK
+        if: always()
+        run: rm -f /tmp/game.apk /tmp/inspect.so

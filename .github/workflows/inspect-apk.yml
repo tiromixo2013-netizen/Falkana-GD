@@ -35,8 +35,7 @@ jobs:
           file_id = os.environ["DRIVE_FILE_ID"].strip()
           if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", file_id):
               sys.exit("Invalid Google Drive file ID.")
-          url = "https://drive.google.com/uc?id=" + file_id
-          subprocess.run(["gdown", "--fuzzy", url, "-O", "/tmp/game.apk"], check=True)
+          subprocess.run(["gdown", file_id, "-O", "/tmp/game.apk"], check=True)
           if not os.path.isfile("/tmp/game.apk") or os.path.getsize("/tmp/game.apk") < 1024:
               sys.exit("Download failed or file is unexpectedly small.")
           PY

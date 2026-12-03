@@ -77,4 +77,4 @@ jobs:
             -DAX_BUILD_TESTS=OFF
 
       - name: Build Axmol and Falkana Core
-        run: cmake --build build/android-${{ matrix.renderer }} --target axmol falkana_core --parallel 2
+        run: cmake --build build/android-${{ matrix.renderer }} --target axmol falkana_core Falkana --parallel 2

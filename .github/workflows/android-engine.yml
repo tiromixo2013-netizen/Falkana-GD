@@ -67,7 +67,7 @@ jobs:
       - name: Configure Axmol Android SDK profile
         run: |
           mkdir -p "$AX_ROOT/1k"
-          printf 'android_sdk_root=%s\n' "$ANDROID_HOME" > "$AX_ROOT/1k/.env"
+          printf 'android_sdk_root=%s\nactive_mirror=origin\n' "$ANDROID_HOME" > "$AX_ROOT/1k/.env"
           # Axmol's upstream profile currently targets API 37; CI uses the published API 36 platform.
           sed -i 's/^target_sdk=.*/target_sdk=36/' "$AX_ROOT/1k/build.profiles"
 

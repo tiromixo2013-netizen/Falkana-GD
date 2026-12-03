@@ -23,7 +23,9 @@ set(AX_ENABLE_EXT_SCENEEXT OFF CACHE BOOL "" FORCE)
 if(ANDROID)
     # Axmol 3 Android shader output is rooted at this project directory.
     # Define it explicitly because Falkana embeds Axmol via FetchContent.
-    set(_AX_ANDROID_PROJECT_DIR "${CMAKE_BINARY_DIR}")
+    if(NOT DEFINED _AX_ANDROID_PROJECT_DIR)
+        set(_AX_ANDROID_PROJECT_DIR "${CMAKE_BINARY_DIR}")
+    endif()
     set(AX_GLES_PROFILE 300 CACHE STRING "" FORCE)
     if(NOT DEFINED AX_RENDER_API OR AX_RENDER_API STREQUAL "auto")
         set(AX_RENDER_API "gl" CACHE STRING "" FORCE)

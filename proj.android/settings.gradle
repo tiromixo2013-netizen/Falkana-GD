@@ -1,0 +1,13 @@
+import java.nio.file.Paths
+
+def axmolRoot = new File("${settingsDir}/../axmol")
+if (!axmolRoot.isDirectory()) {
+    throw new GradleException("Axmol checkout is missing at ${axmolRoot}")
+}
+System.setProperty("AX_ROOT", axmolRoot.canonicalPath)
+
+include ':libaxmol'
+project(':libaxmol').projectDir = new File(Paths.get("${axmolRoot}/axmol/platform/android/libaxmol").toUri())
+include ':app'
+project(':app').projectDir = new File(settingsDir, 'app')
+rootProject.name = "Falkana"

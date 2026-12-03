@@ -1,11 +1,15 @@
-add_library(falkana_core STATIC
-    SimulationClock.cpp
-)
+cmake_minimum_required(VERSION 3.20)
+project(FalkanaCore LANGUAGES CXX)
 
+add_library(falkana_core STATIC SimulationClock.cpp)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter
     ${CMAKE_CURRENT_SOURCE_DIR}/../Mods/API
 )
-
 target_compile_features(falkana_core PUBLIC cxx_std_20)
+
+enable_testing()
+add_executable(falkana_core_tests tests/core_tests.cpp)
+target_link_libraries(falkana_core_tests PRIVATE falkana_core)
+add_test(NAME falkana_core_tests COMMAND falkana_core_tests)

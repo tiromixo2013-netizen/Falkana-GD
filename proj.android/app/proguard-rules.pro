@@ -1,0 +1,2 @@
+-keep class dev.axmol.lib.** { *; }
+-keep class dev.falkana.engine.** { *; }

@@ -54,6 +54,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/tools/external/axslcc/bin"
           curl -fsSL "https://github.com/axmolengine/axslcc/releases/download/v4.0.2/axslcc-4.0.2-linux-x64.tar.gz" -o /tmp/axslcc.tar.gz
           echo "$AXSLCC_SHA256  /tmp/axslcc.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/axslcc
           tar -xzf /tmp/axslcc.tar.gz -C /tmp/axslcc
           AXSLCC_BIN="$(find /tmp/axslcc -type f -name axslcc -perm -u+x | head -n 1)"
           test -n "$AXSLCC_BIN"

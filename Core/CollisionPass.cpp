@@ -4,6 +4,14 @@
 
 namespace falkana::gameplay {
 
+PlayerBounds CollisionPass::playerBounds(Vec2 center, bool mini) noexcept {
+    const double outerHalf = mini ? 9.0 : 15.0;
+    return {
+        Rect{center.x - outerHalf, center.y - outerHalf, outerHalf * 2.0, outerHalf * 2.0},
+        Rect{center.x - 3.75, center.y - 3.75, 7.5, 7.5}
+    };
+}
+
 bool CollisionPass::circleIntersectsRect(Vec2 center, double radius, const Rect& rect) noexcept {
     if (radius <= 0.0 || !rect.valid())
         return false;

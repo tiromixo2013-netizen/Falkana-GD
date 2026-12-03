@@ -61,7 +61,7 @@ jobs:
               raise SystemExit(f'Download response too small: {total} bytes.')
           with open('/tmp/game.apk', 'rb') as f:
               signature = f.read(8)
-          if not (signature.startswith(b'PK\\x03\\x04') or signature.startswith(b'PK\\x05\\x06') or signature.startswith(b'PK\\x07\\x08')):
+          if not (signature.startswith(b'PK\x03\\x04') or signature.startswith(b'PK\x05\\x06') or signature.startswith(b'PK\x07\\x08')):
               os.remove('/tmp/game.apk')
               raise SystemExit(f'MediaFire did not return an APK/ZIP. content-type={ctype}; content-disposition={disposition[:180]}; final-host={final_host}')
           print(f'Downloaded APK privately from MediaFire ({total} bytes; content-type={ctype}).')

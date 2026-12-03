@@ -58,9 +58,9 @@ jobs:
 
           if not direct_url:
               html = page.text
-              match = re.search(r'<a[^>]+id=["\\']downloadButton["\\'][^>]+href=["\\']([^"\\']+)', html, re.I)
+              match = re.search(r'id="downloadButton"[^>]*href="([^"]+)', html, re.I)
               if not match:
-                  match = re.search(r'<a[^>]+href=["\\']([^"\\']+)["\\'][^>]+id=["\\']downloadButton["\\']', html, re.I)
+                  match = re.search(r'href="([^"]+)"[^>]*id="downloadButton"', html, re.I)
               if not match:
                   raise SystemExit('Could not resolve MediaFire download button from the supplied file page.')
               from html import unescape

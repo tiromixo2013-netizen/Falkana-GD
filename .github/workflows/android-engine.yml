@@ -1,4 +1,5 @@
 name: Falkana Android Engine CI
+# Revalidate native target after the AppDelegate newline correction.
 
 on:
   push:

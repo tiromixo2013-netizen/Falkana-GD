@@ -19,6 +19,11 @@ jobs:
   core-tests:
     runs-on: ubuntu-latest
     steps:
+      # This repository uses Git's SHA-256 object format. Configure the runner
+      # before checkout so its temporary repository uses the matching format.
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}

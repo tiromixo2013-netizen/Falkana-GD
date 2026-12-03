@@ -86,3 +86,13 @@ Falkana now has `Core/CollisionPass.h/.cpp` as an engine-independent query layer
 The slope hazard offset was corrected to match the reference convention: floor-top slopes offset by -4, ceiling slopes by +4.
 
 These functions only answer contact queries. They do not yet execute death handling, ground snapping, slope state transitions, ring/pad/portal callbacks, player-specific inner/outer collision response, section traversal, or the reference loop's event ordering. Those require the full gameplay scene and Axmol object adapters.
+
+
+### Player collision volumes
+
+The collision pass now also exposes the reference player's collision rectangles:
+- normal outer bounds: 30 × 30, centered on player position;
+- mini outer bounds: 18 × 18 (0.6 scale);
+- inner bounds: 7.5 × 7.5, unchanged by the mini outer-bound scaling in the audited collision pass.
+
+Unit tests cover both normal and mini dimensions and offsets. This remains a standalone calculation and is not yet fed by a live Axmol PlayerObject.

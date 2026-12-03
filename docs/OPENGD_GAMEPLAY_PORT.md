@@ -115,4 +115,11 @@ Added TriggerDispatcher as an engine-independent dispatch policy. It separates t
 
 The audited reference loop handles coins and letter blocks first, then early mode/mirror/dual portals, touch triggers, hazard/solid collision, and remaining interactions such as gravity portals, pads, rings, modifiers and size portals. This helper models dispatch policy only; it does not invoke Axmol objects or implement the effects.
 
-Activation identity currently uses a compact 64-bit pair hash. Production integration should replace hash-only identity with an explicit object/player pair-key container to eliminate theoretical collision ambiguity.
+Activation identity uses an explicit `{objectId, playerId}` pair record, avoiding hash-only identity ambiguity. This ledger is still a standalone helper and must be connected to the live player/object activation lifecycle.
+
+
+### Portal state transition helper
+
+Added `Core/PortalTransition.h/.cpp` as an engine-independent state update layer for mode, gravity direction, mirror, dual state, mini size, and teleport destination. The player-mode enum now also reserves Swing as the eighth mode reported by the Remastered reference.
+
+This helper changes data only. It does not call `PlayLayer::changeGameMode`, update Axmol player nodes, mirror level geometry, create the second player, apply teleport placement rules, or play portal visuals/audio. Swing movement and RobTop 2.2-specific behavior remain unverified. The transition helper must be wired into the live collision/scene adapter before these can be called functional in-game effects.

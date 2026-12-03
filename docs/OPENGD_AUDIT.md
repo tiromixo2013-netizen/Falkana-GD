@@ -16,7 +16,7 @@ Audited upstream commit: `2a0e30793d86247ad5839a26a8f0ee586f9e84dd`
 - OpenGD README explicitly says the repository is unmaintained and gameplay is being rewritten; levels are not currently playable. It also requires external Geometry Dash 2.1/2.2 resources to run.
 - License is GPL-3.0. Any distributed derivative must retain notices and satisfy GPL-3.0. Do not commit proprietary Geometry Dash APK assets/resources to this repository.
 
-## Axmol version decision
+## Engine migration correction\n\nThe inspected upstream revision is already Axmol-based, not a Cocos2d-x runtime that needs a wholesale engine replacement. Falkana's job is to keep Axmol as the only engine, remove any future Cocos2d-x dependencies, and refactor OpenGD gameplay/presentation boundaries. See `docs/AXMOL_ONLY_MIGRATION.md`. Do not mechanically rename APIs or duplicate an engine migration.\n\n## Axmol version decision
 
 Axmol's current repository documents:
 - `dev`: v3 pre-release line, C++23, Android Vulkan + GL backends (GL maps to OpenGL ES on Android).

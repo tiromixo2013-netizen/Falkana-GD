@@ -107,3 +107,12 @@ A focused audit of `PlayLayer::checkCollisions` in the Remastered reference esta
 - The collision loop handles coins first, then letter blocks, then the early portal family, before ordinary trigger, hazard, and solid handling. Portal contact also checks whether that player has already activated the object before dispatching the portal action.
 
 Falkana now exposes these two envelope calculations in `CollisionPass` with unit tests for loaded and fallback bounds. This is geometry extraction only: it does not yet perform coin pickup, player-specific activation bookkeeping, portal state changes, or reproduce the complete reference event loop. Values are sourced from GPL-3.0 OpenGD Remastered behavior; retain attribution and GPL obligations for derived work.
+
+
+### Trigger dispatch and per-player activation ledger
+
+Added TriggerDispatcher as an engine-independent dispatch policy. It separates the early mode/mirror/dual portal family, touch triggers, hazard/solid contact, and later gameplay interactions. Touch triggers dispatch only when their touch flag is enabled and remain continuous rather than one-shot. Mode/gravity/teleport portals, pads, rings, modifiers, size portals and collectibles are one-shot per player. Ordering is stable by collision stage and original scan order.
+
+The audited reference loop handles coins and letter blocks first, then early mode/mirror/dual portals, touch triggers, hazard/solid collision, and remaining interactions such as gravity portals, pads, rings, modifiers and size portals. This helper models dispatch policy only; it does not invoke Axmol objects or implement the effects.
+
+Activation identity currently uses a compact 64-bit pair hash. Production integration should replace hash-only identity with an explicit object/player pair-key container to eliminate theoretical collision ambiguity.

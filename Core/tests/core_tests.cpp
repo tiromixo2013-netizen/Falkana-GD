@@ -1,5 +1,6 @@
 #include "SimulationClock.h"
 #include "PlayerMotionKernel.h"
+#include "ObjectCollision.h"
 #include "RendererBackend.h"
 
 #include <cmath>
@@ -61,5 +62,26 @@ int main() {
     PlayerMotionState flipped{}; flipped.verticalVelocity=10;
     PlayerMotionKernel::setGravityFlipped(flipped,true);
     if(!flipped.gravityFlipped || !near(flipped.verticalVelocity,5)) return 8;
+
+    using falkana::gameplay::ObjectCollision;
+    using falkana::gameplay::Hitbox;
+    using falkana::gameplay::ObjectTransform;
+    using falkana::gameplay::CollisionEligibility;
+    using falkana::gameplay::Rect;
+    CollisionEligibility decoration{}; decoration.decoration=true;
+    if (ObjectCollision::wantsBounds(decoration)) return 9;
+    CollisionEligibility touchTrigger{}; touchTrigger.trigger=true;
+    if (ObjectCollision::wantsBounds(touchTrigger)) return 10;
+    touchTrigger.touchTriggered=true;
+    if (!ObjectCollision::wantsBounds(touchTrigger)) return 11;
+    ObjectTransform transform{}; transform.position={100.0,200.0};
+    const Rect box=ObjectCollision::transformHitbox(Hitbox{30.0,20.0,-15.0,-10.0},transform);
+    if (!near(box.x,85.0)||!near(box.y,190.0)||!near(box.width,30.0)||!near(box.height,20.0)) return 12;
+    transform.rotationDegrees=90.0;
+    const Rect rotated=ObjectCollision::transformHitbox(Hitbox{30.0,20.0,-15.0,-10.0},transform);
+    if (!near(rotated.x,90.0)||!near(rotated.y,185.0)||!near(rotated.width,20.0)||!near(rotated.height,30.0)) return 13;
+    if (!ObjectCollision::intersects(Rect{0,0,10,10},Rect{9,9,4,4}) ||
+        ObjectCollision::intersects(Rect{0,0,10,10},Rect{10,0,4,4})) return 14;
+    if (!near(ObjectCollision::slopeY(Rect{0,0,30,30},15,true,false,false),15.0)) return 15;
     return 0;
 }

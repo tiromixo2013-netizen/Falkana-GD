@@ -4,7 +4,12 @@
 
 namespace falkana::gameplay {
 
-struct PlayerBounds {\n    Rect outer{};\n    Rect inner{};\n};\n\nstruct HazardShape {
+struct PlayerBounds {
+    Rect outer{};
+    Rect inner{};
+};
+
+struct HazardShape {
     Vec2 center{};
     double radius{0.0};
     Rect bounds{};
@@ -12,6 +17,7 @@ struct PlayerBounds {\n    Rect outer{};\n    Rect inner{};\n};\n\nstruct Hazard
 
 class CollisionPass final {
 public:
+    static PlayerBounds playerBounds(Vec2 center, bool mini) noexcept;
     static bool circleIntersectsRect(Vec2 center, double radius, const Rect& rect) noexcept;
     static bool hazardContact(const Rect& playerOuter, const HazardShape& hazard) noexcept;
     static Rect hazardFallbackBounds(Vec2 position, const Hitbox& hitbox) noexcept;

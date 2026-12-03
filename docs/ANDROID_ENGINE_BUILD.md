@@ -33,3 +33,24 @@ resources, and the playable game layer are separate integration work.
 ## Native application target validation
 
 The Android CI workflow also compiles the `Falkana` shared native application target for `arm64-v8a` with both `AX_RENDER_API=gl` (OpenGL ES) and `AX_RENDER_API=vk` (Vulkan). This validates native compilation only; it does not produce an installable APK until the Android Gradle application module, manifest, Activity, and packaging tasks are added.
+
+
+## Android application packaging
+
+The Android project lives in `proj.android` and uses the official Axmol
+Android library/Activity integration from the same pinned engine checkout.
+The root `.axproj` declares the package ID. The Gradle project builds ARM64
+debug APK variants:
+
+- `gradle -p proj.android -P__1K_CMAKE_VERSION=3.22.1 :app:assembleGlesDebug`
+- `gradle -p proj.android -P__1K_CMAKE_VERSION=3.22.1 :app:assembleVulkanDebug`
+
+The build expects the pinned Axmol checkout at `./axmol`, Android SDK/NDK
+27.2.12479018, CMake 3.22.1, Gradle 9.9.3, and the Axmol `axslcc` binary at
+`axmol/tools/external/axslcc/bin`. Axmol's `1k/.env` must contain the local
+`android_sdk_root`. CI provisions these files and dependencies automatically.
+
+The CI workflow packages each renderer variant and uploads the resulting APK
+as a separate GitHub Actions artifact. A successful native CMake build alone
+is not considered an APK build; the Gradle packaging task and artifact upload
+must also pass.

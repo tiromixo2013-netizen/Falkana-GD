@@ -54,7 +54,7 @@ int main() {
     if(cube.onGround || !cube.rising || cube.verticalVelocity<=0) return 5;
     PlayerMotionState ball{}; ball.mode=PlayerMode::Ball; ball.onGround=true; ball.holding=true;
     PlayerMotionKernel::updateJump(ball,0.015);
-    if(ball.gravityFlipped || ball.onGround || ball.holding || ball.verticalVelocity<=0 || ball.verticalVelocity>=ball.jumpHeight) return 6;
+    if(!ball.gravityFlipped || ball.onGround || ball.holding || ball.verticalVelocity<=0 || ball.verticalVelocity>=ball.jumpHeight) return 6;
     PlayerMotionState ship{}; ship.mode=PlayerMode::Ship; ship.holding=true;
     PlayerMotionKernel::updateJump(ship,0.015);
     if(ship.verticalVelocity<=0) return 7;

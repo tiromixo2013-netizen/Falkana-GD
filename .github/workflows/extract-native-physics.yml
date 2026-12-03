@@ -138,9 +138,9 @@ jobs:
                   out.println("// Candidate functions: " + candidates.size());
                   int count = 0;
                   for (Function f : candidates) {
-                      if (monitor.isCancelled() || count >= 1800) break;
+                      if (monitor.isCancelled() || count >= 250) break;
                       out.println("\n\n/* FUNCTION " + f.getEntryPoint() + " : " + f.getName() + " */");
-                      DecompileResults result = dec.decompileFunction(f, 45, monitor);
+                      DecompileResults result = dec.decompileFunction(f, 10, monitor);
                       if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
                           out.println(result.getDecompiledFunction().getC());
                       } else {

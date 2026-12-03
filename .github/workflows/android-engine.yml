@@ -1,0 +1,53 @@
+name: Falkana Android Engine CI
+
+on:
+  push:
+    branches: [falkana-core]
+    paths:
+      - 'CMakeLists.txt'
+      - 'Core/**'
+      - 'EngineAdapter/**'
+      - 'Mods/API/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'CMakeLists.txt'
+      - 'Core/**'
+      - 'EngineAdapter/**'
+      - 'Mods/API/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+jobs:
+  android-engine:
+    name: Android ARM64 Axmol (${{ matrix.renderer }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        renderer: [gl, vk]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          submodules: recursive
+
+      - name: Install Android NDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Configure Axmol + Falkana Core
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          cmake -S . -B build/android-${{ matrix.renderer }} \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAX_RENDER_API=${{ matrix.renderer }} \
+            -DAX_BUILD_TESTS=OFF
+
+      - name: Build Axmol and Falkana Core
+        run: cmake --build build/android-${{ matrix.renderer }} --target axmol falkana_core --parallel 2

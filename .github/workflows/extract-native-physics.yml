@@ -151,7 +151,51 @@ jobs:
                   out.println("\n// Decompiled functions: " + count);
                   out.close();
                   dec.dispose();
-                  println("Exported " + count + " candidate functions from " + matchedStrings + " matched strings.");
+
+                  // Targeted second pass: retry critical gameplay functions with normalized
+                  // output and preserve ARM64 disassembly/xrefs when C decompilation fails.
+                  PrintWriter priority = new PrintWriter(new BufferedWriter(new FileWriter(outPath + ".priority.c")));
+                  DecompInterface retry = new DecompInterface();
+                  retry.toggleCCode(true);
+                  retry.toggleSyntaxTree(true);
+                  retry.setSimplificationStyle("normalize");
+                  retry.openProgram(currentProgram);
+                  String[] priorityTerms = {"updateJump", "ringJump", "flipGravity", "updateMove",
+                      "updateJumpVariables", "collidedWithSlopeInternal", "spiderTestJumpInternal",
+                      "collisionCheckObjects", "getModifiedSlopeYVel"};
+                  int priorityCount = 0;
+                  for (Function f : candidates) {
+                      String name = f.getName();
+                      boolean wanted = false;
+                      for (String term : priorityTerms) if (name.contains(term)) { wanted = true; break; }
+                      if (!wanted) continue;
+                      priorityCount++;
+                      priority.println("\\n\\n/* PRIORITY FUNCTION " + f.getEntryPoint() + " : " + name + " */");
+                      DecompileResults rr = retry.decompileFunction(f, 120, monitor);
+                      if (rr != null && rr.decompileCompleted() && rr.getDecompiledFunction() != null) {
+                          priority.println("/* NORMALIZE DECOMPILATION SUCCEEDED */");
+                          priority.println(rr.getDecompiledFunction().getC());
+                      } else {
+                          priority.println("/* NORMALIZE DECOMPILATION FAILED: " +
+                              (rr == null ? "null result" : rr.getErrorMessage()) + " */");
+                      }
+                      priority.println("/* ARM64 DISASSEMBLY FALLBACK */");
+                      InstructionIterator instructions = listing.getInstructions(f.getBody(), true);
+                      while (instructions.hasNext()) {
+                          Instruction ins = instructions.next();
+                          priority.println(ins.getAddress() + ": " + ins.toString());
+                          for (Reference ref : ins.getReferencesFrom()) {
+                              if (ref.getReferenceType().isCall() || ref.getReferenceType().isData()) {
+                                  priority.println("    REF " + ref.getReferenceType() + " -> " + ref.getToAddress());
+                              }
+                          }
+                      }
+                  }
+                  priority.println("\\n// Priority functions captured: " + priorityCount);
+                  priority.close();
+                  retry.dispose();
+                  println("Exported " + count + " candidates and " + priorityCount +
+                      " priority functions from " + matchedStrings + " matched strings.");
               }
           }
           JAVA
@@ -165,7 +209,7 @@ jobs:
         if: always()
         run: |
           mkdir -p output
-          cp native/elf-header.txt native/elf-dynamic.txt native/elf-symbols.txt native/physics-strings.txt native/physics-candidates.c output/ 2>/dev/null || true
+          cp native/elf-header.txt native/elf-dynamic.txt native/elf-symbols.txt native/physics-strings.txt native/physics-candidates.c native/physics-candidates.c.priority.c output/ 2>/dev/null || true
           cp native/all-strings.txt output/ 2>/dev/null || true
           cat > output/README.txt <<'EOF'
           Geometry Dash 2.2081 ARM64 native inspection.

@@ -96,3 +96,14 @@ The collision pass now also exposes the reference player's collision rectangles:
 - inner bounds: 7.5 × 7.5, unchanged by the mini outer-bound scaling in the audited collision pass.
 
 Unit tests cover both normal and mini dimensions and offsets. This remains a standalone calculation and is not yet fed by a live Axmol PlayerObject.
+
+
+### Coin and portal collision envelopes (Remastered 1.3.0)
+
+A focused audit of `PlayLayer::checkCollisions` in the Remastered reference established two distinct collision envelopes:
+
+- Coins: use the loaded object bounds expanded by 6 units on every side; if no valid bounds exist, use a 44×44 rectangle centered on the coin.
+- Mode / dual / mirror portals: use the loaded bounds expanded by 8 horizontally and 16 vertically; if no valid bounds exist, begin with a 40×100 rectangle centered on the portal, then apply the same expansion.
+- The collision loop handles coins first, then letter blocks, then the early portal family, before ordinary trigger, hazard, and solid handling. Portal contact also checks whether that player has already activated the object before dispatching the portal action.
+
+Falkana now exposes these two envelope calculations in `CollisionPass` with unit tests for loaded and fallback bounds. This is geometry extraction only: it does not yet perform coin pickup, player-specific activation bookkeeping, portal state changes, or reproduce the complete reference event loop. Values are sourced from GPL-3.0 OpenGD Remastered behavior; retain attribution and GPL obligations for derived work.

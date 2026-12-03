@@ -73,6 +73,8 @@ jobs:
         run: |
           mkdir -p "$AX_ROOT/1k"
           printf 'android_sdk_root=%s\n' "$ANDROID_HOME" > "$AX_ROOT/1k/.env"
+          # Axmol's upstream profile currently targets API 37; CI uses the published API 36 platform.
+          sed -i 's/^target_sdk=.*/target_sdk=36/' "$AX_ROOT/1k/build.profiles"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4

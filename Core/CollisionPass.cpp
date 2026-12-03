@@ -37,6 +37,23 @@ Rect CollisionPass::hazardFallbackBounds(Vec2 position, const Hitbox& hitbox) no
     return {position.x - 3.0, position.y - 6.0, 6.0, 12.0};
 }
 
+Rect CollisionPass::coinBounds(Vec2 position, const Rect& loadedBounds) noexcept {
+    if (!loadedBounds.valid())
+        return {position.x - 22.0, position.y - 22.0, 44.0, 44.0};
+    return {loadedBounds.x - 6.0, loadedBounds.y - 6.0,
+            loadedBounds.width + 12.0, loadedBounds.height + 12.0};
+}
+
+Rect CollisionPass::portalBounds(Vec2 position, const Rect& loadedBounds) noexcept {
+    const Rect base = loadedBounds.valid()
+        ? loadedBounds
+        : Rect{position.x - 20.0, position.y - 50.0, 40.0, 100.0};
+    // Remastered expands the portal collision rectangle to catch a player
+    // standing on the floor; preserve that separate gameplay margin.
+    return {base.x - 8.0, base.y - 16.0,
+            base.width + 16.0, base.height + 32.0};
+}
+
 bool CollisionPass::touchTriggerContact(const Rect& playerOuter, const Rect& triggerBounds,
                                         bool isTrigger, bool touchTriggered) noexcept {
     return isTrigger && touchTriggered && ObjectCollision::intersects(playerOuter, triggerBounds);

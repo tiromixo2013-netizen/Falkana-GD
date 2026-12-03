@@ -162,7 +162,11 @@ jobs:
                   retry.openProgram(currentProgram);
                   String[] priorityTerms = {"updateJump", "ringJump", "flipGravity", "updateMove",
                       "updateJumpVariables", "collidedWithSlopeInternal", "spiderTestJumpInternal",
-                      "collisionCheckObjects", "getModifiedSlopeYVel"};
+                      "collisionCheckObjects", "getModifiedSlopeYVel", "isFlying",
+                      "playerIsFallingBugged", "flipMod", "gameEventTriggered",
+                      "addToYVelocity", "setYVelocity", "updatePlayerScale",
+                      "updatePlayerArt", "spawnPortalCircle", "stopRotation",
+                      "runBallRotation2", "placeStreakPoint", "runRotateAction"};
                   int priorityCount = 0;
                   for (Function f : candidates) {
                       String name = f.getName();
@@ -189,6 +193,27 @@ jobs:
                                   priority.println("    REF " + ref.getReferenceType() + " -> " + ref.getToAddress());
                               }
                           }
+                      }
+                  }
+                  // Export bytes around the slope-velocity constants and updateJump tail.
+                  // Ghidra image addresses are used here, matching the disassembly listings.
+                  long[][] ranges = {{0x00723200L, 0x30L}, {0x00735cf0L, 0x80L}};
+                  for (long[] range : ranges) {
+                      Address start = toAddr(range[0]);
+                      byte[] bytes = new byte[(int)range[1]];
+                      try {
+                          currentProgram.getMemory().getBytes(start, bytes);
+                          priority.println("\\n/* RAW MEMORY " + start + " length " + bytes.length + " */");
+                          for (int i = 0; i < bytes.length; i += 16) {
+                              StringBuilder line = new StringBuilder();
+                              line.append(start.add(i)).append(": ");
+                              for (int j = i; j < Math.min(i + 16, bytes.length); j++) {
+                                  line.append(String.format("%02x ", bytes[j] & 0xff));
+                              }
+                              priority.println(line.toString());
+                          }
+                      } catch (Exception e) {
+                          priority.println("/* RAW MEMORY READ FAILED at " + start + ": " + e + " */");
                       }
                   }
                   priority.println("\\n// Priority functions captured: " + priorityCount);

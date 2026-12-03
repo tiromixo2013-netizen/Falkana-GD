@@ -85,3 +85,18 @@ At this audit stage:
 - Falkana has not yet completed a RobTop-equivalent physics port.
 - The current engine-independent helpers are not yet wired into a playable Axmol scene.
 - Vulkan/GLES capability checks do not by themselves establish that both renderers are initialized and rendering the game.
+
+
+## Ground-jump eligibility slice
+
+Core/Gd22GroundJumpEligibility.* isolates the entry condition at the start of GDP's grounded-jump branch. It evaluates the source conditions:
+
+- The player is on the primary ground flag.
+- A jump is buffered and either a ring-jump state is active or the player is not a robot.
+- The player is not dashing.
+- In platformer mode, the previously computed sliding/input gate must pass.
+- A qualifying spider jump is routed to the spider-specific jump path; other qualifying players enter the standard grounded-jump path.
+
+The platformerSlideGatePassed input is deliberately supplied by the caller. GDP computes it using horizontal-input arbitration and sliding-time state, including a preceding conditional reset. This slice does not reproduce that computation and must not be used until the caller supplies the correctly derived value. It also does not execute jump side effects, velocity changes, animations, events, slope boosts, or ball gravity flips.
+
+Dedicated tests cover the positive standard/spider routes and rejection for missing ground, missing buffered input, robot-without-ring, dashing, and a failed platformer gate. These tests validate this isolated decision only, not the full updateJump function.

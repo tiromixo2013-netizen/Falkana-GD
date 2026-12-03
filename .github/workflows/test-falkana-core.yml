@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
       - name: Configure
         run: cmake -S Core -B build/core -DCMAKE_BUILD_TYPE=Release
       - name: Build

@@ -1,6 +1,7 @@
 #include "SimulationClock.h"
 #include "PlayerMotionKernel.h"
 #include "ObjectCollision.h"
+#include "CollisionPass.h"
 #include "RendererBackend.h"
 
 #include <cmath>
@@ -83,5 +84,21 @@ int main() {
     if (!ObjectCollision::intersects(Rect{0,0,10,10},Rect{9,9,4,4}) ||
         ObjectCollision::intersects(Rect{0,0,10,10},Rect{10,0,4,4})) return 14;
     if (!near(ObjectCollision::slopeY(Rect{0,0,30,30},15,true,false,false),15.0)) return 15;
+
+    using falkana::gameplay::CollisionPass;
+    using falkana::gameplay::HazardShape;
+    const Rect playerBox{0,0,10,10};
+    if (!CollisionPass::hazardContact(playerBox,HazardShape{{15,5},5,{}})) return 16;
+    if (CollisionPass::hazardContact(playerBox,HazardShape{{16,5},5,{}})) return 17;
+    if (!CollisionPass::hazardContact(playerBox,HazardShape{{},0,Rect{9,9,3,3}})) return 18;
+    const Rect fallback=CollisionPass::hazardFallbackBounds(Vec2{50,60},Hitbox{0,0,0,0});
+    if (!near(fallback.x,47)||!near(fallback.y,54)||!near(fallback.width,6)||!near(fallback.height,12)) return 19;
+    const Rect explicitHazard=CollisionPass::hazardFallbackBounds(Vec2{50,60},Hitbox{12,6,-3,-6});
+    if (!near(explicitHazard.x,47)||!near(explicitHazard.y,54)||!near(explicitHazard.width,12)||!near(explicitHazard.height,6)) return 20;
+    if (!CollisionPass::touchTriggerContact(playerBox,Rect{9,9,3,3},true,true) ||
+        CollisionPass::touchTriggerContact(playerBox,Rect{9,9,3,3},true,false) ||
+        CollisionPass::touchTriggerContact(playerBox,Rect{9,9,3,3},false,true)) return 21;
+    if (!CollisionPass::solidContact(playerBox,Rect{9,9,3,3}) ||
+        CollisionPass::solidContact(playerBox,Rect{10,0,3,3})) return 22;
     return 0;
 }

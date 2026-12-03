@@ -62,7 +62,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.31.0
 
       - name: Configure Axmol Android SDK profile
         run: |
@@ -121,9 +121,9 @@ jobs:
       - name: Build installable Android APK
         run: |
           if [ "${{ matrix.renderer }}" = "gl" ]; then
-            gradle -p proj.android -P__1K_CMAKE_VERSION=3.22.1 :app:assembleGlesDebug
+            gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleGlesDebug
           else
-            gradle -p proj.android -P__1K_CMAKE_VERSION=3.22.1 :app:assembleVulkanDebug
+            gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleVulkanDebug
           fi
 
       - name: Upload Falkana APK

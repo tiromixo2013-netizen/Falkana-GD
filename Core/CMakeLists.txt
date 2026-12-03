@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(FalkanaCore LANGUAGES CXX)
 
-add_library(falkana_core STATIC Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp)
+add_library(falkana_core STATIC Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter
@@ -21,3 +21,7 @@ add_test(NAME gd22_step_plan_tests COMMAND gd22_step_plan_tests)
 add_executable(gd22_pipeline_tests tests/gd22_pipeline_tests.cpp)
 target_link_libraries(gd22_pipeline_tests PRIVATE falkana_core)
 add_test(NAME gd22_pipeline_tests COMMAND gd22_pipeline_tests)
+
+add_executable(gd22_ground_jump_tests tests/gd22_ground_jump_tests.cpp)
+target_link_libraries(gd22_ground_jump_tests PRIVATE falkana_core)
+add_test(NAME gd22_ground_jump_tests COMMAND gd22_ground_jump_tests)

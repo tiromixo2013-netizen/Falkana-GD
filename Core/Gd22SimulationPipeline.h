@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Gd22StepPlan.h"
+
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -24,9 +26,19 @@ enum class Gd22Phase : unsigned char {
     Snapshots
 };
 
+struct Gd22PhaseContext {
+    Gd22Phase phase{};
+    std::size_t phaseIndex{0};
+    int stepIndex{0};
+    int stepCount{1};
+    double physicsDelta{0.0};
+    double physicsSecond{0.0};
+    double warpedPhysicsDelta{0.0};
+};
+
 class Gd22SimulationPipeline final {
 public:
-    using Callback = std::function<void()>;
+    using Callback = std::function<void(const Gd22PhaseContext&)>;
     using PhaseCallbacks = std::array<Callback, 15>;
 
     static constexpr std::size_t phaseCount = 15;
@@ -48,7 +60,8 @@ public:
         Gd22Phase::Snapshots
     };
 
-    static void run(const PhaseCallbacks& callbacks);
+    // Runs the complete ordered phase sequence once for each planned physics step.
+    static void run(const Gd22StepPlan& plan, const PhaseCallbacks& callbacks);
 };
 
 } // namespace falkana::core

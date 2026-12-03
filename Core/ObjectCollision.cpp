@@ -70,7 +70,7 @@ double ObjectCollision::slopeY(const Rect& r, double playerX, bool uphill, bool 
         result = !uphill ? top + distanceFromLeft * ratio : bottom - distanceFromLeft * ratio;
     }
     if (hazard)
-        result += ceiling ? 4.0 : -4.0;
+        result += ceiling ? -4.0 : 4.0;
     return result;
 }
 

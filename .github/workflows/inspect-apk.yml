@@ -1,6 +1,10 @@
 name: Inspect Geometry Dash APK
 
 on:
+  push:
+    branches: [falkana-core]
+    paths:
+      - '.github/workflows/inspect-apk.yml'
   workflow_dispatch:
     inputs:
       download_url:
@@ -28,7 +32,7 @@ jobs:
 
       - name: Resolve MediaFire page and download APK privately
         env:
-          DOWNLOAD_URL: ${{ inputs.download_url }}
+          DOWNLOAD_URL: ${{ inputs.download_url || 'https://www.mediafire.com/file/o9rk5i69nmu0nci/Geometry_Dash_2.2081.apk/file?dkey=ktyaglshjci&r=1757' }}
         run: |
           python - <<'PY'
           import os, re

@@ -2,6 +2,7 @@
 #include "PlayerMotionKernel.h"
 #include "ObjectCollision.h"
 #include "CollisionPass.h"
+#include "TriggerDispatcher.h"
 #include "RendererBackend.h"
 
 #include <cmath>
@@ -121,5 +122,29 @@ int main() {
     const auto miniBounds=CollisionPass::playerBounds(Vec2{100,200},true);
     if (!near(miniBounds.outer.x,91)||!near(miniBounds.outer.width,18)||
         !near(miniBounds.inner.x,96.25)||!near(miniBounds.inner.width,7.5)) return 24;
+
+    using namespace falkana::gameplay;
+    std::vector<TriggerCandidate> candidates{
+        {9,1,TriggerKind::Ring,3,false}, {7,1,TriggerKind::TouchTrigger,2,true},
+        {8,1,TriggerKind::ModePortal,1,false}, {6,1,TriggerKind::JumpPad,4,false},
+        {5,1,TriggerKind::Collectible,0,false}
+    };
+    const auto ordered=TriggerDispatcher::order(candidates);
+    if(ordered.size()!=5 || ordered[0].candidate.kind!=TriggerKind::Collectible ||
+       ordered[1].candidate.kind!=TriggerKind::ModePortal ||
+       ordered[2].candidate.kind!=TriggerKind::TouchTrigger ||
+       ordered[3].candidate.kind!=TriggerKind::Ring ||
+       ordered[4].candidate.kind!=TriggerKind::JumpPad) return 29;
+    std::vector<std::uint64_t> activated;
+    TriggerCandidate ring{42,1,TriggerKind::Ring,0,false};
+    if(!TriggerDispatcher::shouldDispatch(ring,activated)) return 30;
+    TriggerDispatcher::markActivated(ring,activated);
+    if(TriggerDispatcher::shouldDispatch(ring,activated)) return 31;
+    TriggerCandidate ring2{42,2,TriggerKind::Ring,0,false};
+    if(!TriggerDispatcher::shouldDispatch(ring2,activated)) return 32;
+    TriggerCandidate touch{43,1,TriggerKind::TouchTrigger,0,false};
+    if(TriggerDispatcher::shouldDispatch(touch,activated)) return 33;
+    touch.touchTriggered=true;
+    if(!TriggerDispatcher::shouldDispatch(touch,activated)) return 34;
     return 0;
 }

@@ -1,0 +1,186 @@
+name: Extract Geometry Dash 2.2081 native physics candidates
+
+on:
+  push:
+    branches: [falkana-core]
+    paths:
+      - ".github/workflows/extract-native-physics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Install analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip binutils openjdk-21-jdk-headless python3
+      - name: Download the verified APK from private Dropbox
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$DROPBOX_ACCESS_TOKEN"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
+            -H 'Dropbox-API-Arg: {"path":"/GeometryDash/Geometry_Dash_2.2081.apk"}' \
+            https://content.dropboxapi.com/2/files/download \
+            -o "$RUNNER_TEMP/Geometry_Dash_2.2081.apk"
+          unset DROPBOX_ACCESS_TOKEN
+          python3 - <<'PY'
+          import hashlib, zipfile, os
+          p=os.path.join(os.environ["RUNNER_TEMP"],"Geometry_Dash_2.2081.apk")
+          print("APK bytes:",os.path.getsize(p))
+          print("APK SHA256:",hashlib.sha256(open(p,"rb").read()).hexdigest())
+          with zipfile.ZipFile(p) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("APK archive corrupt at "+bad)
+              libs=[n for n in z.namelist() if n.startswith("lib/arm64-v8a/") and n.endswith(".so")]
+              print("ARM64 native libraries:")
+              print("\n".join(libs))
+              if not libs: raise SystemExit("No ARM64 native libraries found")
+          PY
+      - name: Extract ARM64 native libraries
+        run: |
+          mkdir -p native
+          unzip -j "$RUNNER_TEMP/Geometry_Dash_2.2081.apk" 'lib/arm64-v8a/*.so' -d native
+          readelf -h native/libcocos2dcpp.so > native/elf-header.txt
+          readelf -d native/libcocos2dcpp.so > native/elf-dynamic.txt
+          readelf -Ws native/libcocos2dcpp.so > native/elf-symbols.txt || true
+          strings -a -n 5 native/libcocos2dcpp.so > native/all-strings.txt
+          grep -Ein 'jump|gravity|ship|spider|slope|collision|platformer|player|cube|wave|robot|swing|trigger|checkpoint|velocity|rotation|portal|orb|ring|dash|ground|pad' native/all-strings.txt > native/physics-strings.txt || true
+      - name: Download Ghidra
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          u="https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
+          req=urllib.request.Request(u,headers={"User-Agent":"Falkana-GD-Research"})
+          data=json.load(urllib.request.urlopen(req,timeout=30))
+          assets=[a for a in data["assets"] if a["name"].endswith(".zip") and "PUBLIC" in a["name"]]
+          if not assets: raise SystemExit("No public Ghidra ZIP asset found")
+          a=assets[0]
+          print(a["browser_download_url"])
+          urllib.request.urlretrieve(a["browser_download_url"],"ghidra.zip")
+          print("Downloaded",a["name"])
+          PY
+          mkdir ghidra
+          unzip -q ghidra.zip -d ghidra
+          echo "GHIDRA_HOME=$(find "$PWD/ghidra" -mindepth 1 -maxdepth 1 -type d | head -1)" >> "$GITHUB_ENV"
+      - name: Decompile physics-related ARM64 functions
+        run: |
+          mkdir -p ghidra-scripts analysis-project
+          cat > ghidra-scripts/ExportPhysicsCandidates.java <<'JAVA'
+          // @category Falkana
+          import ghidra.app.decompiler.*;
+          import ghidra.program.model.listing.*;
+          import ghidra.program.model.symbol.*;
+          import ghidra.program.model.address.*;
+          import ghidra.util.task.ConsoleTaskMonitor;
+          import java.io.*;
+          import java.util.*;
+
+          public class ExportPhysicsCandidates extends ghidra.app.script.GhidraScript {
+              public void run() throws Exception {
+                  String outPath = getScriptArgs()[0];
+                  PrintWriter out = new PrintWriter(new BufferedWriter(new FileWriter(outPath)));
+                  DecompInterface dec = new DecompInterface();
+                  dec.toggleCCode(true);
+                  dec.toggleSyntaxTree(true);
+                  dec.setSimplificationStyle("decompile");
+                  dec.openProgram(currentProgram);
+                  Set<Function> candidates = new LinkedHashSet<>();
+                  String[] terms = {"jump","gravity","ship","spider","slope","collision","platformer","player","cube","wave","robot","swing","trigger","checkpoint","velocity","rotation","portal","orb","ring","dash","ground","pad","speed","flip"};
+                  Listing listing = currentProgram.getListing();
+                  ReferenceManager refs = currentProgram.getReferenceManager();
+                  int matchedStrings = 0;
+                  for (Data d : listing.getDefinedData(true)) {
+                      if (monitor.isCancelled()) break;
+                      Object value = d.getValue();
+                      if (value == null) continue;
+                      String s = value.toString();
+                      String lower = s.toLowerCase();
+                      boolean match = false;
+                      for (String term : terms) if (lower.contains(term)) { match = true; break; }
+                      if (!match) continue;
+                      matchedStrings++;
+                      out.println("STRING " + d.getAddress() + " : " + s.replace("\n"," "));
+                      ReferenceIterator ri = refs.getReferencesTo(d.getAddress());
+                      while (ri.hasNext()) {
+                          Reference ref = ri.next();
+                          Function f = currentProgram.getFunctionManager().getFunctionContaining(ref.getFromAddress());
+                          if (f != null) candidates.add(f);
+                      }
+                  }
+                  // Add one-hop direct callees and callers to expose nearby physics helpers.
+                  List<Function> initial = new ArrayList<>(candidates);
+                  for (Function f : initial) {
+                      InstructionIterator ii = listing.getInstructions(f.getBody(), true);
+                      while (ii.hasNext()) {
+                          Instruction ins = ii.next();
+                          for (Reference r : ins.getReferencesFrom()) {
+                              if (r.getReferenceType().isCall()) {
+                                  Function callee = currentProgram.getFunctionManager().getFunctionAt(r.getToAddress());
+                                  if (callee != null) candidates.add(callee);
+                              }
+                          }
+                      }
+                      ReferenceIterator callers = refs.getReferencesTo(f.getEntryPoint());
+                      while (callers.hasNext()) {
+                          Function caller = currentProgram.getFunctionManager().getFunctionContaining(callers.next().getFromAddress());
+                          if (caller != null) candidates.add(caller);
+                      }
+                  }
+                  out.println("\n// Matched strings: " + matchedStrings);
+                  out.println("// Candidate functions: " + candidates.size());
+                  int count = 0;
+                  for (Function f : candidates) {
+                      if (monitor.isCancelled() || count >= 1800) break;
+                      out.println("\n\n/* FUNCTION " + f.getEntryPoint() + " : " + f.getName() + " */");
+                      DecompileResults result = dec.decompileFunction(f, 45, monitor);
+                      if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+                          out.println(result.getDecompiledFunction().getC());
+                      } else {
+                          out.println("// Decompilation unavailable: " + (result == null ? "null result" : result.getErrorMessage()));
+                      }
+                      count++;
+                  }
+                  out.println("\n// Decompiled functions: " + count);
+                  out.close();
+                  dec.dispose();
+                  println("Exported " + count + " candidate functions from " + matchedStrings + " matched strings.");
+              }
+          }
+          JAVA
+          "$GHIDRA_HOME/support/analyzeHeadless" "$PWD/analysis-project" GD2081 \
+            -import native/libcocos2dcpp.so \
+            -scriptPath "$PWD/ghidra-scripts" \
+            -postScript ExportPhysicsCandidates.java "$PWD/native/physics-candidates.c" \
+            -deleteProject
+          wc -l native/physics-candidates.c
+      - name: Package research outputs
+        if: always()
+        run: |
+          mkdir -p output
+          cp native/elf-header.txt native/elf-dynamic.txt native/elf-symbols.txt native/physics-strings.txt native/physics-candidates.c output/ 2>/dev/null || true
+          cp native/all-strings.txt output/ 2>/dev/null || true
+          cat > output/README.txt <<'EOF'
+          Geometry Dash 2.2081 ARM64 native inspection.
+          physics-candidates.c is Ghidra decompiler output for functions referenced by physics/gameplay-related strings plus one-hop callers/callees.
+          It is a candidate set, not a verified complete physics source reconstruction. Function names/semantics require validation.
+          EOF
+          zip -qr geometry-dash-2.2081-native-physics-research.zip output
+      - name: Upload research artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geometry-dash-2.2081-native-physics-research
+          path: geometry-dash-2.2081-native-physics-research.zip
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove APK
+        if: always()
+        run: rm -f "$RUNNER_TEMP/Geometry_Dash_2.2081.apk"

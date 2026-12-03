@@ -38,3 +38,31 @@ The original OpenGD implementation applies `updateJump(dt * 0.9f)` and then upda
 5. Axmol presentation adapters and resource mapping.
 
 Do not bulk-enable the full OpenGD source tree: its current README states gameplay is unfinished and levels are not playable. Keep each extracted subsystem isolated and tested before wiring it into the Falkana app.
+
+
+## Updated gameplay reference audit (OpenGD Remastered 1.3.0)
+
+A newer GPL-3.0 derivative was audited as an additional reference:
+- Project: https://github.com/vi1wer/OpenGD-Remastered
+- Revision: `9e793a9d5d489e5b5674c5c11ea247991bec71df`
+- Release: 1.3.0, dated 2026-09-09
+- Inspected sources: `GameObject.cpp`, `PlayerObject.cpp`, `PlayLayer.cpp`, `BaseGameLayer.cpp`, and `CHANGELOG.md`.
+
+The 1.3.0 changelog reports additional slope / mini-wave physics work, letter blocks, dash fire, treasure-room and vault/shop features. Its README describes playable official-style levels and broader portals, orbs, pads, dual mode, triggers, practice mode, and collision fixes, while still documenting incomplete online/account parity and remaining gameplay limitations. These are reference-project claims, not claims that Falkana has implemented them.
+
+### Added to Falkana core
+
+- `Core/ObjectCollision.h/.cpp`: engine-independent collision geometry.
+- Eligibility filtering for no-touch, pixel-art, decoration, special, letter-block, passable-decoration, and touch-trigger objects.
+- Hitbox-to-world AABB calculation using signed scale, flip flags, rotation, and object position.
+- Strict AABB overlap test.
+- Slope Y-position helper following the audited Remastered implementation's piecewise geometry and hazard offset.
+- Unit tests for eligibility, transformed bounds, 90-degree rotation, overlap edge behavior, and slope sampling.
+
+### Not yet ported
+
+The new module is a geometry primitive only. It does not yet implement player-vs-hazard collision response, slope landing / leaving, player inner-vs-outer hitbox rules, object-specific hitbox tables, portal activation ordering, letter-block gameplay effects, or the full PlayLayer collision pass. It is not connected to Axmol or the live game scene.
+
+### License and provenance
+
+OpenGD Remastered is GPL-3.0. The extracted behavior and any directly derived code must retain required notices and comply with GPL-3.0 when distributed. Do not copy its complete source tree or proprietary Geometry Dash resources into Falkana. Keep attribution and license obligations explicit for each derived subsystem.

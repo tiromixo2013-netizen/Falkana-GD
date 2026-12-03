@@ -66,3 +66,23 @@ The new module is a geometry primitive only. It does not yet implement player-vs
 ### License and provenance
 
 OpenGD Remastered is GPL-3.0. The extracted behavior and any directly derived code must retain required notices and comply with GPL-3.0 when distributed. Do not copy its complete source tree or proprietary Geometry Dash resources into Falkana. Keep attribution and license obligations explicit for each derived subsystem.
+
+
+## Collision-pass extraction (Remastered 1.3.0)
+
+Reference review of `PlayLayer::checkCollisions` and `GameObject::resolveObjectHitbox` identified the order and geometry used for:
+- hazard circles when a radius is configured, otherwise hazard AABB overlap;
+- fallback hazard bounds when an object has no usable loaded bounds;
+- touch-trigger activation only when both trigger and touch-trigger flags are true;
+- solid-object overlap before dispatching to object response or slope response.
+
+Falkana now has `Core/CollisionPass.h/.cpp` as an engine-independent query layer:
+- circle-vs-rectangle contact using closest-point distance;
+- hazard contact with radius-first, rectangle-fallback behavior;
+- explicit hitbox-based hazard fallback and the reference 6x12 fallback rectangle;
+- touch-trigger gating;
+- solid-contact query.
+
+The slope hazard offset was corrected to match the reference convention: floor-top slopes offset by -4, ceiling slopes by +4.
+
+These functions only answer contact queries. They do not yet execute death handling, ground snapping, slope state transitions, ring/pad/portal callbacks, player-specific inner/outer collision response, section traversal, or the reference loop's event ordering. Those require the full gameplay scene and Axmol object adapters.

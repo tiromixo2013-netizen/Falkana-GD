@@ -4,13 +4,8 @@ import android.os.Bundle;
 import android.os.Build;
 import android.view.WindowManager;
 import dev.axmol.lib.AxmolActivity;
-import dev.axmol.lib.SharedLoader;
 
 public class AppActivity extends AxmolActivity {
-    static {
-        SharedLoader.load();
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.setEnableVirtualButton(false);

@@ -17,3 +17,7 @@ add_test(NAME falkana_core_tests COMMAND falkana_core_tests)
 add_executable(gd22_step_plan_tests tests/gd22_step_plan_tests.cpp)
 target_link_libraries(gd22_step_plan_tests PRIVATE falkana_core)
 add_test(NAME gd22_step_plan_tests COMMAND gd22_step_plan_tests)
+
+add_executable(gd22_pipeline_tests tests/gd22_pipeline_tests.cpp)
+target_link_libraries(gd22_pipeline_tests PRIVATE falkana_core)
+add_test(NAME gd22_pipeline_tests COMMAND gd22_pipeline_tests)

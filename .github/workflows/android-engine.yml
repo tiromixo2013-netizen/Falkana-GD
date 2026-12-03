@@ -47,8 +47,23 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
 
+      - name: Install pinned Axmol shader compiler
+        env:
+          AXSLCC_SHA256: 008846a76016878b0adb0a08fcab3af79f460806b85ef7231d9954d09de09f0e
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/tools/external/axslcc/bin"
+          curl -fsSL "https://github.com/axmolengine/axslcc/releases/download/v4.0.2/axslcc-4.0.2-linux-x64.tar.gz" -o /tmp/axslcc.tar.gz
+          echo "$AXSLCC_SHA256  /tmp/axslcc.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/axslcc.tar.gz -C /tmp/axslcc
+          AXSLCC_BIN="$(find /tmp/axslcc -type f -name axslcc -perm -u+x | head -n 1)"
+          test -n "$AXSLCC_BIN"
+          cp -a "$(dirname "$AXSLCC_BIN")/." "$GITHUB_WORKSPACE/tools/external/axslcc/bin/"
+          chmod +x "$GITHUB_WORKSPACE/tools/external/axslcc/bin/axslcc"
+          "$GITHUB_WORKSPACE/tools/external/axslcc/bin/axslcc" --version
+
       - name: Configure Axmol + Falkana Core
         env:
+          AX_ROOT: ${{ github.workspace }}
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.2.12479018
         run: |

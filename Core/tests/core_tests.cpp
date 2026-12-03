@@ -22,7 +22,8 @@ int main() {
     });
     if (ticks != 2 || first.steps != 2 ||
         !near(first.interpolation, 0.5) || first.droppedSeconds != 0.0) {
-        std::cerr << "fixed-step accumulation test failed\n";
+        std::cerr << "fixed-step accumulation test failed
+";
         return 1;
     }
 
@@ -30,7 +31,8 @@ int main() {
     const auto paused = bounded.advance(2.05, [](double) {});
     if (paused.steps != 2 || !near(paused.droppedSeconds, 1.8) ||
         !near(paused.interpolation, 0.5)) {
-        std::cerr << "bounded catch-up test failed\n";
+        std::cerr << "bounded catch-up test failed
+";
         return 2;
     }
 
@@ -40,14 +42,16 @@ int main() {
     caps.vulkanRuntimeAvailable = true;
     caps.vulkanApiVersion = (1u << 22) | (1u << 12);
     if (checkBackend(RendererBackend::Vulkan, caps) != BackendAvailability::Available) {
-        std::cerr << "Vulkan 1.1 capability test failed\n";
+        std::cerr << "Vulkan 1.1 capability test failed
+";
         return 3;
     }
     caps.openGLESCompiled = true;
     caps.openGLESRuntimeAvailable = true;
     caps.openGLESMajor = 3;
     if (checkBackend(RendererBackend::OpenGLES, caps) != BackendAvailability::Available) {
-        std::cerr << "OpenGL ES 3 capability test failed\n";
+        std::cerr << "OpenGL ES 3 capability test failed
+";
         return 4;
     }
 
@@ -124,13 +128,15 @@ int main() {
         !near(miniBounds.inner.x,96.25)||!near(miniBounds.inner.width,7.5)) return 24;
 
     using namespace falkana::gameplay;
-    std::vector<TriggerCandidate> candidates{\n        {4,1,TriggerKind::LetterBlock,5,false},
+    std::vector<TriggerCandidate> candidates{
+        {4,1,TriggerKind::LetterBlock,5,false},
         {9,1,TriggerKind::Ring,3,false}, {7,1,TriggerKind::TouchTrigger,2,true},
         {8,1,TriggerKind::ModePortal,1,false}, {6,1,TriggerKind::JumpPad,4,false},
         {5,1,TriggerKind::CoinPickup,0,false}
     };
     const auto ordered=TriggerDispatcher::order(candidates);
-    if(ordered.size()!=6 || ordered[0].candidate.kind!=TriggerKind::CoinPickup ||\n       ordered[1].candidate.kind!=TriggerKind::LetterBlock ||
+    if(ordered.size()!=6 || ordered[0].candidate.kind!=TriggerKind::CoinPickup ||
+       ordered[1].candidate.kind!=TriggerKind::LetterBlock ||
        ordered[2].candidate.kind!=TriggerKind::ModePortal ||
        ordered[3].candidate.kind!=TriggerKind::TouchTrigger ||
        ordered[4].candidate.kind!=TriggerKind::Ring ||
@@ -146,5 +152,7 @@ int main() {
     if(TriggerDispatcher::shouldDispatch(touch,activated)) return 33;
     touch.touchTriggered=true;
     if(!TriggerDispatcher::shouldDispatch(touch,activated)) return 34;
-    TriggerDispatcher::clearPlayer(1,activated);\n    if(!activated.empty()) return 35;\n    return 0;
+    TriggerDispatcher::clearPlayer(1,activated);
+    if(!activated.empty()) return 35;
+    return 0;
 }

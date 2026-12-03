@@ -16,7 +16,7 @@ Branch: falkana-core.
 - Receives a floating-point input in s0, preserved in s11; later multiplications use it as a time/delta-like scalar. Its exact unit is not established by this listing alone.
 - Reads byte-sized state at offsets 0xad0, 0xad1, and 0xad2. When the first two are set, the third selects complementary boolean values in w21 and w22.
 - Branches on flags at offsets 0xb40, 0x988, 0x999, 0x993, 0x995, 0x996, 0x997, 0x95d, and 0x95e, among others. Their field names are not recovered.
-- Calls helpers at 0x007253bc, 0x00725304, 0x00723f90, 0x00722b10, 0x00722ad0, and 0x007255f8.
+- Calls helpers whose exported ELF symbols identify them as isFlying (0x007253bc), playerIsFallingBugged (0x00725304), flipMod (0x00723f90), addToYVelocity (0x00722b10), setYVelocity (0x00722ad0), and runRotateAction (0x007255f8). This confirms that updateJump contains mode/state tests, explicit vertical-velocity changes, and rotation actions.
 - Contains distinct branches based on byte 0x997 and double 0x978, including sign and threshold comparisons. This supports separate state-dependent movement/gravity handling, but does not identify every game mode.
 - Writes state at offsets 0x96c and 0x968, and later flags around 0x95d–0x960.
 - The routine extends through approximately 0x00735cbc. This export is an instruction listing, not a complete high-level reconstruction.
@@ -32,10 +32,10 @@ Branch: falkana-core.
 
 ## flipGravity — address 0x0072e7d8
 - The second argument is converted to a byte and compared with the player's byte at 0x997; if unchanged, the routine returns without the main transition.
-- On change, it calls 0x0072a060, writes the new value to 0x997, and conditionally dispatches event IDs 0x0a or 0x0b through 0x00723f78 when x0 + 0xc18 is non-null.
+- On change, it calls 0x0072a060 (ELF symbol: PlayerObject::placeStreakPoint), writes the new value to 0x997, and conditionally dispatches event IDs 0x0a or 0x0b through 0x00723f78 (PlayerObject::gameEventTriggered) when x0 + 0xc18 is non-null.
 - Copies the double at 0xa70 to 0x7e0, clears byte 0xa01, and zeroes doubles at 0x938 and 0x930.
-- Depending on flags at 0x989, 0x988, and 0x7c1, it toggles byte 0x67c, calls 0x00722ef8, 0x00729c40, and 0x0072683c, and may scale the double at 0x978 by exactly 0.5.
-- Additional branches call 0x007239f8, 0x007295b0, 0x00722ecc, and 0x007245c8; their precise semantics need separate analysis.
+- Depending on flags at 0x989, 0x988, and 0x7c1, it toggles byte 0x67c, calls resetCollisionLog (0x00722ef8), updatePlayerScale (0x00729c40), and updatePlayerArt (0x0072683c), and may scale the double at 0x978 by exactly 0.5.
+- Additional branches call spawnPortalCircle (0x007239f8), activateStreak (0x007295b0), stopRotation (0x00722ecc), and runBallRotation2 (0x007245c8).
 - A second function at 0x00959b0c wraps this transition for another object context. It calls 0x0072e7d8 and compares several state bytes between two player-like objects before optionally applying the inverse state. This suggests coordinated/dual-object gravity handling, but does not prove all dual-mode semantics.
 
 ## getModifiedSlopeYVel — address 0x00723198
@@ -55,6 +55,10 @@ The raw constant values and meanings of the three offsets are not included in th
 
 ## Next analysis targets
 1. Export raw bytes/constants around 0x00723208, 0x00723210, and updateJump's constant pool around 0x00735cfc–0x00735d60.
-2. Analyze helper callees: 0x007210ac, 0x00723f78, 0x00723f90, 0x00725304, 0x007253bc, 0x00722b10, 0x00722ad0, 0x0072a060, and 0x00729c40.
+2. Analyze unresolved helper callees, especially 0x007210ac and 0x006da66c in ringJump, plus remaining updateJump/updateMove call targets.
 3. Map ARM64 state offsets against class layouts/symbols before adding fields to Falkana.
 4. Implement only behavior confirmed by multiple sources or fully understood instruction paths, with tests.
+
+## ELF symbol cross-check
+
+Ghidra's listing addresses are 0x100000 above the ELF symbol values in this analysis image. The exported ELF symbol table independently confirms these function identities: PlayerObject::updateJump, PlayerObject::ringJump, PlayerObject::flipGravity, PlayerObject::updateMove, PlayerObject::getModifiedSlopeYVel, PlayerObject::spiderTestJumpInternal, and GJBaseGameLayer::collisionCheckObjects. The wrapper at Ghidra address 0x00959b0c maps to GJBaseGameLayer::flipGravity (ELF address 0x00859b0c), not a second PlayerObject::flipGravity implementation.

@@ -101,6 +101,19 @@ int main() {
     if (!CollisionPass::solidContact(playerBox,Rect{9,9,3,3}) ||
         CollisionPass::solidContact(playerBox,Rect{10,0,3,3})) return 22;
 
+    const Rect coinFallback=CollisionPass::coinBounds(Vec2{50,60},Rect{});
+    if (!near(coinFallback.x,28)||!near(coinFallback.y,38)||
+        !near(coinFallback.width,44)||!near(coinFallback.height,44)) return 25;
+    const Rect coinExpanded=CollisionPass::coinBounds(Vec2{},Rect{10,20,30,40});
+    if (!near(coinExpanded.x,4)||!near(coinExpanded.y,14)||
+        !near(coinExpanded.width,42)||!near(coinExpanded.height,52)) return 26;
+    const Rect portalFallback=CollisionPass::portalBounds(Vec2{50,60},Rect{});
+    if (!near(portalFallback.x,22)||!near(portalFallback.y,-6)||
+        !near(portalFallback.width,56)||!near(portalFallback.height,132)) return 27;
+    const Rect portalExpanded=CollisionPass::portalBounds(Vec2{},Rect{10,20,86,34});
+    if (!near(portalExpanded.x,2)||!near(portalExpanded.y,4)||
+        !near(portalExpanded.width,102)||!near(portalExpanded.height,66)) return 28;
+
     const auto normalBounds=CollisionPass::playerBounds(Vec2{100,200},false);
     if (!near(normalBounds.outer.x,85)||!near(normalBounds.outer.y,185)||
         !near(normalBounds.outer.width,30)||!near(normalBounds.inner.x,96.25)||

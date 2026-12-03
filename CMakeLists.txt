@@ -40,3 +40,22 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(axmol)
 
 add_subdirectory(Core)
+
+# The first Android app milestone is a native Axmol boot scene. Gradle packaging
+# and the Java Activity are added as a separate integration layer.
+if(ANDROID)
+    add_library(Falkana SHARED
+        App/Android/AppDelegate.cpp
+        App/Android/main.cpp
+        App/Android/AppDelegate.h
+    )
+    target_include_directories(Falkana PRIVATE App/Android)
+    target_compile_features(Falkana PRIVATE cxx_std_23)
+    target_link_libraries(Falkana PRIVATE axmol)
+
+    if(TARGET cpp_android_spec)
+        target_link_libraries(Falkana PRIVATE
+            -Wl,--whole-archive cpp_android_spec -Wl,--no-whole-archive
+        )
+    endif()
+endif()

@@ -1,8 +1,10 @@
 # GD 2.2 Simulation Phase Pipeline
 
-## Added scaffold
+## Step-plan integration
 
-`Core/Gd22SimulationPipeline.*` now defines the explicit simulation phase order recorded in the GDP 2.2 source audit. Each phase has an optional callback, and the dispatcher invokes populated callbacks in order. The core CMake target includes the dispatcher, and `Core/tests/gd22_pipeline_tests.cpp` checks full ordering and skipped callbacks.
+`Core/Gd22SimulationPipeline.*` now consumes a `Gd22StepPlan` and invokes the complete 15-phase sequence once per planned physics substep. Every callback receives an immutable phase context containing the phase and its index, zero-based substep index, total substep count, and all three timing domains from the plan: `physicsDelta`, `physicsSecond`, and `warpedPhysicsDelta`.
+
+The dispatcher rejects invalid plans (non-positive step count or non-finite/negative timing values). Empty callbacks remain optional and are skipped without disturbing phase order.
 
 ## Phase sequence
 
@@ -22,6 +24,8 @@
 14. Camera
 15. Snapshots
 
-## Important limitation
+## Important limitations
 
-This is an ordering scaffold only. It does not implement the phase bodies, own the player/effect state, perform collision resolution, or connect to Axmol. The next integration step is to pass the correct per-phase delta domain from `Gd22StepPlan`, then replace callbacks with real gameplay systems while preserving this order. A passing unit test would prove callback order only, not Geometry Dash physics parity or a playable game.
+This is still a dispatcher scaffold, not the actual Geometry Dash update implementation. It does not implement phase bodies, own gameplay state, or connect to Axmol. The plan is fixed for the whole dispatch call: a timewarp change made by a callback is not recalculated mid-frame. GDP's decompiled update has special handling when timewarp changes during processing, so that behavior remains an explicit integration task rather than being approximated here.
+
+The unit test validates per-substep phase ordering, timing-domain propagation, skipped callbacks, and invalid-plan rejection. It does not establish RobTop physics parity, successful Android builds, or a playable game.

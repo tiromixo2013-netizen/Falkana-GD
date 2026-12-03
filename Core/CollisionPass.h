@@ -4,7 +4,7 @@
 
 namespace falkana::gameplay {
 
-struct HazardShape {
+struct PlayerBounds {\n    Rect outer{};\n    Rect inner{};\n};\n\nstruct HazardShape {
     Vec2 center{};
     double radius{0.0};
     Rect bounds{};

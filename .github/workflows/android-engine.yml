@@ -1,36 +1,45 @@
 name: Falkana Android Engine CI
-# Revalidate native target after the AppDelegate newline correction.
 
 on:
   push:
     branches: [falkana-core]
     paths:
       - 'CMakeLists.txt'
+      - '.axproj'
+      - 'App/Android/**'
+      - 'Content/**'
       - 'Core/**'
       - 'EngineAdapter/**'
       - 'Mods/API/**'
+      - 'proj.android/**'
       - '.github/workflows/**'
   pull_request:
     paths:
       - 'CMakeLists.txt'
+      - '.axproj'
+      - 'App/Android/**'
+      - 'Content/**'
       - 'Core/**'
       - 'EngineAdapter/**'
       - 'Mods/API/**'
+      - 'proj.android/**'
       - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:
   android-engine:
-    name: Android ARM64 Axmol (${{ matrix.renderer }})
+    name: Falkana Android ARM64 (${{ matrix.renderer }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         renderer: [gl, vk]
+    env:
+      AX_ROOT: ${{ github.workspace }}/axmol
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.2.12479018
     steps:
-      # This repository uses Git's SHA-256 object format. Configure the runner
-      # before checkout so its temporary repository uses the matching format.
-      - name: Configure Git SHA-256 object format
+      - name: Configure Falkana Git object format
         run: git config --global init.defaultObjectFormat sha256
 
       - uses: actions/checkout@v4
@@ -38,38 +47,58 @@ jobs:
           ref: ${{ github.ref }}
           submodules: recursive
 
-      - name: Set up Android SDK tools
+      - name: Prepare upstream Git object format
+        run: git config --global --unset init.defaultObjectFormat
+
+      - name: Checkout pinned Axmol engine and submodules
+        uses: actions/checkout@v4
+        with:
+          repository: axmolengine/axmol
+          ref: e0e8181770ff914e54ae33be61dab2595430303c
+          path: axmol
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: platform-tools platforms;android-37 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
 
-      - name: Install Android NDK
+      - name: Configure Axmol Android SDK profile
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          mkdir -p "$AX_ROOT/1k"
+          printf 'android_sdk_root=%s\n' "$ANDROID_HOME" > "$AX_ROOT/1k/.env"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.3'
 
       - name: Install pinned Axmol shader compiler
         env:
           AXSLCC_SHA256: 008846a76016878b0adb0a08fcab3af79f460806b85ef7231d9954d09de09f0e
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/tools/external/axslcc/bin"
+          mkdir -p "$AX_ROOT/tools/external/axslcc/bin"
           curl -fsSL "https://github.com/axmolengine/axslcc/releases/download/v4.0.2/axslcc-4.0.2-linux-x64.tar.gz" -o /tmp/axslcc.tar.gz
           echo "$AXSLCC_SHA256  /tmp/axslcc.tar.gz" | sha256sum -c -
           mkdir -p /tmp/axslcc
           tar -xzf /tmp/axslcc.tar.gz -C /tmp/axslcc
           AXSLCC_BIN="$(find /tmp/axslcc -type f -name axslcc -perm -u+x | head -n 1)"
           test -n "$AXSLCC_BIN"
-          cp -a "$(dirname "$AXSLCC_BIN")/." "$GITHUB_WORKSPACE/tools/external/axslcc/bin/"
-          chmod +x "$GITHUB_WORKSPACE/tools/external/axslcc/bin/axslcc"
-          "$GITHUB_WORKSPACE/tools/external/axslcc/bin/axslcc" --version
+          cp -a "$(dirname "$AXSLCC_BIN")/." "$AX_ROOT/tools/external/axslcc/bin/"
+          chmod +x "$AX_ROOT/tools/external/axslcc/bin/axslcc"
+          "$AX_ROOT/tools/external/axslcc/bin/axslcc" --version
 
-      - name: Configure Axmol + Falkana Core
-        env:
-          AX_ROOT: ${{ github.workspace }}
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.2.12479018
+      - name: Configure Axmol + Falkana native target
         run: |
           cmake -S . -B build/android-${{ matrix.renderer }} \
+            -DFETCHCONTENT_SOURCE_DIR_AXMOL="$AX_ROOT" \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
             -DANDROID_PLATFORM=android-24 \
@@ -77,5 +106,21 @@ jobs:
             -DAX_RENDER_API=${{ matrix.renderer }} \
             -DAX_BUILD_TESTS=OFF
 
-      - name: Build Axmol and Falkana Core
+      - name: Build native engine and app library
         run: cmake --build build/android-${{ matrix.renderer }} --target axmol falkana_core Falkana --parallel 2
+
+      - name: Build installable Android APK
+        run: |
+          if [ "${{ matrix.renderer }}" = "gl" ]; then
+            gradle -p proj.android -P__1K_CMAKE_VERSION=3.22.1 :app:assembleGlesDebug
+          else
+            gradle -p proj.android -P__1K_CMAKE_VERSION=3.22.1 :app:assembleVulkanDebug
+          fi
+
+      - name: Upload Falkana APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-${{ matrix.renderer }}-arm64-debug
+          path: proj.android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14

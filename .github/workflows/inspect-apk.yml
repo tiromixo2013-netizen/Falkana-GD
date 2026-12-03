@@ -1,14 +1,10 @@
 name: Inspect Geometry Dash APK
 
 on:
-  push:
-    branches: [falkana-core]
-    paths:
-      - '.github/workflows/inspect-apk.yml'
   workflow_dispatch:
     inputs:
       download_url:
-        description: "Direct MediaFire APK download URL"
+        description: "MediaFire file page or direct download URL"
         required: true
         type: string
       expected_sha256:
@@ -143,6 +139,82 @@ jobs:
           print("APK verified. SHA-256:", digest)
           PY
           cat apk-inspection.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified APK to private Dropbox
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, requests
+
+          token = os.environ.get("DROPBOX_ACCESS_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("Missing GitHub Actions secret: DROPBOX_ACCESS_TOKEN")
+
+          apk = pathlib.Path("/tmp/game.apk")
+          size = apk.stat().st_size
+          chunk_size = 8 * 1024 * 1024
+          headers = {"Authorization": f"Bearer {token}"}
+          session = requests.Session()
+
+          def api(url, data, arg=None):
+              h = dict(headers)
+              if arg is not None:
+                  h["Dropbox-API-Arg"] = json.dumps(arg, separators=(",", ":"))
+              response = session.post(url, headers=h, data=data, timeout=(30, 300))
+              if not response.ok:
+                  # Do not print request headers or the access token.
+                  raise SystemExit(f"Dropbox API failed ({response.status_code}): {response.text[:500]}")
+              return response
+
+          with apk.open("rb") as f:
+              first = f.read(chunk_size)
+              start = api(
+                  "https://content.dropboxapi.com/2/files/upload_session/start",
+                  first,
+                  {"close": False},
+              ).json()
+              session_id = start["session_id"]
+              offset = len(first)
+
+              while size - offset > chunk_size:
+                  block = f.read(chunk_size)
+                  if not block:
+                      raise SystemExit("Unexpected end of APK while uploading to Dropbox.")
+                  api(
+                      "https://content.dropboxapi.com/2/files/upload_session/append_v2",
+                      block,
+                      {"cursor": {"session_id": session_id, "offset": offset}, "close": False},
+                  )
+                  offset += len(block)
+
+              final_block = f.read()
+              if offset + len(final_block) != size:
+                  raise SystemExit("APK size changed during Dropbox upload.")
+
+              metadata = api(
+                  "https://content.dropboxapi.com/2/files/upload_session/finish",
+                  final_block,
+                  {
+                      "cursor": {"session_id": session_id, "offset": offset},
+                      "commit": {
+                          "path": "/GeometryDash/Geometry_Dash_2.2081.apk",
+                          "mode": "add",
+                          "autorename": True,
+                          "mute": True,
+                          "strict_conflict": False,
+                      },
+                  },
+              ).json()
+
+          if metadata.get("size") != size:
+              raise SystemExit(
+                  f"Dropbox size verification failed: expected {size}, got {metadata.get('size')}"
+              )
+          print("Dropbox upload and size verification passed.")
+          print("Saved path:", metadata.get("path_display", metadata.get("path_lower", "unknown")))
+          print("Saved bytes:", metadata["size"])
+          PY
 
       - name: Publish inspection report only
         uses: actions/upload-artifact@v4

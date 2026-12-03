@@ -62,3 +62,45 @@ The raw constant values and meanings of the three offsets are not included in th
 ## ELF symbol cross-check
 
 Ghidra's listing addresses are 0x100000 above the ELF symbol values in this analysis image. The exported ELF symbol table independently confirms these function identities: PlayerObject::updateJump, PlayerObject::ringJump, PlayerObject::flipGravity, PlayerObject::updateMove, PlayerObject::getModifiedSlopeYVel, PlayerObject::spiderTestJumpInternal, and GJBaseGameLayer::collisionCheckObjects. The wrapper at Ghidra address 0x00959b0c maps to GJBaseGameLayer::flipGravity (ELF address 0x00859b0c), not a second PlayerObject::flipGravity implementation.
+
+
+## Run #4 — additional verified helper logic (2026-12-03)
+Artifact: geometry-dash-2.2081-native-physics-research, run 47229470908.
+The workflow completed successfully. The priority export contains 19 functions, including the following newly captured helper bodies. Ghidra's normalized C output still failed; observations below are derived from ARM64 instructions.
+
+### getModifiedSlopeYVel — constants resolved
+The raw memory dump at 0x00723200 resolves:
+- constant at 0x00723208 = 0.4 (IEEE-754 double)
+- constant at 0x00723210 = 0.1 (IEEE-754 double)
+- immediate multiplier = 10.0
+
+Let delta = double[player + 0xa70] - double[player + 0x580] and base = float[player + 0x98c].
+- If delta >= 0.1, return base.
+- Otherwise scaled = delta * 10.0.
+- If scaled <= 0.4, return base * 0.4.
+- Otherwise return base * scaled.
+This resolves the numerical clamp used by the branch structure. The semantic names of offsets 0xa70, 0x580, and 0x98c remain unknown.
+
+### isFlying — address 0x007253bc
+Returns the logical OR of four byte flags at offsets 0x991, 0x992, 0x994, and 0x99c. This confirms a four-flag aggregate predicate; the individual mode names are not mapped by this function alone.
+
+### flipMod — address 0x00723f90
+Returns the logical negation of byte flag at offset 0x997. It is a simple state predicate, not a full transition routine.
+
+### addToYVelocity — address 0x00722b10
+Loads the double at offset 0x978, adds the input double, then tail-branches to setYVelocity at 0x00722ad0. It therefore routes additive vertical-velocity changes through the same setter/quantization path.
+
+### setYVelocity — address 0x00722ad0
+- Converts the input double to a signed integer by truncation toward zero, then converts that integer back to double.
+- If the input had a fractional part, it computes the fractional remainder, multiplies by the constant loaded from 0x00722b00, rounds that product to an integer using ARM64 FRINTA, divides by the same constant, and adds the integer part.
+- Stores the resulting double at offset 0x978.
+The constant at 0x00722b00 was referenced but its bytes were not included in this run's raw-memory ranges. Therefore the exact velocity quantization step is still unresolved; do not hardcode it in Falkana yet.
+
+### playerIsFallingBugged — address 0x00725304
+The predicate first checks several state flags at offsets 0x99b, 0xb40, 0x99c, and 0x549. Its remaining branches compare the stored velocity at 0x978 against a value derived from 0x7a8, with sign inversion controlled by flags at 0xa69 and 0x997. This is an exact control-flow observation, but field meanings and the complete semantic condition remain to be mapped.
+
+## Updated next targets
+1. Export the constant at 0x00722b00 to determine the exact setYVelocity quantization interval.
+2. Export and analyze helper callees used by ringJump and updateJump, including 0x007210ac, 0x006da66c, and remaining updateMove/collision paths.
+3. Continue mapping object offsets against class layouts; do not assign guessed field names.
+4. Reconstruct collision resolution, slope response, portal transitions, and trigger effects as separate systems, then test them against reference behavior.

@@ -1,0 +1,3 @@
+package_name=dev.falkana.engine
+engine_version=current
+project_type=cpp

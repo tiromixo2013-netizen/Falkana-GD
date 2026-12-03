@@ -23,8 +23,7 @@ int main() {
     });
     if (ticks != 2 || first.steps != 2 ||
         !near(first.interpolation, 0.5) || first.droppedSeconds != 0.0) {
-        std::cerr << "fixed-step accumulation test failed
-";
+        std::cerr << "fixed-step accumulation test failed\n";
         return 1;
     }
 
@@ -32,8 +31,7 @@ int main() {
     const auto paused = bounded.advance(2.05, [](double) {});
     if (paused.steps != 2 || !near(paused.droppedSeconds, 1.8) ||
         !near(paused.interpolation, 0.5)) {
-        std::cerr << "bounded catch-up test failed
-";
+        std::cerr << "bounded catch-up test failed\n";
         return 2;
     }
 
@@ -43,16 +41,14 @@ int main() {
     caps.vulkanRuntimeAvailable = true;
     caps.vulkanApiVersion = (1u << 22) | (1u << 12);
     if (checkBackend(RendererBackend::Vulkan, caps) != BackendAvailability::Available) {
-        std::cerr << "Vulkan 1.1 capability test failed
-";
+        std::cerr << "Vulkan 1.1 capability test failed\n";
         return 3;
     }
     caps.openGLESCompiled = true;
     caps.openGLESRuntimeAvailable = true;
     caps.openGLESMajor = 3;
     if (checkBackend(RendererBackend::OpenGLES, caps) != BackendAvailability::Available) {
-        std::cerr << "OpenGL ES 3 capability test failed
-";
+        std::cerr << "OpenGL ES 3 capability test failed\n";
         return 4;
     }
 

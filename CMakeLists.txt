@@ -8,7 +8,6 @@ set(FALKANA_AXMOL_COMMIT "e0e8181770ff914e54ae33be61dab2595430303c" CACHE STRING
 
 # Falkana intentionally uses Axmol as its only engine.
 set(AX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(AXSLCC_OUT_DIR "${CMAKE_BINARY_DIR}/runtime/axslc" CACHE PATH "Falkana shader output directory" FORCE)
 set(AX_UPDATE_BUILD_VERSION OFF CACHE BOOL "" FORCE)
 set(AX_ENABLE_EXT_LUA OFF CACHE BOOL "" FORCE)
 set(AX_ENABLE_EXT_GUI OFF CACHE BOOL "" FORCE)
@@ -22,6 +21,9 @@ set(AX_ENABLE_EXT_EFFEKSEER OFF CACHE BOOL "" FORCE)
 set(AX_ENABLE_EXT_SCENEEXT OFF CACHE BOOL "" FORCE)
 
 if(ANDROID)
+    # Axmol 3 Android shader output is rooted at this project directory.
+    # Define it explicitly because Falkana embeds Axmol via FetchContent.
+    set(_AX_ANDROID_PROJECT_DIR "${CMAKE_BINARY_DIR}")
     set(AX_GLES_PROFILE 300 CACHE STRING "" FORCE)
     if(NOT DEFINED AX_RENDER_API OR AX_RENDER_API STREQUAL "auto")
         set(AX_RENDER_API "gl" CACHE STRING "" FORCE)

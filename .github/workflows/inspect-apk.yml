@@ -26,26 +26,47 @@ jobs:
           sudo apt-get install -y binutils unzip
           python -m pip install --upgrade requests
 
-      - name: Download APK privately from MediaFire
+      - name: Resolve MediaFire page and download APK privately
         env:
           DOWNLOAD_URL: ${{ inputs.download_url }}
         run: |
           python - <<'PY'
-          import os, sys
+          import os, re
           from urllib.parse import urlparse
           import requests
 
           url = os.environ['DOWNLOAD_URL'].strip()
           parsed = urlparse(url)
           if parsed.scheme != 'https' or not parsed.hostname or not parsed.hostname.endswith('mediafire.com'):
-              raise SystemExit('Expected an HTTPS MediaFire direct-download URL.')
+              raise SystemExit('Expected an HTTPS MediaFire page or direct-download URL.')
 
           session = requests.Session()
           session.headers.update({
               'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36',
               'Referer': 'https://www.mediafire.com/'
           })
-          response = session.get(url, stream=True, allow_redirects=True, timeout=(30, 300))
+
+          # Accept either a MediaFire file page or its direct download URL.
+          page = session.get(url, allow_redirects=True, timeout=(30, 90))
+          page.raise_for_status()
+          final = urlparse(page.url)
+          direct_url = page.url if final.hostname and final.hostname.endswith('mediafire.com') and final.hostname.startswith('download') else None
+
+          if not direct_url:
+              html = page.text
+              match = re.search(r'<a[^>]+id=["\\']downloadButton["\\'][^>]+href=["\\']([^"\\']+)', html, re.I)
+              if not match:
+                  match = re.search(r'<a[^>]+href=["\\']([^"\\']+)["\\'][^>]+id=["\\']downloadButton["\\']', html, re.I)
+              if not match:
+                  raise SystemExit('Could not resolve MediaFire download button from the supplied file page.')
+              from html import unescape
+              direct_url = unescape(match.group(1)).replace('&amp;', '&')
+
+          target = urlparse(direct_url)
+          if target.scheme != 'https' or not target.hostname or not target.hostname.endswith('mediafire.com'):
+              raise SystemExit('Resolved download URL is not a trusted HTTPS MediaFire URL.')
+
+          response = session.get(direct_url, stream=True, allow_redirects=True, timeout=(30, 300))
           response.raise_for_status()
           ctype = response.headers.get('Content-Type', '').lower()
           disposition = response.headers.get('Content-Disposition', '')

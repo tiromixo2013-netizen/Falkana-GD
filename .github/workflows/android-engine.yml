@@ -82,6 +82,13 @@ jobs:
         with:
           gradle-version: '9.9.3'
 
+      - name: Install Axmol-required Ninja
+        run: |
+          curl -fsSL "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip" -o /tmp/ninja.zip
+          unzip -o /tmp/ninja.zip -d /tmp/ninja
+          sudo install /tmp/ninja/ninja /usr/local/bin/ninja
+          ninja --version
+
       - name: Install pinned Axmol shader compiler
         env:
           AXSLCC_SHA256: 008846a76016878b0adb0a08fcab3af79f460806b85ef7231d9954d09de09f0e

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(FalkanaCore LANGUAGES CXX)
 
-add_library(falkana_core STATIC SimulationClock.cpp)
+add_library(falkana_core STATIC SimulationClock.cpp PlayerMotionKernel.cpp)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter

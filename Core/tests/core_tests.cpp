@@ -100,5 +100,13 @@ int main() {
         CollisionPass::touchTriggerContact(playerBox,Rect{9,9,3,3},false,true)) return 21;
     if (!CollisionPass::solidContact(playerBox,Rect{9,9,3,3}) ||
         CollisionPass::solidContact(playerBox,Rect{10,0,3,3})) return 22;
+
+    const auto normalBounds=CollisionPass::playerBounds(Vec2{100,200},false);
+    if (!near(normalBounds.outer.x,85)||!near(normalBounds.outer.y,185)||
+        !near(normalBounds.outer.width,30)||!near(normalBounds.inner.x,96.25)||
+        !near(normalBounds.inner.width,7.5)) return 23;
+    const auto miniBounds=CollisionPass::playerBounds(Vec2{100,200},true);
+    if (!near(miniBounds.outer.x,91)||!near(miniBounds.outer.width,18)||
+        !near(miniBounds.inner.x,96.25)||!near(miniBounds.inner.width,7.5)) return 24;
     return 0;
 }

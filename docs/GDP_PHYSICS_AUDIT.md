@@ -38,7 +38,7 @@ Important consequences:
 - The phase order is significant: spawn triggers and time mods; commands and ring/collision reset; effect pre-collision; velocity sampling and effect timers/move actions; verify damage and collision blocks; player internal actions and player update; collision checks and special updates; spawn objects, rotations, save-position objects and end checks; effect post-collision, repell/state objects, state triggers/tweens, camera and snapshots.
 - Render FPS must not be used as a substitute for simulation frequency.
 
-Falkana's `SimulationClock` already accepts a configurable tick rate and bounded catch-up. It can schedule 240 Hz steps, but it does not yet reproduce GDP's dynamic step-count formula, the three delta domains, ordered phase pipeline, or timewarp remainder recursion. Therefore it must not be described as a completed Geometry Dash physics clock.
+Falkana's `SimulationClock` remains a generic configurable fixed-step scheduler. A separate `Gd22StepPlan` now implements the inspected GDP subdivision formula and exposes the three per-step delta domains (`physicsDelta`, `physicsSecond`, and `warpedPhysicsDelta`), with dedicated tests for normal, slow, fast, fractional-frame, and zero-delta cases. This is a timing-plan primitive only: the ordered phase pipeline, mid-frame timewarp-change remainder behavior, and live player/effect integration are still outstanding. Therefore it must not be described as a completed Geometry Dash physics clock.
 
 ## Current Falkana gap assessment
 
@@ -47,7 +47,7 @@ Falkana's `SimulationClock` already accepts a configurable tick rate and bounded
 Status: reusable generic fixed-step scheduler only.
 
 Required next work:
-1. Add an explicit Geometry Dash 2.2 step-planning layer that calculates `stepCount`, `physicsDelta`, `physicsSecond`, and `warpedPhysicsDelta` from frame delta and timewarp.
+1. Extend the new `Gd22StepPlan` with the remaining mid-frame timewarp-change/remainder behavior, then integrate it into the ordered simulation pipeline.
 2. Model timewarp changes during a step and carry the remaining frame time forward rather than silently applying the old timewarp to it.
 3. Preserve a configurable catch-up safety policy without changing the normal-frame step plan.
 4. Add deterministic tests for timewarp below/equal/above 1, non-integral frame deltas, and a timewarp change partway through a frame.

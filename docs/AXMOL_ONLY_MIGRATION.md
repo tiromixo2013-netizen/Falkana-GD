@@ -1,0 +1,51 @@
+# Axmol-only engine policy
+
+Status: mandatory architecture decision for Falkana.
+
+## Decision
+
+Falkana uses **Axmol as its only engine**. Cocos2d-x is not a runtime dependency, fallback engine, optional backend, or second engine target.
+
+Important upstream finding: the inspected OpenGD `main` source is already Axmol-based. Its CMake configuration uses Axmol build variables and its application/game classes use the `ax::` namespace and Axmol headers (for example `platform/Application.h`, `2d/Layer.h`, `2d/Sprite.h`). Therefore, do not perform a blind global rename or attempt to replace a Cocos2d engine that is not present in this upstream revision.
+
+## What must be removed / prohibited in Falkana
+
+- No Cocos2d-x SDK download or Cocos2d-x submodule.
+- No `cocos2d::` runtime namespace or Cocos2d-x engine target.
+- No Cocos2d-x Gradle module or Android native dependency.
+- No Cocos2d fallback path.
+- No compatibility shim that silently routes Falkana to a second engine.
+
+When importing upstream files, retain required OpenGD/Axmol license notices and review any third-party code individually.
+
+## Axmol integration contract
+
+- Pin Axmol to commit `e0e8181770ff914e54ae33be61dab2595430303c` for the first v3 development prototype. Do not track a moving branch in reproducible builds.
+- All scene graph, renderer, texture, audio, and platform lifecycle calls go through Axmol.
+- Falkana gameplay/simulation code must not depend directly on renderer-specific APIs.
+- Keep the renderer selection layer as a capability gate for Axmol's Android backends; it is not a second renderer implementation.
+- Android target: ARM64 first; GLES 3.x required. Vulkan 1.1+ is enabled only after compile-time backend support and runtime API-version checks pass.
+- Do not claim that an Android APK works until an actual NDK/Gradle build and device launch have succeeded.
+
+## Migration of upstream OpenGD code
+
+The migration is a **Falkana product refactor on top of Axmol**, not a Cocos2d-to-Axmol engine port:
+
+1. Import/audit OpenGD source selectively, preserving GPL-3.0 notices.
+2. Keep Axmol-dependent presentation classes at the presentation boundary.
+3. Extract deterministic gameplay state, movement, collision, triggers, and level timing from scene/render code where feasible.
+4. Route the simulation through Falkana's fixed-step clock only after matching original gameplay timing with tests.
+5. Replace project identity, application shell, settings, and startup flow with Falkana.
+6. Add Omni Mods GD and the versioned mod API without making the engine depend on the mod manager.
+
+## Verification checklist
+
+- [ ] No Cocos2d-x dependency in Falkana CMake, Gradle, or native link configuration.
+- [ ] Axmol commit is pinned and fetched reproducibly.
+- [ ] Android ARM64 GLES build succeeds.
+- [ ] Android Vulkan build succeeds where the selected Axmol revision supports it.
+- [ ] Runtime backend probes correctly reject unsupported devices.
+- [ ] Fixed-step gameplay tests pass independently of render FPS.
+- [ ] A minimal Android APK launches on a physical device.
+
+Until these checks pass, this policy and the existing interfaces are architecture work, not a completed engine integration.

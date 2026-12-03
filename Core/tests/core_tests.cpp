@@ -3,6 +3,7 @@
 #include "ObjectCollision.h"
 #include "CollisionPass.h"
 #include "TriggerDispatcher.h"
+#include "PortalTransition.h"
 #include "RendererBackend.h"
 
 #include <cmath>
@@ -154,5 +155,21 @@ int main() {
     if(!TriggerDispatcher::shouldDispatch(touch,activated)) return 34;
     TriggerDispatcher::clearPlayer(1,activated);
     if(!activated.empty()) return 35;
+    PortalState portal{};
+    PortalCommand modeCmd{}; modeCmd.effect=PortalEffect::SetMode; modeCmd.mode=PlayerMode::Wave;
+    auto modeResult=PortalTransition::apply(portal,modeCmd);
+    if(!modeResult.accepted || !modeResult.modeChanged || portal.mode!=PlayerMode::Wave) return 36;
+    PortalCommand gravityCmd{}; gravityCmd.effect=PortalEffect::SetGravity; gravityCmd.enabled=true;
+    auto gravityResult=PortalTransition::apply(portal,gravityCmd);
+    if(!gravityResult.gravityChanged || !portal.gravityFlipped) return 37;
+    PortalCommand mirrorCmd{}; mirrorCmd.effect=PortalEffect::SetMirror; mirrorCmd.enabled=true;
+    if(!PortalTransition::apply(portal,mirrorCmd).mirrorChanged || !portal.mirrored) return 38;
+    PortalCommand dualCmd{}; dualCmd.effect=PortalEffect::SetDual; dualCmd.enabled=true;
+    if(!PortalTransition::apply(portal,dualCmd).dualChanged || !portal.dual) return 39;
+    PortalCommand miniCmd{}; miniCmd.effect=PortalEffect::SetMini; miniCmd.enabled=true;
+    if(!PortalTransition::apply(portal,miniCmd).sizeChanged || !portal.mini) return 40;
+    PortalCommand teleportCmd{}; teleportCmd.effect=PortalEffect::Teleport; teleportCmd.targetX=321.5; teleportCmd.targetY=654.25;
+    auto teleportResult=PortalTransition::apply(portal,teleportCmd);
+    if(!teleportResult.teleported || !near(portal.x,321.5) || !near(portal.y,654.25)) return 41;
     return 0;
 }

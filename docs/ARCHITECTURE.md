@@ -12,7 +12,7 @@ Status: architecture scaffold; not yet a port, build, or playable game.
 
 ## Engine decision
 
-Use Axmol as the engine family, behind a Falkana engine-adapter boundary.
+Use Axmol as Falkana's only engine, behind a Falkana engine-adapter boundary. Do not include Cocos2d-x as a dependency, fallback, or compatibility engine. The audited OpenGD upstream is already Axmol-based, so this is a product refactor and gameplay-boundary cleanup, not a blind Cocos2d-to-Axmol port. See `docs/AXMOL_ONLY_MIGRATION.md`.
 
 - Prototype renderer target: Axmol v3 beta/dev because its current project documentation lists Android Vulkan and GL backends (GL maps to OpenGL ES on Android).
 - Stability fallback: Axmol 2.11.x LTS is the stable line, but its feature set must not be assumed to provide the same Vulkan RHI. Keep the engine adapter small so the backend can be revisited.

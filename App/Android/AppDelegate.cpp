@@ -17,7 +17,8 @@ public:
         if (!title)
             return false;
 
-        title->setPosition(ax::Vec2(origin.x + visible.width * 0.5f,\n                                    origin.y + visible.height * 0.5f));
+        title->setPosition(ax::Vec2(origin.x + visible.width * 0.5f,
+                                    origin.y + visible.height * 0.5f));
         addChild(title);
         return true;
     }

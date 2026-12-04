@@ -19,30 +19,28 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip binutils openjdk-21-jdk-headless python3
-      - name: Download the verified APK from private Dropbox
-        env:
-          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+      - name: Download the verified APK from existing public Dropbox link
         run: |
           set -euo pipefail
-          test -n "$DROPBOX_ACCESS_TOKEN"
-          curl --fail --silent --show-error \
-            -H "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
-            -H 'Dropbox-API-Arg: {"path":"/GeometryDash/Geometry_Dash_2.2081.apk"}' \
-            https://content.dropboxapi.com/2/files/download \
+          curl --location --retry 4 --retry-all-errors --fail --silent --show-error \
+            'https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1' \
             -o "$RUNNER_TEMP/Geometry_Dash_2.2081.apk"
-          unset DROPBOX_ACCESS_TOKEN
           python3 - <<'PY'
           import hashlib, zipfile, os
           p=os.path.join(os.environ["RUNNER_TEMP"],"Geometry_Dash_2.2081.apk")
+          digest=hashlib.sha256(open(p,"rb").read()).hexdigest()
           print("APK bytes:",os.path.getsize(p))
-          print("APK SHA256:",hashlib.sha256(open(p,"rb").read()).hexdigest())
+          print("APK SHA256:",digest)
+          expected="51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
+          if digest != expected: raise SystemExit("Original APK SHA256 mismatch")
           with zipfile.ZipFile(p) as z:
               bad=z.testzip()
               if bad: raise SystemExit("APK archive corrupt at "+bad)
               libs=[n for n in z.namelist() if n.startswith("lib/arm64-v8a/") and n.endswith(".so")]
               print("ARM64 native libraries:")
-              print("\n".join(libs))
-              if not libs: raise SystemExit("No ARM64 native libraries found")
+              print("\\n".join(libs))
+              if "lib/arm64-v8a/libcocos2dcpp.so" not in libs:
+                  raise SystemExit("Missing ARM64 gameplay library")
           PY
       - name: Extract ARM64 native libraries
         run: |

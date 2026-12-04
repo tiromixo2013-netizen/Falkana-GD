@@ -156,7 +156,7 @@ jobs:
                   DecompInterface retry = new DecompInterface();
                   retry.toggleCCode(true);
                   retry.toggleSyntaxTree(true);
-                  retry.setSimplificationStyle("normalize");
+                  retry.setSimplificationStyle("decompile");
                   retry.openProgram(currentProgram);
                   String[] priorityTerms = {"updateJump", "ringJump", "flipGravity", "updateMove",
                       "updateJumpVariables", "collidedWithSlopeInternal", "spiderTestJumpInternal",
@@ -175,8 +175,8 @@ jobs:
                       for (String term : priorityTerms) if (name.contains(term)) { wanted = true; break; }
                       if (!wanted) continue;
                       priorityCount++;
-                      priority.println("\\n\\n/* PRIORITY FUNCTION " + f.getEntryPoint() + " : " + name + " */");
-                      DecompileResults rr = retry.decompileFunction(f, 120, monitor);
+                      priority.println("\\n\\n/* PRIORITY FUNCTION GhidraVA=" + f.getEntryPoint() + " ELFVA=" + f.getEntryPoint().subtract(0x100000L) + " : " + name + " */");
+                      DecompileResults rr = retry.decompileFunction(f, 300, monitor);
                       if (rr != null && rr.decompileCompleted() && rr.getDecompiledFunction() != null) {
                           priority.println("/* NORMALIZE DECOMPILATION SUCCEEDED */");
                           priority.println(rr.getDecompiledFunction().getC());
@@ -198,7 +198,7 @@ jobs:
                   }
                   // Export the unresolved playerIsFallingBugged helper at 0x007252d0,
                   // plus the updateJump constant pool and previously inspected helper ranges.
-                  // Ghidra image addresses are used here, matching the disassembly listings.
+                  // Ghidra image addresses are used here, matching the disassembly listings. The export reports ELFVA separately (GhidraVA - 0x100000).
                   Address helperStart = toAddr(0x007252d0L);
                   Address helperEnd = toAddr(0x00725303L);
                   priority.println("\\n/* TARGET HELPER 0x007252d0..0x00725304 */");

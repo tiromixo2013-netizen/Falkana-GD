@@ -2,6 +2,7 @@
 #include "Gd22AxmolRuntime.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "AxmolGdLevelLoader.h"
+#include "AxmolGdLevelScene.h"
 
 #include <string>
 
@@ -74,7 +75,7 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
     const auto textureStatus = falkana::engine::AxmolTextureCompressionProbe::query();
     AXLOGI("Falkana texture format: {}",
            falkana::engine::AxmolTextureCompressionProbe::formatName(textureStatus.selected.format));
-    director->runWithScene(FalkanaBootScene::create());
+    director->runWithScene(falkana::engine::AxmolGdLevelScene::create());
     return true;
 }
 

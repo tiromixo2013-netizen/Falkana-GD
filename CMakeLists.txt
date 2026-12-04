@@ -55,6 +55,7 @@ if(ANDROID)
         App/Android/AppDelegate.cpp
         EngineAdapter/AxmolTextureCompressionProbe.cpp
         EngineAdapter/AxmolTextureAssetLoader.cpp
+        EngineAdapter/AxmolGdLevelLoader.cpp
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp

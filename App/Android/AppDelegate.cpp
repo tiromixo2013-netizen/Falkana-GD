@@ -1,4 +1,5 @@
 #include "AppDelegate.h"
+#include "Gd22AxmolRuntime.h"
 
 namespace
 {
@@ -12,14 +13,25 @@ public:
 
         const auto visible = ax::Director::getInstance()->getVisibleSize();
         const auto origin = ax::Director::getInstance()->getVisibleOrigin();
+        const auto center = ax::Vec2(origin.x + visible.width * 0.5f,
+                                     origin.y + visible.height * 0.5f);
 
         auto title = ax::Label::createWithSystemFont("Falkana Engine", "sans-serif", 34.0f);
-        if (!title)
+        auto status = ax::Label::createWithSystemFont(
+            "GD 2.2 runtime attached\nRobTop game callbacks and level data are not integrated yet",
+            "sans-serif", 16.0f);
+        if (!title || !status)
             return false;
 
-        title->setPosition(ax::Vec2(origin.x + visible.width * 0.5f,
-                                    origin.y + visible.height * 0.5f));
+        title->setPosition(center + ax::Vec2(0.0f, 34.0f));
+        status->setPosition(center + ax::Vec2(0.0f, -28.0f));
         addChild(title);
+        addChild(status);
+
+        auto* runtime = falkana::engine::Gd22AxmolRuntime::create();
+        if (!runtime)
+            return false;
+        addChild(runtime);
         return true;
     }
 

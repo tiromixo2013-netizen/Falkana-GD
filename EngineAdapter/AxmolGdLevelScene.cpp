@@ -55,7 +55,7 @@ bool AxmolGdLevelScene::init() {
     const auto visible = director->getVisibleSize();
     const auto origin = director->getVisibleOrigin();
     const double cameraLeft = 0.0;
-    const double cameraRight = std::max(visible.width, 1280.0f);
+    const double cameraRight = static_cast<double>(visible.width);
     const auto window = gameplay::LevelSectionWindow::build(
         cameraLeft, cameraRight, 120.0, 100.0,
         sectionIndex.sectionCount(), 2, 120.0, 240.0);

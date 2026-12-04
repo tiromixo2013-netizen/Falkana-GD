@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(FalkanaCore LANGUAGES CXX)
 
-add_library(falkana_core STATIC Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp LevelSectionWindow.cpp)
+add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp LevelSectionWindow.cpp)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter
@@ -59,3 +59,8 @@ add_executable(texture_asset_variant_tests tests/texture_asset_variant_tests.cpp
 target_include_directories(texture_asset_variant_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 target_link_libraries(texture_asset_variant_tests PRIVATE falkana_core)
 add_test(NAME texture_asset_variant_tests COMMAND texture_asset_variant_tests)
+
+add_executable(mod_registry_tests tests/mod_registry_tests.cpp)
+target_include_directories(mod_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Mods/API ${CMAKE_CURRENT_SOURCE_DIR}/../Mods/Runtime)
+target_link_libraries(mod_registry_tests PRIVATE falkana_core)
+add_test(NAME mod_registry_tests COMMAND mod_registry_tests)

@@ -49,3 +49,14 @@ The migration is a **Falkana product refactor on top of Axmol**, not a Cocos2d-t
 - [ ] A minimal Android APK launches on a physical device.
 
 Until these checks pass, this policy and the existing interfaces are architecture work, not a completed engine integration.
+
+
+## Temporal motion and depth feed
+
+Falkana now includes `Core/MotionDepthProvider.h/.cpp`, a renderer-independent per-object feed for temporal reconstruction:
+
+- `motionNdc`: current normalized-device-coordinate position minus the same object's previous consecutive-frame position. Because the position is screen-projected, camera movement is included when the scene adapter supplies positions after the active camera transform.
+- `depthView`: positive linear view-space depth for the current sample, supplied by the active camera transform (not the nonlinear hardware depth-buffer value).
+- `hasPrevious`: false on first observation or after a missing frame, so temporal consumers can reject invalid history.
+
+The API is registered in `falkana_core` and has a dedicated CTest. It is deliberately a data contract, not a claim that the Axmol scaffold already emits GPU motion-vector or depth textures. The next renderer integration step is an Axmol scene/camera adapter that submits visible object positions and linear depth during the frame, followed by an optional GLES 3.x render-target depth pass if a true per-pixel depth texture is needed. Temporal upscalers can consume the per-object feed after that adapter is connected.

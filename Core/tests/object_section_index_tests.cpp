@@ -1,0 +1,40 @@
+#include "ObjectSectionIndex.h"
+
+#include <array>
+#include <cstddef>
+
+using falkana::gameplay::ObjectSectionIndex;
+
+int main() {
+    constexpr std::array<double, 8> x{0.0, 99.9, 100.0, 199.0, 200.0, -5.0, 301.0, 100.0};
+    ObjectSectionIndex index(100.0);
+    index.build(x);
+
+    if (!index.valid() || index.objectCount() != x.size()) return 1;
+    if (index.sectionForX(-5.0) != 0 || index.sectionForX(99.9) != 0) return 2;
+    if (index.sectionForX(100.0) != 1 || index.sectionForX(200.0) != 2) return 3;
+
+    const auto s0 = index.objectsInSection(0);
+    if (s0.size() != 3 || s0[0] != 0 || s0[1] != 1 || s0[2] != 5) return 4;
+    const auto s1 = index.objectsInSection(1);
+    if (s1.size() != 3 || s1[0] != 2 || s1[1] != 3 || s1[2] != 7) return 5;
+    const auto s2 = index.objectsInSection(2);
+    if (s2.size() != 1 || s2[0] != 4) return 6;
+    const auto s3 = index.objectsInSection(3);
+    if (s3.size() != 1 || s3[0] != 6) return 7;
+    if (!index.objectsInSection(99).empty()) return 8;
+
+    ObjectSectionIndex invalid(0.0);
+    invalid.build(x);
+    if (invalid.valid() || invalid.sectionCount() != 0) return 9;
+
+    constexpr std::array<double, 3> invalidPositions{
+        0.0, std::numeric_limits<double>::infinity(), 10.0
+    };
+    ObjectSectionIndex finiteOnly;
+    finiteOnly.build(invalidPositions);
+    if (finiteOnly.objectsInSection(0).size() != 1 ||
+        finiteOnly.objectsInSection(0)[0] != 0) return 10;
+
+    return 0;
+}

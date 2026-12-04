@@ -25,6 +25,14 @@ int main() {
     if (s3.size() != 1 || s3[0] != 6) return 7;
     if (!index.objectsInSection(99).empty()) return 8;
 
+    std::array<std::size_t, 1> prefix{99};
+    std::vector<std::size_t> candidates(prefix.begin(), prefix.end());
+    index.appendObjectsInSections(1, 3, candidates);
+    constexpr std::array<std::size_t, 5> expectedCandidates{99, 2, 3, 4, 7};
+    if (!std::equal(candidates.begin(), candidates.end(), expectedCandidates.begin(), expectedCandidates.end())) return 11;
+    index.appendObjectsInSections(3, 999, candidates);
+    if (candidates.size() != 6 || candidates.back() != 6) return 12;
+
     ObjectSectionIndex invalid(0.0);
     invalid.build(x);
     if (invalid.valid() || invalid.sectionCount() != 0) return 9;

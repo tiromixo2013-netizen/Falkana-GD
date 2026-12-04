@@ -4,7 +4,7 @@
 #include <functional>
 #include <utility>
 
-#include "axmol/2d/Node.h"
+#include "axmol/scene/Node.h"
 #include "Gd22SimulationPipeline.h"
 #include "Gd22StepPlan.h"
 

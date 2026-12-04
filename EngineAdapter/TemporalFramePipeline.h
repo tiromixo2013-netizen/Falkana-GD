@@ -15,7 +15,7 @@ namespace falkana::engine {
 class TemporalFramePipeline {
 public:
     explicit TemporalFramePipeline(TemporalAuxiliaryTarget& auxiliaryTarget)
-        : _auxiliaryCapture(auxiliaryTarget) {}
+        : _auxiliaryTarget(auxiliaryTarget), _auxiliaryCapture(auxiliaryTarget) {}
 
     TemporalFramePipeline(const TemporalFramePipeline&) = delete;
     TemporalFramePipeline& operator=(const TemporalFramePipeline&) = delete;
@@ -53,6 +53,7 @@ public:
     int height() const noexcept { return _colorHistory.height(); }
 
 private:
+    TemporalAuxiliaryTarget& _auxiliaryTarget;
     TemporalHistoryBuffer _colorHistory;
     TemporalObjectHistory _objectHistory;
     TemporalAuxiliaryCapture _auxiliaryCapture;

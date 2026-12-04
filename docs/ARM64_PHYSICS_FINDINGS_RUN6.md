@@ -101,10 +101,13 @@ The exported raw bytes at Ghidra image address 0x00735cfc were decoded as little
 | 0x00735d40 | 2.0 | Present in the pool. |
 | 0x00735d44 | 1.775 | Present in the pool. |
 | 0x00735d48 | 0.1 | Loaded later in updateJump at 0x00734f10. |
+| 0x00735d40 | 2.0 | Present in the pool. |
+| 0x00735d44 | 1.775 | Present in the pool. |
+| 0x00735d48 | 0.1 | Loaded later in updateJump at 0x00734f10. |
 | 0x00735d50 | -2.0 | Loaded at 0x00734de8 and compared against the delta at 0x00734dec. |
 | 0x00735d54 | 1.32499993 | Present in the pool. |
 | 0x00735d58 | -6.4 | Loaded at 0x00734f3c and divided by the selected scale at 0x00734f4c. |
-| 0x00735d60 | 3.6893488e19 | Loaded as a double at 0x00735004; retain raw representation pending wider xref analysis. |
-| 0x00735d64 | 1.925 | Present in the pool. |
+| 0x00735d60 | 1.399999976 (float64) | Loaded as a double at 0x00735004; the full 8-byte value decodes to approximately 1.4. |
+
 
 The float decode confirms several constants used by updateJump, but it does not reconstruct the routine's full state machine. In particular, the helper at 0x007252d0 is still an explicit blocker: a new extraction run now exports its instruction range and raw bytes directly before any port is attempted.

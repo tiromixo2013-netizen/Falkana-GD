@@ -49,3 +49,8 @@ add_test(NAME gd_level_object_stream_tests COMMAND gd_level_object_stream_tests)
 add_executable(level_section_window_tests tests/level_section_window_tests.cpp)
 target_link_libraries(level_section_window_tests PRIVATE falkana_core)
 add_test(NAME level_section_window_tests COMMAND level_section_window_tests)
+
+add_executable(texture_format_policy_tests tests/texture_format_policy_tests.cpp)
+target_include_directories(texture_format_policy_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(texture_format_policy_tests PRIVATE falkana_core)
+add_test(NAME texture_format_policy_tests COMMAND texture_format_policy_tests)

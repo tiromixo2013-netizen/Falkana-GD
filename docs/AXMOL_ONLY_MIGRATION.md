@@ -83,3 +83,5 @@ The motion/depth data model is backend-neutral. The same NDC motion vectors, pos
 - Both targets are created through Axmol `RenderTexture` and `RenderTexturePass`, so the selected backend owns the native GLES framebuffer or Vulkan image/render-pass resources.
 
 **Current limitation:** the targets can be allocated, cleared, and bracketed by render passes, but no scene geometry is yet drawn with the required override material. Therefore they are GPU-ready storage, not yet populated per-pixel motion/depth maps. The next implementation task is the Axmol override material/vertex path that writes the packed channel contract. The current object-level motion/depth feed remains available independently.
+
+The byte layout is implemented and unit-tested in `Core/TemporalAuxiliaryEncoding.h/.cpp`: motion X/Y each use a 16-bit UNORM pair mapped symmetrically over the configured NDC range (default ±2); linear depth uses big-endian 24-bit RGB normalized over the camera near/far interval, and alpha=255 marks a valid sample (alpha=0 rejects it). The GLES/Vulkan material shader must use this exact channel order and mapping.

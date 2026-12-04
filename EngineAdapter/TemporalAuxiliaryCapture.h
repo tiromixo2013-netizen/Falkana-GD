@@ -15,7 +15,8 @@ public:
 
     bool capture(const ax::Camera* camera,
                  const std::function<bool(bool depthPass)>& prepareMaterials,
-                 const std::function<void()>& drawScene);
+                 const std::function<void()>& drawScene,
+                 const std::function<void()>& restoreMaterials);
 
 private:
     TemporalAuxiliaryTarget& _target;

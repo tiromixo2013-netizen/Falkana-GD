@@ -45,6 +45,14 @@ FetchContent_MakeAvailable(axmol)
 
 # Correct ETC2 capability reporting in the pinned Axmol Vulkan backend.
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
+include(cmake/PatchAxmolVulkanDiagnostics.cmake)
+
+if(ANDROID AND NOT AX_ENABLE_VK)
+    message(FATAL_ERROR "Falkana requires Axmol Vulkan backend (AX_ENABLE_VK=1); refusing a non-Vulkan build")
+endif()
+if(ANDROID AND AX_ENABLE_GL)
+    message(FATAL_ERROR "Falkana Android build must remain Vulkan-only (AX_ENABLE_GL=0)")
+endif()
 
 add_subdirectory(Core)
 

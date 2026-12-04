@@ -27,22 +27,24 @@ if(NOT _falkana_astc4x4 EQUAL -1)
 endif()
 
 
-# Adreno 610 exposes Vulkan 1.3, but that does not imply support for every
-# optional device feature. Query extendedDynamicState and enable it only when
-# both the extension and the feature bit are present.
+# Query the EDS feature through the same Features2 chain used by Axmol.
+# This insertion is placed before the existing Features2 query call.
 set(_falkana_eds_query [=[
     VkPhysicalDeviceExtendedDynamicStateFeaturesEXT supportedExtDynState{};
     supportedExtDynState.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
     if (hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME))
+    {
+        supportedExtDynState.pNext = supportedFeatures2.pNext;
         supportedFeatures2.pNext = &supportedExtDynState;
+    }
 ]=])
-string(FIND "${_falkana_vk_source}" "    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};" _falkana_timeline_anchor)
-if(_falkana_timeline_anchor EQUAL -1)
-    message(FATAL_ERROR "Axmol Vulkan feature-query anchor changed; review EDS query patch")
+string(FIND "${_falkana_vk_source}" "    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))" _falkana_query_anchor)
+if(_falkana_query_anchor EQUAL -1)
+    message(FATAL_ERROR "Axmol Vulkan feature query insertion point changed; review EDS patch")
 endif()
 string(REPLACE
-    "    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};"
-    "${_falkana_eds_query}\n    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};"
+    "    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))"
+    "${_falkana_eds_query}\n    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))"
     _falkana_vk_source "${_falkana_vk_source}")
 
 set(_falkana_eds_enable [=[

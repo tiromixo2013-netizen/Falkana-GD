@@ -16,7 +16,7 @@ Artifact: `geometry-dash-2.2081-native-physics-research` (1,496,901 bytes; expir
   - Converts the incoming double to a signed integer with truncation toward zero.
   - If a fractional remainder exists, loads a double constant from address `0x00722b00`, multiplies the remainder by it, applies `frinta` (round to integral, ties to even), divides by the same constant, and adds the integer part back.
   - Stores the resulting double at object offset `0x978`.
-  - The literal at `0x00722b00` was not resolved from this artifact; do not substitute a guessed quantization value.
+  - The 8 bytes at `0x00722b00` are `00 00 00 00 00 40 8f 40` (little-endian IEEE-754 double), which decode to **1000.0**. Therefore the fractional remainder is quantized to 0.001 increments using round-to-nearest, ties-to-even (`frinta`).
 
 - `resetCollisionLog` at `0x00722ef8`:
   - Clears four collection-like members at offsets `0x598`, `0x5a0`, `0x5a8`, and `0x5b0`.

@@ -1,5 +1,6 @@
 #include "ObjectSectionIndex.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -56,6 +57,19 @@ std::span<const std::size_t> ObjectSectionIndex::objectsInSection(
     if (section >= sections_.size())
         return {};
     return sections_[section];
+}
+
+void ObjectSectionIndex::appendObjectsInSections(
+    std::size_t firstSection, std::size_t endSection,
+    std::vector<std::size_t>& output) const {
+    const auto first = std::min(firstSection, sections_.size());
+    const auto end = std::min(std::max(first, endSection), sections_.size());
+    const auto outputStart = output.size();
+    for (std::size_t section = first; section < end; ++section) {
+        const auto indices = objectsInSection(section);
+        output.insert(output.end(), indices.begin(), indices.end());
+    }
+    std::sort(output.begin() + static_cast<std::ptrdiff_t>(outputStart), output.end());
 }
 
 std::size_t ObjectSectionIndex::sectionCount() const noexcept {

@@ -43,6 +43,9 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(axmol)
 
+# Correct ETC2 capability reporting in the pinned Axmol Vulkan backend.
+include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
+
 add_subdirectory(Core)
 
 # The first Android app milestone is a native Axmol boot scene. Gradle packaging

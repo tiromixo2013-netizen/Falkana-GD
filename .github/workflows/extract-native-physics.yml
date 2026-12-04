@@ -198,9 +198,24 @@ jobs:
                           }
                       }
                   }
-                  // Export bytes around the slope-velocity constants and updateJump tail.
+                  // Export the unresolved playerIsFallingBugged helper at 0x007252d0,
+                  // plus the updateJump constant pool and previously inspected helper ranges.
                   // Ghidra image addresses are used here, matching the disassembly listings.
-                  long[][] ranges = {{0x00723200L, 0x30L}, {0x00722af0L, 0x30L},
+                  Address helperStart = toAddr(0x007252d0L);
+                  Address helperEnd = toAddr(0x00725303L);
+                  priority.println("\\n/* TARGET HELPER 0x007252d0..0x00725304 */");
+                  InstructionIterator helperInstructions = listing.getInstructions(
+                      new AddressSet(helperStart, helperEnd), true);
+                  while (helperInstructions.hasNext()) {
+                      Instruction ins = helperInstructions.next();
+                      priority.println(ins.getAddress() + ": " + ins.toString());
+                      for (Reference ref : ins.getReferencesFrom()) {
+                          if (ref.getReferenceType().isCall() || ref.getReferenceType().isData()) {
+                              priority.println("    REF " + ref.getReferenceType() + " -> " + ref.getToAddress());
+                          }
+                      }
+                  }
+                  long[][] ranges = {{0x007252d0L, 0x34L}, {0x00723200L, 0x30L}, {0x00722af0L, 0x30L},
                       {0x00721080L, 0x80L}, {0x006da640L, 0x100L},
                       {0x00735cf0L, 0x80L}};
                   for (long[] range : ranges) {

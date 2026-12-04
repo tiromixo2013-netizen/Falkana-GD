@@ -25,3 +25,94 @@ if(NOT _falkana_astc4x4 EQUAL -1)
                    _falkana_vk_source "${_falkana_vk_source}")
     file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
 endif()
+
+
+# Adreno 610 exposes Vulkan 1.3, but that does not imply support for every
+# optional device feature. Query extendedDynamicState and enable it only when
+# both the extension and the feature bit are present.
+set(_falkana_eds_query [=[
+    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT supportedExtDynState{};
+    supportedExtDynState.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+    if (hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME))
+        supportedFeatures2.pNext = &supportedExtDynState;
+]=])
+string(FIND "\${_falkana_vk_source}" "    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};" _falkana_timeline_anchor)
+if(_falkana_timeline_anchor EQUAL -1)
+    message(FATAL_ERROR "Axmol Vulkan feature-query anchor changed; review EDS query patch")
+endif()
+string(REPLACE
+    "    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};"
+    "\${_falkana_eds_query}\n    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};"
+    _falkana_vk_source "\${_falkana_vk_source}")
+
+set(_falkana_eds_enable [=[
+    // Extended Dynamic State is optional. Never put an unsupported feature in
+    // the device-create pNext chain.
+    if (hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME) &&
+        supportedExtDynState.extendedDynamicState)
+    {
+        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT enabledExtDynState{};
+        enabledExtDynState.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+        enabledExtDynState.extendedDynamicState = VK_TRUE;
+        featureChain.push(enabledExtDynState);
+        _vkCaps.extendedDynamicStateSupported = true;
+        AXLOGI("axmol: VK_EXT_extended_dynamic_state feature enabled");
+    }
+    else
+    {
+        AXLOGW("axmol: extendedDynamicState feature unavailable; using baked InputAssemblyState");
+    }
+]=])
+set(_falkana_eds_old [=[
+    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT extDynState{};
+    extDynState.sType                = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+    extDynState.extendedDynamicState = VK_TRUE;
+    featureChain.push(extDynState);
+]=])
+string(FIND "\${_falkana_vk_source}" "\${_falkana_eds_old}" _falkana_eds_old_pos)
+if(NOT _falkana_eds_old_pos EQUAL -1)
+    string(REPLACE "\${_falkana_eds_old}" "\${_falkana_eds_enable}" _falkana_vk_source "\${_falkana_vk_source}")
+else()
+    string(FIND "\${_falkana_vk_source}" "supportedExtDynState.extendedDynamicState" _falkana_eds_already_patched)
+    if(_falkana_eds_already_patched EQUAL -1)
+        message(FATAL_ERROR "Axmol EDS enable block changed; review Vulkan feature patch")
+    endif()
+endif()
+
+# EDS2/3 is an optimization, not a requirement. Use baked pipeline state until
+# its complete feature set is queried, avoiding another unsupported feature bit.
+set(_falkana_eds23_old [=[
+    if (dynState3Props.dynamicPrimitiveTopologyUnrestricted &&
+        hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME) &&
+        hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME))
+    {
+        deviceExtensions.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
+        deviceExtensions.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
+
+        _vkCaps.dynamicPrimitiveTopologyUnrestricted = true;
+
+        extDynState2.sType                 = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT;
+        extDynState2.extendedDynamicState2 = VK_TRUE;
+        featureChain.push(extDynState2);
+
+        extDynState3.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT;
+        featureChain.push(extDynState3);
+
+        AXLOGI("axmol: Extended Dynamic State 2/3 enabled");
+    }
+    else
+    {
+        AXLOGW(
+            "axmol: dynamicPrimitiveTopologyUnrestricted not supported or extensions missing, fallback to baked "
+            "InputAssemblyState");
+    }
+]=])
+set(_falkana_eds23_new [=[
+    AXLOGI("axmol: Extended Dynamic State 2/3 disabled; using baked InputAssemblyState");
+]=])
+string(FIND "\${_falkana_vk_source}" "\${_falkana_eds23_old}" _falkana_eds23_pos)
+if(NOT _falkana_eds23_pos EQUAL -1)
+    string(REPLACE "\${_falkana_eds23_old}" "\${_falkana_eds23_new}" _falkana_vk_source "\${_falkana_vk_source}")
+endif()
+
+file(WRITE "\${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "\${_falkana_vk_source}")

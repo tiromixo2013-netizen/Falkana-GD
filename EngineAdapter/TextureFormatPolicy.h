@@ -26,7 +26,7 @@ public:
     // Vulkan format. ETC2 RGBA8 is the fallback; RGBA8 is universally safe.
     static constexpr TextureFormatDecision choose(
         const TextureCompressionCapabilities& caps) noexcept {
-        if (caps.astcLdr) return {TextureFormat::ASTC_4x4_LDR, true};
+        if (caps.astcLdr) return {TextureFormat::ASTC_6x6_LDR, true};
         if (caps.etc2) return {TextureFormat::ETC2_RGBA8, true};
         return {TextureFormat::RGBA8, false};
     }

@@ -1,7 +1,8 @@
 #pragma once
-namespace falkana::gameplay {
 
 #include "PlayerMode.h"
+
+namespace falkana::gameplay {
 struct PlayerMotionState {
  PlayerMode mode{PlayerMode::Cube};
  double verticalVelocity{0.0}, gravity{0.958199}, jumpHeight{11.180032};

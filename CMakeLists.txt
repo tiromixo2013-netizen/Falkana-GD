@@ -27,6 +27,8 @@ if(ANDROID)
         set(_AX_ANDROID_PROJECT_DIR "${CMAKE_BINARY_DIR}")
     endif()
     set(AX_GLES_PROFILE 300 CACHE STRING "" FORCE)
+    # Axmol Gradle copies generated shaders from app/build/runtime/axslc into APK assets.
+    set(AXSLCC_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/proj.android/app/build/runtime/axslc" CACHE PATH "Falkana Android compiled shader output" FORCE)
     if(NOT DEFINED AX_RENDER_API OR AX_RENDER_API STREQUAL "auto")
         set(AX_RENDER_API "gl" CACHE STRING "" FORCE)
     endif()
@@ -57,6 +59,12 @@ if(ANDROID)
     target_link_libraries(Falkana PRIVATE falkana_core)
     target_compile_features(Falkana PRIVATE cxx_std_23)
     target_link_libraries(Falkana PRIVATE axmol)
+
+    # Compile Falkana custom temporal shaders for the selected Axmol RHI (GLES or Vulkan).
+    ax_add_shader_target_for(Falkana FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_vs.hlsl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_fs.hlsl"
+    )
 
     if(TARGET cpp_android_spec)
         target_link_libraries(Falkana PRIVATE

@@ -48,6 +48,7 @@ add_subdirectory(Core)
 if(ANDROID)
     add_library(Falkana SHARED
         App/Android/AppDelegate.cpp
+        App/Android/AxmolMotionDepthCapture.cpp
         App/Android/main.cpp
         App/Android/AppDelegate.h
     )

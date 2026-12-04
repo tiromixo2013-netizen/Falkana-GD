@@ -85,3 +85,13 @@ The motion/depth data model is backend-neutral. The same NDC motion vectors, pos
 **Current limitation:** the targets can be allocated, cleared, and bracketed by render passes, but no scene geometry is yet drawn with the required override material. Therefore they are GPU-ready storage, not yet populated per-pixel motion/depth maps. The next implementation task is the Axmol override material/vertex path that writes the packed channel contract. The current object-level motion/depth feed remains available independently.
 
 The byte layout is implemented and unit-tested in `Core/TemporalAuxiliaryEncoding.h/.cpp`: motion X/Y each use a 16-bit UNORM pair mapped symmetrically over the configured NDC range (default ±2); linear depth uses big-endian 24-bit RGB normalized over the camera near/far interval, and alpha=255 marks a valid sample (alpha=0 rejects it). The GLES/Vulkan material shader must use this exact channel order and mapping.
+
+
+### Temporal capture shader and Android asset build
+
+- `EngineAdapter/shaders/falkana_temporal_vs.hlsl` transforms each Sprite2D vertex with current and previous MVP matrices and computes positive view depth from the current model-view matrix.
+- `EngineAdapter/shaders/falkana_temporal_fs.hlsl` samples source texture alpha, rejects transparent texels, then writes either packed NDC motion or packed 24-bit linear depth according to `u_OutputMode`.
+- The two render targets both carry D24S8 attachments so the eventual draw path can apply matching depth/occlusion tests.
+- CMake compiles these HLSL sources through Axmol's `ax_add_shader_target_for` for the selected RHI. Android output is staged at `proj.android/app/build/runtime/axslc/custom`, which Axmol's Gradle asset-copy task packages under `assets/axslc/custom`.
+
+**Integration status:** the shader sources and build target are now present, but no scene traversal/override-material draw hook currently binds them to Geometry Dash objects. A caller must supply current/previous MVP, model-view, history-valid, near/far, output mode, source texture, and the matching depth-test state. The current Sprite2D vertex path assumes rigid local vertices; animated/deformed meshes need previous-frame vertex positions or a deformation history buffer. Until that draw hook is integrated, the render targets remain cleared storage rather than populated screen-space maps.

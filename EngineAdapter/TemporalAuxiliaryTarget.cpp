@@ -22,7 +22,7 @@ bool TemporalAuxiliaryTarget::initialize(int width, int height) {
 
     // RGBA8 is color-renderable on the GLES 3.x baseline and Vulkan.
     _motionTarget = ax::RenderTexture::create(width, height, ax::rhi::PixelFormat::RGBA8,
-                                               ax::rhi::PixelFormat::NONE);
+                                               ax::rhi::PixelFormat::D24S8);
     if (_motionTarget)
         _motionTarget->retain();
     _depthTarget = ax::RenderTexture::create(width, height, ax::rhi::PixelFormat::RGBA8,

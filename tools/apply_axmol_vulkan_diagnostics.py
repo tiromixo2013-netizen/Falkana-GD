@@ -118,3 +118,38 @@ replace_once(
 """
 )
 print("Applied 8 verified Vulkan diagnostic edits.")
+
+
+# Make the API-version test Vulkan-spec-correct: Vulkan 2.0 must not be rejected.
+replace_once(
+    "axmol/axmol/rhi/vulkan/GraphicsDeviceVK.cpp",
+    "if (GLAD_VERSION_MAJOR(gladVulkanVer) < 1 || GLAD_VERSION_MINOR(gladVulkanVer) < 1)",
+    "if (GLAD_VERSION_MAJOR(gladVulkanVer) < 1 || (GLAD_VERSION_MAJOR(gladVulkanVer) == 1 && GLAD_VERSION_MINOR(gladVulkanVer) < 1))"
+)
+# Preserve the exact failing initialization stage in the fatal exception text,
+# because Android tombstones retain the abort message even when Logcat is unavailable.
+replace_once(
+    "axmol/axmol/rhi/vulkan/GraphicsDeviceVK.cpp",
+    """        AXLOGE("Falkana Vulkan init failed at stage=api-version: loader reports {}.{}; Vulkan 1.1 is required",
+               GLAD_VERSION_MAJOR(gladVulkanVer), GLAD_VERSION_MINOR(gladVulkanVer));
+        return false;""",
+    """        AXLOGE("Falkana Vulkan init failed at stage=api-version: loader reports {}.{}; Vulkan 1.1 is required",
+               GLAD_VERSION_MAJOR(gladVulkanVer), GLAD_VERSION_MINOR(gladVulkanVer));
+        throw std::runtime_error("Falkana Vulkan init failed at stage=api-version: loader reports " +
+            std::to_string(GLAD_VERSION_MAJOR(gladVulkanVer)) + "." +
+            std::to_string(GLAD_VERSION_MINOR(gladVulkanVer)) + "; Vulkan 1.1 is required");"""
+)
+replace_once(
+    "axmol/axmol/rhi/vulkan/GraphicsDeviceVK.cpp",
+    """        AXLOGE("Falkana Vulkan init failed at stage=instance: initializeFactory returned false");
+        return false;""",
+    """        AXLOGE("Falkana Vulkan init failed at stage=instance: initializeFactory returned false");
+        throw std::runtime_error("Falkana Vulkan init failed at stage=instance: initializeFactory returned false");"""
+)
+replace_once(
+    "axmol/axmol/rhi/vulkan/GraphicsDeviceVK.cpp",
+    """        AXLOGE("Falkana Vulkan init failed at stage=device: initializeDevice returned false");
+        return false;""",
+    """        AXLOGE("Falkana Vulkan init failed at stage=device: initializeDevice returned false");
+        throw std::runtime_error("Falkana Vulkan init failed at stage=device: initializeDevice returned false");"""
+)

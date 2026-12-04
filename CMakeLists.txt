@@ -30,7 +30,7 @@ if(ANDROID)
     # Axmol Gradle copies generated shaders from app/build/runtime/axslc into APK assets.
     set(AXSLCC_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/proj.android/app/build/runtime/axslc" CACHE PATH "Falkana Android compiled shader output" FORCE)
     if(NOT DEFINED AX_RENDER_API OR AX_RENDER_API STREQUAL "auto")
-        set(AX_RENDER_API "gl" CACHE STRING "" FORCE)
+        set(AX_RENDER_API "vk" CACHE STRING "" FORCE)
     endif()
 endif()
 

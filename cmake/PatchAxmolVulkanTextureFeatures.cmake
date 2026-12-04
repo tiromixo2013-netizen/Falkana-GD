@@ -36,14 +36,14 @@ set(_falkana_eds_query [=[
     if (hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME))
         supportedFeatures2.pNext = &supportedExtDynState;
 ]=])
-string(FIND "\${_falkana_vk_source}" "    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};" _falkana_timeline_anchor)
+string(FIND "${_falkana_vk_source}" "    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};" _falkana_timeline_anchor)
 if(_falkana_timeline_anchor EQUAL -1)
     message(FATAL_ERROR "Axmol Vulkan feature-query anchor changed; review EDS query patch")
 endif()
 string(REPLACE
     "    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};"
-    "\${_falkana_eds_query}\n    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};"
-    _falkana_vk_source "\${_falkana_vk_source}")
+    "${_falkana_eds_query}\n    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures{};"
+    _falkana_vk_source "${_falkana_vk_source}")
 
 set(_falkana_eds_enable [=[
     // Extended Dynamic State is optional. Never put an unsupported feature in
@@ -69,11 +69,11 @@ set(_falkana_eds_old [=[
     extDynState.extendedDynamicState = VK_TRUE;
     featureChain.push(extDynState);
 ]=])
-string(FIND "\${_falkana_vk_source}" "\${_falkana_eds_old}" _falkana_eds_old_pos)
+string(FIND "${_falkana_vk_source}" "${_falkana_eds_old}" _falkana_eds_old_pos)
 if(NOT _falkana_eds_old_pos EQUAL -1)
-    string(REPLACE "\${_falkana_eds_old}" "\${_falkana_eds_enable}" _falkana_vk_source "\${_falkana_vk_source}")
+    string(REPLACE "${_falkana_eds_old}" "${_falkana_eds_enable}" _falkana_vk_source "${_falkana_vk_source}")
 else()
-    string(FIND "\${_falkana_vk_source}" "supportedExtDynState.extendedDynamicState" _falkana_eds_already_patched)
+    string(FIND "${_falkana_vk_source}" "supportedExtDynState.extendedDynamicState" _falkana_eds_already_patched)
     if(_falkana_eds_already_patched EQUAL -1)
         message(FATAL_ERROR "Axmol EDS enable block changed; review Vulkan feature patch")
     endif()
@@ -110,12 +110,12 @@ set(_falkana_eds23_old [=[
 set(_falkana_eds23_new [=[
     AXLOGI("axmol: Extended Dynamic State 2/3 disabled; using baked InputAssemblyState");
 ]=])
-string(FIND "\${_falkana_vk_source}" "\${_falkana_eds23_old}" _falkana_eds23_pos)
+string(FIND "${_falkana_vk_source}" "${_falkana_eds23_old}" _falkana_eds23_pos)
 if(NOT _falkana_eds23_pos EQUAL -1)
-    string(REPLACE "\${_falkana_eds23_old}" "\${_falkana_eds23_new}" _falkana_vk_source "\${_falkana_vk_source}")
+    string(REPLACE "${_falkana_eds23_old}" "${_falkana_eds23_new}" _falkana_vk_source "${_falkana_vk_source}")
 endif()
 
-file(WRITE "\${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "\${_falkana_vk_source}")
+file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
 
 
 # The extension being advertised is not proof that its feature bit is usable.
@@ -123,8 +123,8 @@ file(WRITE "\${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "\${_falkana_vk_source}")
 set(_falkana_ext_cap_old [=[
         _vkCaps.extendedDynamicStateSupported = true;
 ]=])
-string(FIND "\${_falkana_vk_source}" "\${_falkana_ext_cap_old}" _falkana_ext_cap_pos)
+string(FIND "${_falkana_vk_source}" "${_falkana_ext_cap_old}" _falkana_ext_cap_pos)
 if(NOT _falkana_ext_cap_pos EQUAL -1)
-    string(REPLACE "\${_falkana_ext_cap_old}" "" _falkana_vk_source "\${_falkana_vk_source}")
+    string(REPLACE "${_falkana_ext_cap_old}" "" _falkana_vk_source "${_falkana_vk_source}")
 endif()
-file(WRITE "\${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "\${_falkana_vk_source}")
+file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")

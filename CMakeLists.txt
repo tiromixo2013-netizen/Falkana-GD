@@ -53,6 +53,7 @@ add_subdirectory(Core)
 if(ANDROID)
     add_library(Falkana SHARED
         App/Android/AppDelegate.cpp
+        EngineAdapter/AxmolTextureCompressionProbe.cpp
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp

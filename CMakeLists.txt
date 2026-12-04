@@ -5,6 +5,8 @@ project(Falkana LANGUAGES C CXX)
 include(FetchContent)
 
 set(FALKANA_AXMOL_COMMIT "e0e8181770ff914e54ae33be61dab2595430303c" CACHE STRING "Pinned Axmol commit")
+option(FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
+    "Use Axmol JobSystem for CPU-only level object coordinate preprocessing" ON)
 
 # Falkana intentionally uses Axmol as its only engine.
 set(AX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -78,6 +80,9 @@ if(ANDROID)
     target_include_directories(Falkana PRIVATE App/Android Core EngineAdapter)
     target_link_libraries(Falkana PRIVATE falkana_core)
     target_compile_features(Falkana PRIVATE cxx_std_23)
+    target_compile_definitions(Falkana PRIVATE
+        FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING=$<BOOL:${FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING}>
+    )
     target_link_libraries(Falkana PRIVATE axmol)
 
     # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).

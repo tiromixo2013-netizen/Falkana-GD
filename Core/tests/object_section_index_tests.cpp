@@ -34,8 +34,9 @@ int main() {
     };
     ObjectSectionIndex finiteOnly;
     finiteOnly.build(invalidPositions);
-    if (finiteOnly.objectsInSection(0).size() != 1 ||
-        finiteOnly.objectsInSection(0)[0] != 0) return 10;
+    if (finiteOnly.objectsInSection(0).size() != 2 ||
+        finiteOnly.objectsInSection(0)[0] != 0 ||
+        finiteOnly.objectsInSection(0)[1] != 2) return 10;
 
     return 0;
 }

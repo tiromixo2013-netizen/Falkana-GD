@@ -38,7 +38,7 @@ Important consequences:
 - The phase order is significant: spawn triggers and time mods; commands and ring/collision reset; effect pre-collision; velocity sampling and effect timers/move actions; verify damage and collision blocks; player internal actions and player update; collision checks and special updates; spawn objects, rotations, save-position objects and end checks; effect post-collision, repell/state objects, state triggers/tweens, camera and snapshots.
 - Render FPS must not be used as a substitute for simulation frequency.
 
-Falkana's `SimulationClock` remains a generic configurable fixed-step scheduler. A separate `Gd22StepPlan` now implements the inspected GDP subdivision formula and exposes the three per-step delta domains (`physicsDelta`, `physicsSecond`, and `warpedPhysicsDelta`), with dedicated tests for normal, slow, fast, fractional-frame, and zero-delta cases. This is a timing-plan primitive only: the ordered phase pipeline, mid-frame timewarp-change remainder behavior, and live player/effect integration are still outstanding. Therefore it must not be described as a completed Geometry Dash physics clock.
+Falkana's `SimulationClock` remains a generic configurable fixed-step scheduler. `Gd22StepPlan` implements the inspected GDP subdivision formula and exposes the three per-step delta domains (`physicsDelta`, `physicsSecond`, and `warpedPhysicsDelta`). `Gd22SimulationPipeline::runAdaptive` now checks the live timewarp after the end-check/save-position phase; if it changed while substeps remain, it completes the current step's post-collision/state/camera phases and replans only the remaining substep time under the new timewarp. A regression test covers a 1/60-second frame changing timewarp from 1.0 to 0.5 after its first substep (one old-timewarp step followed by six new-timewarp steps). This is still a timing/phase adapter, not a completed Geometry Dash physics clock: live RobTop player/effect callbacks and the original game scene remain outstanding.
 
 ## Current Falkana gap assessment
 
@@ -83,6 +83,7 @@ A source audit is not runtime parity. GDP is decompiled and contains uncertain v
 At this audit stage:
 - GDP 2.2 has been inspected as a primary behavioral reference.
 - Falkana has not yet completed a RobTop-equivalent physics port.
+- `Gd22AxmolRuntime` now provides an Axmol `Node` update adapter and calls the ordered adaptive phase pipeline, but no original Geometry Dash `PlayerObject`, `GJBaseGameLayer`, level object graph, or gameplay callbacks have been connected.
 - The current engine-independent helpers are not yet wired into a playable Axmol scene.
 - Vulkan/GLES capability checks do not by themselves establish that both renderers are initialized and rendering the game.
 

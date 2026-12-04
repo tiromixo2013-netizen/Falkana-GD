@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
+#include <utility>
 
 #include "axmol/2d/Node.h"
 #include "Gd22SimulationPipeline.h"

@@ -32,7 +32,7 @@ resources, and the playable game layer are separate integration work.
 
 ## Native application target validation
 
-The Android CI workflow also compiles the `Falkana` shared native application target for `arm64-v8a` with both `AX_RENDER_API=gl` (OpenGL ES) and `AX_RENDER_API=vk` (Vulkan). This validates native compilation only; it does not produce an installable APK until the Android Gradle application module, manifest, Activity, and packaging tasks are added.
+The Android CI workflow also compiles the `Falkana` shared native application target for `arm64-v8a` with `AX_RENDER_API=vk` only. Android devices must advertise Vulkan 1.1 or newer. This validates native compilation only; it does not produce an installable APK until the Android Gradle application module, manifest, Activity, and packaging tasks are added.
 
 
 ## Android application packaging
@@ -42,7 +42,6 @@ Android library/Activity integration from the same pinned engine checkout.
 The root `.axproj` declares the package ID. The Gradle project builds ARM64
 debug APK variants:
 
-- `gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleGlesDebug`
 - `gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleVulkanDebug`
 
 The build expects the pinned Axmol checkout at `./axmol`, Android SDK/NDK

@@ -51,6 +51,7 @@ if(ANDROID)
     add_library(Falkana SHARED
         App/Android/AppDelegate.cpp
         App/Android/AxmolMotionDepthCapture.cpp
+        EngineAdapter/Gd22AxmolRuntime.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

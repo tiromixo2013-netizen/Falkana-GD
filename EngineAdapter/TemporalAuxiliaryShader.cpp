@@ -35,18 +35,20 @@ bool TemporalAuxiliaryShader::initialize() {
     return true;
 }
 
-ax::rhi::ProgramState* TemporalAuxiliaryShader::stateFor(std::uint64_t stableObjectId) {
+ax::rhi::ProgramState* TemporalAuxiliaryShader::stateFor(std::uint64_t stableObjectId,
+                                                          bool depthOutput) {
     if (stableObjectId == 0 || !_templateState)
         return nullptr;
 
-    auto it = _objectStates.find(stableObjectId);
-    if (it != _objectStates.end())
-        return it->second;
+    auto& states = _objectStates[stableObjectId];
+    const std::size_t modeIndex = depthOutput ? 1u : 0u;
+    if (states[modeIndex])
+        return states[modeIndex];
 
     auto* state = _templateState->clone();
     if (!state)
         return nullptr;
-    _objectStates.emplace(stableObjectId, state);
+    states[modeIndex] = state;
     return state;
 }
 
@@ -66,7 +68,7 @@ bool TemporalAuxiliaryShader::apply(ax::Sprite* sprite,
         alphaThreshold < 0.0f || alphaThreshold > 1.0f)
         return false;
 
-    auto* state = stateFor(stableObjectId);
+    auto* state = stateFor(stableObjectId, depthOutput);
     if (!state)
         return false;
 
@@ -91,13 +93,20 @@ void TemporalAuxiliaryShader::forgetObject(std::uint64_t stableObjectId) {
     auto it = _objectStates.find(stableObjectId);
     if (it == _objectStates.end())
         return;
-    it->second->release();
+    for (auto* state : it->second) {
+        if (state)
+            state->release();
+    }
     _objectStates.erase(it);
 }
 
 void TemporalAuxiliaryShader::clear() {
-    for (auto& entry : _objectStates)
-        entry.second->release();
+    for (auto& entry : _objectStates) {
+        for (auto* state : entry.second) {
+            if (state)
+                state->release();
+        }
+    }
     _objectStates.clear();
     AX_SAFE_RELEASE_NULL(_templateState);
 }

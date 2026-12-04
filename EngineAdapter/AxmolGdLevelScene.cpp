@@ -4,7 +4,7 @@
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
 #include "ObjectSectionIndex.h"
-#include "JobSystem.h"
+#include "axmol/base/JobSystem.h"
 
 #include "axmol/2d/Sprite.h"
 #include "axmol/2d/SpriteFrameCache.h"
@@ -48,10 +48,34 @@ bool AxmolGdLevelScene::init() {
     // CPU-only object-coordinate extraction can run in parallel. All Axmol
     // scene graph operations below remain on the main/render thread.
     std::vector<double> xPositions(level.document.objects.size());
-    core::JobSystem::instance().parallelFor(level.document.objects.size(),
-        [&](std::size_t i) {
+    constexpr std::size_t parallelThreshold = 512;
+    constexpr std::size_t maxParallelChunks = 3;
+    const std::size_t objectCount = level.document.objects.size();
+    if (objectCount < parallelThreshold) {
+        for (std::size_t i = 0; i < objectCount; ++i)
             xPositions[i] = level.document.objects[i].x().value_or(0.0);
-        });
+    } else {
+        // Reuse Axmol's native worker pool; no second thread pool is created.
+        // Each worker writes a disjoint range, and the render thread joins all
+        // jobs before building the section index or touching the scene graph.
+        static ax::JobSystem jobs(static_cast<int>(maxParallelChunks));
+        const std::size_t chunkSize =
+            (objectCount + maxParallelChunks - 1) / maxParallelChunks;
+        std::vector<ax::JobHandle> handles;
+        handles.reserve(maxParallelChunks);
+        for (std::size_t chunk = 0; chunk < maxParallelChunks; ++chunk) {
+            const std::size_t begin = chunk * chunkSize;
+            const std::size_t end = std::min(objectCount, begin + chunkSize);
+            if (begin >= end)
+                break;
+            handles.emplace_back(jobs.enqueue([&, begin, end] {
+                for (std::size_t i = begin; i < end; ++i)
+                    xPositions[i] = level.document.objects[i].x().value_or(0.0);
+            }));
+        }
+        for (const auto& handle : handles)
+            handle.wait();
+    }
 
     gameplay::ObjectSectionIndex sectionIndex(100.0);
     sectionIndex.build(xPositions);

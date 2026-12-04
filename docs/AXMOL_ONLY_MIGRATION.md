@@ -72,3 +72,10 @@ This is object-level motion/depth metadata, not yet a full-screen per-pixel G-bu
 ### Dual-backend temporal data contract
 
 The motion/depth data model is backend-neutral. The same NDC motion vectors, positive linear view depth, and previous-frame validity are consumed regardless of whether Axmol is built with GLES 3.x or Vulkan 1.1+. The scene/camera capture adapter runs above the graphics API. For GPU-resident per-pixel outputs, use Axmol's render-target/RHI layer so GLES maps to framebuffer/texture resources and Vulkan maps to image/render-pass resources; do not duplicate the gameplay motion calculation or temporal history logic per backend. Runtime selection must still verify that the selected backend is compiled and supported by the device.
+
+
+### GPU auxiliary target scaffold
+
+`EngineAdapter/TemporalAuxiliaryTarget.h/.cpp` allocates an Axmol `RenderTexture` using `RGBA32F` plus `D24S8`, with a `RenderTexturePass` lifecycle. Its intended packed channels are `(motion.x, motion.y, positive linear depth, validity)`. Because the target is created through Axmol RHI, the same resource interface is available to the selected GLES or Vulkan backend.
+
+**Current limitation:** this commit establishes GPU storage and pass lifecycle only. It clears the target; it does not yet rasterize scene geometry into motion/depth values or produce a valid per-pixel G-buffer. A dedicated material/vertex path must write those channels before an upscaler or frame generator can consume it. RGBA32F is a precision-first prototype and is memory-heavy (16 bytes per pixel); production mobile work should evaluate a compact RG16F/RGBA16F or packed RG8 format once cross-backend format support and precision are validated.

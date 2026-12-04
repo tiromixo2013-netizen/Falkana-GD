@@ -1,0 +1,131 @@
+#include "AxmolGdLevelScene.h"
+
+#include "AxmolGdLevelLoader.h"
+#include "GdObjectSpriteCatalog.h"
+#include "LevelSectionWindow.h"
+#include "ObjectSectionIndex.h"
+
+#include "axmol/2d/Sprite.h"
+#include "axmol/2d/SpriteFrameCache.h"
+#include "axmol/base/Director.h"
+#include "axmol/2d/Label.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace falkana::engine {
+
+bool AxmolGdLevelScene::init() {
+    if (!ax::Scene::init())
+        return false;
+
+    auto* director = ax::Director::getInstance();
+    if (!director)
+        return false;
+
+    auto* frames = ax::SpriteFrameCache::getInstance();
+    if (!frames)
+        return false;
+
+    // These are the exact original atlas/plist pairs from the 2.2081 APK.
+    frames->addSpriteFramesWithFile("GJ_GameSheet.plist");
+    frames->addSpriteFramesWithFile("GJ_GameSheet02.plist");
+
+    auto level = AxmolGdLevelLoader::loadBuiltIn(1);
+    if (!level) {
+        auto error = ax::Label::createWithSystemFont(
+            "Could not load original GD Level 1: " + level.error,
+            "sans-serif", 18.0f);
+        if (error) {
+            error->setPosition(director->getVisibleSize() * 0.5f);
+            addChild(error);
+        }
+        return true;
+    }
+
+    std::vector<double> xPositions;
+    xPositions.reserve(level.document.objects.size());
+    for (const auto& object : level.document.objects)
+        xPositions.push_back(object.x().value_or(0.0));
+
+    gameplay::ObjectSectionIndex sectionIndex(100.0);
+    sectionIndex.build(xPositions);
+
+    const auto visible = director->getVisibleSize();
+    const auto origin = director->getVisibleOrigin();
+    const double cameraLeft = 0.0;
+    const double cameraRight = std::max(visible.width, 1280.0f);
+    const auto window = gameplay::LevelSectionWindow::build(
+        cameraLeft, cameraRight, 120.0, 100.0,
+        sectionIndex.sectionCount(), 2, 120.0, 240.0);
+
+    std::vector<std::size_t> renderCandidates;
+    if (!gameplay::LevelSectionWindow::appendRenderCandidates(
+            window, sectionIndex, renderCandidates))
+        return false;
+
+    std::size_t rendered = 0;
+    std::size_t missingFrames = 0;
+    for (const auto index : renderCandidates) {
+        if (index >= level.document.objects.size())
+            continue;
+
+        const auto& object = level.document.objects[index];
+        const int objectId = object.objectId().value_or(-1);
+        const auto frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(objectId);
+        if (frameName.empty())
+            continue; // triggers/editor-only IDs are retained in the document, not drawn here
+
+        if (!frames->getSpriteFrameByName(frameName)) {
+            ++missingFrames;
+            continue;
+        }
+
+        auto* sprite = ax::Sprite::createWithSpriteFrameName(frameName);
+        if (!sprite)
+            continue;
+
+        const float x = static_cast<float>(object.x().value_or(0.0));
+        // GD's built-in level coordinate origin is offset from the Axmol
+        // scene origin; retain the original serialized X/Y values separately.
+        const float y = static_cast<float>(object.y().value_or(0.0)) + 90.0f;
+        sprite->setPosition(origin + ax::Vec2(x, y));
+
+        if (const auto flipX = object.integer(4); flipX && *flipX != 0)
+            sprite->setFlippedX(true);
+        if (const auto flipY = object.integer(5); flipY && *flipY != 0)
+            sprite->setFlippedY(true);
+        if (const auto rotation = object.number(6))
+            sprite->setRotation(static_cast<float>(*rotation));
+        if (const auto scale = object.number(32))
+            sprite->setScale(static_cast<float>(*scale));
+
+        const int z = object.integer(25).value_or(object.integer(24).value_or(0));
+        sprite->setLocalZOrder(z);
+        addChild(sprite);
+        ++rendered;
+    }
+
+    auto title = ax::Label::createWithSystemFont(
+        "Geometry Dash 2.2081 - Level 1", "sans-serif", 20.0f);
+    auto status = ax::Label::createWithSystemFont(
+        "Original atlas sprites: " + std::to_string(rendered) +
+        " | Missing frames: " + std::to_string(missingFrames) +
+        " | Physics: not yet ported",
+        "sans-serif", 14.0f);
+    if (title && status) {
+        title->setAnchorPoint({0.0f, 1.0f});
+        status->setAnchorPoint({0.0f, 1.0f});
+        title->setPosition(origin + ax::Vec2(16.0f, visible.height - 14.0f));
+        status->setPosition(origin + ax::Vec2(16.0f, visible.height - 42.0f));
+        title->setLocalZOrder(100000);
+        status->setLocalZOrder(100000);
+        addChild(title);
+        addChild(status);
+    }
+
+    return true;
+}
+
+} // namespace falkana::engine

@@ -37,7 +37,11 @@ void Gd22AxmolRuntime::update(float renderDelta) {
 
     try {
         _lastPlan = core::Gd22StepPlan::make(modifiedDelta, timewarp);
-        core::Gd22SimulationPipeline::run(_lastPlan, _callbacks);
+        const auto readTimewarp = [this]() {
+            return _timewarpProvider ? _timewarpProvider() : 1.0;
+        };
+        core::Gd22SimulationPipeline::runAdaptive(
+            modifiedDelta, timewarp, readTimewarp, _callbacks);
         ++_frameIndex;
         _lastUpdateValid = true;
     } catch (...) {

@@ -40,3 +40,21 @@ Artifact: `geometry-dash-2.2081-native-physics-research` (1,496,901 bytes; expir
 This run adds native evidence; it does not produce original C++ source or prove a complete physics implementation. Do not port guessed field names or incomplete decompiler output directly into the Axmol runtime. Preserve unknown offsets/semantics as unresolved until cross-checked against callers, callees, data, and gameplay tests.
 
 No claim is made that the original Geometry Dash game logic is already migrated into Falkana. The current Axmol Android target remains a scaffold while the original game integration path is being established.
+
+
+## updateJump instruction-level findings (0x00734c40)
+
+The candidate output for updateJump did not decompile into C; it contains ARM64 disassembly fallback. The following are direct instruction-level observations, not semantic field-name guesses:
+
+- The function receives the player object in x0 and preserves it in x19; the incoming scalar argument in s0 is preserved in s11 and later multiplied into a movement/velocity expression.
+- It reads input/state bytes at offsets 0xad0, 0xad1, and 0xad2. When both first flags are set, the third flag selects which local input flag remains active.
+- It checks bytes at 0xb40 and 0x988 before entering the main path, and reads state at 0x999 to write either 0xd5 or zero to 0x970.
+- It reads multiple player fields including 0x7a8, 0x9c8, 0x995, 0x95d, 0x993, 0xb54, and calls helper 0x007253bc (previously identified as isFlying).
+- In one branch it calls flipMod (0x00723f90), forms a signed float product using constants loaded from 0x00735cfc/nearby constant pool, converts it to double, then calls addToYVelocity (0x00722b10).
+- It subsequently reads stored vertical velocity at 0x978, clamps it against a negative double constant in one branch, and calls setYVelocity (0x00722ad0) with mode/flag argument 5.
+- It calls playerIsFallingBugged (0x00725304) more than once and branches on its result; additional helper calls include 0x007252d0 and 0x007255f8.
+- The function is long and contains separate branches for different movement states. The available fallback disassembly does not justify assigning all offsets to named gameplay concepts or reconstructing every jump side effect yet.
+
+### What this means for the port
+
+Do not replace PlayerMotionKernel with a simplified formula based on this partial function. The next extraction should resolve the constant pool around 0x00735cfc–0x00735d58, inspect the callees used by the main jump branches, and cross-reference writes to player offsets before implementing the behavior in Axmol.

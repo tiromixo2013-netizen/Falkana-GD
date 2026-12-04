@@ -5,7 +5,7 @@
 namespace falkana::engine {
 
 enum class TextureFormat : std::uint8_t {
-    ASTC_4x4_LDR,
+    ASTC_6x6_LDR,
     ETC2_RGBA8,
     RGBA8
 };
@@ -22,7 +22,7 @@ struct TextureFormatDecision {
 
 class TextureFormatPolicy final {
 public:
-    // ASTC 4x4 is selected because the pinned Axmol RHI probes that exact
+    // ASTC 6x6 is selected because the pinned Axmol RHI probes that exact
     // Vulkan format. ETC2 RGBA8 is the fallback; RGBA8 is universally safe.
     static constexpr TextureFormatDecision choose(
         const TextureCompressionCapabilities& caps) noexcept {

@@ -63,3 +63,14 @@ Do not replace PlayerMotionKernel with a simplified formula based on this partia
 ## Implemented core helper
 
 `Core/Gd22VelocityQuantization.cpp` now reproduces the observed `setYVelocity` arithmetic: truncate the input toward zero, quantize the fractional remainder in 0.001 increments using `std::round` (matching AArch64 FRINTA ties-away-from-zero), then add the integer part. A dedicated CTest target covers positive/negative values, exact half steps, integral values, and carry across integer boundaries. This helper is isolated and is not yet wired into the placeholder player-motion runtime; integration awaits a verified mapping of the original call sites and state transitions.
+
+
+## Helper semantics recovered from updateJump callees
+
+The same priority disassembly contains complete instruction sequences for three small helpers called by updateJump:
+
+- flipMod (0x00723f90) returns the logical inverse of the byte at player offset 0x997. It loads that byte and returns 1 when it is zero, otherwise 0.
+- isFlying (0x007253bc) returns true when any of the bytes at offsets 0x991, 0x992, 0x994, or 0x99c is nonzero; otherwise it returns false. This is an exact OR of four flags, not a mode enum.
+- playerIsFallingBugged (0x00725304) first checks bytes 0x99b, 0xb40, 0x99c, and 0x549. If any is set, it delegates to helper 0x007252d0 with twice the value at 0x7a8 converted to float; the delegated comparison is not reconstructed in this artifact. Otherwise it compares the double at 0x978 against a gravity-derived threshold using bytes 0xa69 and 0x997 to select sign/comparison direction. The exact comparison instructions are visible, but the meaning of those flags remains unnamed.
+
+These helper observations narrow the updateJump control flow, but do not resolve its constant-pool values or all of its movement-state branches. In particular, the 0x007252d0 callee still needs its own disassembly before the falling predicate can be ported faithfully.

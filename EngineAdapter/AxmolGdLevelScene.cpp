@@ -4,7 +4,9 @@
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
 #include "ObjectSectionIndex.h"
+#if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
 #include "axmol/base/JobSystem.h"
+#endif
 
 #include "axmol/2d/Sprite.h"
 #include "axmol/2d/SpriteFrameCache.h"
@@ -45,19 +47,18 @@ bool AxmolGdLevelScene::init() {
         return true;
     }
 
-    // CPU-only object-coordinate extraction can run in parallel. All Axmol
-    // scene graph operations below remain on the main/render thread.
+    // CPU-only coordinate extraction is selectable so Release A/B builds can
+    // isolate the one-time Axmol JobSystem preprocessing cost. Axmol scene
+    // graph and rendering APIs remain on the main/render thread in both modes.
     std::vector<double> xPositions(level.document.objects.size());
+    const std::size_t objectCount = level.document.objects.size();
+#if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     constexpr std::size_t parallelThreshold = 512;
     constexpr std::size_t maxParallelChunks = 3;
-    const std::size_t objectCount = level.document.objects.size();
-    if (objectCount < parallelThreshold) {
-        for (std::size_t i = 0; i < objectCount; ++i)
-            xPositions[i] = level.document.objects[i].x().value_or(0.0);
-    } else {
-        // Reuse Axmol's native worker pool; no second thread pool is created.
-        // Each worker writes a disjoint range, and the render thread joins all
-        // jobs before building the section index or touching the scene graph.
+    if (objectCount >= parallelThreshold) {
+        // Use Axmol's pinned native pool. Workers only read immutable parsed
+        // objects and write disjoint xPositions ranges; the main thread joins
+        // before indexing or touching the scene graph.
         static ax::JobSystem jobs(static_cast<int>(maxParallelChunks));
         const std::size_t chunkSize =
             (objectCount + maxParallelChunks - 1) / maxParallelChunks;
@@ -73,8 +74,21 @@ bool AxmolGdLevelScene::init() {
                     xPositions[i] = level.document.objects[i].x().value_or(0.0);
             }));
         }
-        for (const auto& handle : handles)
+        bool allJobsCompleted = true;
+        for (const auto& handle : handles) {
             handle.wait();
+            allJobsCompleted = allJobsCompleted &&
+                handle.status() == ax::JobStatus::Completed;
+        }
+        if (!allJobsCompleted) {
+            for (std::size_t i = 0; i < objectCount; ++i)
+                xPositions[i] = level.document.objects[i].x().value_or(0.0);
+        }
+    } else
+#endif
+    {
+        for (std::size_t i = 0; i < objectCount; ++i)
+            xPositions[i] = level.document.objects[i].x().value_or(0.0);
     }
 
     gameplay::ObjectSectionIndex sectionIndex(100.0);

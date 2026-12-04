@@ -54,5 +54,29 @@ int main() {
         return 6;
     } catch (const std::invalid_argument&) {
     }
+    double liveTimewarp = 1.0;
+    std::vector<falkana::core::Gd22PhaseContext> adaptiveContexts;
+    Gd22SimulationPipeline::PhaseCallbacks adaptiveCallbacks{};
+    for (auto& callback : adaptiveCallbacks) {
+        callback = [&](const auto& context) {
+            adaptiveContexts.push_back(context);
+            if (context.phase == Gd22Phase::EndChecksAndSavePositions &&
+                context.segmentIndex == 0 && context.stepIndex == 0) {
+                liveTimewarp = 0.5;
+            }
+        };
+    }
+
+    const auto adaptive = Gd22SimulationPipeline::runAdaptive(
+        1.0 / 60.0, 1.0, [&]() { return liveTimewarp; }, adaptiveCallbacks);
+    if (adaptive.segments != 2 || adaptive.physicsSteps != 7) return 7;
+    if (std::abs(adaptive.reprocessedSeconds - 3.0 / 240.0) > 1e-10) return 8;
+    if (adaptiveContexts.size() != Gd22SimulationPipeline::phaseCount * 7) return 9;
+    if (adaptiveContexts[0].segmentIndex != 0 ||
+        adaptiveContexts[Gd22SimulationPipeline::phaseCount].segmentIndex != 1) return 10;
+    if (std::abs(adaptiveContexts[0].physicsDelta - 1.0 / 240.0) > 1e-10) return 11;
+    if (std::abs(adaptiveContexts[Gd22SimulationPipeline::phaseCount].physicsDelta -
+                 1.0 / 480.0) > 1e-10) return 12;
+
     return 0;
 }

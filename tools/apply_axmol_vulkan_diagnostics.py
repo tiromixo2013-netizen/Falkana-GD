@@ -153,3 +153,52 @@ replace_once(
     """        AXLOGE("Falkana Vulkan init failed at stage=device: initializeDevice returned false");
         throw std::runtime_error("Falkana Vulkan init failed at stage=device: initializeDevice returned false");"""
 )
+
+
+# Do not request EXT_extended_dynamic_state unless the selected GPU both
+# advertises the extension and reports the feature bit as supported.
+replace_once(
+    "axmol/axmol/rhi/vulkan/GraphicsDeviceVK.cpp",
+    """    if (timelineSemaphoreAvailable)
+    {
+        timelineSemaphoreFeatures.pNext = supportedFeatures2.pNext;
+        supportedFeatures2.pNext        = &timelineSemaphoreFeatures;
+    }
+""",
+    """    if (timelineSemaphoreAvailable)
+    {
+        timelineSemaphoreFeatures.pNext = supportedFeatures2.pNext;
+        supportedFeatures2.pNext        = &timelineSemaphoreFeatures;
+    }
+
+    const bool extendedDynamicStateAvailable = hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
+    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT supportedExtendedDynamicState{};
+    if (extendedDynamicStateAvailable)
+    {
+        supportedExtendedDynamicState.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+        supportedExtendedDynamicState.pNext = supportedFeatures2.pNext;
+        supportedFeatures2.pNext = &supportedExtendedDynamicState;
+    }
+"""
+)
+replace_once(
+    "axmol/axmol/rhi/vulkan/GraphicsDeviceVK.cpp",
+    """    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT extDynState{};
+    extDynState.sType                = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+    extDynState.extendedDynamicState = VK_TRUE;
+    featureChain.push(extDynState);
+""",
+    """    if (extendedDynamicStateAvailable && supportedExtendedDynamicState.extendedDynamicState == VK_TRUE)
+    {
+        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT extDynState{};
+        extDynState.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+        extDynState.extendedDynamicState = VK_TRUE;
+        featureChain.push(extDynState);
+        AXLOGI("Falkana Vulkan: EXT_extended_dynamic_state enabled (device feature confirmed)");
+    }
+    else
+    {
+        AXLOGI("Falkana Vulkan: EXT_extended_dynamic_state disabled; using baked InputAssemblyState");
+    }
+"""
+)

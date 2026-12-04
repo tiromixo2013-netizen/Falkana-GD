@@ -66,6 +66,18 @@ if(ANDROID)
     target_compile_features(Falkana PRIVATE cxx_std_23)
     target_link_libraries(Falkana PRIVATE axmol)
 
+    # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).
+    # With Axmol embedded through FetchContent, _AX_ROOT can resolve relative to a
+    # different root; provide the pinned checkout's exact shader include directory.
+    set(FALKANA_AXMOL_SHADER_INCLUDE "${axmol_SOURCE_DIR}/axmol/renderer/shaders")
+    if(NOT EXISTS "${FALKANA_AXMOL_SHADER_INCLUDE}/base.hlsli")
+        message(FATAL_ERROR "Axmol base.hlsli not found at ${FALKANA_AXMOL_SHADER_INCLUDE}")
+    endif()
+    set_source_files_properties(
+        "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_vs.hlsl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_fs.hlsl"
+        PROPERTIES AXSLCC_INCLUDE_DIRS "${FALKANA_AXMOL_SHADER_INCLUDE}"
+    )
     # Compile Falkana custom temporal shaders for the selected Axmol RHI (GLES or Vulkan).
     ax_add_shader_target_for(Falkana FILES
         "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_vs.hlsl"

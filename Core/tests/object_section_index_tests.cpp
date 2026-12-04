@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 
 using falkana::gameplay::ObjectSectionIndex;
 

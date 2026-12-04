@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(FalkanaCore LANGUAGES CXX)
 
-add_library(falkana_core STATIC Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp)
+add_library(falkana_core STATIC Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter
@@ -41,3 +41,7 @@ add_test(NAME motion_depth_provider_tests COMMAND motion_depth_provider_tests)
 add_executable(temporal_auxiliary_encoding_tests tests/temporal_auxiliary_encoding_tests.cpp)
 target_link_libraries(temporal_auxiliary_encoding_tests PRIVATE falkana_core)
 add_test(NAME temporal_auxiliary_encoding_tests COMMAND temporal_auxiliary_encoding_tests)
+
+add_executable(gd_level_object_stream_tests tests/gd_level_object_stream_tests.cpp)
+target_link_libraries(gd_level_object_stream_tests PRIVATE falkana_core)
+add_test(NAME gd_level_object_stream_tests COMMAND gd_level_object_stream_tests)

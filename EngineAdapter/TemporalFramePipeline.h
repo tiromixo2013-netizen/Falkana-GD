@@ -27,7 +27,8 @@ public:
         const ax::Camera* camera,
         const std::function<void()>& drawColorScene,
         const std::function<bool(bool depthPass)>& prepareAuxiliaryMaterials,
-        const std::function<void()>& drawAuxiliaryScene);
+        const std::function<void()>& drawAuxiliaryScene,
+        const std::function<void()>& restoreOriginalMaterials);
 
     void invalidate() noexcept;
 

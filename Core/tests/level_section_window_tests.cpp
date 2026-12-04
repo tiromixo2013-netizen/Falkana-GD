@@ -1,4 +1,8 @@
 #include "LevelSectionWindow.h"
+#include "ObjectSectionIndex.h"
+
+#include <array>
+#include <vector>
 
 #include <cassert>
 #include <limits>
@@ -11,6 +15,16 @@ int main() {
     assert(plan.valid);
     assert(plan.render.first == 1 && plan.render.end == 8);
     assert(plan.collision.first == 2 && plan.collision.end == 7);
+
+    constexpr std::array<double, 8> objectX{50, 260, 120, 680, 400, 610, 310, 900};
+    ObjectSectionIndex objectIndex(100.0);
+    objectIndex.build(objectX);
+    std::vector<std::size_t> visible{999};
+    assert(LevelSectionWindow::appendRenderCandidates(plan, objectIndex, visible));
+    constexpr std::array<std::size_t, 7> expectedVisible{999, 1, 2, 4, 5, 6, 3};
+    assert(visible.size() == expectedVisible.size());
+    for (std::size_t i = 0; i < visible.size(); ++i)
+        assert(visible[i] == expectedVisible[i]);
 
     const auto nearStart = LevelSectionWindow::build(
         -80.0, 130.0, 20.0, 100.0, 5, 2, 100.0, 200.0);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <unordered_map>
 
@@ -38,7 +39,7 @@ public:
     bool ready() const noexcept { return _templateState != nullptr; }
 
 private:
-    ax::rhi::ProgramState* stateFor(std::uint64_t stableObjectId);
+    ax::rhi::ProgramState* stateFor(std::uint64_t stableObjectId, bool depthOutput);
 
     ax::rhi::ProgramState* _templateState{nullptr};
     ax::rhi::UniformLocation _currentMvp;
@@ -50,7 +51,10 @@ private:
     ax::rhi::UniformLocation _nearPlane;
     ax::rhi::UniformLocation _farPlane;
     ax::rhi::UniformLocation _alphaThreshold;
-    std::unordered_map<std::uint64_t, ax::rhi::ProgramState*> _objectStates;
+    // Motion and depth draws are queued in the same frame; each needs an
+    // immutable, distinct ProgramState so later uniform writes cannot alter
+    // an earlier queued draw command.
+    std::unordered_map<std::uint64_t, std::array<ax::rhi::ProgramState*, 2>> _objectStates;
 };
 
 } // namespace falkana::engine

@@ -32,4 +32,72 @@ void Gd22SimulationPipeline::run(
     }
 }
 
+Gd22RunResult Gd22SimulationPipeline::runAdaptive(
+    double modifiedFrameDelta,
+    double initialTimewarp,
+    const std::function<double()>& currentTimewarp,
+    const PhaseCallbacks& callbacks) {
+    if (!std::isfinite(modifiedFrameDelta) || modifiedFrameDelta < 0.0 ||
+        !std::isfinite(initialTimewarp) || initialTimewarp <= 0.0 ||
+        !currentTimewarp) {
+        throw std::invalid_argument("Gd22SimulationPipeline::runAdaptive received invalid timing input");
+    }
+
+    Gd22RunResult result{};
+    double remaining = modifiedFrameDelta;
+    double activeTimewarp = initialTimewarp;
+    std::size_t segmentIndex = 0;
+
+    while (remaining > 0.0) {
+        const Gd22StepPlan plan = Gd22StepPlan::make(remaining, activeTimewarp);
+        ++result.segments;
+        bool replanRemainder = false;
+
+        for (int step = 0; step < plan.stepCount; ++step) {
+            for (std::size_t phase = 0; phase < phaseCount; ++phase) {
+                if (callbacks[phase]) {
+                    const Gd22PhaseContext context{
+                        order[phase],
+                        phase,
+                        step,
+                        plan.stepCount,
+                        plan.physicsDelta,
+                        plan.physicsSecond,
+                        plan.warpedPhysicsDelta,
+                        segmentIndex
+                    };
+                    callbacks[phase](context);
+                }
+
+                // GDP checks for a changed timewarp after end checks/save-position
+                // work, then still completes post-collision/state/camera phases.
+                if (phase == 9) {
+                    const double nextTimewarp = currentTimewarp();
+                    if (!std::isfinite(nextTimewarp) || nextTimewarp <= 0.0)
+                        throw std::invalid_argument("timewarp callback returned an invalid value");
+
+                    if (nextTimewarp != activeTimewarp && step + 1 < plan.stepCount) {
+                        const double remainder = plan.physicsDelta *
+                            static_cast<double>(plan.stepCount - step - 1);
+                        result.reprocessedSeconds += remainder;
+                        remaining = remainder;
+                        activeTimewarp = nextTimewarp;
+                        replanRemainder = true;
+                    }
+                }
+            }
+
+            ++result.physicsSteps;
+            if (replanRemainder)
+                break;
+        }
+
+        if (!replanRemainder)
+            remaining = 0.0;
+        ++segmentIndex;
+    }
+
+    return result;
+}
+
 } // namespace falkana::core

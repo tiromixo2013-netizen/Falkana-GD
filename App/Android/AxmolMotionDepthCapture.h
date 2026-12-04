@@ -2,6 +2,7 @@
 
 #include "MotionDepthProvider.h"
 #include "axmol/scene/Node.h"
+#include <cmath>
 
 namespace falkana::engine {
 

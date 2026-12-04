@@ -116,3 +116,15 @@ if(NOT _falkana_eds23_pos EQUAL -1)
 endif()
 
 file(WRITE "\${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "\${_falkana_vk_source}")
+
+
+# The extension being advertised is not proof that its feature bit is usable.
+# Do not set Axmol's capability flag until the queried feature is enabled above.
+set(_falkana_ext_cap_old [=[
+        _vkCaps.extendedDynamicStateSupported = true;
+]=])
+string(FIND "\${_falkana_vk_source}" "\${_falkana_ext_cap_old}" _falkana_ext_cap_pos)
+if(NOT _falkana_ext_cap_pos EQUAL -1)
+    string(REPLACE "\${_falkana_ext_cap_old}" "" _falkana_vk_source "\${_falkana_vk_source}")
+endif()
+file(WRITE "\${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "\${_falkana_vk_source}")

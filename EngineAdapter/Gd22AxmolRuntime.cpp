@@ -1,6 +1,7 @@
 #include "Gd22AxmolRuntime.h"
 
 #include <cmath>
+#include <new>
 #include <utility>
 
 namespace falkana::engine {

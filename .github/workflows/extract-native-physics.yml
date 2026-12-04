@@ -175,7 +175,7 @@ jobs:
                       for (String term : priorityTerms) if (name.contains(term)) { wanted = true; break; }
                       if (!wanted) continue;
                       priorityCount++;
-                      priority.println("\\n\\n/* PRIORITY FUNCTION GhidraVA=" + f.getEntryPoint() + " ELFVA=" + f.getEntryPoint().subtract(0x100000L) + " : " + name + " */");
+                      priority.println("\n\n/* PRIORITY FUNCTION GhidraVA=" + f.getEntryPoint() + " ELFVA=" + f.getEntryPoint().subtract(0x100000L) + " : " + name + " */");
                       DecompileResults rr = retry.decompileFunction(f, 300, monitor);
                       if (rr != null && rr.decompileCompleted() && rr.getDecompiledFunction() != null) {
                           priority.println("/* NORMALIZE DECOMPILATION SUCCEEDED */");
@@ -201,7 +201,7 @@ jobs:
                   // Ghidra image addresses are used here, matching the disassembly listings. The export reports ELFVA separately (GhidraVA - 0x100000).
                   Address helperStart = toAddr(0x007252d0L);
                   Address helperEnd = toAddr(0x00725303L);
-                  priority.println("\\n/* TARGET HELPER 0x007252d0..0x00725304 */");
+                  priority.println("\n/* TARGET HELPER 0x007252d0..0x00725304 */");
                   InstructionIterator helperInstructions = listing.getInstructions(
                       new AddressSet(helperStart, helperEnd), true);
                   while (helperInstructions.hasNext()) {
@@ -221,7 +221,7 @@ jobs:
                       byte[] bytes = new byte[(int)range[1]];
                       try {
                           currentProgram.getMemory().getBytes(start, bytes);
-                          priority.println("\\n/* RAW MEMORY " + start + " length " + bytes.length + " */");
+                          priority.println("\n/* RAW MEMORY " + start + " length " + bytes.length + " */");
                           for (int i = 0; i < bytes.length; i += 16) {
                               StringBuilder line = new StringBuilder();
                               line.append(start.add(i)).append(": ");
@@ -234,7 +234,7 @@ jobs:
                           priority.println("/* RAW MEMORY READ FAILED at " + start + ": " + e + " */");
                       }
                   }
-                  priority.println("\\n// Priority functions captured: " + priorityCount);
+                  priority.println("\n// Priority functions captured: " + priorityCount);
                   priority.close();
                   retry.dispose();
                   println("Exported " + count + " candidates and " + priorityCount +
@@ -259,13 +259,12 @@ jobs:
           physics-candidates.c is Ghidra decompiler output for functions referenced by physics/gameplay-related strings plus one-hop callers/callees.
           It is a candidate set, not a verified complete physics source reconstruction. Function names/semantics require validation.
           EOF
-          zip -qr geometry-dash-2.2081-native-physics-research.zip output
       - name: Upload research artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: geometry-dash-2.2081-native-physics-research
-          path: geometry-dash-2.2081-native-physics-research.zip
+          path: output/
           if-no-files-found: warn
           retention-days: 14
       - name: Remove APK

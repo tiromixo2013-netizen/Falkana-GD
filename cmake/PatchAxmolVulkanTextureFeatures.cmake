@@ -14,7 +14,7 @@ if(_falkana_etc2_existing EQUAL -1)
     if(_falkana_astc_anchor EQUAL -1)
         message(FATAL_ERROR "Axmol Vulkan feature switch changed; ETC2 probe patch needs review")
     endif()
-    string(REPLACE "    case FeatureType::ASTC:\n" "${_falkana_etc2_case}    case FeatureType::ASTC\n" _falkana_vk_source "${_falkana_vk_source}")
+    string(REPLACE "    case FeatureType::ASTC:\n" "${_falkana_etc2_case}    case FeatureType::ASTC:\n" _falkana_vk_source "${_falkana_vk_source}")
     file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
 endif()
 

@@ -166,7 +166,10 @@ jobs:
                       "playerIsFallingBugged", "flipMod", "gameEventTriggered",
                       "addToYVelocity", "setYVelocity", "updatePlayerScale",
                       "updatePlayerArt", "spawnPortalCircle", "stopRotation",
-                      "runBallRotation2", "placeStreakPoint", "runRotateAction",\n      "resetCollisionLog", "activateStreak", "collidedWithObjectInternal",\n      "collisionCheck", "slopeYPos", "calculateSlopeYVelocity",\n      "updatePlayerArt", "updatePlayerScale", "PlayerObject::updateJump"};
+                      "runBallRotation2", "placeStreakPoint", "runRotateAction",
+                      "resetCollisionLog", "activateStreak", "collidedWithObjectInternal",
+                      "collisionCheck", "slopeYPos", "calculateSlopeYVelocity",
+                      "updatePlayerArt", "updatePlayerScale", "PlayerObject::updateJump"};
                   int priorityCount = 0;
                   for (Function f : candidates) {
                       String name = f.getName();
@@ -197,7 +200,9 @@ jobs:
                   }
                   // Export bytes around the slope-velocity constants and updateJump tail.
                   // Ghidra image addresses are used here, matching the disassembly listings.
-                  long[][] ranges = {{0x00723200L, 0x30L}, {0x00722af0L, 0x30L},\n                      {0x00721080L, 0x80L}, {0x006da640L, 0x100L},\n                      {0x00735cf0L, 0x80L}};
+                  long[][] ranges = {{0x00723200L, 0x30L}, {0x00722af0L, 0x30L},
+                      {0x00721080L, 0x80L}, {0x006da640L, 0x100L},
+                      {0x00735cf0L, 0x80L}};
                   for (long[] range : ranges) {
                       Address start = toAddr(range[0]);
                       byte[] bytes = new byte[(int)range[1]];

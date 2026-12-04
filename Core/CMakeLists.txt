@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(FalkanaCore LANGUAGES CXX)
 
-add_library(falkana_core STATIC Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp)
+add_library(falkana_core STATIC Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter
@@ -33,3 +33,7 @@ add_test(NAME object_section_index_tests COMMAND object_section_index_tests)
 add_executable(gd22_velocity_quantization_tests tests/gd22_velocity_quantization_tests.cpp)
 target_link_libraries(gd22_velocity_quantization_tests PRIVATE falkana_core)
 add_test(NAME gd22_velocity_quantization_tests COMMAND gd22_velocity_quantization_tests)
+
+add_executable(motion_depth_provider_tests tests/motion_depth_provider_tests.cpp)
+target_link_libraries(motion_depth_provider_tests PRIVATE falkana_core)
+add_test(NAME motion_depth_provider_tests COMMAND motion_depth_provider_tests)

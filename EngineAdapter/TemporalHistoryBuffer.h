@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "axmol/base/EventListener.h"
 #include "axmol/renderer/RenderTexture.h"
 #include "axmol/renderer/RenderTexturePass.h"
 

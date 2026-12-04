@@ -5,13 +5,11 @@
 namespace falkana::engine {
 
 enum class TextureFormat : std::uint8_t {
-    ASTC_LDR_6x6,
+    ASTC_4x4_LDR,
     ETC2_RGBA8,
     RGBA8
 };
 
-// Values must come from the active Axmol RHI/device capability probe.
-// Vulkan ASTC/ETC2 are feature flags, not assumptions based on API version.
 struct TextureCompressionCapabilities {
     bool astcLdr{false};
     bool etc2{false};
@@ -24,11 +22,11 @@ struct TextureFormatDecision {
 
 class TextureFormatPolicy final {
 public:
-    // ASTC is preferred for bandwidth/memory efficiency; ETC2 is the
-    // portable GLES 3.x fallback; RGBA8 is the universal uncompressed fallback.
+    // ASTC 4x4 is selected because the pinned Axmol RHI probes that exact
+    // Vulkan format. ETC2 RGBA8 is the fallback; RGBA8 is universally safe.
     static constexpr TextureFormatDecision choose(
         const TextureCompressionCapabilities& caps) noexcept {
-        if (caps.astcLdr) return {TextureFormat::ASTC_LDR_6x6, true};
+        if (caps.astcLdr) return {TextureFormat::ASTC_4x4_LDR, true};
         if (caps.etc2) return {TextureFormat::ETC2_RGBA8, true};
         return {TextureFormat::RGBA8, false};
     }

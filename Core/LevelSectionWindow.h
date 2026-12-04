@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstddef>
+#include <vector>
 
 namespace falkana::gameplay {
+
+class ObjectSectionIndex;
 
 struct SectionRange {
     std::size_t first{0};
@@ -33,6 +36,12 @@ public:
         std::size_t renderPaddingSections,
         double collisionBehind,
         double collisionAhead) noexcept;
+
+    // Appends renderable object indices for the plan's camera window.
+    // The collision window remains independent and is never used to cull gameplay.
+    static bool appendRenderCandidates(const LevelSectionWindowPlan& plan,
+                                       const ObjectSectionIndex& index,
+                                       std::vector<std::size_t>& output);
 };
 
 } // namespace falkana::gameplay

@@ -1,8 +1,8 @@
 #pragma once
 
-namespace falkana::gameplay {
-
 #include "PlayerMode.h"
+
+namespace falkana::gameplay {
 
 enum class PortalEffect : int {
     SetMode,

@@ -1,8 +1,10 @@
 #include "ObjectSectionIndex.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <limits>
+#include <vector>
 
 using falkana::gameplay::ObjectSectionIndex;
 

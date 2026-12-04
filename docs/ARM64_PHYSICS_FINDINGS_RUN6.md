@@ -74,3 +74,37 @@ The same priority disassembly contains complete instruction sequences for three 
 - playerIsFallingBugged (0x00725304) first checks bytes 0x99b, 0xb40, 0x99c, and 0x549. If any is set, it delegates to helper 0x007252d0 with twice the value at 0x7a8 converted to float; the delegated comparison is not reconstructed in this artifact. Otherwise it compares the double at 0x978 against a gravity-derived threshold using bytes 0xa69 and 0x997 to select sign/comparison direction. The exact comparison instructions are visible, but the meaning of those flags remains unnamed.
 
 These helper observations narrow the updateJump control flow, but do not resolve its constant-pool values or all of its movement-state branches. In particular, the 0x007252d0 callee still needs its own disassembly before the falling predicate can be ported faithfully.
+
+
+## updateJump constant-pool decode (Run 6 raw bytes)
+
+The exported raw bytes at Ghidra image address 0x00735cfc were decoded as little-endian IEEE-754 float32 values. These are data values only; their gameplay meanings are not assigned unless a direct load/use sequence supports it.
+
+| Address | float32 | Evidence / use |
+|---|---:|---|
+| 0x00735cfc | 0.9581990242 | Loaded by updateJump into s10 at 0x00734d10; later multiplied by its incoming scalar and other mode factors. |
+| 0x00735d00 | 0.8 | Loaded as a secondary scale factor at 0x00734d3c. |
+| 0x00735d04 | 0.6 | Loaded by updateJump at 0x00734d58. |
+| 0x00735d08 | 0.9 | Present in the pool; no semantic assignment here. |
+| 0x00735d0c | 9999.0 | Present in the pool; no semantic assignment here. |
+| 0x00735d10 | -7.52941179 | Present in the pool; no semantic assignment here. |
+| 0x00735d14 | 9.41176414 | Present in the pool; no semantic assignment here. |
+| 0x00735d18 | 0.85 | Present in the pool; no semantic assignment here. |
+| 0x00735d1c | 1.2 | Present in the pool; no semantic assignment here. |
+| 0x00735d20 | 0.4 | Present in the pool; no semantic assignment here. |
+| 0x00735d24 | 57.29578018 | Present in the pool; likely degree/radian conversion by numeric value, but not assigned to a gameplay branch without a matching use. |
+| 0x00735d28 | 80.0 | Present in the pool; no semantic assignment here. |
+| 0x00735d2c | 40.0 | Present in the pool; no semantic assignment here. |
+| 0x00735d30 | 4.65661287e-10 | Loaded at 0x00734cd4 and multiplied before the 1000.0 factor at 0x00734ce4; full unit/meaning unresolved. |
+| 0x00735d34 | 1000.0 | Loaded at 0x00734ce4 in the integer/state calculation near 0x00734cec. |
+| 0x00735d38 | 0.3 | Present in the pool; no semantic assignment here. |
+| 0x00735d40 | 2.0 | Present in the pool. |
+| 0x00735d44 | 1.775 | Present in the pool. |
+| 0x00735d48 | 0.1 | Loaded later in updateJump at 0x00734f10. |
+| 0x00735d50 | -2.0 | Loaded at 0x00734de8 and compared against the delta at 0x00734dec. |
+| 0x00735d54 | 1.32499993 | Present in the pool. |
+| 0x00735d58 | -6.4 | Loaded at 0x00734f3c and divided by the selected scale at 0x00734f4c. |
+| 0x00735d60 | 3.6893488e19 | Loaded as a double at 0x00735004; retain raw representation pending wider xref analysis. |
+| 0x00735d64 | 1.925 | Present in the pool. |
+
+The float decode confirms several constants used by updateJump, but it does not reconstruct the routine's full state machine. In particular, the helper at 0x007252d0 is still an explicit blocker: a new extraction run now exports its instruction range and raw bytes directly before any port is attempted.

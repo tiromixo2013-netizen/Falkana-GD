@@ -101,9 +101,6 @@ The exported raw bytes at Ghidra image address 0x00735cfc were decoded as little
 | 0x00735d40 | 2.0 | Present in the pool. |
 | 0x00735d44 | 1.775 | Present in the pool. |
 | 0x00735d48 | 0.1 | Loaded later in updateJump at 0x00734f10. |
-| 0x00735d40 | 2.0 | Present in the pool. |
-| 0x00735d44 | 1.775 | Present in the pool. |
-| 0x00735d48 | 0.1 | Loaded later in updateJump at 0x00734f10. |
 | 0x00735d50 | -2.0 | Loaded at 0x00734de8 and compared against the delta at 0x00734dec. |
 | 0x00735d54 | 1.32499993 | Present in the pool. |
 | 0x00735d58 | -6.4 | Loaded at 0x00734f3c and divided by the selected scale at 0x00734f4c. |

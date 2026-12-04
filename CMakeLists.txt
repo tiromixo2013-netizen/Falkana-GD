@@ -51,7 +51,8 @@ if(ANDROID)
         App/Android/main.cpp
         App/Android/AppDelegate.h
     )
-    target_include_directories(Falkana PRIVATE App/Android Core)\n    target_link_libraries(Falkana PRIVATE falkana_core)
+    target_include_directories(Falkana PRIVATE App/Android Core)
+    target_link_libraries(Falkana PRIVATE falkana_core)
     target_compile_features(Falkana PRIVATE cxx_std_23)
     target_link_libraries(Falkana PRIVATE axmol)
 

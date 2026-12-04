@@ -14,17 +14,20 @@ public:
 };
 int main() {
  ModRegistry r(Capability::ReadSettings | Capability::RegisterUi);
- int unloadCount = 0;\n auto m = std::make_unique<TestMod>(Capability::ReadSettings);\n m->unloadCounter = &unloadCount;
- assert(r.registerMod(std::move(m))==ModResult::Ok);
- assert(r.state("test.mod")==ModState::Loaded );
- assert(r.enable("test.mod")==ModResult::Ok && r.state("test.mod")==ModState::Enabled);
- assert(r.disable("test.mod")==ModResult::Ok && r.state("test.mod")==ModState::Disabled);
- assert(r.unload("test.mod")==ModResult::Ok && r.size()==0 && unloadCount==1);
+ int unloadCount = 0;
+ auto m = std::make_unique<TestMod>(Capability::ReadSettings);
+ m->unloadCounter = &unloadCount;
+ assert(r.registerMod(std::move(m)) == ModResult::Ok);
+ assert(r.state("test.mod") == ModState::Loaded);
+ assert(r.enable("test.mod") == ModResult::Ok && r.state("test.mod") == ModState::Enabled);
+ assert(r.disable("test.mod") == ModResult::Ok && r.state("test.mod") == ModState::Disabled);
+ assert(r.unload("test.mod") == ModResult::Ok && r.size() == 0 && unloadCount == 1);
  ModRegistry denied(Capability::ReadSettings);
- auto privileged=std::make_unique<TestMod>(Capability::WriteSettings);
- assert(denied.registerMod(std::move(privileged))==ModResult::PermissionDenied);
- ModRegistry incompatible; auto future=std::make_unique<TestMod>();
- future->meta.requiredApiMajor=HostApiMajor+1;
- assert(incompatible.registerMod(std::move(future))==ModResult::IncompatibleApi);
+ auto privileged = std::make_unique<TestMod>(Capability::WriteSettings);
+ assert(denied.registerMod(std::move(privileged)) == ModResult::PermissionDenied);
+ ModRegistry incompatible;
+ auto future = std::make_unique<TestMod>();
+ future->meta.requiredApiMajor = HostApiMajor + 1;
+ assert(incompatible.registerMod(std::move(future)) == ModResult::IncompatibleApi);
  return 0;
 }

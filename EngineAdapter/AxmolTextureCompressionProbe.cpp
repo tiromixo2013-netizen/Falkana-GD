@@ -17,7 +17,7 @@ AxmolTextureCompressionStatus AxmolTextureCompressionProbe::query() {
 
 const char* AxmolTextureCompressionProbe::formatName(TextureFormat format) noexcept {
     switch (format) {
-    case TextureFormat::ASTC_4x4_LDR: return "ASTC 6x6 LDR";
+    case TextureFormat::ASTC_6x6_LDR: return "ASTC 6x6 LDR";
     case TextureFormat::ETC2_RGBA8: return "ETC2 RGBA8";
     case TextureFormat::RGBA8: return "RGBA8 fallback";
     }

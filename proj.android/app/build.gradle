@@ -34,12 +34,24 @@ android {
     }
 
     // Vulkan-only Android package; Falkana keeps one renderer-facing API.
-    flavorDimensions += "renderer"
+    flavorDimensions += ["renderer", "preprocess"]
     productFlavors {
         vulkan {
             dimension "renderer"
             externalNativeBuild {
                 cmake { arguments "-DAX_RENDER_API=vk" }
+            }
+        }
+        parallel {
+            dimension "preprocess"
+            externalNativeBuild {
+                cmake { arguments "-DFALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING=ON" }
+            }
+        }
+        serial {
+            dimension "preprocess"
+            externalNativeBuild {
+                cmake { arguments "-DFALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING=OFF" }
             }
         }
     }
@@ -65,6 +77,8 @@ android {
         release {
             debuggable false
             jniDebuggable false
+            // Optimized Release APKs remain installable for device A/B testing.
+            signingConfig signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

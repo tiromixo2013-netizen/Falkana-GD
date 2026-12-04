@@ -2,7 +2,7 @@ diff --git a/axmol/rhi/GraphicsCore.cpp b/axmol/rhi/GraphicsCore.cpp
 index 0000000..0000000 100644
 --- a/axmol/rhi/GraphicsCore.cpp
 +++ b/axmol/rhi/GraphicsCore.cpp
-@@ -188,8 +188,12 @@ void GraphicsCore::initialize()
+@@ -188,7 +188,9 @@ void GraphicsCore::initialize()
          if (state().preferredBackend != GraphicsBackend::Auto && f->type() != state().preferredBackend)
              continue;
          auto driver = f->create();
@@ -24,7 +24,7 @@ diff --git a/axmol/rhi/vulkan/GraphicsDeviceVK.cpp b/axmol/rhi/vulkan/GraphicsDe
 index 0000000..0000000 100644
 --- a/axmol/rhi/vulkan/GraphicsDeviceVK.cpp
 +++ b/axmol/rhi/vulkan/GraphicsDeviceVK.cpp
-@@ -210,18 +210,31 @@ GraphicsDeviceImpl::~GraphicsDeviceImpl()
+@@ -210,23 +210,34 @@ GraphicsDeviceImpl::~GraphicsDeviceImpl()
  
  bool GraphicsDeviceImpl::init()
  {

@@ -17,3 +17,11 @@ if(_falkana_etc2_existing EQUAL -1)
     string(REPLACE "    case FeatureType::ASTC\n" "${_falkana_etc2_case}    case FeatureType::ASTC\n" _falkana_vk_source "${_falkana_vk_source}")
     file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
 endif()
+
+# Query the exact ASTC block size selected by Falkana's asset policy.
+string(FIND "${_falkana_vk_source}" "VK_FORMAT_ASTC_4x4_UNORM_BLOCK" _falkana_astc4x4)
+if(NOT _falkana_astc4x4 EQUAL -1)
+    string(REPLACE "VK_FORMAT_ASTC_4x4_UNORM_BLOCK" "VK_FORMAT_ASTC_6x6_UNORM_BLOCK"
+                   _falkana_vk_source "${_falkana_vk_source}")
+    file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
+endif()

@@ -14,9 +14,9 @@ Artifact: `geometry-dash-2.2081-native-physics-research` (1,496,901 bytes; expir
 
 - `setYVelocity` at `0x00722ad0`:
   - Converts the incoming double to a signed integer with truncation toward zero.
-  - If a fractional remainder exists, loads a double constant from address `0x00722b00`, multiplies the remainder by it, applies `frinta` (round to integral, ties to even), divides by the same constant, and adds the integer part back.
+  - If a fractional remainder exists, loads a double constant from address `0x00722b00`, multiplies the remainder by it, applies `frinta` / AArch64 `FRINTA` (round to nearest, ties away from zero), divides by the same constant, and adds the integer part back.
   - Stores the resulting double at object offset `0x978`.
-  - The 8 bytes at `0x00722b00` are `00 00 00 00 00 40 8f 40` (little-endian IEEE-754 double), which decode to **1000.0**. Therefore the fractional remainder is quantized to 0.001 increments using round-to-nearest, ties-to-even (`frinta`).
+  - The 8 bytes at `0x00722b00` are `00 00 00 00 00 40 8f 40` (little-endian IEEE-754 double), which decode to **1000.0**. Therefore the fractional remainder is quantized to 0.001 increments using round-to-nearest, ties-away-from-zero (`FRINTA`).
 
 - `resetCollisionLog` at `0x00722ef8`:
   - Clears four collection-like members at offsets `0x598`, `0x5a0`, `0x5a8`, and `0x5b0`.
@@ -58,3 +58,8 @@ The candidate output for updateJump did not decompile into C; it contains ARM64 
 ### What this means for the port
 
 Do not replace PlayerMotionKernel with a simplified formula based on this partial function. The next extraction should resolve the constant pool around 0x00735cfc–0x00735d58, inspect the callees used by the main jump branches, and cross-reference writes to player offsets before implementing the behavior in Axmol.
+
+
+## Implemented core helper
+
+`Core/Gd22VelocityQuantization.cpp` now reproduces the observed `setYVelocity` arithmetic: truncate the input toward zero, quantize the fractional remainder in 0.001 increments using `std::round` (matching AArch64 FRINTA ties-away-from-zero), then add the integer part. A dedicated CTest target covers positive/negative values, exact half steps, integral values, and carry across integer boundaries. This helper is isolated and is not yet wired into the placeholder player-motion runtime; integration awaits a verified mapping of the original call sites and state transitions.

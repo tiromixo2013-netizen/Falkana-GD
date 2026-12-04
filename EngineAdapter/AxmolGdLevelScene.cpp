@@ -4,6 +4,7 @@
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
 #include "ObjectSectionIndex.h"
+#include "JobSystem.h"
 
 #include "axmol/2d/Sprite.h"
 #include "axmol/2d/SpriteFrameCache.h"
@@ -44,10 +45,13 @@ bool AxmolGdLevelScene::init() {
         return true;
     }
 
-    std::vector<double> xPositions;
-    xPositions.reserve(level.document.objects.size());
-    for (const auto& object : level.document.objects)
-        xPositions.push_back(object.x().value_or(0.0));
+    // CPU-only object-coordinate extraction can run in parallel. All Axmol
+    // scene graph operations below remain on the main/render thread.
+    std::vector<double> xPositions(level.document.objects.size());
+    core::JobSystem::instance().parallelFor(level.document.objects.size(),
+        [&](std::size_t i) {
+            xPositions[i] = level.document.objects[i].x().value_or(0.0);
+        });
 
     gameplay::ObjectSectionIndex sectionIndex(100.0);
     sectionIndex.build(xPositions);

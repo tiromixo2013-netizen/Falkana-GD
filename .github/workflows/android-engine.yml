@@ -28,12 +28,12 @@ on:
 
 jobs:
   android-engine:
-    name: Falkana Android ARM64 (${{ matrix.renderer }})
+    name: Falkana Android ARM64 (Vulkan 1.1+)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        renderer: [gl, vk]
+        renderer: [vk]
     env:
       AX_ROOT: ${{ github.workspace }}/axmol
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -120,11 +120,7 @@ jobs:
 
       - name: Build installable Android APK
         run: |
-          if [ "${{ matrix.renderer }}" = "gl" ]; then
-            gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleGlesDebug
-          else
-            gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleVulkanDebug
-          fi
+          gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleVulkanDebug
 
       - name: Upload Falkana APK
         uses: actions/upload-artifact@v4

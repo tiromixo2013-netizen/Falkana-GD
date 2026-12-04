@@ -33,14 +33,9 @@ android {
         }
     }
 
+    // Vulkan-only Android package; Falkana keeps one renderer-facing API.
     flavorDimensions += "renderer"
     productFlavors {
-        gles {
-            dimension "renderer"
-            externalNativeBuild {
-                cmake { arguments "-DAX_RENDER_API=gl" }
-            }
-        }
         vulkan {
             dimension "renderer"
             externalNativeBuild {

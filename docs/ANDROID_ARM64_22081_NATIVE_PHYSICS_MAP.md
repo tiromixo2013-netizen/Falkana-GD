@@ -27,6 +27,10 @@ Addresses below are Android ARM64 ELF virtual addresses (not file offsets, not W
 
 The `updateSlopeYVelocity(float)` symbol currently appears as a 4-byte entry at `0x006232e0`; treat it as a thunk/alias until its relocation and branch target are verified.
 
+## Ghidra address-base correction (important)
+
+The ELF symbol table uses the correct ELF virtual addresses listed above. The fallback disassembly text in `physics-candidates.c.priority.c` is consistently displayed with a `+0x00100000` bias (for example, symbol `updateJump` is `0x00634c40`, while the disassembly banner is `0x00734c40`; `ringJump` is `0x0063bc08` versus `0x0073bc08`). Do not copy the biased disassembly banner as a runtime address. The export pipeline must subtract `0x00100000` from these Ghidra listing addresses, or preferably configure the Ghidra image base/ELF loader so symbol and listing addresses agree, then regenerate the artifact. The function instruction bytes remain useful, but cross-references and branch destinations must be normalized consistently before CFG analysis.
+
 ## Important analysis limitation
 
 The artifact contains Ghidra-generated candidate output. For several priority routines, including `updateJump`, `flipGravity`, `collidedWithObjectInternal`, `updateMove`, and `ringJump`, the current normalization stage reported decompilation failure and retained ARM64 disassembly as fallback. Thus the symbol addresses and instruction streams are verified evidence, but this file does **not** claim that complete readable C++ source has been recovered.

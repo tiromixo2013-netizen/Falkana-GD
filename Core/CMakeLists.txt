@@ -54,3 +54,8 @@ add_executable(texture_format_policy_tests tests/texture_format_policy_tests.cpp
 target_include_directories(texture_format_policy_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 target_link_libraries(texture_format_policy_tests PRIVATE falkana_core)
 add_test(NAME texture_format_policy_tests COMMAND texture_format_policy_tests)
+
+add_executable(texture_asset_variant_tests tests/texture_asset_variant_tests.cpp)
+target_include_directories(texture_asset_variant_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(texture_asset_variant_tests PRIVATE falkana_core)
+add_test(NAME texture_asset_variant_tests COMMAND texture_asset_variant_tests)

@@ -47,7 +47,7 @@ bool TemporalAuxiliaryTarget::ready() const noexcept {
 void TemporalAuxiliaryTarget::beginMotionPass(const ax::Camera* camera) {
     if (!ready() || active()) return;
     _motionPass->begin(camera);
-    _motionPass->clearColor(ax::Color(0, 0, 0, 0));
+    _motionPass->clearAll({.color = ax::Color(0, 0, 0, 0), .depth = 1.0f, .stencil = 0});
     _activePass = ActivePass::Motion;
 }
 

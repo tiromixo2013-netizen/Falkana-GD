@@ -9,8 +9,6 @@ namespace ax { class Texture2D; }
 
 namespace falkana::engine {
 
-struct AxmolTextureCompressionStatus;
-
 // Loads the best prebuilt GPU-compressed variant available in the asset bundle.
 // It falls back only when a variant is absent or Axmol cannot load it.
 class AxmolTextureAssetLoader final {

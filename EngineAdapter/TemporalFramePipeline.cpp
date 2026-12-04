@@ -19,10 +19,11 @@ bool TemporalFramePipeline::captureFrame(
     const ax::Camera* camera,
     const std::function<void()>& drawColorScene,
     const std::function<bool(bool depthPass)>& prepareAuxiliaryMaterials,
-    const std::function<void()>& drawAuxiliaryScene) {
+    const std::function<void()>& drawAuxiliaryScene,
+    const std::function<void()>& restoreOriginalMaterials) {
 
     if (!_ready || _capturing || !drawColorScene ||
-        !prepareAuxiliaryMaterials || !drawAuxiliaryScene)
+        !prepareAuxiliaryMaterials || !drawAuxiliaryScene || !restoreOriginalMaterials)
         return false;
 
     _capturing = true;
@@ -51,7 +52,7 @@ bool TemporalFramePipeline::captureFrame(
     // Render motion and linear-depth auxiliary targets using the same scene
     // traversal and the per-object matrices exposed by objectHistory().
     const bool auxiliaryOk = _auxiliaryCapture.capture(
-        camera, prepareAuxiliaryMaterials, drawAuxiliaryScene);
+        camera, prepareAuxiliaryMaterials, drawAuxiliaryScene, restoreOriginalMaterials);
 
     if (!auxiliaryOk || !_objectHistory.endFrame()) {
         _objectHistory.invalidate();

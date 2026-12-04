@@ -67,6 +67,20 @@ bool AxmolGdLevelScene::init() {
 
     std::size_t rendered = 0;
     std::size_t missingFrames = 0;
+    std::size_t mappedCandidates = 0;
+    std::string firstMappedObject = "none";
+    double minX = level.document.objects.empty() ? 0.0 : level.document.objects.front().x().value_or(0.0);
+    double maxX = minX;
+    double minY = level.document.objects.empty() ? 0.0 : level.document.objects.front().y().value_or(0.0);
+    double maxY = minY;
+    for (const auto& object : level.document.objects) {
+        const double x = object.x().value_or(0.0);
+        const double y = object.y().value_or(0.0);
+        minX = std::min(minX, x);
+        maxX = std::max(maxX, x);
+        minY = std::min(minY, y);
+        maxY = std::max(maxY, y);
+    }
     for (const auto index : renderCandidates) {
         if (index >= level.document.objects.size())
             continue;
@@ -76,6 +90,12 @@ bool AxmolGdLevelScene::init() {
         const auto frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(objectId);
         if (frameName.empty())
             continue; // triggers/editor-only IDs are retained in the document, not drawn here
+        ++mappedCandidates;
+        if (firstMappedObject == "none") {
+            firstMappedObject = "id=" + std::to_string(objectId) +
+                " x=" + std::to_string(object.x().value_or(0.0)) +
+                " y=" + std::to_string(object.y().value_or(0.0));
+        }
 
         if (!frames->getSpriteFrameByName(frameName)) {
             ++missingFrames;
@@ -110,19 +130,30 @@ bool AxmolGdLevelScene::init() {
     auto title = ax::Label::createWithSystemFont(
         "Geometry Dash 2.2081 - Level 1", "sans-serif", 20.0f);
     auto status = ax::Label::createWithSystemFont(
-        "Original atlas sprites: " + std::to_string(rendered) +
-        " | Missing frames: " + std::to_string(missingFrames) +
-        " | Physics: not yet ported",
-        "sans-serif", 14.0f);
-    if (title && status) {
+        "Objects: " + std::to_string(level.document.objects.size()) +
+        " | Candidates: " + std::to_string(renderCandidates.size()) +
+        " | Mapped: " + std::to_string(mappedCandidates) +
+        " | Drawn: " + std::to_string(rendered) +
+        " | Missing: " + std::to_string(missingFrames),
+        "sans-serif", 12.0f);
+    auto diagnostics = ax::Label::createWithSystemFont(
+        "Bounds X[" + std::to_string(minX) + "," + std::to_string(maxX) +
+        "] Y[" + std::to_string(minY) + "," + std::to_string(maxY) +
+        "] | First: " + firstMappedObject,
+        "sans-serif", 10.0f);
+    if (title && status && diagnostics) {
         title->setAnchorPoint({0.0f, 1.0f});
         status->setAnchorPoint({0.0f, 1.0f});
+        diagnostics->setAnchorPoint({0.0f, 1.0f});
         title->setPosition(origin + ax::Vec2(16.0f, visible.height - 14.0f));
         status->setPosition(origin + ax::Vec2(16.0f, visible.height - 42.0f));
+        diagnostics->setPosition(origin + ax::Vec2(16.0f, visible.height - 60.0f));
         title->setLocalZOrder(100000);
         status->setLocalZOrder(100000);
+        diagnostics->setLocalZOrder(100000);
         addChild(title);
         addChild(status);
+        addChild(diagnostics);
     }
 
     return true;

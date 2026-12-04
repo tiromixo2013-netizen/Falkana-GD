@@ -54,6 +54,7 @@ if(ANDROID)
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp
+        EngineAdapter/TemporalHistoryBuffer.cpp
         App/Android/main.cpp
         App/Android/AppDelegate.h
     )

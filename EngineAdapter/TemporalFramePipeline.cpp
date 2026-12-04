@@ -6,11 +6,9 @@ bool TemporalFramePipeline::initialize(int width, int height) {
     if (_capturing || width <= 0 || height <= 0)
         return false;
 
-    if (!_colorHistory.initialize(width, height))
+    if (!_colorHistory.initialize(width, height) ||
+        !_auxiliaryTarget.initialize(width, height))
         return false;
-
-    // The auxiliary target is initialized by its owner before construction.
-    // The capture wrapper validates readiness at frame time.
     _ready = true;
     invalidate();
     return true;
@@ -72,11 +70,11 @@ void TemporalFramePipeline::invalidate() noexcept {
 }
 
 ax::Texture2D* TemporalFramePipeline::motionTexture() const noexcept {
-    return nullptr;
+    return _auxiliaryTarget.motionTexture();
 }
 
 ax::Texture2D* TemporalFramePipeline::linearDepthTexture() const noexcept {
-    return nullptr;
+    return _auxiliaryTarget.depthTexture();
 }
 
 } // namespace falkana::engine

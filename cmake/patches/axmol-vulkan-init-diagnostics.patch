@@ -1,0 +1,70 @@
+diff --git a/axmol/rhi/GraphicsCore.cpp b/axmol/rhi/GraphicsCore.cpp
+index 0000000..0000000 100644
+--- a/axmol/rhi/GraphicsCore.cpp
++++ b/axmol/rhi/GraphicsCore.cpp
+@@ -188,8 +188,12 @@ void GraphicsCore::initialize()
+         if (state().preferredBackend != GraphicsBackend::Auto && f->type() != state().preferredBackend)
+             continue;
+         auto driver = f->create();
++        AXLOGI("Falkana RHI: trying backend {}", static_cast<int>(f->type()));
+         if (driver->init())
+         {
++            AXLOGI("Falkana RHI: backend {} initialized successfully", static_cast<int>(f->type()));
+             state().backend = driver->type();
+             state().device  = std::move(driver);
+@@ -226,6 +230,7 @@ void GraphicsCore::initialize()
+ 
+             break;
+         }
++        AXLOGE("Falkana RHI: backend {} initialization returned false", static_cast<int>(f->type()));
+     }
+ 
+     // Fallback branch:
+diff --git a/axmol/rhi/vulkan/GraphicsDeviceVK.cpp b/axmol/rhi/vulkan/GraphicsDeviceVK.cpp
+index 0000000..0000000 100644
+--- a/axmol/rhi/vulkan/GraphicsDeviceVK.cpp
++++ b/axmol/rhi/vulkan/GraphicsDeviceVK.cpp
+@@ -210,18 +210,31 @@ GraphicsDeviceImpl::~GraphicsDeviceImpl()
+ 
+ bool GraphicsDeviceImpl::init()
+ {
++    AXLOGI("Falkana Vulkan init: entering GraphicsDeviceImpl::init");
+     // Load basic Vulkan functions without instance/device
+     auto gladVulkanVer = gladLoaderLoadVulkan(nullptr, nullptr, nullptr);
+     AXLOGI("axmol: vulkan gladVulkanVer: {}.{}", GLAD_VERSION_MAJOR(gladVulkanVer), GLAD_VERSION_MINOR(gladVulkanVer));
+ 
++    if (gladVulkanVer == 0)
++        AXLOGE("Falkana Vulkan init failed at stage=loader: Vulkan loader or loader entry points unavailable");
+     VK_VERIFY_EXPR(gladVulkanVer != 0, "Vulkan is not supported on this device!");
+ 
+     if (GLAD_VERSION_MAJOR(gladVulkanVer) < 1 || GLAD_VERSION_MINOR(gladVulkanVer) < 1)
+     {
+-        AXLOGW("Axmol requires vulkan-1.1");
++        AXLOGE("Falkana Vulkan init failed at stage=api-version: loader reports {}.{}; Vulkan 1.1 is required",
++               GLAD_VERSION_MAJOR(gladVulkanVer), GLAD_VERSION_MINOR(gladVulkanVer));
+         return false;
+     }
+ 
+     if (!initializeFactory())
++    {
++        AXLOGE("Falkana Vulkan init failed at stage=instance: initializeFactory returned false");
+         return false;
++    }
+ 
+     if (!initializeDevice())
++    {
++        AXLOGE("Falkana Vulkan init failed at stage=device: initializeDevice returned false");
+         return false;
++    }
+ 
+     // Load remaining Vulkan functions with instance/device
+     gladLoaderLoadVulkan(_factory, _physical, _device);
++    AXLOGI("Falkana Vulkan init: instance, physical device and logical device initialized");
+@@ -246,6 +259,7 @@ bool GraphicsDeviceImpl::init()
+     if (_vkCaps.memoryPrioritySupported)
+         allocatorCreateInfo.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT;
+     VK_VERIFY(vmaCreateAllocator(&allocatorCreateInfo, &_vmaAllocator), "vmaCreateAllocator fail");
++    AXLOGI("Falkana Vulkan init: VMA allocator initialized; Vulkan backend ready");
+ 
+     return true;
+ }

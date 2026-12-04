@@ -13,6 +13,6 @@ The current catalog covers 26 object IDs. In the original built-in Level 1 paylo
 
 ## Explicit limitations
 
-This is the first visible asset/object migration milestone, not a playable Geometry Dash port. It currently draws the initial visible section only. It does not yet implement camera following, the player, collision response, trigger execution, color-channel effects, object-specific animation, parallax backgrounds, audio synchronization, or RobTop's exact physics. The 90-unit Y origin adjustment is a compatibility reference used by the existing migration notes and still requires device-side visual comparison against the original game.
+This is the first visible asset/object migration milestone, not a playable Geometry Dash port. The Android app now uses a 480x320 logical design resolution to match the original GD coordinate grid, and it currently draws only the initial visible section. It does not yet implement camera following, the player, collision response, trigger execution, color-channel effects, object-specific animation, parallax backgrounds, audio synchronization, or RobTop's exact physics. The 90-unit Y origin adjustment is a compatibility reference used by the existing migration notes and still requires device-side visual comparison against the original game.
 
 No OpenGD source implementation was copied into Falkana. The sprite catalog is a compact lookup of original frame names verified against the 2.2081 asset atlases; the game runtime remains a separate Axmol/Vulkan implementation.

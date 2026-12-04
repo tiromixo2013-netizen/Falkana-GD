@@ -54,8 +54,12 @@ bool AxmolGdLevelScene::init() {
 
     const auto visible = director->getVisibleSize();
     const auto origin = director->getVisibleOrigin();
+    // GD level coordinates are wider than the 480-point Axmol design view.
+    // Use a 1200-unit initial world window and map it into the 480-point view.
+    constexpr double initialWorldWidth = 1200.0;
+    const double worldToView = static_cast<double>(visible.width) / initialWorldWidth;
     const double cameraLeft = 0.0;
-    const double cameraRight = static_cast<double>(visible.width);
+    const double cameraRight = static_cast<double>(visible.width) / worldToView;
     const auto window = gameplay::LevelSectionWindow::build(
         cameraLeft, cameraRight, 120.0, 100.0,
         sectionIndex.sectionCount(), 2, 120.0, 240.0);
@@ -106,11 +110,12 @@ bool AxmolGdLevelScene::init() {
         if (!sprite)
             continue;
 
-        const float x = static_cast<float>(object.x().value_or(0.0));
-        // GD's built-in level coordinate origin is offset from the Axmol
-        // scene origin; retain the original serialized X/Y values separately.
-        const float y = static_cast<float>(object.y().value_or(0.0)) + 90.0f;
+        const float x = static_cast<float>(object.x().value_or(0.0) * worldToView);
+        // Convert original GD world coordinates into the current 480x320
+        // Axmol view. Keep the vertical baseline offset in view coordinates.
+        const float y = static_cast<float>(object.y().value_or(0.0) * worldToView) + 90.0f;
         sprite->setPosition(origin + ax::Vec2(x, y));
+        sprite->setScale(sprite->getScale() * static_cast<float>(worldToView));
 
         if (const auto flipX = object.integer(4); flipX && *flipX != 0)
             sprite->setFlippedX(true);

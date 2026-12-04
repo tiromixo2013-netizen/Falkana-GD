@@ -1,6 +1,9 @@
 #include "AppDelegate.h"
 #include "Gd22AxmolRuntime.h"
 #include "AxmolTextureCompressionProbe.h"
+#include "AxmolGdLevelLoader.h"
+
+#include <string>
 
 namespace
 {
@@ -18,9 +21,16 @@ public:
                                      origin.y + visible.height * 0.5f);
 
         auto title = ax::Label::createWithSystemFont("Falkana Engine", "sans-serif", 34.0f);
-        auto status = ax::Label::createWithSystemFont(
-            "GD 2.2 runtime attached\nRobTop game callbacks and level data are not integrated yet",
-            "sans-serif", 16.0f);
+        const auto level = falkana::engine::AxmolGdLevelLoader::loadBuiltIn(1);
+        std::string statusText;
+        if (level) {
+            statusText = "Original Level 1 loaded: " +
+                std::to_string(level.document.objects.size()) + " objects\n" +
+                "Gameplay rendering and physics migration is ongoing";
+        } else {
+            statusText = "Original level data not packaged\n" + level.error;
+        }
+        auto status = ax::Label::createWithSystemFont(statusText, "sans-serif", 16.0f);
         if (!title || !status)
             return false;
 

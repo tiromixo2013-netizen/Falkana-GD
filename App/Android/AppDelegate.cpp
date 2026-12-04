@@ -1,5 +1,6 @@
 #include "AppDelegate.h"
 #include "Gd22AxmolRuntime.h"
+#include "AxmolTextureCompressionProbe.h"
 
 namespace
 {
@@ -59,6 +60,10 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
 
     director->setAnimationInterval(1.0 / 60.0);
     renderView->setDesignResolutionSize(1280, 720, ax::ResolutionPolicy::SHOW_ALL);
+
+    const auto textureStatus = falkana::engine::AxmolTextureCompressionProbe::query();
+    AXLOGI("Falkana texture format: {}",
+           falkana::engine::AxmolTextureCompressionProbe::formatName(textureStatus.selected.format));
     director->runWithScene(FalkanaBootScene::create());
     return true;
 }

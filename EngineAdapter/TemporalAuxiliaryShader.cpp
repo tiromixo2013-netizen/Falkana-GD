@@ -27,8 +27,12 @@ bool TemporalAuxiliaryShader::initialize() {
     _farPlane = _templateState->getUniformLocation("u_FarPlane");
     _alphaThreshold = _templateState->getUniformLocation("u_AlphaThreshold");
 
-    return _currentMvp && _previousMvp && _modelView && _historyValid &&
-           _outputMode && _maxAbsNdc && _nearPlane && _farPlane && _alphaThreshold;
+    if (!_currentMvp || !_previousMvp || !_modelView || !_historyValid ||
+        !_outputMode || !_maxAbsNdc || !_nearPlane || !_farPlane || !_alphaThreshold) {
+        AX_SAFE_RELEASE_NULL(_templateState);
+        return false;
+    }
+    return true;
 }
 
 ax::rhi::ProgramState* TemporalAuxiliaryShader::stateFor(std::uint64_t stableObjectId) {
@@ -78,6 +82,8 @@ bool TemporalAuxiliaryShader::apply(ax::Sprite* sprite,
     state->setUniform(_farPlane, &farPlane, sizeof(farPlane));
     state->setUniform(_alphaThreshold, &alphaThreshold, sizeof(alphaThreshold));
 
+    if (sprite->getProgramState() == state)
+        return true;
     return sprite->setProgramState(state, false);
 }
 

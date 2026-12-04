@@ -1,4 +1,5 @@
 #include "LevelSectionWindow.h"
+#include "ObjectSectionIndex.h"
 
 #include <algorithm>
 #include <cmath>
@@ -58,6 +59,16 @@ LevelSectionWindowPlan LevelSectionWindow::build(
                                sectionWidth, sectionCount, 0);
     plan.valid = true;
     return plan;
+}
+
+bool LevelSectionWindow::appendRenderCandidates(
+    const LevelSectionWindowPlan& plan, const ObjectSectionIndex& index,
+    std::vector<std::size_t>& output) {
+    if (!plan.valid || !index.valid() || plan.render.empty() ||
+        plan.render.first >= index.sectionCount())
+        return plan.valid && index.valid() && plan.render.empty();
+    index.appendObjectsInSections(plan.render.first, plan.render.end, output);
+    return true;
 }
 
 } // namespace falkana::gameplay

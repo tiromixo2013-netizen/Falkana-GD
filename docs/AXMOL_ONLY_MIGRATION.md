@@ -60,3 +60,10 @@ Falkana now includes `Core/MotionDepthProvider.h/.cpp`, a renderer-independent p
 - `hasPrevious`: false on first observation or after a missing frame, so temporal consumers can reject invalid history.
 
 The API is registered in `falkana_core` and has a dedicated CTest. It is deliberately a data contract, not a claim that the Axmol scaffold already emits GPU motion-vector or depth textures. The next renderer integration step is an Axmol scene/camera adapter that submits visible object positions and linear depth during the frame, followed by an optional GLES 3.x render-target depth pass if a true per-pixel depth texture is needed. Temporal upscalers can consume the per-object feed after that adapter is connected.
+
+
+### Axmol camera adapter
+
+`App/Android/AxmolMotionDepthCapture.h/.cpp` now bridges Axmol's `SceneRenderState` into `MotionDepthProvider`. It transforms each node's local anchor point through its world transform and the active camera view-projection matrix, divides by clip W to produce NDC coordinates, and obtains camera-space depth from Axmol's render state. The caller must invoke `beginFrame(frameId)` once per rendered frame and `capture(stableObjectId, node, renderState)` for each visible object to track.
+
+This is object-level motion/depth metadata, not yet a full-screen per-pixel G-buffer. The next step for pixel-level temporal algorithms is an Axmol render pass that writes motion and linear depth into dedicated GLES 3.x render targets; the current adapter does not claim that pass is already installed.

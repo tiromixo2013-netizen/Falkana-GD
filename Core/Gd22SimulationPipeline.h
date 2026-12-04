@@ -34,6 +34,13 @@ struct Gd22PhaseContext {
     double physicsDelta{0.0};
     double physicsSecond{0.0};
     double warpedPhysicsDelta{0.0};
+    std::size_t segmentIndex{0};
+};
+
+struct Gd22RunResult {
+    std::size_t physicsSteps{0};
+    std::size_t segments{0};
+    double reprocessedSeconds{0.0};
 };
 
 class Gd22SimulationPipeline final {
@@ -62,6 +69,13 @@ public:
 
     // Runs the complete ordered phase sequence once for each planned physics step.
     static void run(const Gd22StepPlan& plan, const PhaseCallbacks& callbacks);
+
+    // Mirrors GDP's mid-frame timewarp transition: finish the current step's
+    // post-collision phases, then re-plan only the unconsumed substep time.
+    static Gd22RunResult runAdaptive(double modifiedFrameDelta,
+                                    double initialTimewarp,
+                                    const std::function<double()>& currentTimewarp,
+                                    const PhaseCallbacks& callbacks);
 };
 
 } // namespace falkana::core

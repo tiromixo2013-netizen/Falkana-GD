@@ -52,6 +52,7 @@ if(ANDROID)
         App/Android/AppDelegate.cpp
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
+        EngineAdapter/TemporalAuxiliaryShader.cpp
         App/Android/main.cpp
         App/Android/AppDelegate.h
     )

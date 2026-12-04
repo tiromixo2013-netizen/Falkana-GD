@@ -5,6 +5,7 @@ on:
     branches: [falkana-core]
     paths:
       - 'CMakeLists.txt'
+      - 'cmake/**'
       - '.axproj'
       - 'App/Android/**'
       - 'Content/**'
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - 'CMakeLists.txt'
+      - 'cmake/**'
       - '.axproj'
       - 'App/Android/**'
       - 'Content/**'

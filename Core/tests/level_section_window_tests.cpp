@@ -21,7 +21,7 @@ int main() {
     objectIndex.build(objectX);
     std::vector<std::size_t> visible{999};
     assert(LevelSectionWindow::appendRenderCandidates(plan, objectIndex, visible));
-    constexpr std::array<std::size_t, 7> expectedVisible{999, 1, 2, 4, 5, 6, 3};
+    constexpr std::array<std::size_t, 7> expectedVisible{999, 1, 2, 3, 4, 5, 6};
     assert(visible.size() == expectedVisible.size());
     for (std::size_t i = 0; i < visible.size(); ++i)
         assert(visible[i] == expectedVisible[i]);

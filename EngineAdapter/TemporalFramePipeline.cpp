@@ -65,6 +65,29 @@ bool TemporalFramePipeline::captureFrame(
     return true;
 }
 
+bool TemporalFramePipeline::applySpriteAuxiliary(
+    TemporalAuxiliaryShader& shader,
+    ax::Sprite* sprite,
+    std::uint64_t stableObjectId,
+    const ax::Mat4& currentMvp,
+    const ax::Mat4& modelView,
+    bool depthOutput,
+    float maxAbsNdc,
+    float nearPlane,
+    float farPlane,
+    float alphaThreshold) {
+    if (!_capturing || !_objectHistory.frameActive() || !sprite || stableObjectId == 0)
+        return false;
+
+    const auto previous = _objectHistory.previousMvp(stableObjectId, currentMvp);
+    if (!shader.apply(sprite, stableObjectId, currentMvp, previous.mvp, modelView,
+                      previous.valid, depthOutput, maxAbsNdc, nearPlane, farPlane,
+                      alphaThreshold))
+        return false;
+
+    return _objectHistory.recordCurrent(stableObjectId, currentMvp);
+}
+
 void TemporalFramePipeline::invalidate() noexcept {
     _colorHistory.invalidate();
     _objectHistory.invalidate();

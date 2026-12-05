@@ -18,6 +18,8 @@
 #include "Gd22CollisionVTableContract.h"
 #include "Gd22PlayerTouchedTriggerManifest.h"
 #include "Gd22NativeFunctionManifest.h"
+#include "Gd22FlipGravityManifest.h"
+#include "Gd22NativeUpdateCallsiteManifest.h"
 #include "Gd22HitGroundNoJump.h"
 #include "Gd22ResetCollisionValues.h"
 #include "Gd22UpdateTimeMod.h"

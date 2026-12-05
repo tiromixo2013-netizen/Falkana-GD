@@ -67,5 +67,11 @@ int main() {
     assert(!state.rotation.rotationActive709);
     assert(!state.rotation.rotationActive658);
     assert(state.rotation.rotationSpeed700 == 0.0f);
+
+    state.streak = {2, 1, 1};
+    const auto streakPlan = Gd22LivePlayerStateAdapter::deactivateStreak(state, false);
+    assert(streakPlan.fadeOutStreak);
+    assert(state.streak.streakActive950 == 0);
+    assert(streakPlan.fadeConstant == Gd22StreakFadeConstant::NativeConstant729a0c);
     return 0;
 }

@@ -12,3 +12,4 @@
 #include "Gd22CountdownState.h"
 #include "Gd22PowerOnObject.h"
 #include "Gd22ObbProjection.h"
+#include "Gd22SpawnTriggerAction.h"

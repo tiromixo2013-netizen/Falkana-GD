@@ -62,6 +62,7 @@ These are isolated typed/scalar ports. They are not yet attached to a live RobTo
 - `PlayerObject::update`, `updateInternalActions`, `updateSpecial`, `updateRotation`, `updateJumpVariables`, `hitGround`, `hitGroundNoJump` — extracted/identified in exact ranges or symbol research; require state/field and dependency mapping before port.
 
 ### Collision and object interaction
+- Full OBB2D exact-range family has now been exported as ARM64 disassembly (11 symbol-bounded functions); see `docs/GD_22081_OBB2D_EXACT_BODY_AUDIT.md`. This is extraction evidence, not yet a Falkana port.
 - `GJBaseGameLayer::collisionCheckObjects` — 4,132 bytes; 41 indirect sites inventoried, many base slots identified.
 - `GJBaseGameLayer::checkCollisions` — 3,956 bytes; 36 indirect sites inventoried, with some receiver/override identities unresolved.
 - `PlayerObject::collidedWithObjectInternal` — 6,768 bytes; 54 indirect sites audited; several concrete receiver paths remain unresolved.

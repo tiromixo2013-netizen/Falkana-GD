@@ -29,5 +29,10 @@ int main() {
     assert(!gd22ObbAabbMayOverlap(invalid, touchingA));
     assert(!gd22ObbAabbMayOverlap(nanRect, touchingA));
     assert(!gd22ObbAabbMayOverlap(infiniteRect, touchingA));
+
+    const auto invalidShape = gd22ObbBuildCachedShape(
+        {std::numeric_limits<float>::quiet_NaN(), 0.0F}, 4.0F, 2.0F, 0.0F);
+    assert(!invalidShape.valid);
+    assert(!gd22ObbCachedShapesOverlap(invalidShape, a));
     return 0;
 }

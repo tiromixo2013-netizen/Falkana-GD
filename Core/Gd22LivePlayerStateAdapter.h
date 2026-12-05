@@ -1,0 +1,71 @@
+#pragma once
+
+#include "Gd22ResetCollisionLog.h"
+#include "Gd22VerifiedPhysics.h"
+
+#include <array>
+#include <cstdint>
+
+namespace falkana::gameplay {
+
+// Typed boundary for the subset of PlayerObject state whose offsets and
+// native predicates have been verified against GD 2.2081 ARM64.
+// This is an adapter input/state container, not a replacement PlayerObject.
+struct Gd22LivePlayerState {
+    double gravity{0.0};          // native PlayerObject +0x7a8
+    double yVelocity{0.0};        // native PlayerObject +0x978
+    double referenceHeight{0.0};  // native PlayerObject +0x7e0
+    double currentHeight{0.0};    // native PlayerObject +0xa70
+
+    bool upsideDown{false};       // +0xa69
+    bool gravityFlipped{false};   // +0x997
+    bool mode991{false};          // +0x991
+    bool mode992{false};          // +0x992
+    bool mode994{false};          // +0x994
+    bool mode99c{false};          // +0x99c
+    bool flag99b{false};          // +0x99b
+    bool flagB40{false};          // +0xb40
+    bool flag549{false};          // +0x549
+
+    Gd22CollisionLogSlots collisionLog{};
+};
+
+struct Gd22PlayerPredicateSnapshot {
+    bool movingUp{false};
+    bool falling{false};
+    bool fallingBugged{false};
+    bool flying{false};
+    int flipMod{1};
+};
+
+class Gd22LivePlayerStateAdapter final {
+public:
+    static Gd22PlayerPredicateSnapshot evaluate(
+        const Gd22LivePlayerState& state, float fallingThreshold) noexcept {
+        Gd22PlayerPredicateSnapshot result;
+        result.movingUp = Gd22VerifiedPhysics::playerIsMovingUp(
+            {state.yVelocity, state.gravityFlipped});
+        result.falling = Gd22VerifiedPhysics::playerIsFalling(
+            {state.yVelocity, state.gravityFlipped, fallingThreshold});
+        result.fallingBugged = Gd22VerifiedPhysics::playerIsFallingBugged({
+            state.gravity, state.yVelocity, state.upsideDown,
+            state.gravityFlipped, state.flag99b, state.flagB40,
+            state.mode99c, state.flag549
+        });
+        result.flying = Gd22VerifiedPhysics::isFlying({
+            state.mode991, state.mode992, state.mode994, state.mode99c
+        });
+        result.flipMod = Gd22VerifiedPhysics::flipMod(state.gravityFlipped);
+        return result;
+    }
+
+    template <typename Dictionary>
+    static void resetCollisionLog(
+        Gd22LivePlayerState& state,
+        const std::array<Dictionary*, 4>& dictionaries,
+        bool resetHistory) {
+        Gd22ResetCollisionLog::apply(dictionaries, state.collisionLog, resetHistory);
+    }
+};
+
+} // namespace falkana::gameplay

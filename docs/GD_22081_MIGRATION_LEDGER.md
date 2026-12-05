@@ -127,3 +127,17 @@ The original `libcocos2dcpp.so` combines RobTop gameplay and substantial Cocos2d
 ## 8. Batch execution and timeout policy
 
 The work-package order, hard time budgets, dependency gates, and asynchronous CI policy are maintained in [`docs/GD_22081_BATCH_EXECUTION_CONTRACT.md`](GD_22081_BATCH_EXECUTION_CONTRACT.md). These are budgets and gates, not a claim that incomplete gameplay ports have been completed.
+
+
+## 9. 2026-12-05 continued batch execution
+
+- The Ghidra download failure in run `47491502664` was isolated to the GitHub Releases API request: HTTP 403 rate limit. APK verification, ARM64 extraction, OBB symbol extraction, and artifact upload had already succeeded; this was not a binary or Ghidra-script error.
+- Updated the Ghidra release lookup to authenticate with the Actions-provided token and retry transient/API failures with bounded backoff.
+- Split `.github/workflows/extract-native-physics.yml` into two independent jobs:
+  1. `prepare-native`: verify original APK SHA-256, extract ARM64 ELF and APK asset inventory, export OBB2D body, and upload `gd2081-native-analysis-inputs`.
+  2. `decompile-physics`: download only that intermediate artifact, obtain Ghidra, run the targeted decompiler, package outputs, and upload research artifact.
+- This means a failure in Ghidra/decompilation can be retried as the second job without repeating APK download, ELF extraction, or OBB export.
+- New split-workflow run: `47491810374`; `prepare-native` is currently executing. Its downstream `decompile-physics` job is gated on the intermediate artifact.
+- Independent Android Vulkan workflow run: `47491810321`; native engine compilation is still in progress. No APK success is claimed yet.
+- The OBB +424 cached-field discrepancy remains unresolved. No guessed OBB layout or live collision replacement has been committed.
+- Gameplay runtime integration remains gated: the 15 RobTop phase callbacks are not yet backed by complete implementations, and the existing player/collision/trigger helpers remain non-parity support code.

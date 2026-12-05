@@ -4,6 +4,7 @@
 #include "axmol/2d/Label.h"
 #include "axmol/2d/DrawNode.h"
 #include "Gd22SandboxSimulation.h"
+#include <cstdint>
 
 namespace ax { class Menu; class MenuItemFont; }
 
@@ -30,6 +31,9 @@ private:
     ax::MenuItemFont* _jumpItem{nullptr};
     ax::MenuItemFont* _resetItem{nullptr};
     bool _jumpHeld{false};
+    double _fpsElapsed{0.0};
+    std::uint32_t _fpsFrames{0};
+    double _fpsValue{0.0};
 };
 
 } // namespace falkana::engine

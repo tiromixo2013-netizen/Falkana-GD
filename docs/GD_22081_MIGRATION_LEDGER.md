@@ -158,3 +158,13 @@ The work-package order, hard time budgets, dependency gates, and asynchronous CI
 | I — parity/build checkpoint | RUNNING | Native extraction/decompile workflow `47491810374` and Android Vulkan workflow `47491810321` are independently running. Neither is yet a completed parity or playable-APK result. |
 
 This disposition is intentionally conservative: PARTIAL means a bounded subset is implemented or audited, not that the full gameplay feature is complete.
+
+
+## 11. Eight-logical-CPU scheduling work (2026-12-05)
+
+- Commit `ea260e0d678118414fcfbf6479959400a37c88e009da040805b82d50d7401a5f` updates `EngineAdapter/AxmolGdLevelScene.cpp` from a fixed three-worker preprocessing pool to a device-reported worker budget: `min(7, hardware_concurrency - 1)`, with a one-worker fallback when the runtime reports one/zero usable logical CPUs.
+- The persistent Axmol JobSystem processes disjoint ranges of immutable decoded level objects and writes disjoint `xPositions` elements. The main thread waits for all handles before building the section index or touching the Axmol scene graph.
+- No CPU affinity is forced; Android's scheduler retains control of big/LITTLE placement, migration, and thermal policy. The seven-worker maximum is a ceiling, not a request to keep all cores busy continuously.
+- Scope remains one-time CPU-only level-coordinate preprocessing. This does not parallelize RobTop physics, collision response, trigger side effects, scene graph mutation, Vulkan command submission, or audio. Those require separate dependency and deterministic-order audits.
+- Core CI run `47493184729` completed successfully after this change. Android Vulkan run `47493184978` was still configuring at the last check; the earlier Android run `47492957663` was still compiling. No APK success is claimed for the scheduler change until the new Android workflow completes.
+- Native research run `47492957637`: `prepare-native` succeeded and `decompile-physics` remained active; do not repeat the successful preparation job.

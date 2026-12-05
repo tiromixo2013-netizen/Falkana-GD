@@ -16,3 +16,4 @@
 #include "Gd22RingTouchDispatch.h"
 #include "Gd22ObbCandidate.h"
 #include "Gd22CollisionVTableContract.h"
+#include "Gd22PlayerTouchedTriggerManifest.h"

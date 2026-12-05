@@ -150,8 +150,10 @@ bool AxmolGdLevelScene::init() {
             yPositions[i] = object.y().value_or(0.0);
         }
     }
-    const double coordinatePrepMs = std::chrono::duration<double, std::milli>(\n        std::chrono::steady_clock::now() - coordinatePrepStart).count();
-\n    auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
+    const double coordinatePrepMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - coordinatePrepStart).count();
+
+    auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
     if (!levelSpatialIndex->buildFromXPositions(xPositions))
         return false;
     _levelSpatialIndex = std::move(levelSpatialIndex);
@@ -228,9 +230,11 @@ bool AxmolGdLevelScene::init() {
         }
     }
 
-    const double recordPrepMs = std::chrono::duration<double, std::milli>(\n        std::chrono::steady_clock::now() - recordPrepStart).count();
+    const double recordPrepMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - recordPrepStart).count();
     const auto spriteBuildStart = std::chrono::steady_clock::now();
-\n    // Consume records in original candidate order to preserve deterministic
+
+    // Consume records in original candidate order to preserve deterministic
     // addChild/z-order behavior and Axmol's contiguous-material batching.
     for (std::size_t i = 0; i < prepared.size(); ++i) {
         const auto& record = prepared[i];
@@ -260,8 +264,10 @@ bool AxmolGdLevelScene::init() {
         ++rendered;
     }
 
-    const double spriteBuildMs = std::chrono::duration<double, std::milli>(\n        std::chrono::steady_clock::now() - spriteBuildStart).count();
-\n    auto title = ax::Label::createWithSystemFont(
+    const double spriteBuildMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - spriteBuildStart).count();
+
+    auto title = ax::Label::createWithSystemFont(
         "Geometry Dash 2.2081 - Level 1", "sans-serif", 20.0f);
     auto status = ax::Label::createWithSystemFont(
         "Objects: " + std::to_string(objectCount) +
@@ -273,7 +279,10 @@ bool AxmolGdLevelScene::init() {
     auto diagnostics = ax::Label::createWithSystemFont(
         "Bounds X[" + std::to_string(minX) + "," + std::to_string(maxX) +
         "] Y[" + std::to_string(minY) + "," + std::to_string(maxY) +
-        "] | First: " + firstMappedObject,
+        "] | First: " + firstMappedObject +
+        " | CPU prep(ms): coords=" + std::to_string(coordinatePrepMs) +
+        " records=" + std::to_string(recordPrepMs) +
+        " sprites=" + std::to_string(spriteBuildMs),
         "sans-serif", 10.0f);
     if (title && status && diagnostics) {
         title->setAnchorPoint({0.0f, 1.0f});

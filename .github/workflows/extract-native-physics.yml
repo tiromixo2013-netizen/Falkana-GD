@@ -51,20 +51,55 @@ jobs:
           readelf -n native/libcocos2dcpp.so > native/elf-notes-build-id.txt
           readelf -rW native/libcocos2dcpp.so > native/elf-relocations.txt
           readelf -Ws native/libcocos2dcpp.so > native/elf-symbols.txt || true
-          # Preserve focused disassembly for the authoritative game update loop,
-          # player movement/collision and time-warp entry points. No proprietary
-          # shared library bytes are uploaded in the research artifact.
-          for symbol in \
-            _ZN12PlayerObject6updateEf \
-            _ZN12PlayerObject10updateJumpEf \
-            _ZN12PlayerObject10updateMoveEf \
-            _ZN12PlayerObject11flipGravityEbb \
-            _ZN12PlayerObject9hitGroundEP10GameObjectb \
-            _ZN12PlayerObject25collidedWithSlopeInternalEfP10GameObjectb \
-            _ZN15GJBaseGameLayer6updateEf \
-            _ZN15GJBaseGameLayer13updateTimeWarpEf; do
-            objdump -d --disassemble="$symbol" native/libcocos2dcpp.so >> native/critical-game-loop-disassembly.txt || true
-          done
+          # Export exact APK asset inventory so the next integration step can
+          # stage original atlases, plist files, sounds and bundled level data.
+          python3 - <<'PY'
+          import zipfile
+          apk = "$RUNNER_TEMP/Geometry_Dash_2.2081.apk"
+          with zipfile.ZipFile(apk) as z:
+              entries = [i for i in z.infolist() if i.filename.startswith("assets/")]
+              with open("native/original-apk-assets.txt", "w") as out:
+                  for i in entries:
+                      out.write(f"{i.file_size:12d}  {i.filename}\\n")
+              print("APK assets:", len(entries), "total bytes:", sum(i.file_size for i in entries))
+          PY
+          # Disassemble by verified ELF virtual-address ranges from the ELF symbol
+          # table. --disassemble=<mangled-name> was empty on this binary.
+          python3 - <<'PY'
+          import re, subprocess
+          elf = "native/libcocos2dcpp.so"
+          symbols = subprocess.check_output(["readelf", "-Ws", elf], text=True, errors="replace")
+          targets = [
+              "_ZN12PlayerObject6updateEf",
+              "_ZN12PlayerObject10updateJumpEf",
+              "_ZN12PlayerObject10updateMoveEf",
+              "_ZN12PlayerObject11flipGravityEbb",
+              "_ZN12PlayerObject9hitGroundEP10GameObjectb",
+              "_ZN12PlayerObject25collidedWithSlopeInternalEfP10GameObjectb",
+              "_ZN15GJBaseGameLayer6updateEf",
+              "_ZN15GJBaseGameLayer13updateTimeWarpEf",
+          ]
+          with open("native/critical-game-loop-disassembly.txt", "w") as out:
+              for target in targets:
+                  found = None
+                  for line in symbols.splitlines():
+                      fields = line.split()
+                      if len(fields) >= 8 and fields[-1] == target:
+                          try:
+                              found = (int(fields[1], 16), int(fields[2]))
+                              break
+                          except ValueError:
+                              pass
+                  if not found:
+                      out.write(f"SYMBOL NOT FOUND: {target}\\n")
+                      continue
+                  start, size = found
+                  stop = start + size
+                  out.write(f"\\n===== {target} ELFVA=0x{start:x} SIZE=0x{size:x} =====\\n")
+                  proc = subprocess.run(["objdump", "-d", f"--start-address=0x{start:x}",
+                      f"--stop-address=0x{stop:x}", elf], text=True, capture_output=True)
+                  out.write(proc.stdout if proc.returncode == 0 else proc.stderr)
+          PY
           grep ' UND ' native/elf-symbols.txt | grep -E 'gl[A-Z]|egl[A-Z]' > native/original-gles-imports.txt || true
           strings -a -n 5 native/libcocos2dcpp.so > native/all-strings.txt
           grep -Ein 'jump|gravity|ship|spider|slope|collision|platformer|player|cube|wave|robot|swing|trigger|checkpoint|velocity|rotation|portal|orb|ring|dash|ground|pad' native/all-strings.txt > native/physics-strings.txt || true
@@ -269,12 +304,12 @@ jobs:
         if: always()
         run: |
           mkdir -p output
-          cp native/elf-header.txt native/elf-dynamic.txt native/elf-notes-build-id.txt native/elf-relocations.txt native/elf-symbols.txt native/original-gles-imports.txt native/critical-game-loop-disassembly.txt native/physics-strings.txt native/physics-candidates.c native/physics-candidates.c.priority.c output/ 2>/dev/null || true
+          cp native/elf-header.txt native/elf-dynamic.txt native/elf-notes-build-id.txt native/elf-relocations.txt native/elf-symbols.txt native/original-gles-imports.txt native/critical-game-loop-disassembly.txt native/original-apk-assets.txt native/physics-strings.txt native/physics-candidates.c native/physics-candidates.c.priority.c output/ 2>/dev/null || true
           cp native/all-strings.txt output/ 2>/dev/null || true
           cat > output/README.txt <<'EOF'
           Geometry Dash 2.2081 ARM64 native inspection.
           physics-candidates.c is Ghidra decompiler output for functions referenced by physics/gameplay-related strings plus one-hop callers/callees.
-          It is a candidate set, not a verified complete physics source reconstruction. Function names/semantics require validation.
+          It is a candidate set, not a verified complete physics source reconstruction. Function names/semantics require validation. original-apk-assets.txt inventories the user's verified APK asset paths and sizes. critical-game-loop-disassembly.txt uses exact ELF symbol address ranges.
           EOF
       - name: Upload research artifact
         if: always()

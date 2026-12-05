@@ -2,7 +2,7 @@ name: Extract Geometry Dash 2.2081 native physics candidates
 
 on:
   push:
-    branches: [falkana-core]
+    branches: [falkana-core, gd22-physics-cfg-audit]
     paths:
       - ".github/workflows/extract-native-physics.yml"
   workflow_dispatch:

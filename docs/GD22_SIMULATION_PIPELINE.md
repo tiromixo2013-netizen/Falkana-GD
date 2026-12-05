@@ -34,3 +34,5 @@ The unit test validates per-substep phase ordering, timing-domain propagation, s
 ## Production completeness gate (new)
 
 The pipeline now exposes `hasAllCallbacks()` and `runComplete()`. Production gameplay must use `runComplete()`; it throws before advancing any phase if one of the 15 callbacks is missing. The permissive `run()` remains available for isolated phase-order tests only. This does not create missing RobTop phase bodies: it makes incomplete integration explicit and prevents a partially wired dispatcher from being treated as a complete replacement.
+
+Production callers must also use `runCompleteAdaptive()` for frames that can change timewarp mid-step; it applies the same all-15-phases gate before any simulation callback runs.

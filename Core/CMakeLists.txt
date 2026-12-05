@@ -145,3 +145,9 @@ add_executable(gd22_native_update_callsite_manifest_tests
 target_link_libraries(gd22_native_update_callsite_manifest_tests PRIVATE falkana_core)
 add_test(NAME gd22_native_update_callsite_manifest_tests
     COMMAND gd22_native_update_callsite_manifest_tests)
+
+add_executable(gd22_native_function_manifest_tests
+    tests/gd22_native_function_manifest_tests.cpp)
+target_link_libraries(gd22_native_function_manifest_tests PRIVATE falkana_core)
+add_test(NAME gd22_native_function_manifest_tests
+    COMMAND gd22_native_function_manifest_tests)

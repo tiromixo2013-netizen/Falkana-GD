@@ -60,7 +60,7 @@ jobs:
               entries = [i for i in z.infolist() if i.filename.startswith("assets/")]
               with open("native/original-apk-assets.txt", "w") as out:
                   for i in entries:
-                      out.write(f"{i.file_size:12d}  {i.filename}\\n")
+                      out.write(f"{i.file_size:12d}  {i.filename}" + chr(10))
               print("APK assets:", len(entries), "total bytes:", sum(i.file_size for i in entries))
           PY
           # Disassemble by verified ELF virtual-address ranges from the ELF symbol
@@ -91,11 +91,11 @@ jobs:
                           except ValueError:
                               pass
                   if not found:
-                      out.write(f"SYMBOL NOT FOUND: {target}\\n")
+                      out.write("SYMBOL NOT FOUND: " + target + chr(10))
                       continue
                   start, size = found
                   stop = start + size
-                  out.write(f"\\n===== {target} ELFVA=0x{start:x} SIZE=0x{size:x} =====\\n")
+                  out.write(chr(10) + f"===== {target} ELFVA=0x{start:x} SIZE=0x{size:x} =====" + chr(10))
                   proc = subprocess.run(["objdump", "-d", f"--start-address=0x{start:x}",
                       f"--stop-address=0x{stop:x}", elf], text=True, capture_output=True)
                   out.write(proc.stdout if proc.returncode == 0 else proc.stderr)

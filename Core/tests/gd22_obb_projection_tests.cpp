@@ -108,5 +108,29 @@ int main() {
         assert(gd22ObbOverlaps(innerFrame, inner, outerFrame, outer));
     }
 
+    {
+        // Scrambled input order: output is clockwise from top-left.
+        const std::array<Gd22ObbPoint, 4> raw{{
+            {10.0F, 0.0F}, {0.0F, 5.0F}, {0.0F, 0.0F}, {10.0F, 5.0F}
+        }};
+        const auto ordered = gd22ObbOrderCorners(raw);
+        assert(ordered[0].x == 0.0F && ordered[0].y == 5.0F);
+        assert(ordered[1].x == 10.0F && ordered[1].y == 5.0F);
+        assert(ordered[2].x == 10.0F && ordered[2].y == 0.0F);
+        assert(ordered[3].x == 0.0F && ordered[3].y == 0.0F);
+    }
+
+    {
+        // Equal-height top and bottom pairs use the original X tie-breaks.
+        const std::array<Gd22ObbPoint, 4> raw{{
+            {4.0F, -2.0F}, {-4.0F, -2.0F}, {4.0F, 2.0F}, {-4.0F, 2.0F}
+        }};
+        const auto ordered = gd22ObbOrderCorners(raw);
+        assert(ordered[0].x == -4.0F && ordered[0].y == 2.0F);
+        assert(ordered[1].x == 4.0F && ordered[1].y == 2.0F);
+        assert(ordered[2].x == 4.0F && ordered[2].y == -2.0F);
+        assert(ordered[3].x == -4.0F && ordered[3].y == -2.0F);
+    }
+
     return 0;
 }

@@ -15,19 +15,27 @@ Purpose: run independent work packages without serially waiting for unrelated An
 
 ## Work packages and hard limits
 
-| ID | Work package | Hard limit | Completion gate | Dependency |
-|---|---|---:|---|---|
-| A | Trace OBB cached-field +424 and all writers/initializers | 45 min | exact receiver-relative write/read map, or BLOCKED with missing writer evidence | OBB exact artifact |
-| B | Implement isolated `Gd22OBB2D` data layout and arithmetic | 120 min | layout assertions + tests for corner order, axes, NaN/touching edges; only after A resolves layout | A |
-| C | Wire OBB candidate generation into spatial-index adapter without changing live collision behavior | 90 min | deterministic candidate order tests; feature remains gated | B |
-| D | Reconstruct `collisionCheckObjects` / `checkCollisions` dispatch and filters | 180 min | per-dispatch table + regression fixtures; unresolved virtual targets explicitly blocked | exact caller disassembly |
-| E | Port player movement / jump / gravity routines | 240 min | field map, float-precision notes, differential vectors from original disassembly; no approximate fallback | player function artifacts |
-| F | Port ring, portal, touch-trigger and spawn-trigger side effects | 180 min | event/state/order tests and exact action semantics | manager and object bodies |
-| G | Connect 15 simulation phases to real game adapters | 180 min | all callbacks map to implemented routines; callback coverage report; no placeholder callbacks | D/E/F |
-| H | Integrate runtime with level scene and player/object lifecycle | 120 min | gameplay scene runs real update path; no fake-success frame counters | G |
-| I | Final parity and Android Vulkan validation | 120 min | device smoke tests, collision/jump/replay comparisons, installable APK | H |
+**Short-window rule:** each item gets only 30 seconds, 60 seconds, or 90 seconds of active execution before a checkpoint. These are rapid-attempt/checkpoint limits, not a promise that a multi-hour port can be completed in 90 seconds. At the checkpoint, save any verified change and evidence; if unfinished, mark it PARTIAL/BLOCKED and move to the next independent item. Never fake completion or replace exact game behavior with guesses.
 
-Estimated serial budget: 18 h 15 min. Independent source extraction and documentation can run in parallel; dependent packages must not bypass their gates.
+| ID | Work package | Timebox | Checkpoint / acceptance |
+|---|---|---:|---|
+| A | Trace OBB cached-field +424 and writers/initializers | 90 sec | Return exact writer/read evidence, or state precisely what artifact/symbol is missing |
+| B | Implement isolated `Gd22OBB2D` layout/arithmetic | 90 sec | Only implement fields proven by A; otherwise create a safe skeleton with unresolved fields explicitly blocked |
+| C | Wire OBB candidates into spatial-index adapter | 60 sec | Add gated adapter and deterministic-order test; do not change live collision path |
+| D | Audit `collisionCheckObjects` / `checkCollisions` dispatch and filters | 90 sec | Produce verified dispatch map for the next batch; no speculative collision implementation |
+| E | Audit/port player movement, jump, gravity | 90 sec | Port only small isolated instructions/functions with exact field/precision evidence; otherwise mark partial |
+| F | Audit/port rings, portals, touch/spawn triggers | 90 sec | Preserve known ordering and side effects; unresolved targets stay blocked |
+| G | Connect simulation phases to real adapters | 90 sec | Connect only callbacks whose implementations exist; never install no-op placeholders |
+| H | Integrate runtime with level/player lifecycle | 60 sec | Wire only implemented adapters; keep incomplete gameplay path gated |
+| I | Parity/build checkpoint | 30 sec | Inspect available CI evidence and report pass/fail; do not wait for unrelated jobs |
+
+## Rapid checkpoint procedure
+
+1. Start the highest-priority independent item.
+2. Work for its 30/60/90-second timebox.
+3. Commit or save only a coherent, reviewable change.
+4. Record exact evidence, errors, and remaining subtask in the ledger.
+5. Continue to the next independent item; revisit blocked dependencies after new evidence arrives.
 
 ## Known hard blockers at start
 

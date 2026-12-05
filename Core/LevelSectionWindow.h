@@ -37,11 +37,17 @@ public:
         double collisionBehind,
         double collisionAhead) noexcept;
 
-    // Appends renderable object indices for the plan's camera window.
-    // The collision window remains independent and is never used to cull gameplay.
+    // Appends renderable object indices for the camera window.
     static bool appendRenderCandidates(const LevelSectionWindowPlan& plan,
                                        const ObjectSectionIndex& index,
                                        std::vector<std::size_t>& output);
+
+    // Appends gameplay candidates for the player collision window. This is
+    // deliberately separate from render culling so off-screen hazards,
+    // solids, and triggers inside the collision horizon remain discoverable.
+    static bool appendCollisionCandidates(const LevelSectionWindowPlan& plan,
+                                          const ObjectSectionIndex& index,
+                                          std::vector<std::size_t>& output);
 };
 
 } // namespace falkana::gameplay

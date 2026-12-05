@@ -70,5 +70,43 @@ int main() {
         assert(gd22ObbOverlaps(aFrame, a, touchingFrame, touching));
     }
 
+    {
+        const auto rotatedRectangle = [](float cx, float cy, float halfW, float halfH,
+                                          float angle) {
+            const float cs = std::cos(angle);
+            const float sn = std::sin(angle);
+            const Gd22ObbPoint u{halfW * cs, halfW * sn};
+            const Gd22ObbPoint v{-halfH * sn, halfH * cs};
+            return std::array<Gd22ObbPoint, 4>{{
+                {cx - u.x - v.x, cy - u.y - v.y},
+                {cx + u.x - v.x, cy + u.y - v.y},
+                {cx + u.x + v.x, cy + u.y + v.y},
+                {cx - u.x + v.x, cy - u.y + v.y}
+            }};
+        };
+        constexpr float angle = 0.5235987755982988F; // 30 degrees
+        const auto a = rotatedRectangle(0.0F, 0.0F, 2.0F, 1.0F, angle);
+        const auto b = rotatedRectangle(1.0F, 0.0F, 2.0F, 1.0F, angle);
+        const auto far = rotatedRectangle(8.0F, 0.0F, 2.0F, 1.0F, angle);
+        const auto aFrame = gd22ObbComputeAxes(a);
+        const auto bFrame = gd22ObbComputeAxes(b);
+        const auto farFrame = gd22ObbComputeAxes(far);
+        assert(gd22ObbOverlaps(aFrame, a, bFrame, b));
+        assert(!gd22ObbOverlaps(aFrame, a, farFrame, far));
+    }
+
+    {
+        const std::array<Gd22ObbPoint, 4> outer{{
+            {-5.0F, -4.0F}, {5.0F, -4.0F}, {5.0F, 4.0F}, {-5.0F, 4.0F}
+        }};
+        const std::array<Gd22ObbPoint, 4> inner{{
+            {-1.0F, -1.0F}, {1.0F, -1.0F}, {1.0F, 1.0F}, {-1.0F, 1.0F}
+        }};
+        const auto outerFrame = gd22ObbComputeAxes(outer);
+        const auto innerFrame = gd22ObbComputeAxes(inner);
+        assert(gd22ObbOverlaps(outerFrame, outer, innerFrame, inner));
+        assert(gd22ObbOverlaps(innerFrame, inner, outerFrame, outer));
+    }
+
     return 0;
 }

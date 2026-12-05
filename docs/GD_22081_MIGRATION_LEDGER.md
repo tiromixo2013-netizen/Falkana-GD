@@ -81,7 +81,7 @@ These are isolated typed/scalar ports. They are not yet attached to a live RobTo
 - `GJEffectManager::updateSpawnTriggers` — 1,076 bytes; action stride `0x48`, step/completion/compaction paths analyzed.
 - `GJEffectManager::hasBeenTriggered` / `storeTriggeredID` — pair-key registry semantics analyzed; preserve key order, insertion and reset behavior.
 - Manager virtual slots +8/+16/+24 and some SpawnTriggerAction semantics remain unresolved.
-- `powerOnObject(int)` implementations for RingObject and EnhancedGameObject have dedicated extraction artifacts; do not assume their bodies are ported until the artifact is inspected and behavior is represented in Falkana.
+- `RingObject::powerOnObject(int)` and `EnhancedGameObject::powerOnObject(int)` bodies have been inspected and represented in `Core/Gd22PowerOnObject.h` as typed state/guard operations; the associated engine-specific side effects still require integration.
 
 ### Main update, timing, camera, and lifecycle
 - `GJBaseGameLayer::update(float)` — 4,392 bytes; direct call order and 34 indirect sites analyzed, including repeated/substep paths.

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace falkana::engine {
@@ -213,6 +214,15 @@ bool AxmolGdLevelScene::init() {
     }
 
     return true;
+}
+
+bool AxmolGdLevelScene::queryCollisionCandidates(
+    double playerWorldX, double collisionBehind, double collisionAhead,
+    std::vector<std::size_t>& output) const {
+    if (!_levelSpatialIndex)
+        return false;
+    return _levelSpatialIndex->queryCollisionCandidates(
+        playerWorldX, collisionBehind, collisionAhead, output);
 }
 
 } // namespace falkana::engine

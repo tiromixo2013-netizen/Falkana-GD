@@ -2,6 +2,7 @@
 
 #include "Gd22ResetCollisionLog.h"
 #include "Gd22ActivateStreak.h"
+#include "Gd22UpdateSpecial.h"
 #include "Gd22VerifiedPhysics.h"
 
 #include <array>
@@ -32,6 +33,7 @@ struct Gd22LivePlayerState {
     Gd22StopRotationState rotation{};
     Gd22ActivateStreakState streakActivation{};
     Gd22DeactivateStreakState streak{};
+    Gd22UpdateSpecialState specialUpdate{};
 };
 
 struct Gd22PlayerPredicateSnapshot {
@@ -45,6 +47,12 @@ struct Gd22PlayerPredicateSnapshot {
 
 class Gd22LivePlayerStateAdapter final {
 public:
+    static Gd22UpdateSpecialResult updateSpecial(
+        Gd22LivePlayerState& state, float deltaTime,
+        std::uint32_t rawPositionWord50) noexcept {
+        return Gd22UpdateSpecial::apply(state.specialUpdate, deltaTime, rawPositionWord50);
+    }
+
     static Gd22PlayerPredicateSnapshot evaluate(
         const Gd22LivePlayerState& state, float fallingThreshold) noexcept {
         Gd22PlayerPredicateSnapshot result;

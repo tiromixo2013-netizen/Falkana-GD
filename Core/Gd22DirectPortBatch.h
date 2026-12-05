@@ -30,6 +30,7 @@
 #include "Gd22StopRotation.h"
 #include "Gd22ActivateStreak.h"
 #include "Gd22DeactivateStreak.h"
+#include "Gd22UpdateSpecial.h"
 
 #include "Gd22ReverseAuditManifest.h"
 #include "Gd22UpdateCallsiteManifest.h"

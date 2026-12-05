@@ -202,6 +202,10 @@ add_executable(gd22_activate_streak_tests tests/gd22_activate_streak_tests.cpp)
 target_link_libraries(gd22_activate_streak_tests PRIVATE falkana_core)
 add_test(NAME gd22_activate_streak_tests COMMAND gd22_activate_streak_tests)
 
+add_executable(gd22_update_special_tests tests/gd22_update_special_tests.cpp)
+target_link_libraries(gd22_update_special_tests PRIVATE falkana_core)
+add_test(NAME gd22_update_special_tests COMMAND gd22_update_special_tests)
+
 add_executable(gd22_flip_gravity_manifest_tests
     tests/gd22_flip_gravity_manifest_tests.cpp)
 target_link_libraries(gd22_flip_gravity_manifest_tests PRIVATE falkana_core)

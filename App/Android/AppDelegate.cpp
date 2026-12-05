@@ -1,4 +1,5 @@
 #include "AppDelegate.h"
+#include "Gd22081VulkanBindingCapture.h"
 #include "axmol/2d/Menu.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "AxmolVulkanCapabilityProbe.h"
@@ -56,6 +57,9 @@ public:
 
 void FalkanaAppDelegate::applicationWillLaunch()
 {
+    // Register before GraphicsCore initializes so Axmol publishes its
+    // engine-owned Vulkan device/queue handles to the compatibility layer.
+    ax::GraphicsCore::setVulkanInterop(&falkana::engine::Gd22081VulkanBindingCapture::instance());
     ax::GraphicsCore::setVulkanMinAndroidApiLevel(24);
 }
 
@@ -69,6 +73,17 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
         if (!renderView)
             return false;
         director->setRenderView(renderView);
+    }
+
+    ax::rhi::VulkanBinding binding{};
+    if (falkana::engine::Gd22081VulkanBindingCapture::instance().getBinding(binding))
+    {
+        AXLOGI("Falkana Vulkan interop: shared device and graphics queue captured");
+    }
+    else
+    {
+        AXLOGE("Falkana Vulkan interop: Axmol Vulkan binding was not published");
+        return false;
     }
 
     falkana::engine::AxmolVulkanCapabilityProbe::logActiveDevice();

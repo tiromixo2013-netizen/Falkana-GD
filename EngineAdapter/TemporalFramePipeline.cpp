@@ -10,36 +10,14 @@ bool TemporalFramePipeline::initialize(int width, int height, std::size_t maxGpu
     _ready = false;
     invalidate();
 
-    // The pipeline owns exactly four RGBA8 images: two color-history slots,
-    // one motion target and one linear-depth target. Bound their nominal
-    // aggregate size before asking the Vulkan allocator for any image.
-    const std::uint64_t maxPixels =
-        static_cast<std::uint64_t>(maxGpuBytes / kNominalBytesPerPixel);
-    const std::uint64_t requestedPixels =
-        static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height);
-    if (maxPixels == 0 || requestedPixels == 0)
+    // Four RGBA8 targets: two color-history slots, one motion target and one
+    // linear-depth target. Fit their shared extent before any Vulkan allocation.
+    renderdata::TemporalGpuExtent extent{};
+    if (!renderdata::TemporalGpuBudget::fit(
+            width, height, 4, maxGpuBytes, extent))
         return false;
-
-    int allocationWidth = width;
-    int allocationHeight = height;
-    if (requestedPixels > maxPixels) {
-        const double scale = std::sqrt(
-            static_cast<double>(maxPixels) / static_cast<double>(requestedPixels));
-        allocationWidth = std::max(1, static_cast<int>(
-            std::floor(static_cast<double>(width) * scale)));
-        allocationHeight = std::max(1, static_cast<int>(
-            std::floor(static_cast<double>(height) * scale)));
-
-        while (static_cast<std::uint64_t>(allocationWidth) *
-                   static_cast<std::uint64_t>(allocationHeight) > maxPixels) {
-            if (allocationWidth >= allocationHeight && allocationWidth > 1)
-                --allocationWidth;
-            else if (allocationHeight > 1)
-                --allocationHeight;
-            else
-                return false;
-        }
-    }
+    const int allocationWidth = extent.width;
+    const int allocationHeight = extent.height;
 
     if (!_colorHistory.initialize(allocationWidth, allocationHeight))
         return false;

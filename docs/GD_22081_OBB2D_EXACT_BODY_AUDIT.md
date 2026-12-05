@@ -125,6 +125,20 @@ The narrow export workflow completed successfully:
 
 The above are raw offset/control-flow facts. Do not rename the OBB axis/projection fields or infer a complete `GameObject` layout from these isolated accesses. In particular, correlate every projection-related read/write across `computeAxes`, `overlaps1Way`, constructors, and object update paths before writing the final typed struct.
 
+## Correction from direct artifact re-audit (important)
+
+A direct line-by-line re-read of artifact `15920117930` found that the earlier projection-field summary must not be treated as a final typed layout:
+
+- `computeAxes()` starts its two axis records at receiver offsets `+0x17c` (380) and `+0x184` (388), each 8 bytes apart.
+- Its loop stores a double at `axis-record + 28 decimal`, therefore at receiver offsets `+408` and `+416`.
+- `overlaps1Way()` reads double values at receiver offsets `+416` and `+424`.
+
+The first overlap bound is consistent with the second value written by `computeAxes()`; the second read at `+424` is not explained by the two writes in this function. This may be another adjacent cached field or may require revisiting the object base/record interpretation; do not silently normalize the offsets or claim the struct is understood. Resolve the +424 read by tracing every writer and constructor initialization before porting the SAT test.
+
+The direct re-audit also confirms `calculateWithCenter()` stores four corners at `+0x13c`, `+0x144`, `+0x14c`, and `+0x154`, then calls `computeAxes()` followed by `orderCorners()`.
+
+This correction supersedes any earlier prose that described the OBB's projection cache as a fully understood pair at +416/+424. Exact machine instructions remain the source of truth.
+
 ## Porting status and boundary
 
 **Extracted: yes. Decompiled to portable source: no. Ported into Falkana: no.**

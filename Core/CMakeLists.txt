@@ -234,3 +234,7 @@ add_test(NAME gd22_live_player_state_adapter_tests
 add_executable(gd22_sandbox_simulation_tests tests/gd22_sandbox_simulation_tests.cpp)
 target_link_libraries(gd22_sandbox_simulation_tests PRIVATE falkana_core)
 add_test(NAME gd22_sandbox_simulation_tests COMMAND gd22_sandbox_simulation_tests)
+
+add_executable(temporal_gpu_budget_tests tests/temporal_gpu_budget_tests.cpp)
+target_link_libraries(temporal_gpu_budget_tests PRIVATE falkana_core)
+add_test(NAME temporal_gpu_budget_tests COMMAND temporal_gpu_budget_tests)

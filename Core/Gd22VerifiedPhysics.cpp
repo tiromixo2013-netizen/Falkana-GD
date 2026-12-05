@@ -14,6 +14,11 @@ bool Gd22VerifiedPhysics::playerIsFalling(const Gd22FallingInput& input) noexcep
     return Gd22OriginalPredicates::playerIsFalling(input);
 }
 
+bool Gd22VerifiedPhysics::playerIsFallingBugged(
+    const Gd22BuggedFallingInput& input) noexcept {
+    return Gd22OriginalPredicates::playerIsFallingBugged(input);
+}
+
 float Gd22VerifiedPhysics::modifiedSlopeYVelocity(
     float baseVelocity, double slopeDifference) noexcept {
     return Gd22SlopeVelocity::apply(baseVelocity, slopeDifference);
@@ -21,6 +26,10 @@ float Gd22VerifiedPhysics::modifiedSlopeYVelocity(
 
 double Gd22VerifiedPhysics::setYVelocity(double velocity) {
     return Gd22VelocityQuantization::apply(velocity);
+}
+
+double Gd22VerifiedPhysics::addToYVelocity(double currentVelocity, double delta) {
+    return Gd22VelocityQuantization::apply(currentVelocity + delta);
 }
 
 core::Gd22StepPlan Gd22VerifiedPhysics::makeStepPlan(

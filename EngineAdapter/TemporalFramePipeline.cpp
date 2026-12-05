@@ -51,8 +51,17 @@ bool TemporalFramePipeline::captureFrame(
 
     // Render motion and linear-depth auxiliary targets using the same scene
     // traversal and the per-object matrices exposed by objectHistory().
+    _activeAuxiliaryShader = nullptr;
+    const auto restoreAuxiliaryMaterials = [&]() {
+        restoreOriginalMaterials();
+        if (_activeAuxiliaryShader)
+            _activeAuxiliaryShader->restoreBlendFuncs();
+    };
     const bool auxiliaryOk = _auxiliaryCapture.capture(
-        camera, prepareAuxiliaryMaterials, drawAuxiliaryScene, restoreOriginalMaterials);
+        camera, prepareAuxiliaryMaterials, drawAuxiliaryScene, restoreAuxiliaryMaterials);
+    if (_activeAuxiliaryShader)
+        _activeAuxiliaryShader->restoreBlendFuncs();
+    _activeAuxiliaryShader = nullptr;
 
     if (!auxiliaryOk || !_objectHistory.endFrame()) {
         _objectHistory.invalidate();
@@ -78,6 +87,10 @@ bool TemporalFramePipeline::applySpriteAuxiliary(
     float alphaThreshold) {
     if (!_capturing || !_objectHistory.frameActive() || !sprite || stableObjectId == 0)
         return false;
+
+    if (_activeAuxiliaryShader && _activeAuxiliaryShader != &shader)
+        _activeAuxiliaryShader->restoreBlendFuncs();
+    _activeAuxiliaryShader = &shader;
 
     const auto previous = _objectHistory.previousMvp(stableObjectId, currentMvp);
     if (!shader.apply(sprite, stableObjectId, currentMvp, previous.mvp, modelView,

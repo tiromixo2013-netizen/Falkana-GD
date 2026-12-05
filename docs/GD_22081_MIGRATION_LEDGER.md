@@ -316,3 +316,10 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - No custom allocator, aliasing, external-memory sharing, or lazy transient path is implemented. No on-device RAM reduction has been measured.
 - Temporal images are not currently allocated by the static level scene. If initialized at full dimensions, the two RGBA8 history images plus RGBA8 motion and depth outputs have a nominal payload of 16 bytes/pixel, excluding driver overhead.
 - Android run `47495914044` was later cancelled during native compilation; APK packaging was skipped. This is not a successful Android build.
+
+
+## Trigger/ring shared virtual-dispatch evidence — 2026-12-05
+
+- Added `kTriggerDispatchEvidence` for the exact `playerTouchedTrigger` callsites: slot `0x710` remains unnamed; slots `0x500` and `0x5c0` are recorded as the base `triggerObject` and `triggerActivated` identities.
+- Recorded that `playerTouchedRing` also invokes slot `0x710` on `RingObject*`, while deliberately not inventing a call-instruction address absent from the published evidence summary.
+- This makes slot `0x710` a shared unresolved dispatch target for follow-up RTTI/base-vtable resolution. It is not safe to assign a method name or implement a common callback yet.

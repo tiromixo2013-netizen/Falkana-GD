@@ -161,3 +161,7 @@ In `GJBaseGameLayer::collisionCheckObjects` (ELF `0x0088b734`, size 4132), the e
 ## Next action
 
 Do not re-extract the function. Inspect the original OBB constructor/update routines and field writers from the already exported exact-range and symbol/relocation artifacts, then create a typed adapter and differential tests before adding the function to `Gd22VerifiedPhysics`.
+
+## Direct port update — OBB2D::orderCorners
+
+The exact `orderCorners()` body at `0x58d44c` (548 bytes) is now represented by `gd22ObbOrderCorners()` in `Core/Gd22ObbProjection.h`. It selects the upper and lower corner pairs and emits clockwise order. It assumes the exact winding produced by `calculateWithCenter`; it is not a generic point-cloud sorter. Tests cover axis-aligned and equal-height pairs. Non-finite/NaN branch parity and live GameObject integration remain open.

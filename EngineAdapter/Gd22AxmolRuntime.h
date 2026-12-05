@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <utility>
@@ -37,6 +38,12 @@ public:
     // Render adapters submit post-transform NDC positions and positive
     // view-space depth. This bridge deliberately does not infer depth from
     // 2D z-order or fabricate motion for objects without a previous frame.
+    bool reserveMotionDepthObjects(std::size_t objectCapacity) {
+        return _motionDepth.reserveObjects(objectCapacity);
+    }
+    std::size_t motionDepthHistoryBytes() const noexcept {
+        return _motionDepth.estimatedHistoryBytes();
+    }
     void beginMotionDepthFrame(std::uint64_t renderFrameId) {
         _motionDepth.beginFrame(renderFrameId);
     }

@@ -29,6 +29,7 @@ struct Gd22LivePlayerState {
 
     Gd22CollisionLogSlots collisionLog{};
     Gd22StopRotationState rotation{};
+    Gd22DeactivateStreakState streak{};
 };
 
 struct Gd22PlayerPredicateSnapshot {
@@ -66,6 +67,11 @@ public:
 
     static void stopRotation(Gd22LivePlayerState& state) noexcept {
         Gd22StopRotation::apply(state.rotation);
+    }
+
+    static Gd22DeactivateStreakPlan deactivateStreak(
+        Gd22LivePlayerState& state, bool argument) noexcept {
+        return Gd22DeactivateStreak::apply(state.streak, argument);
     }
 
     template <typename Dictionary>

@@ -36,6 +36,11 @@ private:
     ax::Label* _renderStatsLabel{nullptr};
     std::size_t _renderedSpriteCount{0};
     ax::MenuItemLabel* _fpsDisplayItem{nullptr};
+    ax::MenuItemFont* _settingsItem{nullptr};
+    ax::MenuItemFont* _graphicsItem{nullptr};
+    ax::MenuItemFont* _graphicsBackItem{nullptr};
+    ax::Menu* _settingsMenu{nullptr};
+    ax::Menu* _graphicsMenu{nullptr};
     ax::MenuItemLabel* _fpsLimitItem{nullptr};
     ax::MenuItemLabel* _textureFilterItem{nullptr};
     ax::Label* _resolutionInfoLabel{nullptr};
@@ -44,6 +49,9 @@ private:
     bool _showFps{false};
     bool _textureFilterNearest{false};
     void refreshGraphicsMenu();
+    void toggleSettingsMenu();
+    void openGraphicsMenu();
+    void closeGraphicsMenu();
     void cycleFpsLimit();
     void cycleTextureFilter();
     void toggleFpsDisplay();

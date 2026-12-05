@@ -25,3 +25,7 @@ Tests cover overlapping rectangles, separated rectangles, and exact edge-touchin
 The exact body at ELF `0x0058d44c` (548 bytes) has now been translated into `gd22ObbOrderCorners()`. It preserves the original two-pass selection of the two highest-Y and two lowest-Y corners, the X tie-breaks, and clockwise output order: top-left, top-right, bottom-right, bottom-left.
 
 Important precondition: the input must be the four points produced by `calculateWithCenter` in their original winding (bottom-left, bottom-right, top-right, top-left for zero rotation). The function is not a generic sorter for arbitrarily permuted points. Tests use this source winding and equal-height pairs. NaN/unordered condition-code equivalence is still not claimed.
+
+## Integrated OBB geometry sequence
+
+`gd22ObbBuildGeometry(center,width,height,angle)` now composes the exact scalar stages in original order: `calculateWithCenter` corner construction, `computeAxes` projection cache, and `orderCorners` output. It retains both raw and ordered corners because the original routines access both layouts. This is still a standalone math port: `OBB2D::create/init`, `GameObject::updateOrientedBox`, dirty-state handling, and collision caller filters are not integrated.

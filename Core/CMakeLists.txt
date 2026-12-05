@@ -123,3 +123,7 @@ add_test(NAME gd22_spawn_trigger_action_tests COMMAND gd22_spawn_trigger_action_
 add_executable(gd22_ring_touch_dispatch_tests tests/gd22_ring_touch_dispatch_tests.cpp)
 target_link_libraries(gd22_ring_touch_dispatch_tests PRIVATE falkana_core)
 add_test(NAME gd22_ring_touch_dispatch_tests COMMAND gd22_ring_touch_dispatch_tests)
+
+add_executable(gd22_obb_candidate_tests tests/gd22_obb_candidate_tests.cpp)
+target_link_libraries(gd22_obb_candidate_tests PRIVATE falkana_core)
+add_test(NAME gd22_obb_candidate_tests COMMAND gd22_obb_candidate_tests)

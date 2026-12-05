@@ -51,6 +51,34 @@ inline Gd22ObbProjectionFrame gd22ObbComputeAxes(
     return result;
 }
 
+// Direct scalar translation of OBB2D::calculateWithCenter()
+// (ELF 0x58d670, 460 bytes). Preserve the original operation sequence:
+// cosf/sinf, axis scaling by half extents, then component-wise +/-.
+inline std::array<Gd22ObbPoint, 4> gd22ObbCalculateCorners(
+    Gd22ObbPoint center, float width, float height, float angle) noexcept {
+    const float cosine = ::cosf(angle);
+    const float sine = ::sinf(angle);
+    const float halfWidth = width * 0.5F;
+    const float halfHeight = height * 0.5F;
+
+    const Gd22ObbPoint widthAxis{cosine, sine};
+    const Gd22ObbPoint heightAxis{-sine, cosine};
+    const Gd22ObbPoint u{widthAxis.x * halfWidth, widthAxis.y * halfWidth};
+    const Gd22ObbPoint v{heightAxis.x * halfHeight, heightAxis.y * halfHeight};
+
+    const Gd22ObbPoint c0a{center.x - u.x, center.y - u.y};
+    const Gd22ObbPoint c1a{center.x + u.x, center.y + u.y};
+    const Gd22ObbPoint c2a{center.x + u.x, center.y + u.y};
+    const Gd22ObbPoint c3a{center.x - u.x, center.y - u.y};
+
+    return {{
+        {c0a.x - v.x, c0a.y - v.y},
+        {c1a.x - v.x, c1a.y - v.y},
+        {c2a.x + v.x, c2a.y + v.y},
+        {c3a.x + v.x, c3a.y + v.y}
+    }};
+}
+
 // Direct finite-coordinate translation of OBB2D::orderCorners()
 // (ELF 0x58d44c, 548 bytes). Input must retain calculateWithCenter's
 // corner winding: bottom-left, bottom-right, top-right, top-left. Output is:

@@ -9,10 +9,11 @@
 #include <memory>
 #include <vector>
 
+namespace ax { class Texture2D; }
+
 namespace falkana::engine {
 
 class Gd22AxmolRuntime;
-class Texture2D;
 
 // Original-content render scene. Owns a persistent spatial index over the
 // decoded level so gameplay can query off-screen collision candidates.

@@ -15,6 +15,8 @@ class GdLevelSpatialIndex final {
 public:
     explicit GdLevelSpatialIndex(double sectionWidth = 100.0) noexcept;
     bool build(std::span<const GdLevelObject> objects);
+    // Reuses pre-extracted X coordinates so parallel level preprocessing is not repeated.
+    bool buildFromXPositions(std::span<const double> objectXPositions);
     bool queryCollisionCandidates(double playerX, double collisionBehind,
                                   double collisionAhead,
                                   std::vector<std::size_t>& output) const;

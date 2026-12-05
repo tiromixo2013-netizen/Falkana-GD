@@ -190,3 +190,15 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - This is measurement instrumentation, not a performance improvement by itself. It gives us a baseline for future batching/instancing A/B tests.
 - Object pooling is deferred until Falkana has a dynamic gameplay object lifecycle. The current level scene creates its static render sprites once and retains them; pooling those objects now would add complexity without reducing repeated create/destroy work.
 - CI for telemetry changes: Android Vulkan build is triggered by commits `e4470ace23ce2574dc48de56bb6897eeb37faff0909f03be9df9eb0d77aab38a` and `7aa71f6b0cd4ec057a95880b8ba6ec4706511bdf388e94bfe0bd330cf51978f4`; verify the newest workflow before claiming compile success.
+
+
+## 14. Off-thread render-record preparation (2026-12-05)
+
+- Added a PreparedRenderObject staging record for each initial render candidate. It stores the catalog frame name, screen transform, optional rotation/scale, flip flags, and z-order.
+- For candidate windows of at least 512 objects, the persistent Axmol JobSystem prepares records in disjoint ranges using read-only parsed object properties. Smaller windows use the serial path to avoid scheduling overhead.
+- All SpriteFrameCache access, Sprite creation, Node property setters, and addChild calls remain on the main/render thread. Prepared records are consumed in the original candidate sequence, preserving stable submission order and Axmol's order-preserving contiguous-material batching.
+- If any worker job does not complete successfully, the whole prepared-record array is rebuilt serially before scene-graph mutation.
+- This moves object property decoding and transform preparation out of the scene-graph construction loop. It is a CPU preparation optimization only; it does not yet reduce Sprite count or prove lower frame CPU time.
+- Source commit: d4822425c03af97001cd58189018eb06eea2c78d8ba3cb5e80fc91da12879408.
+- Android Vulkan/Core CI for this commit has not yet been confirmed. Do not mark this package build-verified until the corresponding workflow jobs finish.
+- Instanced rendering remains a separate task: Axmol's pinned CustomCommand exposes instanced draw types and instance buffers, but Falkana still needs a correct Vulkan pipeline/shader, texture/material binding, and buffer lifetime implementation. No speculative instanced path was added.

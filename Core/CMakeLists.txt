@@ -115,3 +115,7 @@ add_test(NAME gd22_power_on_object_tests COMMAND gd22_power_on_object_tests)
 add_executable(gd22_obb_projection_tests tests/gd22_obb_projection_tests.cpp)
 target_link_libraries(gd22_obb_projection_tests PRIVATE falkana_core)
 add_test(NAME gd22_obb_projection_tests COMMAND gd22_obb_projection_tests)
+
+add_executable(gd22_spawn_trigger_action_tests tests/gd22_spawn_trigger_action_tests.cpp)
+target_link_libraries(gd22_spawn_trigger_action_tests PRIVATE falkana_core)
+add_test(NAME gd22_spawn_trigger_action_tests COMMAND gd22_spawn_trigger_action_tests)

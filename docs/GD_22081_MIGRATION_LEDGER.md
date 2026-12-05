@@ -211,3 +211,16 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Source commit: b5afcad6a2c6d5c14a9d2879b306308ebb81add3a62d78c75153e6f4a69f4fc4.
 - Core CI run 47494368204 is running; Android Vulkan run 47494368292 is queued. The previous prepared-record commit also produced Core success in run 47494276167; its Android run 47494276220 remains active at SDK setup.
 - No on-device timing results or draw-call reduction have been measured yet.
+
+
+## 16. First ordering-safe SpriteBatchNode path (2026-12-05)
+
+- Added Axmol's native `SpriteBatchNode` to the initial level scene. It uses the pinned engine's built-in texture atlas and renderer path, avoiding a parallel custom Vulkan pipeline at this stage.
+- Groups only consecutive prepared sprites that resolve to the exact same `Texture2D*` and exact same local Z. A missing frame, texture change, or Z change terminates the run. No sorting or atlas-wide regrouping is performed.
+- Every sprite remains a Sprite child with its original position, scale, flip, rotation and frame. The batch parent receives the common Z; children retain insertion order at local Z 0. Distinct runs remain siblings and therefore participate in normal scene-graph Z/arrival ordering.
+- A batch is used only for runs with at least two sprites. If batch creation or any sprite creation fails, successfully created sprites are attached individually with their original Z and candidate indices.
+- SpriteFrameCache lookup and SpriteBatchNode/Sprite creation remain on the render thread; worker threads still prepare immutable records only.
+- Added scene diagnostics for successful batch-run count and number of sprites inside those runs. Renderer drawn-batch counters remain the source for actual frame draw-call measurements.
+- Source commits: `0149c667b78b793175c08cd530f634e1beef57ea0e69c840e7473d9ab738334d`, `53d30b7181fc25ed4fc0fb487676c882f73f511b53023c76400aa313ad1d7717`, `ce3baa244490178ea95db1b54c76d262986eadc37af0bf1b936a5086328762ce`, and compile-correctness fix `e85734bc0a384c74527ce199af718fb0b07e5447cfac7d543e327231691fec96`.
+- Core CI run `47495129053` passed all configured Core tests. Android Vulkan run `47495151116` is in progress at Gradle setup; native compilation and APK packaging have not yet completed.
+- This is actual SpriteBatchNode submission, but no device benchmark or confirmed reduction in frame draw calls/FPS/CPU is claimed until the Android build and on-device renderer counters are checked. Low-level CustomCommand instancing remains a separate future path.

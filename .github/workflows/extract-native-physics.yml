@@ -109,7 +109,7 @@ jobs:
           python3 - <<'PY'
           import subprocess
           elf = "native/libcocos2dcpp.so"
-          rows = subprocess.check_output(["aarch64-linux-gnu-nm", "-D", "-S", "--defined-only", "--no-demangle", elf], text=True, errors="replace")
+          rows = subprocess.check_output(["aarch64-linux-gnu-nm", "-S", "--defined-only", "--no-demangle", elf], text=True, errors="replace")
           matches = []
           for line in rows.splitlines():
               fields = line.split()
@@ -119,7 +119,7 @@ jobs:
               if "OBB2D" in demangled:
                   matches.append((int(fields[0], 16), int(fields[1], 16), fields[-1], demangled))
           if not matches:
-              raise SystemExit("No exported OBB2D::overlaps1Way symbol found in verified original ELF")
+              raise SystemExit("No OBB2D::overlaps1Way symbol found in the full ELF symbol table")
           with open("native/obb2d-overlaps1way.txt", "w") as out:
               for start, size, mangled, demangled in matches:
                   out.write(f"SYMBOL {demangled}\\nMANGLED {mangled}\\nELFVA 0x{start:x} SIZE 0x{size:x}\\n")

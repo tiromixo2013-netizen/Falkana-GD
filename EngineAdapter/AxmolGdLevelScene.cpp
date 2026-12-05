@@ -270,6 +270,13 @@ bool AxmolGdLevelScene::init() {
         if (!resolvedFrames[i]) ++missingFrames;
     }
 
+    // Candidate indices and coordinate staging are no longer needed after
+    // frame resolution. Release their capacity before allocating scene sprites
+    // to reduce peak CPU-side RAM during level construction.
+    std::vector<std::size_t>().swap(renderCandidates);
+    std::vector<double>().swap(xPositions);
+    std::vector<double>().swap(yPositions);
+
     const auto applySpriteRecord = [&](ax::Sprite* sprite, const PreparedRenderObject& record) {
         sprite->setPosition(origin + ax::Vec2(record.x, record.y));
         if (record.hasScale) sprite->setScale(record.scale);
@@ -341,6 +348,11 @@ bool AxmolGdLevelScene::init() {
 
     const double spriteBuildMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - spriteBuildStart).count();
+
+    // Prepared CPU records are consumed; free their backing allocation before
+    // creating diagnostic labels and entering the steady-state scene.
+    std::vector<PreparedRenderObject>().swap(prepared);
+    std::vector<ax::SpriteFrame*>().swap(resolvedFrames);
 
     auto title = ax::Label::createWithSystemFont(
         "Geometry Dash 2.2081 - Level 1", "sans-serif", 20.0f);

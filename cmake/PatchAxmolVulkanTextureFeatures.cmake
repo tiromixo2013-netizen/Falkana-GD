@@ -7,6 +7,33 @@ if(NOT EXISTS "${FALKANA_AXMOL_VK_DEVICE_SOURCE}")
 endif()
 
 file(READ "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" _falkana_vk_source)
+
+# Reject physical devices below Vulkan 1.1 before building any feature/extension
+# chain. Checking the loader alone is insufficient: a loader can be newer than
+# the selected physical device. Keep this guard idempotent across CMake reruns.
+set(_falkana_vk11_guard [=[
+    if (VK_VERSION_MAJOR(props.apiVersion) < 1 ||
+        (VK_VERSION_MAJOR(props.apiVersion) == 1 && VK_VERSION_MINOR(props.apiVersion) < 1))
+    {
+        AXLOGE("Falkana requires Vulkan 1.1 or newer; selected device exposes {}.{}",
+               VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion));
+        return false;
+    }
+    AXLOGI("Falkana Vulkan minimum satisfied: physical device API {}.{}",
+           VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion));
+]=])
+string(FIND "${_falkana_vk_source}" "Falkana requires Vulkan 1.1 or newer" _falkana_vk11_already_present)
+if(_falkana_vk11_already_present EQUAL -1)
+    set(_falkana_vk11_anchor "    vkGetPhysicalDeviceProperties(_physical, &props);")
+    string(FIND "${_falkana_vk_source}" "${_falkana_vk11_anchor}" _falkana_vk11_anchor_pos)
+    if(_falkana_vk11_anchor_pos EQUAL -1)
+        message(FATAL_ERROR "Axmol physical-device property query changed; Vulkan 1.1 guard needs review")
+    endif()
+    string(REPLACE "${_falkana_vk11_anchor}"
+        "${_falkana_vk11_anchor}\n${_falkana_vk11_guard}"
+        _falkana_vk_source "${_falkana_vk_source}")
+endif()
+
 string(FIND "${_falkana_vk_source}" "case FeatureType::ETC2:" _falkana_etc2_existing)
 if(_falkana_etc2_existing EQUAL -1)
     set(_falkana_etc2_case "    case FeatureType::ETC2:\n    {\n        VkFormatProperties fp{};\n        vkGetPhysicalDeviceFormatProperties(_physical, VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK, &fp);\n        return (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;\n    }\n\n")
@@ -15,7 +42,6 @@ if(_falkana_etc2_existing EQUAL -1)
         message(FATAL_ERROR "Axmol Vulkan feature switch changed; ETC2 probe patch needs review")
     endif()
     string(REPLACE "    case FeatureType::ASTC:\n" "${_falkana_etc2_case}    case FeatureType::ASTC:\n" _falkana_vk_source "${_falkana_vk_source}")
-    file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
 endif()
 
 # Query the exact ASTC block size selected by Falkana's asset policy.
@@ -23,12 +49,9 @@ string(FIND "${_falkana_vk_source}" "VK_FORMAT_ASTC_4x4_UNORM_BLOCK" _falkana_as
 if(NOT _falkana_astc4x4 EQUAL -1)
     string(REPLACE "VK_FORMAT_ASTC_4x4_UNORM_BLOCK" "VK_FORMAT_ASTC_6x6_UNORM_BLOCK"
                    _falkana_vk_source "${_falkana_vk_source}")
-    file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
 endif()
 
-
 # Query the EDS feature through the same Features2 chain used by Axmol.
-# This insertion is placed before the existing Features2 query call.
 set(_falkana_eds_query [=[
     VkPhysicalDeviceExtendedDynamicStateFeaturesEXT supportedExtDynState{};
     supportedExtDynState.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
@@ -84,8 +107,8 @@ else()
     endif()
 endif()
 
-# EDS2/3 is an optimization, not a requirement. Use baked pipeline state until
-# its complete feature set is queried, avoiding another unsupported feature bit.
+# EDS2/3 is optional. Use baked pipeline state until its complete feature set
+# is queried, avoiding unsupported feature bits in vkCreateDevice.
 set(_falkana_eds23_old [=[
     if (dynState3Props.dynamicPrimitiveTopologyUnrestricted &&
         hasExtension(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME) &&
@@ -120,11 +143,7 @@ if(NOT _falkana_eds23_pos EQUAL -1)
     string(REPLACE "${_falkana_eds23_old}" "${_falkana_eds23_new}" _falkana_vk_source "${_falkana_vk_source}")
 endif()
 
-file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")
-
-
-# The extension being advertised is not proof that its feature bit is usable.
-# Do not set Axmol's capability flag until the queried feature is enabled above.
+# Remove Axmol's unconditional extension-only capability flag.
 set(_falkana_ext_cap_old [=[
         _vkCaps.extendedDynamicStateSupported = true;
 ]=])
@@ -132,4 +151,5 @@ string(FIND "${_falkana_vk_source}" "${_falkana_ext_cap_old}" _falkana_ext_cap_p
 if(NOT _falkana_ext_cap_pos EQUAL -1)
     string(REPLACE "${_falkana_ext_cap_old}" "" _falkana_vk_source "${_falkana_vk_source}")
 endif()
+
 file(WRITE "${FALKANA_AXMOL_VK_DEVICE_SOURCE}" "${_falkana_vk_source}")

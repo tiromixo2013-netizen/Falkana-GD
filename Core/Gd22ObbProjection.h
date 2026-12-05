@@ -51,6 +51,48 @@ inline Gd22ObbProjectionFrame gd22ObbComputeAxes(
     return result;
 }
 
+// Direct finite-coordinate translation of OBB2D::orderCorners()
+// (ELF 0x58d44c, 548 bytes). The original produces clockwise order:
+// top-left, top-right, bottom-right, bottom-left. The two selection passes
+// retain the original tie-breaks on X. NaN flag parity is not claimed here.
+inline std::array<Gd22ObbPoint, 4> gd22ObbOrderCorners(
+    const std::array<Gd22ObbPoint, 4>& corners) noexcept {
+    Gd22ObbPoint topMax = corners[0];
+    Gd22ObbPoint topSecond = corners[0];
+    for (const auto& point : corners) {
+        if (point.y > topMax.y) {
+            topSecond = topMax;
+            topMax = point;
+        } else if (point.y > topSecond.y) {
+            topSecond = point;
+        } else if (point.y == topSecond.y && point.x < topSecond.x) {
+            topSecond = point;
+        }
+    }
+
+    Gd22ObbPoint bottomMin = corners[0];
+    Gd22ObbPoint bottomSecond = corners[0];
+    for (const auto& point : corners) {
+        if (point.y < bottomMin.y) {
+            bottomSecond = bottomMin;
+            bottomMin = point;
+        } else if (point.y < bottomSecond.y) {
+            bottomSecond = point;
+        } else if (point.y == bottomSecond.y && point.x > bottomSecond.x) {
+            bottomSecond = point;
+        }
+    }
+
+    const bool topMaxIsLeft = !(topMax.x > topSecond.x);
+    const bool bottomMinIsAboveSecond = bottomMin.y > bottomSecond.y;
+    return {{
+        topMaxIsLeft ? topMax : topSecond,
+        topMaxIsLeft ? topSecond : topMax,
+        bottomMinIsAboveSecond ? bottomMin : bottomSecond,
+        bottomMinIsAboveSecond ? bottomSecond : bottomMin
+    }};
+}
+
 inline bool gd22ObbOverlapsOneWay(
     const Gd22ObbProjectionFrame& receiver,
     const std::array<Gd22ObbPoint, 4>& otherCorners) noexcept {

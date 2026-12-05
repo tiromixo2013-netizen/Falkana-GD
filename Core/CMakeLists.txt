@@ -175,3 +175,9 @@ add_test(NAME gd22_process_move_actions_step_tests COMMAND gd22_process_move_act
 add_executable(gd22_player_manager_dispatch_tests tests/gd22_player_manager_dispatch_tests.cpp)
 target_link_libraries(gd22_player_manager_dispatch_tests PRIVATE falkana_core)
 add_test(NAME gd22_player_manager_dispatch_tests COMMAND gd22_player_manager_dispatch_tests)
+
+add_executable(gd22_flip_gravity_manifest_tests
+    tests/gd22_flip_gravity_manifest_tests.cpp)
+target_link_libraries(gd22_flip_gravity_manifest_tests PRIVATE falkana_core)
+add_test(NAME gd22_flip_gravity_manifest_tests
+    COMMAND gd22_flip_gravity_manifest_tests)

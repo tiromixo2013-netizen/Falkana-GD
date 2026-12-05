@@ -1,10 +1,13 @@
 #include "Gd22VerifiedPhysics.h"
+#include "Gd22ReverseAuditManifest.h"
 
 #include <cassert>
 #include <cmath>
 
 int main() {
     using falkana::gameplay::Gd22VerifiedPhysics;
+    static_assert(falkana::audit::gd22081Functions.size() == 10);
+    static_assert(falkana::audit::isSortedAndNonOverlapping());
 
     assert(Gd22VerifiedPhysics::flipMod(false) == 1);
     assert(Gd22VerifiedPhysics::flipMod(true) == -1);

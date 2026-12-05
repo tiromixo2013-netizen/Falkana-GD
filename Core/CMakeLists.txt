@@ -111,3 +111,7 @@ add_test(NAME gd22_countdown_state_tests COMMAND gd22_countdown_state_tests)
 add_executable(gd22_power_on_object_tests tests/gd22_power_on_object_tests.cpp)
 target_link_libraries(gd22_power_on_object_tests PRIVATE falkana_core)
 add_test(NAME gd22_power_on_object_tests COMMAND gd22_power_on_object_tests)
+
+add_executable(gd22_obb_projection_tests tests/gd22_obb_projection_tests.cpp)
+target_link_libraries(gd22_obb_projection_tests PRIVATE falkana_core)
+add_test(NAME gd22_obb_projection_tests COMMAND gd22_obb_projection_tests)

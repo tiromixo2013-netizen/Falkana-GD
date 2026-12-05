@@ -3,7 +3,7 @@ name: Falkana Vulkan build (private original assets)
 on:
   workflow_dispatch:
   push:
-    branches: [falkana-core]
+    branches: [geometry-dash-unified]
     paths:
       - '.github/workflows/android-vulkan-private-assets.yml'
 
@@ -29,7 +29,7 @@ jobs:
       - name: Checkout public Falkana source
         uses: actions/checkout@v4
         with:
-          ref: falkana-core
+          ref: ${{ github.ref }}
           submodules: recursive
 
       - name: Download original APK from private asset release
@@ -149,7 +149,7 @@ jobs:
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "$REPO" \
               --title "Falkana Vulkan ARM64 build" \
-              --notes "Builds from the public Falkana-GD falkana-core source. Original Geometry Dash source APK remains in the private asset repository."
+              --notes "Builds from the geometry-dash-unified integration branch with verified original Geometry Dash 2.2081 assets staged from the private asset repository."
           find proj.android/app/build/outputs/apk -type f -name '*.apk' -print0 | \
             xargs -0 -r -n 1 gh release upload "$TAG" --repo "$REPO" --clobber
 

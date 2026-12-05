@@ -202,3 +202,12 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Source commit: d4822425c03af97001cd58189018eb06eea2c78d8ba3cb5e80fc91da12879408.
 - Android Vulkan/Core CI for this commit has not yet been confirmed. Do not mark this package build-verified until the corresponding workflow jobs finish.
 - Instanced rendering remains a separate task: Axmol's pinned CustomCommand exposes instanced draw types and instance buffers, but Falkana still needs a correct Vulkan pipeline/shader, texture/material binding, and buffer lifetime implementation. No speculative instanced path was added.
+
+
+## 15. CPU setup-time instrumentation (2026-12-05)
+
+- Added steady-clock measurements for coordinate extraction, prepared-record generation, and main-thread Sprite creation/addChild work.
+- The timings are displayed with the level diagnostics so the next on-device run can distinguish preprocessing cost from scene-graph construction cost. They are one-time level-load measurements, not per-frame CPU or FPS claims.
+- Source commit: b5afcad6a2c6d5c14a9d2879b306308ebb81add3a62d78c75153e6f4a69f4fc4.
+- Core CI run 47494368204 is running; Android Vulkan run 47494368292 is queued. The previous prepared-record commit also produced Core success in run 47494276167; its Android run 47494276220 remains active at SDK setup.
+- No on-device timing results or draw-call reduction have been measured yet.

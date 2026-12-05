@@ -29,6 +29,21 @@ std::vector<TriggerDispatch> TriggerDispatcher::order(const std::vector<TriggerC
  std::stable_sort(out.begin(),out.end(),[](const auto& a,const auto& b){if(a.stage!=b.stage)return a.stage<b.stage;return a.candidate.scanOrder<b.candidate.scanOrder;});
  return out;
 }
+std::vector<TriggerDispatch> TriggerDispatcher::orderEligible(
+    const std::vector<TriggerCandidate>& candidates,
+    const std::vector<ActivationRecord>& records) {
+ auto ordered = order(candidates);
+ std::vector<TriggerDispatch> eligible;
+ eligible.reserve(ordered.size());
+ std::vector<ActivationRecord> seen = records;
+ for (const auto& dispatch : ordered) {
+  const auto& candidate = dispatch.candidate;
+  if (!shouldDispatch(candidate, seen)) continue;
+  eligible.push_back(dispatch);
+  if (dispatch.oneShotPerPlayer) seen.push_back({candidate.objectId, candidate.playerId});
+ }
+ return eligible;
+}
 void TriggerDispatcher::markActivated(const TriggerCandidate& c,std::vector<ActivationRecord>& records) {
  if(!isOneShotPerPlayer(c.kind)) return;
  if(std::none_of(records.begin(),records.end(),[&](const auto& r){return r.objectId==c.objectId&&r.playerId==c.playerId;}))

@@ -17,3 +17,7 @@
 #include "Gd22ObbCandidate.h"
 #include "Gd22CollisionVTableContract.h"
 #include "Gd22PlayerTouchedTriggerManifest.h"
+
+#include "Gd22ReverseAuditManifest.h"
+#include "Gd22UpdateCallsiteManifest.h"
+#include "Gd22StableCandidateFilter.h"

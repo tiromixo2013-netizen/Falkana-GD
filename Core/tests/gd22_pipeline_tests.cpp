@@ -48,6 +48,20 @@ int main() {
     if (Gd22SimulationPipeline::order.front() != Gd22Phase::SpawnTriggers ||
         Gd22SimulationPipeline::order.back() != Gd22Phase::Snapshots) return 5;
 
+    if (!Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 13;
+    callbacks[3] = {};
+    if (Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 14;
+    try {
+        Gd22SimulationPipeline::runComplete(plan, callbacks);
+        return 15;
+    } catch (const std::logic_error&) {
+    }
+    callbacks[3] = [](const auto&) {};
+    if (!Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 16;
+    executed.clear();
+    Gd22SimulationPipeline::runComplete(plan, callbacks);
+    if (executed.size() != Gd22SimulationPipeline::phaseCount * 2) return 17;
+
     const Gd22StepPlan invalid{0, 0.0, 0.0, 0.0};
     try {
         Gd22SimulationPipeline::run(invalid, callbacks);

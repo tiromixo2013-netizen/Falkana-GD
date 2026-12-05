@@ -68,6 +68,16 @@ int main() {
     assert(!state.rotation.rotationActive658);
     assert(state.rotation.rotationSpeed700 == 0.0f);
 
+    state.streakActivation = {0, 0, 1};
+    const auto activationPlan = Gd22LivePlayerStateAdapter::activateStreak(
+        state, {.levelFlipping = false, .gameManagerFlag25a = 0});
+    assert(activationPlan.activate);
+    assert(activationPlan.resumeMotionStreak);
+    assert(activationPlan.prepareHardStreak);
+    assert(activationPlan.invokeHardStreakVirtual380);
+    assert(activationPlan.hardStreakVirtual380Argument == -1);
+    assert(state.streakActivation.streakActive950 == 1);
+
     state.streak = {2, 1, 1};
     const auto streakPlan = Gd22LivePlayerStateAdapter::deactivateStreak(state, false);
     assert(streakPlan.fadeOutStreak);

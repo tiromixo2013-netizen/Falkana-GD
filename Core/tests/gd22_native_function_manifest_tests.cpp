@@ -4,7 +4,7 @@
 
 int main() {
     using namespace falkana::gameplay::abi22081;
-    static_assert(kCriticalPlayerAndCollisionFunctions.size() == 10);
+    static_assert(kCriticalPlayerAndCollisionFunctions.size() == 12);
     static_assert(criticalRangesAreValid());
 
     const auto* jump = findCriticalRange(0x00634c40);
@@ -18,6 +18,10 @@ int main() {
     assert(update && update->sizeBytes == 3324);
     assert(objectCollision && objectCollision->sizeBytes == 6768);
     assert(layerCollision && layerCollision->sizeBytes == 3956);
+    const auto* timeMod = findCriticalRange(0x0085b220);
+    const auto* moveStep = findCriticalRange(0x0089d1b4);
+    assert(timeMod && timeMod->sizeBytes == 120);
+    assert(moveStep && moveStep->sizeBytes == 304);
     assert(findCriticalRange(0x00634c44) == nullptr);
     return 0;
 }

@@ -3,7 +3,7 @@
 Source: `PlayerObject::stopRotation(bool)`  
 Android ARM64 ELF: `0x00622ecc`  
 Ghidra VA: `0x00722ecc`  
-Native body size: 20 bytes.
+Native body size: 24 bytes.
 
 The verified ARM64 body performs four stores and returns:
 - byte zero at `PlayerObject + 0x708`

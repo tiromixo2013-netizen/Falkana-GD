@@ -1,9 +1,10 @@
 #pragma once
 
-// Single include for the verified, engine-independent Geometry Dash 2.2081
-// algorithm ports. These APIs consume typed values and do not expose Cocos
-// nodes, RobTop object offsets, or scene graph ownership.
+// Single include for verified, engine-independent Geometry Dash 2.2081 ports.
+// These APIs consume typed values and do not expose Cocos nodes, RobTop object
+// offsets, or scene graph ownership.
 #include "Gd22OriginalPredicates.h"
 #include "Gd22SlopeVelocity.h"
 #include "Gd22VelocityQuantization.h"
 #include "Gd22StepPlan.h"
+#include "Gd22TriggeredIdRegistry.h"

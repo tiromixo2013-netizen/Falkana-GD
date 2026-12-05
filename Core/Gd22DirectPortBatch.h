@@ -15,3 +15,4 @@
 #include "Gd22SpawnTriggerAction.h"
 #include "Gd22RingTouchDispatch.h"
 #include "Gd22ObbCandidate.h"
+#include "Gd22CollisionVTableContract.h"

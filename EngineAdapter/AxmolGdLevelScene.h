@@ -11,6 +11,8 @@
 
 namespace falkana::engine {
 
+class Gd22AxmolRuntime;
+
 // Original-content render scene. Owns a persistent spatial index over the
 // decoded level so gameplay can query off-screen collision candidates.
 class AxmolGdLevelScene final : public ax::Scene {
@@ -19,6 +21,8 @@ public:
     void update(float delta) override;
     CREATE_FUNC(AxmolGdLevelScene);
 
+    Gd22AxmolRuntime* simulationRuntime() const noexcept { return _simulationRuntime; }
+
     bool queryCollisionCandidates(double playerWorldX,
                                   double collisionBehind,
                                   double collisionAhead,
@@ -26,6 +30,7 @@ public:
 
 private:
     std::unique_ptr<gameplay::GdLevelSpatialIndex> _levelSpatialIndex;
+    Gd22AxmolRuntime* _simulationRuntime{nullptr};
     ax::Label* _renderStatsLabel{nullptr};
     std::size_t _renderedSpriteCount{0};
     ax::MenuItemLabel* _fpsDisplayItem{nullptr};

@@ -1,6 +1,7 @@
 #include "AxmolGdLevelScene.h"
 
 #include "AxmolGdLevelLoader.h"
+#include "Gd22AxmolRuntime.h"
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
 #include "GdLevelSpatialIndex.h"
@@ -109,6 +110,14 @@ bool AxmolGdLevelScene::init() {
         }
         return true;
     }
+
+    // The active level scene owns the GD22 runtime host. It remains safely
+    // gated until every original update phase has a real implementation;
+    // no placeholder callbacks are installed here.
+    _simulationRuntime = Gd22AxmolRuntime::create();
+    if (!_simulationRuntime)
+        return false;
+    addChild(_simulationRuntime);
 
     // Extract both coordinates in one pass. The same immutable buffers feed
     // the render/gameplay indexes and the level bounds diagnostics below.
@@ -443,10 +452,13 @@ void AxmolGdLevelScene::update(float delta) {
     if (!renderer)
         return;
 
+    const bool simulationReady =
+        _simulationRuntime && _simulationRuntime->hasSimulationCallbacks();
     _renderStatsLabel->setString(
         "Previous frame: batches=" + std::to_string(renderer->getDrawnBatches()) +
         " | vertices=" + std::to_string(renderer->getDrawnVertices()) +
-        " | sprites=" + std::to_string(_renderedSpriteCount));
+        " | sprites=" + std::to_string(_renderedSpriteCount) +
+        " | GD22 simulation=" + (simulationReady ? "READY" : "WAITING: phase callbacks"));
 }
 
 bool AxmolGdLevelScene::queryCollisionCandidates(

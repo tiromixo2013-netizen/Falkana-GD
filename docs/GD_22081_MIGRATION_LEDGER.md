@@ -69,7 +69,7 @@ These are isolated typed/scalar ports. They are not yet attached to a live RobTo
 - `PlayerObject::collidedWithSlopeInternal` — extracted as a gameplay target; full behavior still requires typed adaptation.
 - `OBB2D::overlaps1Way` — candidate direct algorithm port; do not mark as integrated until exact body, axes/extents, touching-edge behavior, and tests are confirmed.
 
-### Triggers, rings, and queues
+### OBB direct-port progress (Batch 05)\n- Exact `OBB2D::computeAxes` scalar port is in `Core/Gd22ObbProjection.h`; the +416/+424 projection stores are now understood.\n- Finite-coordinate one-way projection test and bidirectional wrapper are implemented with overlap/separation/touching tests.\n- Still missing: exact `orderCorners`, `calculateWithCenter`, full unordered/NaN branch parity, collision filters, and live integration. Do not call OBB collision parity complete.\n\n### Triggers, rings, and queues
 - `GJBaseGameLayer::playerTouchedTrigger` — 716 bytes; trigger guard, dispatch order, and side effects analyzed.
 - `GJBaseGameLayer::playerTouchedRing` — 168 bytes; ring state/event and `powerOnObject` dispatch analyzed.
 - `GJBaseGameLayer::processCommands` — 416 bytes; counters, branch/conversion behavior, queued-button/replay calls analyzed.

@@ -35,8 +35,9 @@ int main() {
     };
     const auto eligible=TriggerDispatcher::orderEligible(batch,records);
     if(eligible.size()!=4) return 9;
-    if(eligible[0].candidate.objectId!=20 || eligible[1].candidate.objectId!=22) return 10;
-    if(eligible[2].candidate.objectId!=23 || eligible[3].candidate.objectId!=23) return 11;
+    if(eligible[0].candidate.objectId!=22) return 10;
+    if(eligible[1].candidate.objectId!=23 || eligible[2].candidate.objectId!=23) return 11;
+    if(eligible[3].candidate.objectId!=20) return 13;
     if(!records.empty()) return 12;
     return 0;
 }

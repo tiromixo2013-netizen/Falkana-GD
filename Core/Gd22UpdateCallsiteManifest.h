@@ -44,10 +44,9 @@ inline constexpr std::array<UpdateCallsiteRecord, 26> gd22081UpdateCallsites{{
     {0x0089e390, "GJBaseGameLayer::checkSpawnObjects"}
 }};
 
-inline constexpr std::array<UpdateCallsiteRecord, 3> gd22081UpdateTailCallsites{{
+inline constexpr std::array<UpdateCallsiteRecord, 2> gd22081UpdateTailCallsites{{
     {0x0089e40c, "GJBaseGameLayer::checkCollisions (later pass)"},
-    {0x0089e424, "PlayerObject::updateSpecial (later pass)"},
-    {0x0089e42c, "PlayerObject::updateRotation (tail pass)"}
+    {0x0089e424, "PlayerObject::updateSpecial (later pass)"}
 }};
 
 template <std::size_t N>

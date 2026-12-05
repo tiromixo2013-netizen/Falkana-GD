@@ -77,7 +77,7 @@ public:
     }
 
     static Gd22DeactivateStreakPlan deactivateStreak(
- noexcept {
+        Gd22LivePlayerState& state, bool argument) noexcept {
         return Gd22DeactivateStreak::apply(state.streak, argument);
     }
 

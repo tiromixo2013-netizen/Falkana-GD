@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  extract:
+  prepare-native:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -133,6 +133,23 @@ jobs:
                   out.write(proc.stdout + "\\n")
           print("Extracted", len(matches), "OBB2D overlaps1Way implementation(s)")
           PY
+      - name: Upload verified native analysis inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: gd2081-native-analysis-inputs
+          path: native/
+          retention-days: 3
+
+  decompile-physics:
+    needs: prepare-native
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download verified native analysis inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: gd2081-native-analysis-inputs
+          path: native/
       - name: Download Ghidra
         env:
           GH_TOKEN: ${{ github.token }}
@@ -419,6 +436,3 @@ jobs:
           path: output/
           if-no-files-found: warn
           retention-days: 14
-      - name: Remove APK
-        if: always()
-        run: rm -f "$RUNNER_TEMP/Geometry_Dash_2.2081.apk"

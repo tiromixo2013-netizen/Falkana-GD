@@ -280,3 +280,22 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Linear view depth remains encoded into the RGBA8 color output and follows painter/submission order. It is not a physical nearest-depth buffer. A later dedicated depth-enabled pipeline may add a real depth attachment when its state and ordering are validated.
 - Updated `TemporalAuxiliaryTarget.h` comments to reflect the color-only targets and current semantics. No live scene integration, GMEM guarantee, upscaler, or FG is claimed.
 - Source commits: `c77c85ab0c7ceb22ae5bc218777e5a1f80aeadb720b39af9ecead01dd6bb2375` and `a9d6c7a1d95ea76a85b4e76d6fbdf909c8a4771b4df907772031639590ba1bfe`.
+
+
+## 18. Vulkan memory budget and peak-RAM work
+
+- Added read-only Vulkan memory diagnostics in `EngineAdapter/AxmolVulkanCapabilityProbe.cpp`:
+  - Enumerates each memory type and logs heap index plus DEVICE_LOCAL, HOST_VISIBLE, HOST_COHERENT, HOST_CACHED, and LAZILY_ALLOCATED flags.
+  - Logs each heap size and flags.
+  - Queries per-heap budget/usage only when `VK_EXT_memory_budget` is advertised.
+  - These values are driver Vulkan accounting, not total Android RAM or a direct free-RAM guarantee.
+- Added `docs/VULKAN_MEMORY_BUDGET_STRATEGY.md` with correct constraints for UMA, external memory, aliasing, lazy allocation, 16-bit formats, and subgroup operations.
+- Reduced peak CPU-side level-load staging memory in `EngineAdapter/AxmolGdLevelScene.cpp`:
+  - Releases render candidate and shared X/Y coordinate vectors after frame resolution.
+  - Releases prepared render records and resolved frame pointer staging after sprite submission.
+  - Commit: `be12dc8748540deca440b0e1915667a61e3b71a3e350cd008e4c699db7d822c5`.
+- Memory probe commit: `0f9eeb612516032eaa08cf90582d1cfac31ae76e9c8ad6f25b9f613e65776cf9`.
+- Strategy document commit: `e47406c4ca2a460bdca84d7e74fed27e6eb37381b6c342f61bd9d599bfe07818`.
+- No custom allocator, aliasing, external-memory sharing, or lazy transient path is implemented. No on-device RAM reduction has been measured.
+- Temporal images are not currently allocated by the static level scene. If initialized at full dimensions, the two RGBA8 history images plus RGBA8 motion and depth outputs have a nominal payload of 16 bytes/pixel, excluding driver overhead.
+- Android run `47495914044` was later cancelled during native compilation; APK packaging was skipped. This is not a successful Android build.

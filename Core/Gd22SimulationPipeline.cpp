@@ -5,6 +5,21 @@
 
 namespace falkana::core {
 
+bool Gd22SimulationPipeline::hasAllCallbacks(const PhaseCallbacks& callbacks) noexcept {
+    for (const auto& callback : callbacks) {
+        if (!callback) return false;
+    }
+    return true;
+}
+
+void Gd22SimulationPipeline::runComplete(
+    const Gd22StepPlan& plan,
+    const PhaseCallbacks& callbacks) {
+    if (!hasAllCallbacks(callbacks))
+        throw std::logic_error("GD 2.2 simulation is incomplete: one or more phase callbacks are not wired");
+    run(plan, callbacks);
+}
+
 void Gd22SimulationPipeline::run(
     const Gd22StepPlan& plan,
     const PhaseCallbacks& callbacks) {

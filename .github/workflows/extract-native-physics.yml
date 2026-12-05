@@ -103,6 +103,33 @@ jobs:
           grep ' UND ' native/elf-symbols.txt | grep -E 'gl[A-Z]|egl[A-Z]' > native/original-gles-imports.txt || true
           strings -a -n 5 native/libcocos2dcpp.so > native/all-strings.txt
           grep -Ein 'jump|gravity|ship|spider|slope|collision|platformer|player|cube|wave|robot|swing|trigger|checkpoint|velocity|rotation|portal|orb|ring|dash|ground|pad' native/all-strings.txt > native/physics-strings.txt || true
+      - name: Extract exact OBB2D overlaps1Way implementation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess
+          elf = "native/libcocos2dcpp.so"
+          rows = subprocess.check_output(["aarch64-linux-gnu-nm", "-D", "-S", "--defined-only", "--no-demangle", elf], text=True, errors="replace")
+          matches = []
+          for line in rows.splitlines():
+              fields = line.split()
+              if len(fields) < 4 or "overlaps1Way" not in fields[-1]:
+                  continue
+              demangled = subprocess.check_output(["c++filt", fields[-1]], text=True).strip()
+              if "OBB2D" in demangled:
+                  matches.append((int(fields[0], 16), int(fields[1], 16), fields[-1], demangled))
+          if not matches:
+              raise SystemExit("No exported OBB2D::overlaps1Way symbol found in verified original ELF")
+          with open("native/obb2d-overlaps1way.txt", "w") as out:
+              for start, size, mangled, demangled in matches:
+                  out.write(f"SYMBOL {demangled}\\nMANGLED {mangled}\\nELFVA 0x{start:x} SIZE 0x{size:x}\\n")
+                  stop = start + size
+                  proc = subprocess.run(["aarch64-linux-gnu-objdump", "-d", f"--start-address=0x{start:x}", f"--stop-address=0x{stop:x}", elf], text=True, capture_output=True)
+                  if proc.returncode:
+                      raise SystemExit(proc.stderr)
+                  out.write(proc.stdout + "\\n")
+          print("Extracted", len(matches), "OBB2D overlaps1Way implementation(s)")
+          PY
       - name: Download Ghidra
         run: |
           python3 - <<'PY'
@@ -304,7 +331,7 @@ jobs:
         if: always()
         run: |
           mkdir -p output
-          cp native/elf-header.txt native/elf-dynamic.txt native/elf-notes-build-id.txt native/elf-relocations.txt native/elf-symbols.txt native/original-gles-imports.txt native/critical-game-loop-disassembly.txt native/original-apk-assets.txt native/physics-strings.txt native/physics-candidates.c native/physics-candidates.c.priority.c output/ 2>/dev/null || true
+          cp native/elf-header.txt native/elf-dynamic.txt native/elf-notes-build-id.txt native/elf-relocations.txt native/elf-symbols.txt native/original-gles-imports.txt native/critical-game-loop-disassembly.txt native/original-apk-assets.txt native/physics-strings.txt native/obb2d-overlaps1way.txt native/physics-candidates.c native/physics-candidates.c.priority.c output/ 2>/dev/null || true
           cp native/all-strings.txt output/ 2>/dev/null || true
           cat > output/README.txt <<'EOF'
           Geometry Dash 2.2081 ARM64 native inspection.

@@ -21,6 +21,7 @@ int main() {
         {0.4, 1.0, false, true, false, false, false, false}));
     assert(std::abs(Gd22VerifiedPhysics::modifiedSlopeYVelocity(10.0f, 0.05) - 5.0f) < 1e-6f);
     assert(std::abs(Gd22VerifiedPhysics::setYVelocity(1.23456) - 1.235) < 1e-12);
+    assert(std::abs(Gd22VerifiedPhysics::addToYVelocity(1.0, 0.23456) - 1.235) < 1e-12);
     const auto plan = Gd22VerifiedPhysics::makeStepPlan(1.0 / 60.0, 1.0);
     assert(plan.stepCount >= 1);
     return 0;

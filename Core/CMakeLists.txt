@@ -208,3 +208,9 @@ add_test(NAME trigger_dispatcher_scaffold_tests COMMAND trigger_dispatcher_scaff
 add_executable(collision_pass_scaffold_tests tests/collision_pass_scaffold_tests.cpp)
 target_link_libraries(collision_pass_scaffold_tests PRIVATE falkana_core)
 add_test(NAME collision_pass_scaffold_tests COMMAND collision_pass_scaffold_tests)
+
+add_executable(gd22_live_player_state_adapter_tests
+    tests/gd22_live_player_state_adapter_tests.cpp)
+target_link_libraries(gd22_live_player_state_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22_live_player_state_adapter_tests
+    COMMAND gd22_live_player_state_adapter_tests)

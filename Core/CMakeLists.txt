@@ -230,3 +230,7 @@ add_executable(gd22_live_player_state_adapter_tests
 target_link_libraries(gd22_live_player_state_adapter_tests PRIVATE falkana_core)
 add_test(NAME gd22_live_player_state_adapter_tests
     COMMAND gd22_live_player_state_adapter_tests)
+
+add_executable(gd22_sandbox_simulation_tests tests/gd22_sandbox_simulation_tests.cpp)
+target_link_libraries(gd22_sandbox_simulation_tests PRIVATE falkana_core)
+add_test(NAME gd22_sandbox_simulation_tests COMMAND gd22_sandbox_simulation_tests)

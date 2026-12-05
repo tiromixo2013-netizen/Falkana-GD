@@ -123,3 +123,7 @@ The original `libcocos2dcpp.so` combines RobTop gameplay and substantial Cocos2d
 - Core CI run `47489729903`: succeeded for the verified scalar-physics port.
 - Android Vulkan run `47489874353`: was still in progress at the last status check; no new APK success is claimed here.
 - Ghidra physics extraction run `47489874412`: was still in progress at the last status check; no new C-decompilation success is claimed here.
+
+## 8. Batch execution and timeout policy
+
+The work-package order, hard time budgets, dependency gates, and asynchronous CI policy are maintained in [`docs/GD_22081_BATCH_EXECUTION_CONTRACT.md`](GD_22081_BATCH_EXECUTION_CONTRACT.md). These are budgets and gates, not a claim that incomplete gameplay ports have been completed.

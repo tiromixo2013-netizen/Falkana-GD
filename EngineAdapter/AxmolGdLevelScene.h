@@ -48,6 +48,8 @@ private:
     int _fpsLimit{60};
     bool _showFps{false};
     bool _textureFilterNearest{false};
+    bool _settingsMenuExpanded{false};
+    bool _graphicsMenuOpen{false};
     void refreshGraphicsMenu();
     void toggleSettingsMenu();
     void openGraphicsMenu();

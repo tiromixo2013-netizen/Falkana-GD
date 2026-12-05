@@ -60,5 +60,12 @@ int main() {
     Gd22LivePlayerStateAdapter::resetCollisionLog(state, dictionaries, true);
     assert(state.collisionLog.slot5cc == -1);
     assert(state.collisionLog.slot5c8 == -1);
+
+    state.rotation = {true, true, true, 3.5f};
+    Gd22LivePlayerStateAdapter::stopRotation(state);
+    assert(!state.rotation.rotationActive708);
+    assert(!state.rotation.rotationActive709);
+    assert(!state.rotation.rotationActive658);
+    assert(state.rotation.rotationSpeed700 == 0.0f);
     return 0;
 }

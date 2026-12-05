@@ -125,7 +125,7 @@ void AxmolGdSandboxScene::update(float delta) {
     const auto& state = _simulation.snapshot();
     const float px = origin.x + 18.0f + static_cast<float>(state.x / 12.0) *
         std::max(1.0f, visible.width - 36.0f);
-    const float py = origin.y + 96.0f + static_cast<float>(state.y) * 18.0f;
+    const float py = origin.y + 96.0f + static_cast<float>(state.y) * 180.0f;
     _playerDraw->clear();
     _playerDraw->drawSolidRect(ax::Vec2(px - 7.0f, py),
                                ax::Vec2(px + 7.0f, py + 14.0f),

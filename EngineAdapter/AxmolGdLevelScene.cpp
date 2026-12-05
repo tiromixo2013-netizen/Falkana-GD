@@ -12,6 +12,7 @@
 #include "axmol/2d/Sprite.h"
 #include "axmol/2d/SpriteFrameCache.h"
 #include "axmol/base/Director.h"
+#include "axmol/renderer/Renderer.h"
 #include "axmol/2d/Label.h"
 
 #include <algorithm>
@@ -225,7 +226,36 @@ bool AxmolGdLevelScene::init() {
         addChild(diagnostics);
     }
 
+    // Axmol clears renderer counters immediately after Scene::tick() and
+    // before rendering. Reading them in update() therefore captures the
+    // previous completed frame, giving us real draw-batch/vertex telemetry.
+    _renderStatsLabel = ax::Label::createWithSystemFont(
+        "Previous frame: draw batches pending", "sans-serif", 10.0f);
+    if (_renderStatsLabel) {
+        _renderStatsLabel->setAnchorPoint({0.0f, 1.0f});
+        _renderStatsLabel->setPosition(origin + ax::Vec2(16.0f, visible.height - 76.0f));
+        _renderStatsLabel->setLocalZOrder(100000);
+        addChild(_renderStatsLabel);
+        scheduleUpdate();
+    }
+
+    _renderedSpriteCount = rendered;
     return true;
+}
+
+void AxmolGdLevelScene::update(float delta) {
+    ax::Scene::update(delta);
+    if (!_renderStatsLabel)
+        return;
+    auto* director = ax::Director::getInstance();
+    auto* renderer = director ? director->getRenderer() : nullptr;
+    if (!renderer)
+        return;
+
+    _renderStatsLabel->setString(
+        "Previous frame: batches=" + std::to_string(renderer->getDrawnBatches()) +
+        " | vertices=" + std::to_string(renderer->getDrawnVertices()) +
+        " | sprites=" + std::to_string(_renderedSpriteCount));
 }
 
 bool AxmolGdLevelScene::queryCollisionCandidates(

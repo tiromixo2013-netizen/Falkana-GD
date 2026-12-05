@@ -193,6 +193,8 @@ bool AxmolGdLevelScene::init() {
         return false;
 
     std::size_t rendered = 0;
+    std::size_t spriteBatchRuns = 0;
+    std::size_t batchedSprites = 0;
     std::size_t missingFrames = 0;
     std::size_t mappedCandidates = 0;
     std::string firstMappedObject = "none";
@@ -318,10 +320,12 @@ bool AxmolGdLevelScene::init() {
             for (const auto& entry : runSprites) {
                 auto* sprite = entry.second;
                 sprite->setLocalZOrder(0);
-                batch->addChild(sprite, 0, 0);
+                batch->addChild(sprite, 0, -1);
             }
             batch->setLocalZOrder(batchZ);
             addChild(batch);
+            ++spriteBatchRuns;
+            batchedSprites += runCount;
             rendered += runCount;
         } else {
             // Safe fallback for unsupported or failed batch creation.
@@ -345,6 +349,8 @@ bool AxmolGdLevelScene::init() {
         " | Candidates: " + std::to_string(renderCandidates.size()) +
         " | Mapped: " + std::to_string(mappedCandidates) +
         " | Drawn: " + std::to_string(rendered) +
+        " | Batch runs: " + std::to_string(spriteBatchRuns) +
+        " | Batched sprites: " + std::to_string(batchedSprites) +
         " | Missing: " + std::to_string(missingFrames),
         "sans-serif", 12.0f);
     auto diagnostics = ax::Label::createWithSystemFont(

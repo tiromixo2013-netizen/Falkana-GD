@@ -1,4 +1,5 @@
 #include "Gd22AxmolRuntime.h"
+#include "Gd22RuntimeReadiness.h"
 
 #include <cmath>
 #include <new>
@@ -29,11 +30,6 @@ void Gd22AxmolRuntime::update(float renderDelta) {
     _lastUpdateValid = false;
     if (!std::isfinite(renderDelta) || renderDelta < 0.0f)
         return;
-
-    // Do not report a successful simulation frame when the RobTop/gameplay
-    // phase callbacks have not been connected yet. Rendering may continue,
-    // but frameIndex and lastUpdateValid remain unchanged until a real phase
-    // implementation is installed by the game adapter.
     if (!hasSimulationCallbacks())
         return;
 
@@ -47,13 +43,13 @@ void Gd22AxmolRuntime::update(float renderDelta) {
         const auto readTimewarp = [this]() {
             return _timewarpProvider ? _timewarpProvider() : 1.0;
         };
-        core::Gd22SimulationPipeline::runAdaptive(
+        core::Gd22SimulationPipeline::runCompleteAdaptive(
             modifiedDelta, timewarp, readTimewarp, _callbacks);
         ++_frameIndex;
         _lastUpdateValid = true;
     } catch (...) {
-        // Invalid timing input must not unwind through Axmol's render loop.
-        // The host can inspect lastUpdateValid() and recover/reset game state.
+        // Do not unwind through Axmol's render loop on invalid timing or a
+        // callback exception. The caller can observe lastUpdateValid()==false.
         _lastUpdateValid = false;
     }
 }
@@ -73,14 +69,8 @@ void Gd22AxmolRuntime::clearPhaseCallbacks() {
 }
 
 bool Gd22AxmolRuntime::hasSimulationCallbacks() const noexcept {
-    // A partially populated phase table is not a valid game simulation:
-    // silently skipping any phase can change RobTop's update ordering.
-    // Require the complete 15-phase adapter before advancing simulation time.
-    for (const auto& callback : _callbacks) {
-        if (!callback)
-            return false;
-    }
-    return true;
+    return core::gd22CheckRuntimeReadiness(_callbacks) ==
+           core::Gd22RuntimeReadiness::Ready;
 }
 
 } // namespace falkana::engine

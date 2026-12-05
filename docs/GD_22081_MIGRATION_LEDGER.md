@@ -331,3 +331,10 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - `GJBaseGameLayer::playerTouchedRing`: call instruction `0x88b6cc`, receiver `RingObject*`, vptr-relative slot `0x710`; vtable symbol `0x1166df0`, slot relocation address `0x1167510`, target `0x755e5c` = `RingObject::powerOnObject(int)`. The integer argument is loaded from `GJBaseGameLayer +976`.
 - These are distinct receiver-specific overrides, not one shared method identity. Falkana's ring-touch callback now carries the integer argument and the subsequent `ringJump(false)` argument explicitly.
 - This resolves the virtual target and argument provenance only. It does not port the full trigger manager, power-on side effects, ring circle-wave lifecycle, or connect the callback into a live RobTop simulation.
+
+
+## Trigger callsite manifest (2026-12-05)
+
+- Added `Gd22PlayerTouchedTriggerManifest.h` for seven exact calls in `GJBaseGameLayer::playerTouchedTrigger` (ELF `0x887514`, 716 bytes): `hasBeenTriggered`, `storeTriggeredID`, `triggerObject`, `triggerActivated`, receiver-specific `powerOnObject`, `removeTriggeredID`, and `SpawnTriggerGameObject::updateRemapKeys`.
+- The manifest stores exact instruction addresses, receiver/target identity, and observed argument provenance; it is not a substitute for the full ordered-tree manager logic or the trigger's branch predicates.
+- Added a dedicated Core test and registered it with CTest. The full trigger manager/action lifecycle remains unported.

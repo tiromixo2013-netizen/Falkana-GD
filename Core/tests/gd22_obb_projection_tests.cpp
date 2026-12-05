@@ -165,5 +165,25 @@ int main() {
         assert(geometry.orderedCorners[2].y == 19.0F);
     }
 
+    {
+        const std::array<Gd22ObbPoint, 4> positive{{
+            {2.0F, 3.0F}, {6.0F, 3.0F}, {6.0F, 5.0F}, {2.0F, 5.0F}
+        }};
+        const auto rect = gd22ObbGetBoundingRect(positive);
+        assert(rect.x == 2.0F && rect.y == 3.0F);
+        assert(rect.width == 4.0F && rect.height == 2.0F);
+    }
+
+    {
+        // Original function initializes max extrema to zero; all-negative
+        // corners therefore retain zero as the right/top bound.
+        const std::array<Gd22ObbPoint, 4> negative{{
+            {-6.0F, -5.0F}, {-2.0F, -5.0F}, {-2.0F, -1.0F}, {-6.0F, -1.0F}
+        }};
+        const auto rect = gd22ObbGetBoundingRect(negative);
+        assert(rect.x == -6.0F && rect.y == -5.0F);
+        assert(rect.width == 6.0F && rect.height == 5.0F);
+    }
+
     return 0;
 }

@@ -16,6 +16,8 @@
 #include "axmol/base/Director.h"
 #include "axmol/renderer/Renderer.h"
 #include "axmol/2d/Label.h"
+#include "axmol/2d/Menu.h"
+#include "axmol/base/UserDefault.h"
 
 #include <algorithm>
 #include <chrono>
@@ -79,6 +81,14 @@ bool AxmolGdLevelScene::init() {
     auto* director = ax::Director::getInstance();
     if (!director)
         return false;
+
+    auto* preferences = ax::UserDefault::getInstance();
+    _showFps = preferences->getBoolForKey("falkana.graphics.show_fps", false);
+    _fpsLimit = preferences->getIntegerForKey("falkana.graphics.fps_limit", 60);
+    if (_fpsLimit != 30 && _fpsLimit != 60 && _fpsLimit != 90 && _fpsLimit != 120)
+        _fpsLimit = 60;
+    director->setStatsDisplay(_showFps);
+    director->setAnimationInterval(1.0f / static_cast<float>(_fpsLimit));
 
     auto* frames = ax::SpriteFrameCache::getInstance();
     if (!frames)
@@ -399,6 +409,27 @@ bool AxmolGdLevelScene::init() {
         scheduleUpdate();
     }
 
+    // Functional Graphics controls: persisted FPS cap and Axmol's live FPS stats.
+    ax::MenuItemFont::setFontSize(15);
+    _fpsDisplayItem = ax::MenuItemFont::create("", [this](ax::Object*) {
+        toggleFpsDisplay();
+    });
+    _fpsLimitItem = ax::MenuItemFont::create("", [this](ax::Object*) {
+        cycleFpsLimit();
+    });
+    auto* graphicsMenu = ax::Menu::create(_fpsDisplayItem, _fpsLimitItem, nullptr);
+    auto* graphicsTitle = ax::Label::createWithSystemFont("GRAPHICS", "sans-serif", 16.0f);
+    if (_fpsDisplayItem && _fpsLimitItem && graphicsMenu && graphicsTitle) {
+        graphicsMenu->alignItemsVerticallyWithPadding(8.0f);
+        graphicsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 48.0f));
+        graphicsMenu->setLocalZOrder(100001);
+        graphicsTitle->setPosition(origin + ax::Vec2(visible.width * 0.5f, 88.0f));
+        graphicsTitle->setLocalZOrder(100001);
+        addChild(graphicsTitle);
+        addChild(graphicsMenu);
+        refreshGraphicsMenu();
+    }
+
     _renderedSpriteCount = rendered;
     return true;
 }
@@ -425,6 +456,39 @@ bool AxmolGdLevelScene::queryCollisionCandidates(
         return false;
     return _levelSpatialIndex->queryCollisionCandidates(
         playerWorldX, collisionBehind, collisionAhead, output);
+}
+
+void AxmolGdLevelScene::refreshGraphicsMenu() {
+    if (_fpsDisplayItem)
+        _fpsDisplayItem->setString(std::string("Show FPS: ") + (_showFps ? "ON" : "OFF"));
+    if (_fpsLimitItem)
+        _fpsLimitItem->setString("FPS Limit: " + std::to_string(_fpsLimit));
+    auto* director = ax::Director::getInstance();
+    if (director) {
+        director->setStatsDisplay(_showFps);
+        director->setAnimationInterval(1.0f / static_cast<float>(_fpsLimit));
+    }
+}
+
+void AxmolGdLevelScene::toggleFpsDisplay() {
+    _showFps = !_showFps;
+    auto* preferences = ax::UserDefault::getInstance();
+    preferences->setBoolForKey("falkana.graphics.show_fps", _showFps);
+    preferences->flush();
+    refreshGraphicsMenu();
+}
+
+void AxmolGdLevelScene::cycleFpsLimit() {
+    switch (_fpsLimit) {
+        case 30: _fpsLimit = 60; break;
+        case 60: _fpsLimit = 90; break;
+        case 90: _fpsLimit = 120; break;
+        default: _fpsLimit = 30; break;
+    }
+    auto* preferences = ax::UserDefault::getInstance();
+    preferences->setIntegerForKey("falkana.graphics.fps_limit", _fpsLimit);
+    preferences->flush();
+    refreshGraphicsMenu();
 }
 
 } // namespace falkana::engine

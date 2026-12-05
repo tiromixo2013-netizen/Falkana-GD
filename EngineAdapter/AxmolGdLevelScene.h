@@ -2,6 +2,7 @@
 
 #include "axmol/scene/Scene.h"
 #include "axmol/2d/Label.h"
+#include "axmol/2d/MenuItem.h"
 #include "GdLevelSpatialIndex.h"
 
 #include <cstddef>
@@ -27,6 +28,13 @@ private:
     std::unique_ptr<gameplay::GdLevelSpatialIndex> _levelSpatialIndex;
     ax::Label* _renderStatsLabel{nullptr};
     std::size_t _renderedSpriteCount{0};
+    ax::MenuItemLabel* _fpsDisplayItem{nullptr};
+    ax::MenuItemLabel* _fpsLimitItem{nullptr};
+    int _fpsLimit{60};
+    bool _showFps{false};
+    void refreshGraphicsMenu();
+    void cycleFpsLimit();
+    void toggleFpsDisplay();
 };
 
 } // namespace falkana::engine

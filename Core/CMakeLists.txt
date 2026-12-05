@@ -172,6 +172,12 @@ target_link_libraries(gd22_reset_collision_values_tests PRIVATE falkana_core)
 add_test(NAME gd22_reset_collision_values_tests
     COMMAND gd22_reset_collision_values_tests)
 
+add_executable(gd22_reset_collision_log_tests
+    tests/gd22_reset_collision_log_tests.cpp)
+target_link_libraries(gd22_reset_collision_log_tests PRIVATE falkana_core)
+add_test(NAME gd22_reset_collision_log_tests
+    COMMAND gd22_reset_collision_log_tests)
+
 add_executable(gd22_update_time_mod_tests tests/gd22_update_time_mod_tests.cpp)
 target_link_libraries(gd22_update_time_mod_tests PRIVATE falkana_core)
 add_test(NAME gd22_update_time_mod_tests COMMAND gd22_update_time_mod_tests)

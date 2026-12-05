@@ -9,10 +9,10 @@ namespace falkana::engine {
 // Compact backend-neutral GPU outputs:
 // motion RGBA8 = signed 16-bit NDC delta X (R,G), signed 16-bit NDC delta Y (B,A)
 // depth RGBA8 = normalized linear view depth 24-bit (R,G,B), validity (A).
-// D24S8 is currently cleared as an auxiliary attachment, but Axmol's default
-// 2D render queue disables depth test/write. Until a depth-enabled auxiliary
-// pipeline is added, this color output follows painter order and is NOT a
-// guaranteed nearest-fragment depth buffer.
+// These targets intentionally have no hardware depth attachment: Axmol's
+// default 2D render queue disables depth test/write. The linear-depth color
+// output therefore follows painter order and is NOT a physical nearest-depth
+// buffer. A depth-enabled pass can add a real depth attachment when integrated.
 class TemporalAuxiliaryTarget {
 public:
     TemporalAuxiliaryTarget() = default;

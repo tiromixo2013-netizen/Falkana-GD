@@ -49,13 +49,12 @@ int main() {
         Gd22SimulationPipeline::order.back() != Gd22Phase::Snapshots) return 5;
 
     if (Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 13;
-    if (Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 14;
     try {
         Gd22SimulationPipeline::runComplete(plan, callbacks);
         return 15;
     } catch (const std::logic_error&) {
     }
-    callbacks[3] = [](const auto&) {};
+    callbacks[3] = [&](const auto& context) { executed.push_back(context.phase); };
     if (!Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 16;
     executed.clear();
     Gd22SimulationPipeline::runComplete(plan, callbacks);

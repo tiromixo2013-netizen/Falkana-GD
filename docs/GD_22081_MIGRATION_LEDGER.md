@@ -266,3 +266,9 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - The RGBA8 depth pass remains painter-order depth, not physical nearest-fragment depth; D24S8 is cleared but default 2D Sprite queue depth testing/writes are disabled in Axmol. Use it only with a validated 2D visibility/order policy until a dedicated depth-enabled pipeline is implemented.
 - Source commits: `014a6fbbf08feef9d21c92dd4858a5b0ec5a2282276eb36a02bbadb306097dca`, `093a8d941066fbbad3956cb601c6c6d6c4af5f39a1de9c5b720136cb0761e78a`, `90d56928f543b06e15502489d96cf64e0cf005441a796be5c001f699d3145d60`, `975b97ab3a3515e693d923bbc2593279ad5a8c61152ed38f17c3ebaa60a2710d`, and `4bcdcfa7d05458133f7bcddf8ee28c9528e52e6cd565f96d5cb6609f2830cbe0`.
 - Android compile for these changes is pending; Core CI does not compile the Android-only Axmol temporal adapter.
+
+## 21. CI stale-run control (2026-12-05)
+
+- Added per-workflow/per-ref GitHub Actions concurrency groups to `android-engine.yml` and `test-falkana-core.yml`, with `cancel-in-progress: true`. New commits on `falkana-core` cancel stale runs from the same workflow instead of leaving multiple redundant Android builds queued/running.
+- Latest workflow-file commits: Android `4bdd5e6054dc9981c268cb8b97355dbcff429c7cc2a041f0daeb0209e523dbc5`; Core `3bd642cc4cc61cf13f67d3269f471dc5be76ed7604f564288889d7c1a3c73c98`.
+- Latest runs for the workflow update are queued: Android `47495873865`, Core `47495873777`. Older runs created before concurrency was introduced may still be finishing; no APK is claimed.

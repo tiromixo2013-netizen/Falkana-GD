@@ -1,0 +1,124 @@
+# Geometry Dash 2.2081 -> Falkana migration ledger
+
+Snapshot: 2026-12-05  
+Target: original Geometry Dash Android 2.2081 ARM64 library, verified APK SHA-256:
+`51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0`
+
+This ledger is the single migration index. It distinguishes extracted evidence, reconstructed behavior, code already ported, and live integration. "Extracted" never means "ported"; a disassembly is evidence, not source code.
+
+## 1. Source and extraction inventory
+
+| Evidence set | Verified result | Meaning / boundary |
+|---|---:|---|
+| Dynamic ELF symbols | 26,694 defined; 421 undefined | Symbol inventory; not a count of all source functions. |
+| RTTI / vtables | 928 typeinfo objects; 925 vtable objects | Static ABI/type evidence. |
+| Vtable relocations | 110,276 relocated entries scanned | Slot identities require address-point and receiver validation. |
+| Exact gameplay ranges | 146 ELF symbol-bounded function ranges | Exact ARM64 instruction bodies, not reconstructed C++. |
+| Gameplay string-led candidates | 4,541 matched strings; 250 candidate functions | Research candidates only; not 250 verified source reconstructions. |
+| Indirect dispatch inventory | 551 two-load vptr/slot-pattern sites | 201 slot identities mapped; 350 candidate slots; 160 unmatched by this narrow pattern. |
+
+Primary evidence:
+- `gd2081-exact-gameplay-ranges` artifact, workflow run 47481129220 (and earlier repeated exports).
+- `gd2081-elf-rtti-vtable-evidence` artifact, workflow run 47482072336.
+- `geometry-dash-2.2081-gameplay-physics-research` artifacts, including run 47475133049.
+- ABI boundary / migration decision and indirect-dispatch reports in Falkana-GD-Assets/research.
+
+## 2. Direct behavior already ported into Falkana Core
+
+| Original behavior | Falkana implementation | Status |
+|---|---|---|
+| Gravity direction multiplier (`flipMod`) | `Gd22OriginalPredicates::flipMod` | Ported; Core tests pass. |
+| Safe-flip predicate | `Gd22OriginalPredicates::isSafeFlip` | Ported; Core tests pass. |
+| Falling predicate | `Gd22OriginalPredicates::playerIsFalling` | Ported; comparison direction corrected; Core tests pass. |
+| Bug-compatible falling predicate | `Gd22OriginalPredicates::playerIsFallingBugged` | Ported with branch/precision behavior; Core tests pass. |
+| Flying-state predicate | `Gd22OriginalPredicates::isFlying` | Ported as OR of original state flags; Core tests pass. |
+| Slope Y velocity scalar | `Gd22SlopeVelocity::apply` | Ported; Core tests pass. |
+| Y velocity quantization | `Gd22VelocityQuantization::apply` | Ported; Core tests pass. |
+| Add-to-Y-velocity | `Gd22VerifiedPhysics::addToYVelocity` | Ported as add then original quantization path; Core tests pass. |
+| Frame/timewarp step plan | `Gd22StepPlan` | Ported as timing helper; tests cover normal, slow/fast, fractional, zero and invalid timewarp cases. |
+
+Umbrella API: `Core/Gd22VerifiedPhysics.h` and `Core/Gd22DirectPortBatch.h`.
+
+These are isolated typed/scalar ports. They are not yet attached to a live RobTop-compatible player object or complete simulation loop.
+
+## 3. Existing Falkana helpers that are NOT yet RobTop parity ports
+
+| Existing code | Current meaning | Do not claim |
+|---|---|---|
+| `ObjectCollision` | Falkana transform/AABB/slope geometry helpers | Exact original OBB/collision parity. |
+| `CollisionPass` | Falkana collision/hazard/trigger helper pass | Equivalent to original `collisionCheckObjects` or `checkCollisions`. |
+| `PlayerMotionKernel` | Approximate movement kernel | Production-parity player physics. |
+| `TriggerDispatcher` | Trigger ordering/activation support | Complete original trigger manager/action behavior. |
+| `Gd22GroundJumpEligibility` | Jump eligibility decision gate | Full `updateJump` / jump physics. |
+| `Gd22SimulationPipeline` | 15-phase orchestration skeleton | Implemented RobTop callbacks. |
+
+## 4. Extracted and analyzed behavior still requiring port/adaptation
+
+### Player movement and gravity
+- `PlayerObject::updateJump` — ELF VA `0x00634c40`, 4,284 bytes; exact disassembly exists; Ghidra C normalization failed.
+- `PlayerObject::updateMove` — ELF VA `0x0062b290`, 5,512 bytes; exact disassembly exists; Ghidra C normalization failed.
+- `PlayerObject::flipGravity` — ELF VA `0x0062e7d8`, 520 bytes; exact disassembly exists; Ghidra C normalization failed.
+- `PlayerObject::ringJump` — ELF VA `0x0063bc08`, 2,972 bytes; exact disassembly exists; Ghidra C normalization failed.
+- `PlayerObject::update`, `updateInternalActions`, `updateSpecial`, `updateRotation`, `updateJumpVariables`, `hitGround`, `hitGroundNoJump` — extracted/identified in exact ranges or symbol research; require state/field and dependency mapping before port.
+
+### Collision and object interaction
+- `GJBaseGameLayer::collisionCheckObjects` — 4,132 bytes; 41 indirect sites inventoried, many base slots identified.
+- `GJBaseGameLayer::checkCollisions` — 3,956 bytes; 36 indirect sites inventoried, with some receiver/override identities unresolved.
+- `PlayerObject::collidedWithObjectInternal` — 6,768 bytes; 54 indirect sites audited; several concrete receiver paths remain unresolved.
+- `PlayerObject::collidedWithSlopeInternal` — extracted as a gameplay target; full behavior still requires typed adaptation.
+- `OBB2D::overlaps1Way` — candidate direct algorithm port; do not mark as integrated until exact body, axes/extents, touching-edge behavior, and tests are confirmed.
+
+### Triggers, rings, and queues
+- `GJBaseGameLayer::playerTouchedTrigger` — 716 bytes; trigger guard, dispatch order, and side effects analyzed.
+- `GJBaseGameLayer::playerTouchedRing` — 168 bytes; ring state/event and `powerOnObject` dispatch analyzed.
+- `GJBaseGameLayer::processCommands` — 416 bytes; counters, branch/conversion behavior, queued-button/replay calls analyzed.
+- `GJEffectManager::updateSpawnTriggers` — 1,076 bytes; action stride `0x48`, step/completion/compaction paths analyzed.
+- `GJEffectManager::hasBeenTriggered` / `storeTriggeredID` — pair-key registry semantics analyzed; preserve key order, insertion and reset behavior.
+- Manager virtual slots +8/+16/+24 and some SpawnTriggerAction semantics remain unresolved.
+- `powerOnObject(int)` implementations for RingObject and EnhancedGameObject have dedicated extraction artifacts; do not assume their bodies are ported until the artifact is inspected and behavior is represented in Falkana.
+
+### Main update, timing, camera, and lifecycle
+- `GJBaseGameLayer::update(float)` — 4,392 bytes; direct call order and 34 indirect sites analyzed, including repeated/substep paths.
+- Timewarp, camera, checkpoints, save-position objects, replay, state triggers, damage/end checks and effect-manager phases are identified in the call map; each still needs implementation and parity validation.
+- Preserve the original order/conditions; the 15-phase pipeline is only a scaffold.
+
+## 5. Simulation integration status
+
+The existing phase skeleton has these 15 phases:
+1. SpawnTriggers
+2. TimeModifications
+3. CommandsAndCollisionReset
+4. EffectsPreCollision
+5. VelocitySamplingAndEffectTimers
+6. DamageAndCollisionBlocks
+7. PlayerInternalAndUpdate
+8. CollisionChecksAndSpecialUpdates
+9. SpawnObjectsAndRotations
+10. EndChecksAndSavePositions
+11. EffectsPostCollision
+12. RepellAndStateObjects
+13. StateTriggersAndTweens
+14. Camera
+15. Snapshots
+
+Current blocker: `Gd22AxmolRuntime::hasSimulationCallbacks()` requires all 15 callbacks, and the app scene does not yet attach a complete gameplay runtime. Therefore no valid RobTop simulation frame is currently advanced by this callback table. The current Android app is an Axmol/Vulkan asset-and-level rendering milestone, not a playable full port.
+
+## 6. Ordered next work — avoid re-extracting completed evidence
+
+1. **Consume existing artifacts first.** Do not rerun symbol, RTTI, exact-range, or 146-function extraction unless a named missing body or failed artifact is identified.
+2. **Finish review of pending extraction only where it adds missing readable C output.** Current run 47489874412 targets Ghidra normalization of `updateJump`, `updateMove`, `flipGravity`, and `ringJump`; inspect its result before starting another pass.
+3. **Direct-port only proven standalone algorithms.** OBB2D is next only after exact-body/axis validation. Add reference tests before marking it verified.
+4. **Build typed state adapters.** Map PlayerObject/GameObject fields and side effects into explicit Falkana state; do not transplant raw Cocos object layouts or vtables.
+5. **Port coherent dependency groups:** movement/gravity, then collision/OBB, then ring/trigger/queue, then main update/camera/checkpoints/lifecycle.
+6. **Connect all 15 phases only when their real implementations exist.** No empty/no-op callbacks to make the frame counter advance.
+7. **Parity gate:** compare deterministic state transitions against the original 2.2081 reference on matching inputs; keep original `libcocos2dcpp.so` until gameplay parity and runtime stability are proven.
+
+## 7. Safety / architecture boundary
+
+The original `libcocos2dcpp.so` combines RobTop gameplay and substantial Cocos2d-x implementation in one ELF, and imports GLES. It is not a standalone physics library that can safely be loaded beside Axmol. Do not delete or replace it until the Vulkan-only Falkana port implements and validates gameplay, object lifecycle, ownership, and state transitions.
+
+## 8. Current verified CI evidence
+
+- Core CI run `47489729903`: succeeded for the verified scalar-physics port.
+- Android Vulkan run `47489874353`: was still in progress at the last status check; no new APK success is claimed here.
+- Ghidra physics extraction run `47489874412`: was still in progress at the last status check; no new C-decompilation success is claimed here.

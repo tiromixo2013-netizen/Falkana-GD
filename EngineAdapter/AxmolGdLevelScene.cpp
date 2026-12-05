@@ -266,7 +266,7 @@ bool AxmolGdLevelScene::init() {
             const auto objectIndex = renderCandidates[i];
             if (objectIndex < objectCount)
                 prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                    xPositions[objectIndex], yPositions[objectIndex], worldToView);
+                    xPositions[objectIndex], yPositions[objectIndex], cameraLeft, worldToView);
         }
     }
 

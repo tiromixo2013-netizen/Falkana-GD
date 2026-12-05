@@ -9,9 +9,9 @@ import json
 import re
 from pathlib import Path
 
-HEADER = re.compile(r"^===== (.*?) \\| start=(0x[0-9a-fA-F]+) \\| ELF_size=(\\d+) bytes \\| stop=(0x[0-9a-fA-F]+) =====$")
-INSN = re.compile(r"^\\s*([0-9a-fA-F]+):\\s+[0-9a-fA-F]+\\s+([A-Za-z0-9.]+)\\s*(.*?)\\s*$")
-MEM = re.compile(r"\\[x19(?:,\\s*#(0x[0-9a-fA-F]+|\\d+))?\\]")
+HEADER = re.compile(r"^===== (.*?) \| start=(0x[0-9a-fA-F]+) \| ELF_size=(\d+) bytes \| stop=(0x[0-9a-fA-F]+) =====$")
+INSN = re.compile(r"^\s*([0-9a-fA-F]+):\s+[0-9a-fA-F]+\s+([A-Za-z0-9.]+)\s*(.*?)\s*$")
+MEM = re.compile(r"\[x19(?:,\s*#(0x[0-9a-fA-F]+|\d+))?\]")
 TARGETS = (
     "PlayerObject::init(", "PlayerObject::resetObject()",
     "PlayerObject::resetStateVariables()", "PlayerObject::updateJump(",
@@ -40,7 +40,7 @@ def parse(path):
 def accesses(fn):
     alias, rows = False, []
     for pc, op, args in fn["ins"]:
-        if op == "mov" and re.search(r"\\bx19,\\s*x0\\b", args):
+        if op == "mov" and re.search(r"\bx19,\s*x0\b", args):
             alias = True
             continue
         if alias:
@@ -49,7 +49,7 @@ def accesses(fn):
                 store = op.startswith(("str", "stp", "stur", "stlr", "stxr"))
                 rows.append({"pc": hex(pc), "op": op, "offset": hex(off),
                              "kind": "write" if store else "read", "asm": args})
-        if re.match(r"^(?:x19|w19)\\s*,", args.strip()):
+        if re.match(r"^(?:x19|w19)\s*,", args.strip()):
             alias = False
     return rows
 
@@ -90,7 +90,7 @@ def main():
             "unique_offsets": sorted(by, key=lambda x: int(x, 16)),
             "intersections_with_resetObject_writes": intersections
         })
-    Path(args.json).write_text(json.dumps(report, indent=2) + "\\n")
+    Path(args.json).write_text(json.dumps(report, indent=2) + "\n")
     print("Audited", len(report["functions"]), "gameplay functions;",
           len(reset), "resetObject writes")
 

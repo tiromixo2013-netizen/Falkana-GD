@@ -109,7 +109,7 @@ void AxmolGdSandboxScene::jump() {
 
 void AxmolGdSandboxScene::update(float delta) {
     ax::Scene::update(delta);
-    _simulation.step(std::min(delta, 1.0 / 30.0), false);
+    _simulation.step(std::min(delta, 1.0f / 30.0f), false);
     if (delta > 0.0f) {
         _fpsElapsed += delta;
         ++_fpsFrames;

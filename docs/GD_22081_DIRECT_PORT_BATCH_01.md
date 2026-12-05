@@ -10,6 +10,7 @@ This batch is intentionally limited to routines whose behavior can be represente
 | `PlayerObject::playerIsFalling(float)` | `Core/Gd22OriginalPredicates.h::playerIsFalling` | Exact comparison shape recorded from ARM64 body at 0x6252d0; gravity-flip branch preserved; Core unit tests pass. |
 | `PlayerObject::getModifiedSlopeYVel` | `Core/Gd22SlopeVelocity.cpp` | Standalone arithmetic port; threshold and float-precision constants preserved. |
 | `PlayerObject::setYVelocity` fractional quantization sequence | `Core/Gd22VelocityQuantization.cpp` | AArch64 truncation + FRINTA-equivalent rounding sequence represented with `std::trunc` and `std::round`; unit tests present. |
+| `GJBaseGameLayer::update` frame subdivision and timing domains | `Core/Gd22StepPlan.cpp` | Extracted step-count expression and three delta-time domains; tests cover normal, slow/fast timewarp and fractional frames. |
 
 These implementations are portable algorithm transfers, not binary function copies. They deliberately take scalar/typed inputs and do not depend on Cocos types or RobTop memory offsets at runtime.
 

@@ -54,8 +54,8 @@ jobs:
           # Export exact APK asset inventory so the next integration step can
           # stage original atlases, plist files, sounds and bundled level data.
           python3 - <<'PY'
-          import zipfile
-          apk = "$RUNNER_TEMP/Geometry_Dash_2.2081.apk"
+          import zipfile, os
+          apk = os.path.join(os.environ["RUNNER_TEMP"], "Geometry_Dash_2.2081.apk")
           with zipfile.ZipFile(apk) as z:
               entries = [i for i in z.infolist() if i.filename.startswith("assets/")]
               with open("native/original-apk-assets.txt", "w") as out:

@@ -23,12 +23,13 @@ Target: Android ARM64, Axmol-only, Vulkan 1.1 minimum. OpenGL/GLES is not an acc
 - `AxmolMotionDepthCapture` provides an Axmol node/camera capture adapter.
 - `TemporalObjectHistory`, `TemporalAuxiliaryShader`, `TemporalAuxiliaryTarget`, `TemporalHistoryBuffer`, and `TemporalFramePipeline` implement pieces of a GPU color-history plus motion/depth auxiliary pipeline. History is ping-ponged without CPU image readback.
 - These temporal classes are compiled into the Android library, but the active `AxmolGdLevelScene` does not yet call `TemporalFramePipeline::captureFrame`, and no consumer currently uses its motion/depth/color-history textures. Therefore temporal capture is NOT active during gameplay.
+- `TemporalFramePipeline::initialize` now bounds its four RGBA8 images (two color-history slots, one motion target, one depth target) to a default nominal aggregate budget of 12 MiB. It reduces target dimensions proportionally before Vulkan allocation and exposes the actual allocated dimensions/nominal byte estimate. This is an allocation safety limit, not a measured physical-memory guarantee; the pipeline remains opt-in and is not yet called by the active level scene.
 - The RGBA8 depth output currently follows painter order and is not a hardware nearest-depth buffer. The auxiliary targets have no hardware depth attachment.
 - Do not claim GMEM pinning or guaranteed zero-copy. Tile-local storage is driver-managed; the tile-local document remains research/design, not an implemented GMEM path.
 
 ## Integration gates still open
 1. Resolve Vulkan `VkDevice` creation on the target Adreno 610 firmware and verify the runtime API version is at least 1.1.
-2. Keep temporal allocations opt-in and size them only when a verified consumer is enabled; full-resolution color history plus motion/depth is too costly to allocate by default on a 4 GB device.
+2. Keep temporal allocations opt-in. The pipeline now applies a 12 MiB nominal four-target budget by default, but it must still be enabled only with a verified consumer and measured on the 4 GB device; Vulkan tiling/allocation overhead is not included in the nominal estimate.
 3. Connect temporal capture to the actual Axmol level traversal with stable object IDs and restore all sprite materials/state on every failure path.
 4. Verify motion/depth shader formats, alpha masking, depth convention, synchronization, frame discontinuity invalidation, and resize handling.
 5. Measure frame time, draw batches, CPU time, process PSS/RSS, Vulkan heap budget/usage, and GPU time on the Samsung Galaxy M14 4G. Do not report RAM/GPU savings from nominal structure sizes alone.

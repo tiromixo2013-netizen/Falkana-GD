@@ -67,7 +67,15 @@ public:
         Gd22Phase::Snapshots
     };
 
-    // Runs the complete ordered phase sequence once for each planned physics step.
+    // True only when every phase has an implementation. The permissive run()
+    // remains useful for isolated tests; production gameplay must use runComplete().
+    static bool hasAllCallbacks(const PhaseCallbacks& callbacks) noexcept;
+
+    // Refuses to execute an incomplete simulation. This prevents a renderer or
+    // host from mistaking a partially wired phase list for a playable engine.
+    static void runComplete(const Gd22StepPlan& plan, const PhaseCallbacks& callbacks);
+
+    // Runs the ordered phase sequence while allowing absent callbacks (test-only).
     static void run(const Gd22StepPlan& plan, const PhaseCallbacks& callbacks);
 
     // Mirrors GDP's mid-frame timewarp transition: finish the current step's

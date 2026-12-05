@@ -176,7 +176,7 @@ bool AxmolGdLevelScene::init() {
         if (const auto rotation = object.number(6))
             sprite->setRotation(static_cast<float>(*rotation));
         if (const auto scale = object.number(32))
-            sprite->setScale(static_cast<float>(*scale));
+            sprite->setScale(static_cast<float>(*scale * worldToView));
 
         const int z = object.integer(25).value_or(object.integer(24).value_or(0));
         sprite->setLocalZOrder(z);

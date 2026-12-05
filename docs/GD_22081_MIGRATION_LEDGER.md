@@ -178,3 +178,15 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Added coverage in `gd_level_spatial_index_tests.cpp` to compare candidates from pre-extracted coordinates with the existing object-based build path.
 - CI triggered by this change: Core run `47493356054` and Android Vulkan run `47493356072` are in progress; Android run `47493334720` for the preceding implementation commit is also in progress. No success is claimed until the jobs finish.
 - This improves one-time level preprocessing only. It does not yet parallelize live collision queries or RobTop gameplay phases.
+
+
+## 13. Rendering batching audit and live draw telemetry (2026-12-05)
+
+- Audited the pinned Axmol commit `e0e8181770ff914e54ae33be61dab2595430303c` rather than assuming Cocos-era batching behavior.
+- Axmol's `Renderer::drawBatchedTriangles()` already coalesces consecutive `TrianglesCommand` entries when their material IDs match and batching is not explicitly skipped. The merge is order-preserving; it does not reorder transparent sprites. Therefore the safest first optimization is to retain stable scene z/arrival ordering and allow the Vulkan renderer's native contiguous-material batching to combine compatible sprites.
+- Axmol also provides `SpriteBatchNode`, but it is restricted to one texture and sprite descendants; separate atlas textures and interleaved z-order can require multiple batches and can alter ordering if grouped carelessly. We are not forcing all level sprites into a single batch node.
+- Axmol `CustomCommand` supports instanced element/array draws, but this is only a low-level capability. Falkana has not yet supplied an instanced sprite shader, per-instance atlas data/buffer lifecycle, material grouping, or ordering-safe submission. Instanced rendering is therefore NOT marked implemented.
+- Added a live diagnostics label to `AxmolGdLevelScene`. Its `update()` reads `Director::getRenderer()->getDrawnBatches()` and `getDrawnVertices()` before Director clears those counters for the next render, so the overlay reports actual previous-frame renderer counters, alongside the current rendered-sprite count.
+- This is measurement instrumentation, not a performance improvement by itself. It gives us a baseline for future batching/instancing A/B tests.
+- Object pooling is deferred until Falkana has a dynamic gameplay object lifecycle. The current level scene creates its static render sprites once and retains them; pooling those objects now would add complexity without reducing repeated create/destroy work.
+- CI for telemetry changes: Android Vulkan build is triggered by commits `e4470ace23ce2574dc48de56bb6897eeb37faff0909f03be9df9eb0d77aab38a` and `7aa71f6b0cd4ec057a95880b8ba6ec4706511bdf388e94bfe0bd330cf51978f4`; verify the newest workflow before claiming compile success.

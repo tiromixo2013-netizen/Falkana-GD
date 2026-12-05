@@ -25,6 +25,10 @@ Primary evidence:
 
 ## 2. Direct behavior already ported into Falkana Core
 
+| Original evidence | Falkana artifact | Status |
+|---|---|---|
+| 41 indirect dispatch sites in `collisionCheckObjects` and partial 36-site map in `checkCollisions` | `Gd22CollisionVTableContract.h` | ABI slots and callsite contract recorded; derived receivers and full collision behavior remain unresolved. |
+
 | Original behavior | Falkana implementation | Status |
 |---|---|---|
 | OBB broad-phase AABB + two-way projection candidate | `Gd22ObbCandidate.h` | Reusable candidate helper + tests; not wired into live GameObject collision loop. |

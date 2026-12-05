@@ -316,3 +316,12 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - No custom allocator, aliasing, external-memory sharing, or lazy transient path is implemented. No on-device RAM reduction has been measured.
 - Temporal images are not currently allocated by the static level scene. If initialized at full dimensions, the two RGBA8 history images plus RGBA8 motion and depth outputs have a nominal payload of 16 bytes/pixel, excluding driver overhead.
 - Android run `47495914044` was later cancelled during native compilation; APK packaging was skipped. This is not a successful Android build.
+
+
+## Update callsite manifest increment — 2026-12-05
+
+- Added `Core/Gd22UpdateCallsiteManifest.h` with the 26 verified direct-call instruction addresses from the main ordered region of `GJBaseGameLayer::update(float)` and the two verified later-pass calls.
+- Added a compile-time ascending-address contract and `gd22_update_callsite_manifest_tests`.
+- The manifest records direct callsites only. It does not claim unconditional execution, infer branch predicates, or reconstruct callees.
+- Source evidence: `Falkana-GD-Assets/research/GD-2.2081-verified-update-call-map.md`, exact symbol-bounded disassembly of ELF range `0x0089d808`, size 4392 bytes.
+- Core CI for the new manifest commit passed. Android ARM64 Vulkan build is still running; no APK artifact has been verified for this commit.

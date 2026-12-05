@@ -41,7 +41,11 @@ public:
         _motion.holding = jumpPressed;
         _motion.justHeld = jumpPressed && !_wasJumpPressed;
         _motion.onGround = _state.grounded;
-        PlayerMotionKernel::updateJump(_motion, dt);
+        // The extracted motion constants are expressed per 60 Hz simulation frame,
+        // while the scene supplies elapsed seconds. Convert only the integration
+        // interval; keep position integration in seconds below.
+        constexpr double kReferenceFrameRate = 60.0;
+        PlayerMotionKernel::updateJump(_motion, dt * kReferenceFrameRate);
         _state.verticalVelocity = _motion.verticalVelocity;
         _state.y += _motion.verticalVelocity * dt;
         _state.x += _speed * dt;

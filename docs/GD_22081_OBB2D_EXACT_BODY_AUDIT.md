@@ -87,6 +87,26 @@ Its complete body is:
 
 This proves the wrapper sets the dirty/needs-recalculation byte at `this + 744`, dispatches virtual `updateOrientedBox()`, then dispatches virtual `getObjectRect()`. It does **not** expose the body that writes the OBB fields consumed by `overlaps1Way`; those virtual implementations and their field writers remain to be recovered from the existing symbol/vtable and disassembly artifacts.
 
+## Full OBB function family confirmed in ELF symbols
+
+The existing physics symbol inventory also confirms these exact original ELF bodies. Their ranges have now been added to the narrow exact-range export workflow in Falkana-GD-Assets commit `b9021f19d12a96904c69d914e3901fcc8746d1bf957fd98ec53a111c0538bf34` (run `47490717855`):
+
+| Function | ELF VA | Size |
+|---|---:|---:|
+| `OBB2D::orderCorners()` | `0x0058d44c` | 548 |
+| `OBB2D::init(CCPoint,float,float,float)` | `0x0058d83c` | 168 |
+| `OBB2D::computeAxes()` | `0x0058d340` | 268 |
+| `OBB2D::getBoundingRect()` | `0x0058dc94` | 256 |
+| `OBB2D::overlaps(OBB2D*)` | `0x0058dc50` | 68 |
+| `OBB2D::create(CCPoint,float,float,float)` | `0x0058d8e4` | 368 |
+| `OBB2D::calculateWithCenter(CCPoint,float,float,float)` | `0x0058d670` | 460 |
+| `OBB2D::overlaps1Way(OBB2D*)` | `0x0058da54` | 508 |
+| `GameObject::updateOrientedBox()` | `0x00647fdc` | 428 |
+| `GameObject::getOrientedBox()` | `0x00647c40` | 56 |
+| `PlayerObject::getOrientedBox()` | `0x006208a4` | 44 |
+
+The addresses and sizes above are verified against the original ELF dynamic symbol table. The new workflow run must complete before claiming the instruction bodies are present in a newly generated exact-range artifact. No OBB routine has yet been ported into Falkana.
+
 ## Porting status and boundary
 
 **Extracted: yes. Decompiled to portable source: no. Ported into Falkana: no.**

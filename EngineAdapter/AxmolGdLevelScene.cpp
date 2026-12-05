@@ -479,12 +479,12 @@ bool AxmolGdLevelScene::init() {
     _settingsMenu = ax::Menu::create(_settingsItem, _graphicsItem, nullptr);
     _graphicsMenu = ax::Menu::create(
         _fpsDisplayItem, _fpsLimitItem, _textureFilterItem, _graphicsBackItem, nullptr);
-    auto* graphicsTitle = ax::Label::createWithSystemFont("GRAPHICS", "sans-serif", 16.0f);
+    _graphicsTitleLabel = ax::Label::createWithSystemFont("GRAPHICS", "sans-serif", 16.0f);
     _resolutionInfoLabel = ax::Label::createWithSystemFont(
         "Resolution: Native device output (fixed)", "sans-serif", 10.0f);
     if (_settingsItem && _graphicsItem && _fpsDisplayItem && _fpsLimitItem &&
         _textureFilterItem && _graphicsBackItem && _settingsMenu && _graphicsMenu &&
-        graphicsTitle && _resolutionInfoLabel) {
+        _graphicsTitleLabel && _resolutionInfoLabel) {
         _settingsMenu->alignItemsVerticallyWithPadding(7.0f);
         _settingsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 34.0f));
         _settingsMenu->setLocalZOrder(100002);
@@ -493,13 +493,13 @@ bool AxmolGdLevelScene::init() {
         _graphicsMenu->setLocalZOrder(100003);
         _graphicsItem->setVisible(false);
         _graphicsMenu->setVisible(false);
-        graphicsTitle->setPosition(origin + ax::Vec2(visible.width * 0.5f, visible.height - 96.0f));
-        graphicsTitle->setLocalZOrder(100003);
-        graphicsTitle->setVisible(false);
+        _graphicsTitleLabel->setPosition(origin + ax::Vec2(visible.width * 0.5f, visible.height - 96.0f));
+        _graphicsTitleLabel->setLocalZOrder(100003);
+        _graphicsTitleLabel->setVisible(false);
         _resolutionInfoLabel->setPosition(origin + ax::Vec2(visible.width * 0.5f, visible.height - 112.0f));
         _resolutionInfoLabel->setLocalZOrder(100003);
         _resolutionInfoLabel->setVisible(false);
-        addChild(graphicsTitle);
+        addChild(_graphicsTitleLabel);
         addChild(_resolutionInfoLabel);
         addChild(_settingsMenu);
         addChild(_graphicsMenu);
@@ -535,6 +535,40 @@ bool AxmolGdLevelScene::queryCollisionCandidates(
         return false;
     return _levelSpatialIndex->queryCollisionCandidates(
         playerWorldX, collisionBehind, collisionAhead, output);
+}
+
+void AxmolGdLevelScene::toggleSettingsMenu() {
+    if (_graphicsMenuOpen) {
+        closeGraphicsMenu();
+        return;
+    }
+    _settingsMenuExpanded = !_settingsMenuExpanded;
+    if (_graphicsItem)
+        _graphicsItem->setVisible(_settingsMenuExpanded);
+    if (_settingsMenu)
+        _settingsMenu->alignItemsVerticallyWithPadding(7.0f);
+}
+
+void AxmolGdLevelScene::openGraphicsMenu() {
+    _graphicsMenuOpen = true;
+    if (_settingsMenu) _settingsMenu->setVisible(false);
+    if (_graphicsMenu) _graphicsMenu->setVisible(true);
+    if (_graphicsTitleLabel) _graphicsTitleLabel->setVisible(true);
+    if (_resolutionInfoLabel) _resolutionInfoLabel->setVisible(true);
+    refreshGraphicsMenu();
+}
+
+void AxmolGdLevelScene::closeGraphicsMenu() {
+    _graphicsMenuOpen = false;
+    _settingsMenuExpanded = true;
+    if (_graphicsMenu) _graphicsMenu->setVisible(false);
+    if (_graphicsTitleLabel) _graphicsTitleLabel->setVisible(false);
+    if (_resolutionInfoLabel) _resolutionInfoLabel->setVisible(false);
+    if (_graphicsItem) _graphicsItem->setVisible(true);
+    if (_settingsMenu) {
+        _settingsMenu->setVisible(true);
+        _settingsMenu->alignItemsVerticallyWithPadding(7.0f);
+    }
 }
 
 void AxmolGdLevelScene::refreshGraphicsMenu() {

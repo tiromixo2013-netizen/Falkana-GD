@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-namespace ax { class Texture2D; }
+namespace ax { class Texture2D; class Menu; }
 
 namespace falkana::engine {
 

@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <span>
-#include <utility>
 
 namespace falkana::core {
 
@@ -20,7 +19,7 @@ bool gd22StableFilterCandidates(std::span<const T> input,
         return false;
 
     for (const T& value : input) {
-        if (std::forward<Predicate>(keep)(value))
+        if (keep(value))
             output[written++] = value;
     }
     return true;

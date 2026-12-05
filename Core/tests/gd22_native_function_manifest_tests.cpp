@@ -27,7 +27,7 @@ int main() {
     assert(internalActions && internalActions->sizeBytes == 12);
     assert(gameEvent && gameEvent->sizeBytes == 24);
     assert(findCriticalRange(0x00622ecc)->sizeBytes == 24);
-    assert(findCriticalRange(0x006295b0)->sizeBytes == 224);
+    const auto* activateStreak = findCriticalRange(0x006295b0);\n    assert(activateStreak && activateStreak->sizeBytes == 224);
     assert(findCriticalRange(0x006299a0)->sizeBytes == 108);
     assert(findCriticalRange(0x00634c44) == nullptr);
     return 0;

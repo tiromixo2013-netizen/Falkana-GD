@@ -17,7 +17,12 @@ int main() {
     assert(kCheckCollisionsResolvedSites.front().elfAddress == 0x894a50);
     static_assert(kTriggerDispatchEvidence.size() == 3);
     static_assert(kTriggerDispatchEvidence[0].slot == 0x710);
+    static_assert(kTriggerDispatchEvidence[0].targetAddress == 0x00640b3c);
+    static_assert(kTriggerDispatchEvidence[0].slotAddress == 0x1168d50);
     static_assert(kRingTouchDispatch.functionEntry == 0x0088b68c);
+    static_assert(kRingTouchDispatch.elfAddress == 0x0088b6cc);
     static_assert(kRingTouchDispatch.slot == 0x710);
+    static_assert(kRingTouchDispatch.targetAddress == 0x00755e5c);
+    static_assert(kRingTouchDispatch.slotAddress == 0x1167510);
     return 0;
 }

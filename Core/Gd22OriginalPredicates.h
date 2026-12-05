@@ -25,7 +25,7 @@ struct Gd22BuggedFallingInput {
     bool flag549{false};
 };
 
-struct Gd22FlyingStateInput {
+struct Gd22MovingUpInput {\n    double yVelocity{0.0};\n    bool gravityFlipped{false};\n};\n\nstruct Gd22FlyingStateInput {
     bool mode991{false};
     bool mode992{false};
     bool mode994{false};
@@ -71,7 +71,7 @@ public:
         return s.yVelocity > threshold;
     }
 
-    // Exact PlayerObject::isFlying() OR chain at Ghidra VA 0x007253bc.
+    // Exact PlayerObject::playerIsMovingUp() at ELF 0x0062537c.\n    static bool playerIsMovingUp(const Gd22MovingUpInput& s) noexcept {\n        return s.gravityFlipped ? s.yVelocity < 0.0 : s.yVelocity > 0.0;\n    }\n\n    // Exact PlayerObject::isFlying() OR chain at Ghidra VA 0x007253bc.
     static bool isFlying(const Gd22FlyingStateInput& s) noexcept {
         return s.mode991 || s.mode992 || s.mode994 || s.mode99c;
     }

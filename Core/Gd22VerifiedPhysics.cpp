@@ -27,6 +27,11 @@ bool Gd22VerifiedPhysics::playerIsMovingUp(const Gd22MovingUpInput& input) noexc
     return Gd22OriginalPredicates::playerIsMovingUp(input);
 }
 
+GroundJumpRoute Gd22VerifiedPhysics::evaluateGroundJump(
+    const Gd22GroundJumpInput& input) noexcept {
+    return Gd22GroundJumpEligibility::evaluate(input);
+}
+
 float Gd22VerifiedPhysics::modifiedSlopeYVelocity(
     float baseVelocity, double slopeDifference) noexcept {
     return Gd22SlopeVelocity::apply(baseVelocity, slopeDifference);

@@ -6,6 +6,7 @@ This batch is intentionally limited to routines whose behavior can be represente
 
 | Original routine / behavior | Falkana implementation | Evidence/status |
 |---|---|---|
+| `PlayerObject::flipMod()` gravity direction | `Core/Gd22OriginalPredicates.h::flipMod` | Returns +1 when gravity flag is clear and -1 when set; test added. |
 | `PlayerObject::isSafeFlip(float)` | `Core/Gd22OriginalPredicates.h::isSafeFlip` | Exact comparison shape recorded from ARM64 body at 0x629aa0; typed scalar inputs; Core unit tests pass. |
 | `PlayerObject::playerIsFalling(float)` | `Core/Gd22OriginalPredicates.h::playerIsFalling` | Exact comparison shape recorded from ARM64 body at 0x6252d0; gravity-flip branch preserved; Core unit tests pass. |
 | `PlayerObject::getModifiedSlopeYVel` | `Core/Gd22SlopeVelocity.cpp` | Standalone arithmetic port; threshold and float-precision constants preserved. |

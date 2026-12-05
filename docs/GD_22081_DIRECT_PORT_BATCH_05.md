@@ -29,3 +29,7 @@ Important precondition: the input must be the four points produced by `calculate
 ## Integrated OBB geometry sequence
 
 `gd22ObbBuildGeometry(center,width,height,angle)` now composes the exact scalar stages in original order: `calculateWithCenter` corner construction, `computeAxes` projection cache, and `orderCorners` output. It retains both raw and ordered corners because the original routines access both layouts. This is still a standalone math port: `OBB2D::create/init`, `GameObject::updateOrientedBox`, dirty-state handling, and collision caller filters are not integrated.
+
+## Added OBB2D::getBoundingRect
+
+The exact body at ELF `0x58dc94` (256 bytes) is now represented by `gd22ObbGetBoundingRect()`. It scans the four raw corners and preserves the original zero-initialized extrema and zero-sentinel minimum updates rather than replacing them with generic min/max. A negative-coordinate regression test confirms the original zero top/right bound behavior. NaN condition-code parity is still excluded.

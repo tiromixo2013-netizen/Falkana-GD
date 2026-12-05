@@ -1,4 +1,5 @@
 #include "AppDelegate.h"
+#include "axmol/2d/Menu.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "AxmolVulkanCapabilityProbe.h"
 #include "AxmolGdLevelLoader.h"

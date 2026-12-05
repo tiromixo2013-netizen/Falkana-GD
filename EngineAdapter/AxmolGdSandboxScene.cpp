@@ -63,17 +63,17 @@ bool AxmolGdSandboxScene::init() {
     const float floorY = origin.y + 94.0f;
     stage->drawSegment(ax::Vec2(origin.x + 8.0f, floorY),
                        ax::Vec2(origin.x + width - 8.0f, floorY), 2.0f,
-                       ax::Color4F(0.75f, 0.78f, 0.85f, 1.0f));
+                       ax::Color(0.75f, 0.78f, 0.85f, 1.0f));
     // The hazard and portal are visual markers for their dedicated test tracks.
     const ax::Vec2 spike[3] = {
         ax::Vec2(origin.x + width * 0.43f, floorY),
         ax::Vec2(origin.x + width * 0.47f, floorY + 30.0f),
         ax::Vec2(origin.x + width * 0.51f, floorY)
     };
-    stage->drawSolidPoly(spike, 3, ax::Color4F(1.0f, 0.25f, 0.25f, 1.0f));
+    stage->drawSolidPoly(spike, 3, ax::Color(1.0f, 0.25f, 0.25f, 1.0f));
     stage->drawSegment(ax::Vec2(origin.x + width * 0.67f, floorY),
                        ax::Vec2(origin.x + width * 0.67f, floorY + 58.0f), 3.0f,
-                       ax::Color4F(0.25f, 0.65f, 1.0f, 1.0f));
+                       ax::Color(0.25f, 0.65f, 1.0f, 1.0f));
     addChild(stage);
     addChild(_playerDraw);
 
@@ -120,7 +120,7 @@ void AxmolGdSandboxScene::update(float delta) {
     _playerDraw->clear();
     _playerDraw->drawSolidRect(ax::Vec2(px - 7.0f, py),
                                ax::Vec2(px + 7.0f, py + 14.0f),
-                               ax::Color4F(1.0f, 0.85f, 0.2f, 1.0f));
+                               ax::Color(1.0f, 0.85f, 0.2f, 1.0f));
     refreshHud();
 }
 

@@ -3,6 +3,7 @@
 #include "AxmolGdLevelLoader.h"
 #include "Gd22AxmolRuntime.h"
 #include "GdObjectSpriteCatalog.h"
+#include "GdRenderObjectTransform.h"
 #include "LevelSectionWindow.h"
 #include "GdLevelSpatialIndex.h"
 #include "ObjectSectionIndex.h"
@@ -56,20 +57,18 @@ PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
         object.objectId().value_or(-1));
     if (record.frameName.empty())
         return record;
-    record.x = static_cast<float>(x * worldToView);
-    record.y = static_cast<float>(y * worldToView) + 90.0f;
-    record.flipX = object.integer(4).value_or(0) != 0;
-    record.flipY = object.integer(5).value_or(0) != 0;
-    if (const auto rotation = object.number(6)) {
-        record.rotation = static_cast<float>(*rotation);
-        record.hasRotation = true;
-    }
-    if (const auto scale = object.number(32)) {
-        record.scale = static_cast<float>(*scale * worldToView);
-        record.hasScale = true;
-    }
-    record.z = object.integer(25).value_or(object.integer(24).value_or(0));
-    record.valid = true;
+    const auto transform = gameplay::GdRenderObjectTransform::fromObject(
+        object, x, y, worldToView, 90.0);
+    record.x = transform.x;
+    record.y = transform.y;
+    record.rotation = transform.rotation;
+    record.scale = transform.scale;
+    record.z = transform.z;
+    record.flipX = transform.flipX;
+    record.flipY = transform.flipY;
+    record.hasRotation = transform.hasRotation;
+    record.hasScale = transform.hasScale;
+    record.valid = transform.valid;
     return record;
 }
 } // namespace

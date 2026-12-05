@@ -29,6 +29,10 @@ The instruction ranges are ELF virtual addresses and sizes from the original sym
 
 The script reports candidate offsets only when a memory operand uses a register copied from incoming `x0`. It does not perform full register-liveness analysis. Such offsets are not field names and must be cross-checked against `PlayerObject::init`, reset paths, and all relevant callsites before use.
 
+## Additional exact direct port
+
+`PlayerObject::hitGroundNoJump(GameObject*, bool)` (ELF `0x0062d670`, 68 bytes) is now represented by `Gd22HitGroundNoJump.h`. The wrapper calls the hit-ground callback with a null object and the original boolean, then restores the exact three saved fields at offsets `+0x999`, `+0x9e4`, and `+0x9e8`. A test mutates all three fields inside the callback and verifies restoration, including exception unwinding. The raw offset names are deliberately retained; no unverified semantic labels are assigned.
+
 ## Runtime integration status
 
 The active Axmol level scene owns the guarded GD22 runtime host, but the 15 phase callbacks remain intentionally uninstalled. No approximate player movement or AABB collision has been connected to the live scene. The next implementation gate is a field/branch map cross-checked against constructor/reset code, followed by deterministic reference traces and only then authoritative player rendering.

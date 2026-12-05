@@ -248,3 +248,11 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Critical GMEM limitation: the current temporal implementation uses separate RenderTexture passes. It does not guarantee tile-local retention or a single merged Vulkan render pass. The new capability probe is diagnostic groundwork only; a future tile-shading path would require explicit device feature enablement during device creation and a dedicated compatible render-pass/shader implementation.
 - New source commits: probe header `8068a108c410bcc029be8ebf8a692891a7b80c09d9e318aefac66745bc66e50e`, implementation `34e7e8aebafc5c3776980f90cfc51baf10e8e6d9b455a84e6774467390c5cac1`, QCOM header guard correction `a557c4b934c106ce53e6d774b9e7bbc68c14f67b6e32b0d9bb7a0410b7d5c9d7`, CMake integration `3ae050897b7b2fe0b4c278b9418061ff35fe68237348016c75af1bf6d01f68d7`, and AppDelegate startup logging `e780f5a6d359acdc8fd8590bd318c3269c855491de9f314b9ade0984b5950964`.
 - Android CI for the latest source commit `e780f5a6...` is running as workflow run `47495616661`; native compile, APK packaging, and artifact upload have not yet been verified.
+
+## 19. Auxiliary depth correctness audit (2026-12-05)
+
+- Inspected the pinned Axmol `Renderer::visitRenderQueue()` implementation. It applies `setDepthTest(false)` and `setDepthWrite(false)` to default render queues; depth is enabled by default only for the opaque 3D queue.
+- The current auxiliary depth target is rendered from ordinary 2D Sprite submissions. Although a D24S8 attachment is allocated and cleared, the current pass does not prove nearest-fragment visibility. The RGBA8 linear-depth color output follows painter/submission order unless a future depth-enabled pipeline explicitly changes this.
+- Corrected the comment in `EngineAdapter/TemporalAuxiliaryTarget.h` so it no longer claims nearest-fragment depth. This is a documentation correction, not a behavior change.
+- Before temporal reconstruction/FG can consume depth, implement and validate a depth-tested auxiliary pipeline with explicit depth-test/write state, or derive depth consistently from the actual 2D layer ordering. Test overlapping opaque and alpha-cutout sprites, preserving the original blend and draw order.
+- The capability probe itself remains read-only and must pass Android compile before runtime results are available.

@@ -169,3 +169,7 @@ The exact `orderCorners()` body at `0x58d44c` (548 bytes) is now represented by 
 ## Direct port update — calculateWithCenter and orderCorners
 
 The exact `calculateWithCenter` body at `0x58d670` (460 bytes) is now translated to `gd22ObbCalculateCorners()`: it computes `cosf/sinf`, scales the two perpendicular axes by half-width/half-height, and constructs the four raw corners in the original winding. `gd22ObbBuildGeometry()` then calls `gd22ObbComputeAxes()` followed by `gd22ObbOrderCorners()`, matching the original call order. Both raw and ordered corners are retained. This does not yet implement object allocation/init or the GameObject dirty/cache update path.
+
+## Direct port update — getBoundingRect
+
+`OBB2D::getBoundingRect()` at `0x58dc94` (256 bytes) is now ported as `gd22ObbGetBoundingRect()`. The source initializes all four extrema to 0.0 and updates minima when the current minimum is zero, so all-negative inputs retain zero as the max X/max Y bound. Falkana deliberately preserves this behavior rather than substituting conventional min/max. Tests cover positive and all-negative corner sets.

@@ -301,7 +301,7 @@ bool AxmolGdLevelScene::init() {
         auto* batch = runCount > 1
             ? ax::SpriteBatchNode::createWithTexture(texture, static_cast<ssize_t>(runCount))
             : nullptr;
-        std::vector<ax::Sprite*> runSprites;
+        std::vector<std::pair<std::size_t, ax::Sprite*>> runSprites;
         runSprites.reserve(runCount);
         bool allSpritesCreated = true;
         for (std::size_t j = i; j < runEnd; ++j) {
@@ -311,11 +311,12 @@ bool AxmolGdLevelScene::init() {
                 continue;
             }
             applySpriteRecord(sprite, prepared[j]);
-            runSprites.push_back(sprite);
+            runSprites.emplace_back(j, sprite);
         }
 
         if (batch && allSpritesCreated && runSprites.size() == runCount) {
-            for (auto* sprite : runSprites) {
+            for (const auto& entry : runSprites) {
+                auto* sprite = entry.second;
                 sprite->setLocalZOrder(0);
                 batch->addChild(sprite, 0, 0);
             }
@@ -324,9 +325,9 @@ bool AxmolGdLevelScene::init() {
             rendered += runCount;
         } else {
             // Safe fallback for unsupported or failed batch creation.
-            for (std::size_t j = 0; j < runSprites.size(); ++j) {
-                auto* sprite = runSprites[j];
-                sprite->setLocalZOrder(prepared[i + j].z);
+            for (const auto& entry : runSprites) {
+                auto* sprite = entry.second;
+                sprite->setLocalZOrder(prepared[entry.first].z);
                 addChild(sprite);
                 ++rendered;
             }

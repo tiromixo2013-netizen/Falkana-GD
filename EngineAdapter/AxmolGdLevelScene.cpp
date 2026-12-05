@@ -454,8 +454,15 @@ bool AxmolGdLevelScene::init() {
         scheduleUpdate();
     }
 
-    // Functional Graphics controls: persisted FPS cap and Axmol's live FPS stats.
+    // Settings entry point, matching Geometry Dash's Options -> Graphics flow.
+    // The Graphics submenu contains only controls backed by live Axmol APIs.
     ax::MenuItemFont::setFontSize(15);
+    _settingsItem = ax::MenuItemFont::create("Settings", [this](ax::Object*) {
+        toggleSettingsMenu();
+    });
+    _graphicsItem = ax::MenuItemFont::create("Graphics", [this](ax::Object*) {
+        openGraphicsMenu();
+    });
     _fpsDisplayItem = ax::MenuItemFont::create("", [this](ax::Object*) {
         toggleFpsDisplay();
     });
@@ -465,21 +472,37 @@ bool AxmolGdLevelScene::init() {
     _textureFilterItem = ax::MenuItemFont::create("", [this](ax::Object*) {
         cycleTextureFilter();
     });
-    auto* graphicsMenu = ax::Menu::create(_fpsDisplayItem, _fpsLimitItem, _textureFilterItem, nullptr);
+    _graphicsBackItem = ax::MenuItemFont::create("Back", [this](ax::Object*) {
+        closeGraphicsMenu();
+    });
+
+    _settingsMenu = ax::Menu::create(_settingsItem, _graphicsItem, nullptr);
+    _graphicsMenu = ax::Menu::create(
+        _fpsDisplayItem, _fpsLimitItem, _textureFilterItem, _graphicsBackItem, nullptr);
     auto* graphicsTitle = ax::Label::createWithSystemFont("GRAPHICS", "sans-serif", 16.0f);
     _resolutionInfoLabel = ax::Label::createWithSystemFont(
         "Resolution: Native device output (fixed)", "sans-serif", 10.0f);
-    if (_fpsDisplayItem && _fpsLimitItem && _textureFilterItem && graphicsMenu && graphicsTitle && _resolutionInfoLabel) {
-        graphicsMenu->alignItemsVerticallyWithPadding(5.0f);
-        graphicsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 39.0f));
-        graphicsMenu->setLocalZOrder(100001);
-        graphicsTitle->setPosition(origin + ax::Vec2(visible.width * 0.5f, 91.0f));
-        graphicsTitle->setLocalZOrder(100001);
-        _resolutionInfoLabel->setPosition(origin + ax::Vec2(visible.width * 0.5f, 76.0f));
-        _resolutionInfoLabel->setLocalZOrder(100001);
+    if (_settingsItem && _graphicsItem && _fpsDisplayItem && _fpsLimitItem &&
+        _textureFilterItem && _graphicsBackItem && _settingsMenu && _graphicsMenu &&
+        graphicsTitle && _resolutionInfoLabel) {
+        _settingsMenu->alignItemsVerticallyWithPadding(7.0f);
+        _settingsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 34.0f));
+        _settingsMenu->setLocalZOrder(100002);
+        _graphicsMenu->alignItemsVerticallyWithPadding(6.0f);
+        _graphicsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 83.0f));
+        _graphicsMenu->setLocalZOrder(100003);
+        _graphicsItem->setVisible(false);
+        _graphicsMenu->setVisible(false);
+        graphicsTitle->setPosition(origin + ax::Vec2(visible.width * 0.5f, visible.height - 96.0f));
+        graphicsTitle->setLocalZOrder(100003);
+        graphicsTitle->setVisible(false);
+        _resolutionInfoLabel->setPosition(origin + ax::Vec2(visible.width * 0.5f, visible.height - 112.0f));
+        _resolutionInfoLabel->setLocalZOrder(100003);
+        _resolutionInfoLabel->setVisible(false);
         addChild(graphicsTitle);
         addChild(_resolutionInfoLabel);
-        addChild(graphicsMenu);
+        addChild(_settingsMenu);
+        addChild(_graphicsMenu);
         refreshGraphicsMenu();
     }
 

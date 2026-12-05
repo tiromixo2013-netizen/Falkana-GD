@@ -127,12 +127,45 @@ void AxmolVulkanCapabilityProbe::logActiveDevice() {
     uint32_t deviceLocalCount = 0;
     uint32_t lazyCount = 0;
     for (uint32_t i = 0; i < memory.memoryTypeCount; ++i) {
-        const auto flags = memory.memoryTypes[i].propertyFlags;
+        const auto& type = memory.memoryTypes[i];
+        const auto flags = type.propertyFlags;
         if ((flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0) ++deviceLocalCount;
         if ((flags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) != 0) ++lazyCount;
+        AXLOGI("Falkana Vulkan memory type[{}]: heap={} deviceLocal={} hostVisible={} hostCoherent={} hostCached={} lazilyAllocated={}",
+               i, type.heapIndex,
+               (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0,
+               (flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0,
+               (flags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0,
+               (flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0,
+               (flags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) != 0);
     }
-    AXLOGI("Falkana Vulkan memory: heaps={} types={} deviceLocalTypes={} lazilyAllocatedTypes={}",
+    AXLOGI("Falkana Vulkan memory summary: heaps={} types={} deviceLocalTypes={} lazilyAllocatedTypes={}",
            memory.memoryHeapCount, memory.memoryTypeCount, deviceLocalCount, lazyCount);
+    for (uint32_t i = 0; i < memory.memoryHeapCount; ++i) {
+        const auto& heap = memory.memoryHeaps[i];
+        AXLOGI("Falkana Vulkan heap[{}]: sizeMiB={} deviceLocal={} multiInstance={}",
+               i, static_cast<double>(heap.size) / (1024.0 * 1024.0),
+               (heap.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0,
+               (heap.flags & VK_MEMORY_HEAP_MULTI_INSTANCE_BIT) != 0);
+    }
+
+    // VK_EXT_memory_budget is optional and must be queried only when advertised.
+    // Its budget/usage values describe driver accounting, not total Android RAM.
+    if (hasExtension("VK_EXT_memory_budget")) {
+        VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
+        budget.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+        VkPhysicalDeviceMemoryProperties2 memory2{};
+        memory2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+        memory2.pNext = &budget;
+        vkGetPhysicalDeviceMemoryProperties2(physical, &memory2);
+        for (uint32_t i = 0; i < memory2.memoryProperties.memoryHeapCount; ++i) {
+            AXLOGI("Falkana Vulkan heap budget[{}]: budgetMiB={} usageMiB={}",
+                   i, static_cast<double>(budget.heapBudget[i]) / (1024.0 * 1024.0),
+                   static_cast<double>(budget.heapUsage[i]) / (1024.0 * 1024.0));
+        }
+    } else {
+        AXLOGI("Falkana Vulkan memory budget: VK_EXT_memory_budget absent");
+    }
 
     const std::array<VkFormat, 6> formats = {
         VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R16G16_SFLOAT,

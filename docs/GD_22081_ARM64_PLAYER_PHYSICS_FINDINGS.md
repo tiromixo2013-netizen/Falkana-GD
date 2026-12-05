@@ -30,7 +30,7 @@ The Ghidra export is candidate-level reverse engineering, not a complete source 
 - `PlayerObject::getModifiedSlopeYVel`: Ghidra VA `0x00723198`, ELF VA `0x00623198`.
 - Reads doubles at offsets `+0xa70` and `+0x580`, and a float at `+0x98c`.
 - If the difference is at or above a constant threshold at Ghidra VA `0x00723210`, it returns the base float unchanged. Otherwise it scales the base value by the difference multiplied by 10, capped by a second constant at `0x00723208`.
-- The constants and semantic field names still require cross-validation; do not invent names or bake guessed values into production physics.
+- The raw constant pool confirms the threshold is approximately 0.1 and the minimum multiplier approximately 0.4 (float-precision values stored as doubles). For differences below 0.1, the multiplier is max(0.4, difference * 10); at or above 0.1, the base slope velocity is returned unchanged. The semantic field names still require cross-validation; do not bake guessed names into production physics.
 
 ### Collision candidate processing
 

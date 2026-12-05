@@ -151,3 +151,9 @@ add_executable(gd22_native_function_manifest_tests
 target_link_libraries(gd22_native_function_manifest_tests PRIVATE falkana_core)
 add_test(NAME gd22_native_function_manifest_tests
     COMMAND gd22_native_function_manifest_tests)
+
+add_executable(gd22_hit_ground_no_jump_tests
+    tests/gd22_hit_ground_no_jump_tests.cpp)
+target_link_libraries(gd22_hit_ground_no_jump_tests PRIVATE falkana_core)
+add_test(NAME gd22_hit_ground_no_jump_tests
+    COMMAND gd22_hit_ground_no_jump_tests)

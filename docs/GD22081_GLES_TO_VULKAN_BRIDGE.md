@@ -52,6 +52,24 @@ ARM64 `libcocos2dcpp.so`. It records exactly 84 unique imports:
 The exact function-name manifest is the ABI coverage checklist. It is not a
 claim that the implementation already exists.
 
+## Axmol Vulkan integration findings
+
+The pinned Axmol revision already provides `ax::rhi::VulkanInterop`. Axmol
+publishes its engine-owned `VkInstance`, `VkPhysicalDevice`, `VkDevice`,
+graphics queue and queue-family index through `setVulkanBinding()`. Falkana
+now registers `Gd22081VulkanBindingCapture` before graphics initialization
+and captures those handles. This is the correct shared-device starting point;
+the bridge must not create a duplicate Vulkan device.
+
+Important limitation: the current interop callback exposes device/queue
+handles, but it does not expose Axmol's active frame command buffer or a
+render-order insertion point. Submitting a second command buffer to the same
+queue without coordinating queue external-synchronization and exact draw order
+is not sufficient. The next Axmol integration patch must provide a controlled
+recording hook or command-dispatch interface at the point where the original
+Cocos renderer's commands are consumed. This is required to preserve ordering
+relative to scene rendering and presentation.
+
 ## Required implementation layers
 
 1. **ABI exports:** use Khronos GLES 2.0/3.0 headers for exact C signatures,
@@ -62,10 +80,10 @@ claim that the implementation already exists.
    active texture unit, vertex attribute declarations, program/uniform state,
    framebuffer attachments, pixel-store state, enable bits and sticky GL error
    state. GL names are not Vulkan handles.
-3. **Vulkan device injection:** acquire the exact Vulkan device, graphics queue,
-   queue-family index, allocator and synchronization ownership from Axmol.
-   Never create a second independent device for the bridge unless external
-   memory and semaphore sharing are explicitly implemented and tested.
+3. **Vulkan command integration:** consume the captured Axmol device binding
+   and add a safe command-recording hook that preserves command order and
+   queue synchronization. Do not issue unsynchronized queue submissions from
+   arbitrary GL wrapper calls.
 4. **Shader path:** compile the original GLSL ES source to SPIR-V (including
    precision qualifiers, built-ins, varyings, uniform reflection and link
    validation). Cache shader modules, descriptor layouts and pipeline variants.
@@ -111,6 +129,7 @@ claim that the implementation already exists.
 
 - [ ] Manifest matches exactly 84 undefined GLES imports in the immutable ELF.
 - [ ] ABI prototype test for all exported functions passes on Android ARM64.
+- [ ] Axmol command-recording hook preserves command order and synchronization.
 - [ ] ELF rewrite resolves all imports to `libFalkanaVkCompat.so`; no
       `libGLESv2.so` remains in `DT_NEEDED`.
 - [ ] Bridge tests cover state transitions, shader compile/link, buffers,
@@ -127,8 +146,19 @@ claim that the implementation already exists.
 
 ## Current status
 
-The 84-symbol manifest has been added. No Vulkan ABI bridge implementation,
-ELF dependency rewrite, or runtime parity test is claimed yet. The next code
-step is to add the exact Khronos prototypes and an ABI export/coverage test,
-then inject Axmol's Vulkan device/context into the bridge before implementing
-resource and draw translation.
+Added:
+- Exact 84-symbol import manifest.
+- Vulkan-only bridge architecture and acceptance gates.
+- Axmol VulkanInterop binding capture, registered before graphics
+  initialization; startup now checks that Axmol actually published a valid
+  device and graphics queue.
+
+Not yet implemented:
+- The 84 exported ABI functions and their Vulkan translations.
+- Axmol ordered command-recording hook.
+- ELF `DT_NEEDED` rewrite and packaged bridge.
+- Original-vs-Vulkan render parity or target-device validation.
+
+The current Android build and parser CI runs must pass before treating the
+binding-capture code as build-verified. The target-device Vulkan device-creation
+failure remains a separate release blocker.

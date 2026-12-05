@@ -31,6 +31,7 @@ struct Gd22LivePlayerState {
 };
 
 struct Gd22PlayerPredicateSnapshot {
+    bool safeFlip{false};
     bool movingUp{false};
     bool falling{false};
     bool fallingBugged{false};
@@ -43,6 +44,9 @@ public:
     static Gd22PlayerPredicateSnapshot evaluate(
         const Gd22LivePlayerState& state, float fallingThreshold) noexcept {
         Gd22PlayerPredicateSnapshot result;
+        result.safeFlip = Gd22VerifiedPhysics::isSafeFlip({
+            state.referenceHeight, state.currentHeight, fallingThreshold
+        });
         result.movingUp = Gd22VerifiedPhysics::playerIsMovingUp(
             {state.yVelocity, state.gravityFlipped});
         result.falling = Gd22VerifiedPhysics::playerIsFalling(

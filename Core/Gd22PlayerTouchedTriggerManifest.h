@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace falkana::gameplay::abi22081 {
@@ -29,8 +30,6 @@ struct TriggerCallsite {
 // provenance only; they do not claim that the surrounding manager/tree logic
 // has been ported.
 inline constexpr std::array<TriggerCallsite, 7> kPlayerTouchedTriggerCalls{{
-    {0x88775c, TriggerCallKind::PowerOnObject, 0x710, "EffectGameObject*",
-     "EnhancedGameObject::powerOnObject(int)", "w1 = *(int32_t*)(GJBaseGameLayer + 976)"},
     {0x88769c, TriggerCallKind::HasBeenTriggered, 0, "GJEffectManager*",
      "GJEffectManager::hasBeenTriggered(int,int)", "w1 = EffectGameObject + 900; w2 = local secondary key"},
     {0x8876b4, TriggerCallKind::StoreTriggeredId, 0, "GJEffectManager*",
@@ -40,6 +39,8 @@ inline constexpr std::array<TriggerCallsite, 7> kPlayerTouchedTriggerCalls{{
      "x1 = GJBaseGameLayer; w2 = PlayerObject + 900; x3 = null"},
     {0x8876f0, TriggerCallKind::TriggerActivated, 0x5c0, "EffectGameObject*",
      "GameObject::triggerActivated(float)", "s0 = 0.0f"},
+    {0x88775c, TriggerCallKind::PowerOnObject, 0x710, "EffectGameObject*",
+     "EnhancedGameObject::powerOnObject(int)", "w1 = *(int32_t*)(GJBaseGameLayer + 976)"},
     {0x887770, TriggerCallKind::RemoveTriggeredId, 0, "GJEffectManager*",
      "GJEffectManager::removeTriggeredID(int,int)", "w1 = EffectGameObject + 900; w2 = local secondary key"},
     {0x88778c, TriggerCallKind::UpdateRemapKeys, 0, "SpawnTriggerGameObject*",
@@ -57,10 +58,11 @@ constexpr bool triggerCallsitesAscending() noexcept {
 
 static_assert(kPlayerTouchedTriggerCalls.size() == 7);
 static_assert(triggerCallsitesAscending());
-static_assert(kPlayerTouchedTriggerCalls[0].elfAddress == 0x88775c);
-static_assert(kPlayerTouchedTriggerCalls[0].virtualSlot == 0x710);
-static_assert(kPlayerTouchedTriggerCalls[3].elfAddress == 0x8876dc);
-static_assert(kPlayerTouchedTriggerCalls[4].elfAddress == 0x8876f0);
+static_assert(kPlayerTouchedTriggerCalls[0].elfAddress == 0x88769c);
+static_assert(kPlayerTouchedTriggerCalls[2].elfAddress == 0x8876dc);
+static_assert(kPlayerTouchedTriggerCalls[3].elfAddress == 0x8876f0);
+static_assert(kPlayerTouchedTriggerCalls[4].elfAddress == 0x88775c);
+static_assert(kPlayerTouchedTriggerCalls[4].virtualSlot == 0x710);
 static_assert(kPlayerTouchedTriggerCalls[6].elfAddress == 0x88778c);
 
 } // namespace falkana::gameplay::abi22081

@@ -79,12 +79,14 @@ int main() {
         };
     }
 
+    callbacks[3] = {};
     try {
         Gd22SimulationPipeline::runCompleteAdaptive(
             1.0 / 60.0, 1.0, [&]() { return liveTimewarp; }, callbacks);
         return 18;
     } catch (const std::logic_error&) {
     }
+    callbacks[3] = [&](const auto& context) { executed.push_back(context.phase); };
     const auto adaptive = Gd22SimulationPipeline::runCompleteAdaptive(
         1.0 / 60.0, 1.0, [&]() { return liveTimewarp; }, adaptiveCallbacks);
     if (adaptive.segments != 2 || adaptive.physicsSteps != 7) return 7;

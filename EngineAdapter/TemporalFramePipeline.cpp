@@ -1,4 +1,5 @@
 #include "TemporalFramePipeline.h"
+#include "TemporalGpuBudget.h"
 
 namespace falkana::engine {
 

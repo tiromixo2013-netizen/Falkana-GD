@@ -30,6 +30,13 @@ void Gd22AxmolRuntime::update(float renderDelta) {
     if (!std::isfinite(renderDelta) || renderDelta < 0.0f)
         return;
 
+    // Do not report a successful simulation frame when the RobTop/gameplay
+    // phase callbacks have not been connected yet. Rendering may continue,
+    // but frameIndex and lastUpdateValid remain unchanged until a real phase
+    // implementation is installed by the game adapter.
+    if (!hasSimulationCallbacks())
+        return;
+
     const double modifiedDelta = _deltaProvider
         ? _deltaProvider(static_cast<double>(renderDelta))
         : static_cast<double>(renderDelta);

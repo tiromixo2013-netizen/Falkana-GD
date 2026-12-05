@@ -110,6 +110,15 @@ void AxmolGdSandboxScene::jump() {
 void AxmolGdSandboxScene::update(float delta) {
     ax::Scene::update(delta);
     _simulation.step(std::min(delta, 1.0 / 30.0), false);
+    if (delta > 0.0f) {
+        _fpsElapsed += delta;
+        ++_fpsFrames;
+        if (_fpsElapsed >= 0.5) {
+            _fpsValue = static_cast<double>(_fpsFrames) / _fpsElapsed;
+            _fpsElapsed = 0.0;
+            _fpsFrames = 0;
+        }
+    }
 
     const auto visible = ax::Director::getInstance()->getVisibleSize();
     const auto origin = ax::Director::getInstance()->getVisibleOrigin();

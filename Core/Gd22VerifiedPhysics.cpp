@@ -23,6 +23,10 @@ bool Gd22VerifiedPhysics::isFlying(const Gd22FlyingStateInput& input) noexcept {
     return Gd22OriginalPredicates::isFlying(input);
 }
 
+bool Gd22VerifiedPhysics::playerIsMovingUp(const Gd22MovingUpInput& input) noexcept {
+    return Gd22OriginalPredicates::playerIsMovingUp(input);
+}
+
 float Gd22VerifiedPhysics::modifiedSlopeYVelocity(
     float baseVelocity, double slopeDifference) noexcept {
     return Gd22SlopeVelocity::apply(baseVelocity, slopeDifference);

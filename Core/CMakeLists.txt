@@ -194,6 +194,10 @@ add_executable(gd22_stop_rotation_tests tests/gd22_stop_rotation_tests.cpp)
 target_link_libraries(gd22_stop_rotation_tests PRIVATE falkana_core)
 add_test(NAME gd22_stop_rotation_tests COMMAND gd22_stop_rotation_tests)
 
+add_executable(gd22_deactivate_streak_tests tests/gd22_deactivate_streak_tests.cpp)
+target_link_libraries(gd22_deactivate_streak_tests PRIVATE falkana_core)
+add_test(NAME gd22_deactivate_streak_tests COMMAND gd22_deactivate_streak_tests)
+
 add_executable(gd22_flip_gravity_manifest_tests
     tests/gd22_flip_gravity_manifest_tests.cpp)
 target_link_libraries(gd22_flip_gravity_manifest_tests PRIVATE falkana_core)

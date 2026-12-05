@@ -3,8 +3,8 @@
 ## Verified original APK evidence
 - Geometry Dash 2.2081 Android ARM64 APK SHA-256: `51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0`.
 - Native object: `libcocos2dcpp.so`, ELF64 AArch64.
-- Its dynamic dependencies include `libGLESv2.so`, `libfmod.so`, `liblog.so`, `libz.so`, `libdl.so`, `libstdc++.so`, `libm.so`, and `libc.so`.
-- The dynamic symbol table contains both game classes (`PlayerObject`, `GJBaseGameLayer`, `GameObject`) and extensive Cocos2d runtime code (`CCNode`, `CCSprite`, `CCDirector`, `CCGLProgram`, etc.).
+- Its dynamic dependencies include `libGLESv2.so`, `libfmod.so`, `liblog.so`, `libz.so`, `libdl.so`, `libstdc++.so`, `libm.so`, and `libc.so`. The undefined-symbol table also imports actual GLES entry points including `glDrawArrays`, `glBindBuffer`, `glFramebufferTexture2D`, `glTexImage2D`, `glBindFramebuffer`, `glCompileShader`, `glDrawElements`, `glUseProgram`, and `glReadPixels`; this is direct evidence that the original binary executes the GLES renderer, not merely that the APK declares GLES.
+- The dynamic symbol table contains both game classes (`PlayerObject`, `GJBaseGameLayer`, `GameObject`) and extensive Cocos2d runtime code (`CCNode`, `CCSprite`, `CCDirector`, `CCGLProgram`, etc.). Useful verified ARM64 ELF VAs include `PlayerObject::update(float)` at `0x0063f4d8` (3324 bytes), `PlayerObject::updateJump(float)` at `0x00634c40` (4284 bytes), `PlayerObject::updateMove(float)` at `0x0062b290` (5512 bytes), `GJBaseGameLayer::update(float)` at `0x0089d808` (4392 bytes), and `GJBaseGameLayer::updateTimeWarp(float)` at `0x00854904` (136 bytes). These are symbol addresses in the original ELF, not safe call targets until ABI and object lifetime are reconstructed.
 - The research artifact (Actions run 47440308407, artifact 15898316095) contains ELF metadata and Ghidra symbol/disassembly exports, but not the original APK or full native library bytes. The original APK is in Dropbox at `/GeometryDash/Geometry_Dash_2.2081.apk`.
 
 ## Architectural consequence

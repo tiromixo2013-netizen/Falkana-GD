@@ -80,6 +80,11 @@ public:
 
     // Mirrors GDP's mid-frame timewarp transition: finish the current step's
     // post-collision phases, then re-plan only the unconsumed substep time.
+    static Gd22RunResult runCompleteAdaptive(double modifiedFrameDelta,
+                                             double initialTimewarp,
+                                             const std::function<double()>& currentTimewarp,
+                                             const PhaseCallbacks& callbacks);
+
     static Gd22RunResult runAdaptive(double modifiedFrameDelta,
                                     double initialTimewarp,
                                     const std::function<double()>& currentTimewarp,

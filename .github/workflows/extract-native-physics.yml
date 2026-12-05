@@ -78,6 +78,10 @@ jobs:
               "_ZN12PlayerObject25collidedWithSlopeInternalEfP10GameObjectb",
               "_ZN15GJBaseGameLayer6updateEf",
               "_ZN15GJBaseGameLayer14updateTimeWarpEf",
+              "_ZN12PlayerObject13updateSpecialEf",
+              "_ZN12PlayerObject21updateInternalActionsEf",
+              "_ZN15GJBaseGameLayer15checkCollisionsEP12PlayerObjectfb",
+              "_ZN15GJBaseGameLayer21collisionCheckObjectsEP12PlayerObjectPSt6vectorIP10GameObjectSaIS4_EEif",
           ]
           with open("native/critical-game-loop-disassembly.txt", "w") as out:
               for target in targets:

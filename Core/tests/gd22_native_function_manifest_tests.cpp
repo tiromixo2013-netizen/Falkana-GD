@@ -4,7 +4,7 @@
 
 int main() {
     using namespace falkana::gameplay::abi22081;
-    static_assert(kCriticalPlayerAndCollisionFunctions.size() == 17);
+    static_assert(kCriticalPlayerAndCollisionFunctions.size() == 18);
     static_assert(criticalRangesAreValid());
 
     const auto* jump = findCriticalRange(0x00634c40);
@@ -22,6 +22,8 @@ int main() {
     const auto* moveStep = findCriticalRange(0x0089d1b4);
     assert(timeMod && timeMod->sizeBytes == 120);
     assert(moveStep && moveStep->sizeBytes == 304);
+    const auto* specialUpdate = findCriticalRange(0x00622b40);
+    assert(specialUpdate && specialUpdate->sizeBytes == 132);
     const auto* internalActions = findCriticalRange(0x00631f4c);
     const auto* gameEvent = findCriticalRange(0x00623f78);
     assert(internalActions && internalActions->sizeBytes == 12);

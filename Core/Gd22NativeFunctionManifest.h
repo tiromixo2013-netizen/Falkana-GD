@@ -12,7 +12,7 @@ struct NativeFunctionRange {
     std::uint32_t sizeBytes;
 };
 
-inline constexpr std::array<NativeFunctionRange, 17> kCriticalPlayerAndCollisionFunctions{{
+inline constexpr std::array<NativeFunctionRange, 18> kCriticalPlayerAndCollisionFunctions{{
     {"PlayerObject::updateJump(float)", 0x00634c40, 4284},
     {"PlayerObject::updateMove(float)", 0x0062b290, 5512},
     {"PlayerObject::update(float)", 0x0063f4d8, 3324},
@@ -26,6 +26,7 @@ inline constexpr std::array<NativeFunctionRange, 17> kCriticalPlayerAndCollision
     {"GJBaseGameLayer::updateTimeMod(float,bool,bool)", 0x0085b220, 120},
     {"GJBaseGameLayer::processMoveActionsStep(float,bool)", 0x0089d1b4, 304},
     {"PlayerObject::updateInternalActions(float)", 0x00631f4c, 12},
+    {"PlayerObject::updateSpecial(float)", 0x00622b40, 132},
     {"PlayerObject::gameEventTriggered(int,int)", 0x00623f78, 24},
     {"PlayerObject::stopRotation(bool)", 0x00622ecc, 24},
     {"PlayerObject::activateStreak()", 0x006295b0, 224},

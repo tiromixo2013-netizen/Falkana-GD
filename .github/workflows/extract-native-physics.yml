@@ -48,7 +48,24 @@ jobs:
           unzip -j "$RUNNER_TEMP/Geometry_Dash_2.2081.apk" 'lib/arm64-v8a/*.so' -d native
           readelf -h native/libcocos2dcpp.so > native/elf-header.txt
           readelf -d native/libcocos2dcpp.so > native/elf-dynamic.txt
+          readelf -n native/libcocos2dcpp.so > native/elf-notes-build-id.txt
+          readelf -rW native/libcocos2dcpp.so > native/elf-relocations.txt
           readelf -Ws native/libcocos2dcpp.so > native/elf-symbols.txt || true
+          # Preserve focused disassembly for the authoritative game update loop,
+          # player movement/collision and time-warp entry points. No proprietary
+          # shared library bytes are uploaded in the research artifact.
+          for symbol in \
+            _ZN12PlayerObject6updateEf \
+            _ZN12PlayerObject10updateJumpEf \
+            _ZN12PlayerObject10updateMoveEf \
+            _ZN12PlayerObject11flipGravityEbb \
+            _ZN12PlayerObject9hitGroundEP10GameObjectb \
+            _ZN12PlayerObject25collidedWithSlopeInternalEfP10GameObjectb \
+            _ZN15GJBaseGameLayer6updateEf \
+            _ZN15GJBaseGameLayer13updateTimeWarpEf; do
+            objdump -d --disassemble="$symbol" native/libcocos2dcpp.so >> native/critical-game-loop-disassembly.txt || true
+          done
+          grep ' UND ' native/elf-symbols.txt | grep -E 'gl[A-Z]|egl[A-Z]' > native/original-gles-imports.txt || true
           strings -a -n 5 native/libcocos2dcpp.so > native/all-strings.txt
           grep -Ein 'jump|gravity|ship|spider|slope|collision|platformer|player|cube|wave|robot|swing|trigger|checkpoint|velocity|rotation|portal|orb|ring|dash|ground|pad' native/all-strings.txt > native/physics-strings.txt || true
       - name: Download Ghidra
@@ -252,7 +269,7 @@ jobs:
         if: always()
         run: |
           mkdir -p output
-          cp native/elf-header.txt native/elf-dynamic.txt native/elf-symbols.txt native/physics-strings.txt native/physics-candidates.c native/physics-candidates.c.priority.c output/ 2>/dev/null || true
+          cp native/elf-header.txt native/elf-dynamic.txt native/elf-notes-build-id.txt native/elf-relocations.txt native/elf-symbols.txt native/original-gles-imports.txt native/critical-game-loop-disassembly.txt native/physics-strings.txt native/physics-candidates.c native/physics-candidates.c.priority.c output/ 2>/dev/null || true
           cp native/all-strings.txt output/ 2>/dev/null || true
           cat > output/README.txt <<'EOF'
           Geometry Dash 2.2081 ARM64 native inspection.

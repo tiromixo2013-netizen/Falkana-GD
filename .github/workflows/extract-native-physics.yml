@@ -18,7 +18,7 @@ jobs:
       - name: Install analysis tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y unzip binutils openjdk-21-jdk-headless python3
+          sudo apt-get install -y unzip binutils binutils-aarch64-linux-gnu openjdk-21-jdk-headless python3
       - name: Download the verified APK from existing public Dropbox link
         run: |
           set -euo pipefail
@@ -77,7 +77,7 @@ jobs:
               "_ZN12PlayerObject9hitGroundEP10GameObjectb",
               "_ZN12PlayerObject25collidedWithSlopeInternalEfP10GameObjectb",
               "_ZN15GJBaseGameLayer6updateEf",
-              "_ZN15GJBaseGameLayer13updateTimeWarpEf",
+              "_ZN15GJBaseGameLayer14updateTimeWarpEf",
           ]
           with open("native/critical-game-loop-disassembly.txt", "w") as out:
               for target in targets:
@@ -96,7 +96,7 @@ jobs:
                   start, size = found
                   stop = start + size
                   out.write(chr(10) + f"===== {target} ELFVA=0x{start:x} SIZE=0x{size:x} =====" + chr(10))
-                  proc = subprocess.run(["objdump", "-d", f"--start-address=0x{start:x}",
+                  proc = subprocess.run(["aarch64-linux-gnu-objdump", "-d", f"--start-address=0x{start:x}",
                       f"--stop-address=0x{stop:x}", elf], text=True, capture_output=True)
                   out.write(proc.stdout if proc.returncode == 0 else proc.stderr)
           PY

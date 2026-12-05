@@ -71,8 +71,13 @@ public:
         Gd22StopRotation::apply(state.rotation);
     }
 
-    static Gd22ActivateStreakPlan activateStreak(\n        Gd22LivePlayerState& state, const Gd22ActivateStreakInputs& inputs) noexcept {\n        return Gd22ActivateStreak::apply(state.streakActivation, inputs);\n    }\n\n    static Gd22DeactivateStreakPlan deactivateStreak(
-        Gd22LivePlayerState& state, bool argument) noexcept {
+    static Gd22ActivateStreakPlan activateStreak(
+        Gd22LivePlayerState& state, const Gd22ActivateStreakInputs& inputs) noexcept {
+        return Gd22ActivateStreak::apply(state.streakActivation, inputs);
+    }
+
+    static Gd22DeactivateStreakPlan deactivateStreak(
+ noexcept {
         return Gd22DeactivateStreak::apply(state.streak, argument);
     }
 

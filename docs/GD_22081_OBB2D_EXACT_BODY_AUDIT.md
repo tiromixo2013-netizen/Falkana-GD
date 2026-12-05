@@ -107,6 +107,24 @@ The existing physics symbol inventory also confirms these exact original ELF bod
 
 The addresses and sizes above are verified against the original ELF dynamic symbol table. The new workflow run must complete before claiming the instruction bodies are present in a newly generated exact-range artifact. No OBB routine has yet been ported into Falkana.
 
+## Exact-range export completed for the full OBB family
+
+The narrow export workflow completed successfully:
+
+- Workflow run: `47490717855`
+- Artifact ID: `15920117930`
+- Artifact digest: `sha256:641004fe0954864d1b7217a2709e4253ce9bb4c1363e7b41e6884e1a5397ceb8`
+- The artifact contains exact symbol-bounded ARM64 disassembly for all 11 functions in the table above, including `GameObject::updateOrientedBox`, both `getOrientedBox` accessors, and the full OBB helper family.
+
+### Additional layout evidence from the extracted bodies
+
+- `OBB2D::calculateWithCenter` writes four `CCPoint` corner values at receiver offsets `+0x13c`, `+0x144`, `+0x14c`, and `+0x154`, then calls `computeAxes()` and `orderCorners()`.
+- `OBB2D::computeAxes` constructs two receiver-side axis vectors beginning at `+0x17c` and `+0x184). It iterates over those two 8-byte vector entries, computes their squared lengths, forms a reciprocal scalar, scales the vector, and stores a double-precision projection-related value at an additional offset from each vector entry. Keep the exact instruction order and float/double conversions when porting.
+- `GameObject::updateOrientedBox` reads the cached OBB pointer at `GameObject + 0x2e0` (decimal +736), uses a dirty byte at `+0x351` (decimal +849), obtains the object's box offset, computes its center and dimensions/angle inputs from the object's fields, then either updates the existing OBB via `calculateWithCenter` or creates and retains a new OBB via `OBB2D::create`.
+- `GameObject::calculateOrientedBox` sets byte `+0x2e8` (decimal +744), dispatches `updateOrientedBox` through vptr-relative slot `0x610`, then dispatches `getObjectRect` through slot `0x520`.
+
+The above are raw offset/control-flow facts. Do not rename the OBB axis/projection fields or infer a complete `GameObject` layout from these isolated accesses. In particular, correlate every projection-related read/write across `computeAxes`, `overlaps1Way`, constructors, and object update paths before writing the final typed struct.
+
 ## Porting status and boundary
 
 **Extracted: yes. Decompiled to portable source: no. Ported into Falkana: no.**

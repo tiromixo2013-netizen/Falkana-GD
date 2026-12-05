@@ -9,13 +9,25 @@ namespace falkana::gameplay {
 struct Gd22ObbCachedShape {
     Gd22ObbGeometry geometry{};
     Gd22ObbRect bounds{};
+    bool valid{false};
 };
 
 inline Gd22ObbCachedShape gd22ObbBuildCachedShape(
     Gd22ObbPoint center, float width, float height, float angle) noexcept {
     Gd22ObbCachedShape result{};
+    if (!std::isfinite(center.x) || !std::isfinite(center.y) ||
+        !std::isfinite(width) || !std::isfinite(height) ||
+        !std::isfinite(angle)) {
+        return result;
+    }
+
     result.geometry = gd22ObbBuildGeometry(center, width, height, angle);
     result.bounds = gd22ObbGetBoundingRect(result.geometry.rawCorners);
+    result.valid = gd22ObbRectFiniteAndValid(result.bounds);
+    for (const auto& point : result.geometry.rawCorners) {
+        result.valid = result.valid &&
+            std::isfinite(point.x) && std::isfinite(point.y);
+    }
     return result;
 }
 
@@ -37,7 +49,7 @@ inline bool gd22ObbAabbMayOverlap(
 // Candidate predicate only; live RobTop cache lifecycle/response ordering is separate.
 inline bool gd22ObbCachedShapesOverlap(
     const Gd22ObbCachedShape& a, const Gd22ObbCachedShape& b) noexcept {
-    if (!gd22ObbAabbMayOverlap(a.bounds, b.bounds))
+    if (!a.valid || !b.valid || !gd22ObbAabbMayOverlap(a.bounds, b.bounds))
         return false;
     return gd22ObbOverlaps(
         a.geometry.projectionFrame, a.geometry.rawCorners,

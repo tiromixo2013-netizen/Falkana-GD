@@ -14,11 +14,17 @@ int main() {
     using namespace falkana::gameplay;
 
     Gd22LivePlayerState state;
+    state.referenceHeight = 100.0;
+    state.currentHeight = 100.25;
     state.yVelocity = 4.0;
     auto normal = Gd22LivePlayerStateAdapter::evaluate(state, 0.5f);
+    assert(normal.safeFlip);
     assert(normal.movingUp);
     assert(!normal.falling);
     assert(normal.flipMod == 1);
+
+    state.currentHeight = 101.0;
+    assert(!Gd22LivePlayerStateAdapter::evaluate(state, 0.5f).safeFlip);
 
     state.gravityFlipped = true;
     state.yVelocity = -4.0;

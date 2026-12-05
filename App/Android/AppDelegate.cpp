@@ -1,6 +1,7 @@
 #include "AppDelegate.h"
 #include "Gd22AxmolRuntime.h"
 #include "AxmolTextureCompressionProbe.h"
+#include "AxmolVulkanCapabilityProbe.h"
 #include "AxmolGdLevelLoader.h"
 #include "AxmolGdLevelScene.h"
 
@@ -68,6 +69,8 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
             return false;
         director->setRenderView(renderView);
     }
+
+    falkana::engine::AxmolVulkanCapabilityProbe::logActiveDevice();
 
     director->setAnimationInterval(1.0 / 60.0);
     renderView->setDesignResolutionSize(480, 320, ax::ResolutionPolicy::SHOW_ALL);

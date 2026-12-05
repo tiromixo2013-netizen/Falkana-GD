@@ -69,6 +69,11 @@ These are isolated typed/scalar ports. They are not yet attached to a live RobTo
 - `PlayerObject::collidedWithSlopeInternal` — extracted as a gameplay target; full behavior still requires typed adaptation.
 - `OBB2D::overlaps1Way` — candidate direct algorithm port; do not mark as integrated until exact body, axes/extents, touching-edge behavior, and tests are confirmed.
 
+### Ring power-on and spawn-circle direct-port progress (Batch 04)
+- Exact bodies for `EnhancedGameObject::powerOnObject`, `RingObject::powerOnObject`, and `RingObject::spawnCircle` were extracted from the SHA-256-verified 2.2081 ELF.
+- Falkana models the exact base stores, the pre-call powered snapshot, the three ring spawn gates, and `CCCircleWave::create(5.0f, 55.0f, 0.25f, false)`.
+- Engine-specific wave positioning, follow behavior, child/layer attachment, state fields on CCCircleWave, and `PlayLayer::addCircle` are still callback responsibilities and are not migrated.
+ 
 ### OBB direct-port progress (Batch 05)\n- Exact `OBB2D::computeAxes` scalar port is in `Core/Gd22ObbProjection.h`; the +416/+424 projection stores are now understood.\n- Finite-coordinate one-way projection test and bidirectional wrapper are implemented with overlap/separation/touching tests.\n- Still missing: exact `orderCorners`, `calculateWithCenter`, full unordered/NaN branch parity, collision filters, and live integration. Do not call OBB collision parity complete.\n\n### Triggers, rings, and queues
 - `GJBaseGameLayer::playerTouchedTrigger` — 716 bytes; trigger guard, dispatch order, and side effects analyzed.
 - `GJBaseGameLayer::playerTouchedRing` — 168 bytes; ring state/event and `powerOnObject` dispatch analyzed.

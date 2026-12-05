@@ -13,3 +13,9 @@ Exact body: `OBB2D::computeAxes()`, ELF VA `0x0058d340`, size 268 bytes, from ex
 - The loop increments its axis pointer before storing the double. Therefore projection bases land at OBB offsets +416 and +424.
 
 Falkana port: `Core/Gd22ObbProjection.h`. Tests cover axis construction, projection bases, and degenerate zero-length edges. This is only the exact axis/projection subroutine. Corner generation/order, `overlaps1Way`, the reverse-direction SAT pass, collision filters, and live engine integration remain unported.
+
+## Added overlap stage
+
+The port now includes `gd22ObbOverlapsOneWay()` and the bidirectional wrapper `gd22ObbOverlaps()`. The one-way test projects all four raw corners of the other OBB onto the receiver's two cached axes, compares against each receiver interval `[projectionBase, projectionBase + 1.0]`, and treats touching edges as overlap. The wrapper preserves the original two-direction requirement.
+
+Tests cover overlapping rectangles, separated rectangles, and exact edge-touching. This remains a finite-coordinate scalar port; NaN/unordered condition-code parity, corner construction/order, and original caller filtering/order remain open.

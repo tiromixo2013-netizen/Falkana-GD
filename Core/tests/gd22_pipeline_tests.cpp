@@ -48,6 +48,18 @@ int main() {
     if (Gd22SimulationPipeline::order.front() != Gd22Phase::SpawnTriggers ||
         Gd22SimulationPipeline::order.back() != Gd22Phase::Snapshots) return 5;
 
+    if (Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 13;
+    try {
+        Gd22SimulationPipeline::runComplete(plan, callbacks);
+        return 15;
+    } catch (const std::logic_error&) {
+    }
+    callbacks[3] = [&](const auto& context) { executed.push_back(context.phase); };
+    if (!Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 16;
+    executed.clear();
+    Gd22SimulationPipeline::runComplete(plan, callbacks);
+    if (executed.size() != Gd22SimulationPipeline::phaseCount * 2) return 17;
+
     const Gd22StepPlan invalid{0, 0.0, 0.0, 0.0};
     try {
         Gd22SimulationPipeline::run(invalid, callbacks);
@@ -67,7 +79,15 @@ int main() {
         };
     }
 
-    const auto adaptive = Gd22SimulationPipeline::runAdaptive(
+    callbacks[3] = {};
+    try {
+        Gd22SimulationPipeline::runCompleteAdaptive(
+            1.0 / 60.0, 1.0, [&]() { return liveTimewarp; }, callbacks);
+        return 18;
+    } catch (const std::logic_error&) {
+    }
+    callbacks[3] = [&](const auto& context) { executed.push_back(context.phase); };
+    const auto adaptive = Gd22SimulationPipeline::runCompleteAdaptive(
         1.0 / 60.0, 1.0, [&]() { return liveTimewarp; }, adaptiveCallbacks);
     if (adaptive.segments != 2 || adaptive.physicsSteps != 7) return 7;
     if (std::abs(adaptive.reprocessedSeconds - 3.0 / 240.0) > 1e-10) return 8;

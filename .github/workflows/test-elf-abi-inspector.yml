@@ -1,4 +1,4 @@
-name: Android ELF ABI Inspector
+name: Android ELF ABI Inspector (Falkana)
 
 on:
   push:

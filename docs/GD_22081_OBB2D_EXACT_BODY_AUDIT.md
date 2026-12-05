@@ -125,19 +125,21 @@ The narrow export workflow completed successfully:
 
 The above are raw offset/control-flow facts. Do not rename the OBB axis/projection fields or infer a complete `GameObject` layout from these isolated accesses. In particular, correlate every projection-related read/write across `computeAxes`, `overlaps1Way`, constructors, and object update paths before writing the final typed struct.
 
-## Correction from direct artifact re-audit (important)
+## Correction from direct instruction re-audit — +424 is resolved
 
-A direct line-by-line re-read of artifact `15920117930` found that the earlier projection-field summary must not be treated as a final typed layout:
+The earlier interpretation of the `computeAxes()` loop omitted that the loop increments its axis pointer **before** the projection value is stored. The exact sequence is:
 
-- `computeAxes()` starts its two axis records at receiver offsets `+0x17c` (380) and `+0x184` (388), each 8 bytes apart.
-- Its loop stores a double at `axis-record + 28 decimal`, therefore at receiver offsets `+408` and `+416`.
-- `overlaps1Way()` reads double values at receiver offsets `+416` and `+424`.
+- Axis records begin at receiver offsets `+0x17c` (380) and `+0x184` (388).
+- The pointer is incremented by 8 before `stur d0, [x19, #28]`.
+- Iteration one therefore stores the first double at receiver `+416`.
+- Iteration two stores the second double at receiver `+424`.
+- The loop exits after the second store when the incremented pointer reaches `+0x18c` (396).
 
-The first overlap bound is consistent with the second value written by `computeAxes()`; the second read at `+424` is not explained by the two writes in this function. This may be another adjacent cached field or may require revisiting the object base/record interpretation; do not silently normalize the offsets or claim the struct is understood. Resolve the +424 read by tracing every writer and constructor initialization before porting the SAT test.
+This exactly accounts for both loads in `overlaps1Way()`: the two projection bounds are the doubles at +416 and +424. They are not an unexplained/uninitialized field pair.
 
-The direct re-audit also confirms `calculateWithCenter()` stores four corners at `+0x13c`, `+0x144`, `+0x14c`, and `+0x154`, then calls `computeAxes()` followed by `orderCorners()`.
+Constructor evidence is consistent: `create()` allocates 440 bytes and zeroes the full object, initializes the two axis records, then `init()` calls `calculateWithCenter()`; that calls `computeAxes()` and `orderCorners()`. Every normal created/updated OBB therefore receives both projection-cache writes before collision testing.
 
-This correction supersedes any earlier prose that described the OBB's projection cache as a fully understood pair at +416/+424. Exact machine instructions remain the source of truth.
+The earlier +424 blocker is closed. OBB2D's field layout is sufficiently resolved to begin a typed port, but the SAT branch graph, corner ordering, floating-point edge cases, and integration are still not ported or parity-tested.
 
 ## Porting status and boundary
 

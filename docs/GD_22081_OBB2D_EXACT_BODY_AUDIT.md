@@ -1,0 +1,77 @@
+# Geometry Dash 2.2081 — OBB2D::overlaps1Way exact-body audit
+
+Date: 2026-12-05
+
+## Source confirmation
+
+The exact-range ARM64 artifact already contains the complete symbol-bounded body:
+
+- Function: `OBB2D::overlaps1Way(OBB2D*)`
+- ELF VA: `0x0058da54`
+- ELF size: `508` bytes
+- Stop: `0x0058dc50`
+- Artifact: `gd2081-exact-gameplay-ranges`
+- Artifact ID: `15916480982`
+- Source APK SHA-256: `51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0`
+
+This proves the function body was already extracted. Do not schedule another extraction for this symbol unless the stored artifact is found to be corrupt or incomplete.
+
+## Exact instruction-level data access
+
+Receiver is `x0`; argument `OBB2D*` is `x1`.
+
+### Receiver loads
+
+| Offset from x0 | Instruction type | Register |
+|---:|---|---|
+| +380 | float | s0 |
+| +384 | float | s7 |
+| +388 | float | s0 (second projection phase) |
+| +392 | float | s5 |
+| +416 | double | d6 |
+| +424 | double | d3 |
+
+### Argument loads
+
+| Offset from x1 | Instruction type | Register / use |
+|---:|---|---|
+| +316 | float | s1 |
+| +320 | float | s18 |
+| +324 | float | s4 |
+| +328 | float | s17 |
+| +332 | float | s2 |
+| +336 | float | s16 |
+| +340 | float | s19 |
+| +344 | float | s20 |
+
+The function forms four dot-product-like scalar values per projection phase using AArch64 `FMUL` and `FMADD`, then converts each result from single precision to double precision before ordered comparisons. The body contains two projection phases, corresponding to the two receiver-side axis pairs loaded from offsets +380/+384 and +388/+392.
+
+## Control-flow facts to preserve
+
+- The function uses `FCMPE` comparisons and condition-code branches; do not replace them with an unordered/epsilon-based generic comparison.
+- The first projection phase uses `d6` and `d3` as comparison bounds and includes explicit `+1.0` operations in double precision on selected paths.
+- The second projection phase repeats the four-corner projection pattern using the second receiver axis pair.
+- The function has multiple early `false` returns (`w0=0`) and a final condition-code-derived boolean return.
+- NaN/unordered comparison behavior is observable through the ARM64 condition flags; a C++ translation must account for it deliberately.
+- Keep single-precision multiplication/FMA behavior and the explicit float-to-double conversions in the same sequence. Do not silently promote all inputs to double or replace FMA with separate multiply/add operations if bit-level parity is required.
+
+## Porting status and boundary
+
+**Extracted: yes. Decompiled to portable source: no. Ported into Falkana: no.**
+
+The offsets above are raw object-layout evidence, not yet a fully typed `OBB2D` structure definition. Before a direct C++ port:
+1. Correlate the receiver fields with the OBB constructor/update code and every writer to offsets +380, +384, +388, +392, +416, and +424.
+2. Correlate the eight argument floats with the OBB corner/axis generation code.
+3. Translate the exact branch graph, preserving NaN and inclusive/exclusive boundary behavior.
+4. Add reference tests for separated boxes, overlap, containment, touching edges, rotated boxes, reversed receiver order, degenerate axes, and non-finite inputs.
+5. Confirm both directional calls in `collisionCheckObjects` are retained. This method is one-way; the caller performs the opposite direction separately.
+
+Do not substitute Falkana's current AABB `ObjectCollision` or `CollisionPass` helpers and call them OBB parity.
+
+## Caller evidence
+
+In `GJBaseGameLayer::collisionCheckObjects` (ELF `0x0088b734`, size 4132), the extracted call path invokes the two directional `OBB2D::overlaps1Way` tests at callsites `0x88ba18` and `0x88ba70`. Both directions matter and must remain in the same control-flow position relative to object filters, activation checks, OBB updates, and type-specific rectangle handling.
+
+## Next action
+
+Do not re-extract the function. Inspect the original OBB constructor/update routines and field writers from the already exported exact-range and symbol/relocation artifacts, then create a typed adapter and differential tests before adding the function to `Gd22VerifiedPhysics`.

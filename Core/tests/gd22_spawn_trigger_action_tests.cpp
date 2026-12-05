@@ -91,11 +91,10 @@ int main() {
     {
         Gd22SpawnTriggerActionState actions[1]{};
         actions[0].durationAt8 = 1.0;
-        std::size_t noCapacity[0]{};
         Gd22SpawnTriggerQueueStepResult result{};
         const bool stepped = gd22StepSpawnTriggerQueue(
             std::span<Gd22SpawnTriggerActionState>(actions),
-            1.0F, std::span<std::size_t>(noCapacity), result);
+            1.0F, std::span<std::size_t>{}, result);
         assert(!stepped);
         assert(actions[0].elapsedAt16 == 0.0);
         assert(result.finishedCount == 0);

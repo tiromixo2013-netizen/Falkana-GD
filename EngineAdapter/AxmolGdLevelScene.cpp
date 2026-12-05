@@ -16,6 +16,7 @@
 #include "axmol/2d/Label.h"
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -100,6 +101,7 @@ bool AxmolGdLevelScene::init() {
     // Extract both coordinates in one pass. The same immutable buffers feed
     // the render/gameplay indexes and the level bounds diagnostics below.
     // The Axmol scene graph remains main-thread-only.
+    const auto coordinatePrepStart = std::chrono::steady_clock::now();
     std::vector<double> xPositions(level.document.objects.size());
     std::vector<double> yPositions(level.document.objects.size());
     const std::size_t objectCount = level.document.objects.size();
@@ -148,8 +150,8 @@ bool AxmolGdLevelScene::init() {
             yPositions[i] = object.y().value_or(0.0);
         }
     }
-
-    auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
+    const double coordinatePrepMs = std::chrono::duration<double, std::milli>(\n        std::chrono::steady_clock::now() - coordinatePrepStart).count();
+\n    auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
     if (!levelSpatialIndex->buildFromXPositions(xPositions))
         return false;
     _levelSpatialIndex = std::move(levelSpatialIndex);
@@ -179,6 +181,7 @@ bool AxmolGdLevelScene::init() {
 
     // Worker jobs prepare immutable draw records only. Sprite creation,
     // SpriteFrameCache access and scene-graph mutation stay on the main thread.
+    const auto recordPrepStart = std::chrono::steady_clock::now();
     std::vector<PreparedRenderObject> prepared(renderCandidates.size());
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     if (renderCandidates.size() >= parallelThreshold && availableWorkerThreads > 1) {
@@ -225,7 +228,9 @@ bool AxmolGdLevelScene::init() {
         }
     }
 
-    // Consume records in original candidate order to preserve deterministic
+    const double recordPrepMs = std::chrono::duration<double, std::milli>(\n        std::chrono::steady_clock::now() - recordPrepStart).count();
+    const auto spriteBuildStart = std::chrono::steady_clock::now();
+\n    // Consume records in original candidate order to preserve deterministic
     // addChild/z-order behavior and Axmol's contiguous-material batching.
     for (std::size_t i = 0; i < prepared.size(); ++i) {
         const auto& record = prepared[i];
@@ -255,7 +260,8 @@ bool AxmolGdLevelScene::init() {
         ++rendered;
     }
 
-    auto title = ax::Label::createWithSystemFont(
+    const double spriteBuildMs = std::chrono::duration<double, std::milli>(\n        std::chrono::steady_clock::now() - spriteBuildStart).count();
+\n    auto title = ax::Label::createWithSystemFont(
         "Geometry Dash 2.2081 - Level 1", "sans-serif", 20.0f);
     auto status = ax::Label::createWithSystemFont(
         "Objects: " + std::to_string(objectCount) +

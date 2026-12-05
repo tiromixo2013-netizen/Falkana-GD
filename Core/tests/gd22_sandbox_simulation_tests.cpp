@@ -13,6 +13,10 @@ int main() {
             simulation.step(1.0 / 60.0, false);
         assert(simulation.snapshot().y > 0.0);
         assert(simulation.snapshot().steps == 21);
+        for (int i = 0; i < 90; ++i)
+            simulation.step(1.0 / 60.0, false);
+        assert(simulation.snapshot().grounded);
+        assert(simulation.snapshot().y == 0.0);
     }
     {
         Gd22SandboxSimulation simulation(SandboxTrack::HazardCollision);

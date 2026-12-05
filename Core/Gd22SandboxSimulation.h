@@ -41,9 +41,14 @@ public:
         _motion.holding = jumpPressed;
         _motion.justHeld = jumpPressed && !_wasJumpPressed;
         _motion.onGround = _state.grounded;
-        PlayerMotionKernel::updateJump(_motion, dt);
+        // The extracted motion constants are expressed per 60 Hz simulation frame,
+        // while the scene supplies elapsed seconds. Convert only the integration
+        // interval; keep position integration in seconds below.
+        constexpr double kReferenceFrameRate = 60.0;
+        const double frameDt = dt * kReferenceFrameRate;
+        PlayerMotionKernel::updateJump(_motion, frameDt);
         _state.verticalVelocity = _motion.verticalVelocity;
-        _state.y += _motion.verticalVelocity * dt;
+        _state.y += _motion.verticalVelocity * frameDt;
         _state.x += _speed * dt;
 
         // The sandbox floor is an explicit test boundary, not a replacement

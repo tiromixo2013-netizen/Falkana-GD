@@ -1,9 +1,10 @@
 #include "AppDelegate.h"
-#include "Gd22AxmolRuntime.h"
+#include "axmol/2d/Menu.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "AxmolVulkanCapabilityProbe.h"
 #include "AxmolGdLevelLoader.h"
 #include "AxmolGdLevelScene.h"
+#include "AxmolGdSandboxScene.h"
 
 #include <string>
 
@@ -19,32 +20,33 @@ public:
 
         const auto visible = ax::Director::getInstance()->getVisibleSize();
         const auto origin = ax::Director::getInstance()->getVisibleOrigin();
-        const auto center = ax::Vec2(origin.x + visible.width * 0.5f,
-                                     origin.y + visible.height * 0.5f);
+        const auto center = origin + ax::Vec2(visible.width * 0.5f, visible.height * 0.5f);
 
-        auto title = ax::Label::createWithSystemFont("Geometry Dash", "sans-serif", 34.0f);
+        auto title = ax::Label::createWithSystemFont("Geometry Dash", "sans-serif", 30.0f);
         const auto level = falkana::engine::AxmolGdLevelLoader::loadBuiltIn(1);
-        std::string statusText;
-        if (level) {
-            statusText = "Original Level 1 loaded: " +
-                std::to_string(level.document.objects.size()) + " objects\n" +
-                "Gameplay rendering and physics migration is ongoing";
-        } else {
-            statusText = "Original level data not packaged\n" + level.error;
-        }
-        auto status = ax::Label::createWithSystemFont(statusText, "sans-serif", 16.0f);
-        if (!title || !status)
+        const std::string statusText = level
+            ? "Original Level 1 data: " + std::to_string(level.document.objects.size()) + " objects"
+            : "Original Level 1 unavailable: " + level.error;
+        auto status = ax::Label::createWithSystemFont(statusText, "sans-serif", 13.0f);
+        auto original = ax::MenuItemFont::create("Original Level 1", [](ax::Object*) {
+            ax::Director::getInstance()->replaceScene(
+                falkana::engine::AxmolGdLevelScene::create());
+        });
+        auto sandbox = ax::MenuItemFont::create("Sandbox Tests", [](ax::Object*) {
+            ax::Director::getInstance()->replaceScene(
+                falkana::engine::AxmolGdSandboxScene::create());
+        });
+        auto menu = ax::Menu::create(original, sandbox, nullptr);
+        if (!title || !status || !original || !sandbox || !menu)
             return false;
 
-        title->setPosition(center + ax::Vec2(0.0f, 34.0f));
-        status->setPosition(center + ax::Vec2(0.0f, -28.0f));
+        title->setPosition(center + ax::Vec2(0.0f, 82.0f));
+        status->setPosition(center + ax::Vec2(0.0f, 38.0f));
+        menu->alignItemsVerticallyWithPadding(16.0f);
+        menu->setPosition(center + ax::Vec2(0.0f, -42.0f));
         addChild(title);
         addChild(status);
-
-        auto* runtime = falkana::engine::Gd22AxmolRuntime::create();
-        if (!runtime)
-            return false;
-        addChild(runtime);
+        addChild(menu);
         return true;
     }
 
@@ -61,7 +63,6 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
 {
     auto director = ax::Director::getInstance();
     auto renderView = director->getRenderView();
-
     if (!renderView)
     {
         renderView = ax::RenderView::create("Geometry Dash");
@@ -71,14 +72,13 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
     }
 
     falkana::engine::AxmolVulkanCapabilityProbe::logActiveDevice();
-
     director->setAnimationInterval(1.0 / 60.0);
     renderView->setDesignResolutionSize(480, 320, ax::ResolutionPolicy::SHOW_ALL);
 
     const auto textureStatus = falkana::engine::AxmolTextureCompressionProbe::query();
     AXLOGI("Geometry Dash texture format: {}",
            falkana::engine::AxmolTextureCompressionProbe::formatName(textureStatus.selected.format));
-    director->runWithScene(falkana::engine::AxmolGdLevelScene::create());
+    director->runWithScene(FalkanaBootScene::create());
     return true;
 }
 

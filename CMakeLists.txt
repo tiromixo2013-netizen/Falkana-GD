@@ -8,7 +8,6 @@ set(FALKANA_AXMOL_COMMIT "e0e8181770ff914e54ae33be61dab2595430303c" CACHE STRING
 option(FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     "Use Axmol JobSystem for CPU-only level object coordinate preprocessing" ON)
 
-# Falkana intentionally uses Axmol as its only engine.
 set(AX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(AX_UPDATE_BUILD_VERSION OFF CACHE BOOL "" FORCE)
 set(AX_ENABLE_EXT_LUA OFF CACHE BOOL "" FORCE)
@@ -23,12 +22,9 @@ set(AX_ENABLE_EXT_EFFEKSEER OFF CACHE BOOL "" FORCE)
 set(AX_ENABLE_EXT_SCENEEXT OFF CACHE BOOL "" FORCE)
 
 if(ANDROID)
-    # Axmol 3 Android shader output is rooted at this project directory.
-    # Define it explicitly because Falkana embeds Axmol via FetchContent.
     if(NOT DEFINED _AX_ANDROID_PROJECT_DIR)
         set(_AX_ANDROID_PROJECT_DIR "${CMAKE_BINARY_DIR}")
     endif()
-    # Axmol Gradle copies generated shaders from app/build/runtime/axslc into APK assets.
     set(AXSLCC_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/proj.android/app/build/runtime/axslc" CACHE PATH "Falkana Android compiled shader output" FORCE)
     if(NOT DEFINED AX_RENDER_API OR AX_RENDER_API STREQUAL "auto")
         set(AX_RENDER_API "vk" CACHE STRING "" FORCE)
@@ -43,8 +39,6 @@ FetchContent_Declare(
     GIT_SUBMODULES_RECURSE TRUE
 )
 FetchContent_MakeAvailable(axmol)
-
-# Correct ETC2 capability reporting in the pinned Axmol Vulkan backend.
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
 
 if(ANDROID AND NOT AX_ENABLE_VK)
@@ -56,8 +50,6 @@ endif()
 
 add_subdirectory(Core)
 
-# The first Android app milestone is a native Axmol boot scene. Gradle packaging
-# and the Java Activity are added as a separate integration layer.
 if(ANDROID)
     add_library(Falkana SHARED
         App/Android/AppDelegate.cpp
@@ -66,6 +58,7 @@ if(ANDROID)
         EngineAdapter/AxmolTextureAssetLoader.cpp
         EngineAdapter/AxmolGdLevelLoader.cpp
         EngineAdapter/AxmolGdLevelScene.cpp
+        EngineAdapter/AxmolGdSandboxScene.cpp
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
@@ -85,9 +78,6 @@ if(ANDROID)
     )
     target_link_libraries(Falkana PRIVATE axmol)
 
-    # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).
-    # With Axmol embedded through FetchContent, _AX_ROOT can resolve relative to a
-    # different root; provide the pinned checkout's exact shader include directory.
     set(FALKANA_AXMOL_SHADER_INCLUDE "${axmol_SOURCE_DIR}/axmol/renderer/shaders")
     if(NOT EXISTS "${FALKANA_AXMOL_SHADER_INCLUDE}/base.hlsli")
         message(FATAL_ERROR "Axmol base.hlsli not found at ${FALKANA_AXMOL_SHADER_INCLUDE}")
@@ -97,7 +87,6 @@ if(ANDROID)
         "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_fs.hlsl"
         PROPERTIES AXSLCC_INCLUDE_DIRS "${FALKANA_AXMOL_SHADER_INCLUDE}"
     )
-    # Compile Falkana custom temporal shaders for the Vulkan RHI only.
     ax_add_shader_target_for(Falkana FILES
         "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_vs.hlsl"
         "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/shaders/falkana_temporal_fs.hlsl"

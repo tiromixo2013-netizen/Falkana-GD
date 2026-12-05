@@ -4,9 +4,9 @@
 
 namespace falkana::gameplay {
 
-// Immutable, engine-independent transform extracted from the verified GD
-// object stream fields currently consumed by the Axmol renderer.
-// Unknown properties are deliberately ignored rather than guessed.
+// Camera-relative render transform. The active scene currently supplies a
+// fixed camera origin; this contract makes the world-to-view offset explicit
+// without pretending that dynamic GD camera triggers are implemented.
 struct GdRenderObjectTransform final {
     float x{0.0f};
     float y{0.0f};
@@ -23,13 +23,14 @@ struct GdRenderObjectTransform final {
         const GdLevelObject& object,
         double worldX,
         double worldY,
+        double cameraLeft,
         double worldToView,
         double viewYOffset) noexcept {
         GdRenderObjectTransform result;
-        if (!object.objectId())
+        if (!object.objectId() || worldToView <= 0.0)
             return result;
 
-        result.x = static_cast<float>(worldX * worldToView);
+        result.x = static_cast<float>((worldX - cameraLeft) * worldToView);
         result.y = static_cast<float>(worldY * worldToView + viewYOffset);
         result.flipX = object.integer(4).value_or(0) != 0;
         result.flipY = object.integer(5).value_or(0) != 0;

@@ -10,7 +10,7 @@ public:
     static bool isSafeFlip(const Gd22SafeFlipInput& input) noexcept;
     static bool playerIsFalling(const Gd22FallingInput& input) noexcept;
     static bool playerIsFallingBugged(const Gd22BuggedFallingInput& input) noexcept;
-    static bool isFlying(const Gd22FlyingStateInput& input) noexcept;
+    static bool isFlying(const Gd22FlyingStateInput& input) noexcept;\n    static bool playerIsMovingUp(const Gd22MovingUpInput& input) noexcept;
     static float modifiedSlopeYVelocity(float baseVelocity,
                                         double slopeDifference) noexcept;
     static double setYVelocity(double velocity);

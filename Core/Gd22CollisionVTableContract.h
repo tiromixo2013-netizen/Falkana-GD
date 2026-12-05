@@ -20,7 +20,8 @@ enum class GameObjectVSlot : std::uint16_t {
     HasBeenActivatedByPlayer = 0x5f8,
     GetOrientedBox = 0x608,
     UpdateOrientedBox = 0x610,
-    GetType = 0x6f8
+    GetType = 0x6f8,
+    Slot500ReceiverUnresolved = 0x500
 };
 
 struct DispatchSite {
@@ -115,7 +116,7 @@ inline constexpr std::array<DispatchSite, 35> kCheckCollisionsResolvedSites{{
     {0x8957f0, GameObjectVSlot::GetPosition},
     {0x895814, GameObjectVSlot::SetPosition},
     {0x895868, GameObjectVSlot::GetPosition},
-    {0x8954b0, GameObjectVSlot::TriggerObject}
+    {0x8954b0, GameObjectVSlot::Slot500ReceiverUnresolved}
 }};
 
 constexpr bool isAscending(const auto& sites) noexcept {

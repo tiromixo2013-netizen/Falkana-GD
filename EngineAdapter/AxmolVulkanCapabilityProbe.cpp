@@ -74,12 +74,12 @@ void AxmolVulkanCapabilityProbe::logActiveDevice() {
     VkPhysicalDeviceFeatures2 coreFeatures{};
     coreFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     vkGetPhysicalDeviceFeatures2(physical, &coreFeatures);
-    AXLOGI("Falkana Vulkan core features: geometryShader={} tessellationShader={} samplerAnisotropy={} shaderStorageImage={} multiDrawIndirect={}",
+    AXLOGI("Falkana Vulkan core features: geometryShader={} tessellationShader={} samplerAnisotropy={} shaderStorageImageExtendedFormats={} multiDrawIndirect={}",
            coreFeatures.features.geometryShader, coreFeatures.features.tessellationShader,
            coreFeatures.features.samplerAnisotropy, coreFeatures.features.shaderStorageImageExtendedFormats,
            coreFeatures.features.multiDrawIndirect);
 
-#if defined(VK_QCOM_tile_shading) && defined(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TILE_SHADING_FEATURES_QCOM)
+#if defined(VK_QCOM_tile_shading)
     if (hasExtension("VK_QCOM_tile_properties") && hasExtension("VK_QCOM_tile_shading")) {
         VkPhysicalDeviceTileShadingFeaturesQCOM tileFeatures{};
         tileFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TILE_SHADING_FEATURES_QCOM;

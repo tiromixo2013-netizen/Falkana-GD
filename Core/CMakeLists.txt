@@ -83,3 +83,7 @@ add_test(NAME gd_level_codec_tests COMMAND gd_level_codec_tests)
 add_executable(gd_object_sprite_catalog_tests tests/gd_object_sprite_catalog_tests.cpp)
 target_link_libraries(gd_object_sprite_catalog_tests PRIVATE falkana_core)
 add_test(NAME gd_object_sprite_catalog_tests COMMAND gd_object_sprite_catalog_tests)
+
+add_executable(gd22_original_predicates_tests tests/gd22_original_predicates_tests.cpp)
+target_link_libraries(gd22_original_predicates_tests PRIVATE falkana_core)
+add_test(NAME gd22_original_predicates_tests COMMAND gd22_original_predicates_tests)

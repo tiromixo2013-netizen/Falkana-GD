@@ -18,6 +18,7 @@
 #include "axmol/2d/SpriteFrameCache.h"
 #include "axmol/base/Director.h"
 #include "axmol/renderer/Renderer.h"
+#include "axmol/renderer/Texture2D.h"
 #include "axmol/2d/Label.h"
 #include "axmol/2d/Menu.h"
 #include "axmol/base/UserDefault.h"
@@ -88,6 +89,7 @@ bool AxmolGdLevelScene::init() {
     auto* preferences = ax::UserDefault::getInstance();
     _showFps = preferences->getBoolForKey("falkana.graphics.show_fps", false);
     _fpsLimit = preferences->getIntegerForKey("falkana.graphics.fps_limit", 60);
+    _textureFilterNearest = preferences->getIntegerForKey("falkana.graphics.texture_filter", 0) == 1;
     if (_fpsLimit != 30 && _fpsLimit != 60 && _fpsLimit != 90 && _fpsLimit != 120)
         _fpsLimit = 60;
     director->setStatsDisplay(_showFps);
@@ -290,14 +292,21 @@ bool AxmolGdLevelScene::init() {
         }
         resolvedFrames[i] = frames->getSpriteFrameByName(record.frameName);
         if (!resolvedFrames[i]) ++missingFrames;
+        else {
+            auto* texture = resolvedFrames[i]->getTexture();
+            if (texture && std::find(_levelTextures.begin(), _levelTextures.end(), texture) == _levelTextures.end()) {
+                _levelTextures.push_back(texture);
+                if (_textureFilterNearest) texture->setAliasTexParameters();
+                else texture->setAntiAliasTexParameters();
+            }
+        }
     }
 
     // Candidate indices and coordinate staging are no longer needed after
     // frame resolution. Release their capacity before allocating scene sprites
     // to reduce peak CPU-side RAM during level construction.
     std::vector<std::size_t>().swap(renderCandidates);
-    std::vector<double>().swap(xPositions);
-    std::vector<double>().swap(yPositions);
+    std::vector<double>().swap(xPositions);    std::vector<double>().swap(yPositions);
 
     const auto applySpriteRecord = [&](ax::Sprite* sprite, const PreparedRenderObject& record) {
         sprite->setPosition(origin + ax::Vec2(record.x, record.y));
@@ -453,15 +462,23 @@ bool AxmolGdLevelScene::init() {
     _fpsLimitItem = ax::MenuItemFont::create("", [this](ax::Object*) {
         cycleFpsLimit();
     });
-    auto* graphicsMenu = ax::Menu::create(_fpsDisplayItem, _fpsLimitItem, nullptr);
+    _textureFilterItem = ax::MenuItemFont::create("", [this](ax::Object*) {
+        cycleTextureFilter();
+    });
+    auto* graphicsMenu = ax::Menu::create(_fpsDisplayItem, _fpsLimitItem, _textureFilterItem, nullptr);
     auto* graphicsTitle = ax::Label::createWithSystemFont("GRAPHICS", "sans-serif", 16.0f);
-    if (_fpsDisplayItem && _fpsLimitItem && graphicsMenu && graphicsTitle) {
-        graphicsMenu->alignItemsVerticallyWithPadding(8.0f);
-        graphicsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 48.0f));
+    _resolutionInfoLabel = ax::Label::createWithSystemFont(
+        "Resolution: Native device output (fixed)", "sans-serif", 10.0f);
+    if (_fpsDisplayItem && _fpsLimitItem && _textureFilterItem && graphicsMenu && graphicsTitle && _resolutionInfoLabel) {
+        graphicsMenu->alignItemsVerticallyWithPadding(5.0f);
+        graphicsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 39.0f));
         graphicsMenu->setLocalZOrder(100001);
-        graphicsTitle->setPosition(origin + ax::Vec2(visible.width * 0.5f, 88.0f));
+        graphicsTitle->setPosition(origin + ax::Vec2(visible.width * 0.5f, 91.0f));
         graphicsTitle->setLocalZOrder(100001);
+        _resolutionInfoLabel->setPosition(origin + ax::Vec2(visible.width * 0.5f, 76.0f));
+        _resolutionInfoLabel->setLocalZOrder(100001);
         addChild(graphicsTitle);
+        addChild(_resolutionInfoLabel);
         addChild(graphicsMenu);
         refreshGraphicsMenu();
     }
@@ -502,6 +519,8 @@ void AxmolGdLevelScene::refreshGraphicsMenu() {
         _fpsDisplayItem->setString(std::string("Show FPS: ") + (_showFps ? "ON" : "OFF"));
     if (_fpsLimitItem)
         _fpsLimitItem->setString("FPS Limit: " + std::to_string(_fpsLimit));
+    if (_textureFilterItem)
+        _textureFilterItem->setString(std::string("Texture Filter: ") + (_textureFilterNearest ? "Nearest" : "Linear"));
     auto* director = ax::Director::getInstance();
     if (director) {
         director->setStatsDisplay(_showFps);
@@ -513,6 +532,19 @@ void AxmolGdLevelScene::toggleFpsDisplay() {
     _showFps = !_showFps;
     auto* preferences = ax::UserDefault::getInstance();
     preferences->setBoolForKey("falkana.graphics.show_fps", _showFps);
+    preferences->flush();
+    refreshGraphicsMenu();
+}
+
+void AxmolGdLevelScene::cycleTextureFilter() {
+    _textureFilterNearest = !_textureFilterNearest;
+    for (auto* texture : _levelTextures) {
+        if (!texture) continue;
+        if (_textureFilterNearest) texture->setAliasTexParameters();
+        else texture->setAntiAliasTexParameters();
+    }
+    auto* preferences = ax::UserDefault::getInstance();
+    preferences->setIntegerForKey("falkana.graphics.texture_filter", _textureFilterNearest ? 1 : 0);
     preferences->flush();
     refreshGraphicsMenu();
 }

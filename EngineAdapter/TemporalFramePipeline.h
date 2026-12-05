@@ -73,6 +73,7 @@ private:
     TemporalHistoryBuffer _colorHistory;
     TemporalObjectHistory _objectHistory;
     TemporalAuxiliaryCapture _auxiliaryCapture;
+    TemporalAuxiliaryShader* _activeAuxiliaryShader{nullptr};
     bool _ready{false};
     bool _capturing{false};
 };

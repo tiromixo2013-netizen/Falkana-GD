@@ -7,6 +7,7 @@
 #include "axmol/scene/Node.h"
 #include "Gd22SimulationPipeline.h"
 #include "Gd22StepPlan.h"
+#include "MotionDepthProvider.h"
 
 namespace falkana::engine {
 
@@ -33,6 +34,22 @@ public:
                           core::Gd22SimulationPipeline::Callback callback);
     void clearPhaseCallbacks();
 
+    // Render adapters submit post-transform NDC positions and positive
+    // view-space depth. This bridge deliberately does not infer depth from
+    // 2D z-order or fabricate motion for objects without a previous frame.
+    void beginMotionDepthFrame(std::uint64_t renderFrameId) {
+        _motionDepth.beginFrame(renderFrameId);
+    }
+    bool submitMotionDepthSample(std::uint64_t objectId,
+                                 renderdata::Vec2 currentNdc,
+                                 float positiveViewDepth) {
+        return _motionDepth.submit(objectId, currentNdc, positiveViewDepth);
+    }
+    const renderdata::MotionDepthFrame& motionDepthFrame() const noexcept {
+        return _motionDepth.frame();
+    }
+    void resetMotionDepthHistory() noexcept { _motionDepth.reset(); }
+
     bool hasSimulationCallbacks() const noexcept;
     std::uint64_t frameIndex() const noexcept { return _frameIndex; }
     const core::Gd22StepPlan& lastStepPlan() const noexcept { return _lastPlan; }
@@ -42,6 +59,7 @@ private:
     core::Gd22SimulationPipeline::PhaseCallbacks _callbacks{};
     DeltaProvider _deltaProvider;
     TimewarpProvider _timewarpProvider;
+    renderdata::MotionDepthProvider _motionDepth;
     core::Gd22StepPlan _lastPlan{};
     std::uint64_t _frameIndex{0};
     bool _lastUpdateValid{false};

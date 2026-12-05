@@ -17,6 +17,8 @@ The instruction ranges are ELF virtual addresses and sizes from the original sym
 | GJBaseGameLayer::update | 0x0089d808 | 4,392 B | 125 | 127 |
 | GJBaseGameLayer::collisionCheckObjects | 0x0088b734 | 4,132 B | 113 | 172 |
 | GJBaseGameLayer::checkCollisions | 0x00894970 | 3,956 B | 143 | 114 |
+| GJBaseGameLayer::updateTimeMod | 0x0085b220 | 120 B | 4 | 3 |
+| GJBaseGameLayer::processMoveActionsStep | 0x0089d1b4 | 304 B | 7 | 10 |
 
 ## Consequences for the port
 
@@ -37,6 +39,12 @@ The script reports candidate offsets only when a memory operand uses a register 
 - `PlayerObject::playerIsMovingUp()` (ELF `0x0062537c`, 28 bytes) is now a strict sign predicate: positive Y velocity for normal gravity and negative Y velocity for flipped gravity. Tests cover both signs, signed zero, and NaN.
 - `PlayerObject::resetCollisionValues()` (ELF `0x006232e4`, 24 bytes) clears exactly four doubles at offsets `+0x930`, `+0x938`, `+0x940`, and `+0x948`.
 - All three small direct ports are exported through `Gd22DirectPortBatch.h`.
+
+## Additional exact manager ports
+
+- `GJBaseGameLayer::updateTimeMod(float,bool,bool)` (ELF `0x0085b220`, 120 bytes) now has a typed adapter preserving the original branch: either store the layer time-mod and flag, or clear those stored values and apply the time-mod to player 1 and conditionally player 2. Tests verify write/reset order and the secondary-player branch.
+- `GJBaseGameLayer::processMoveActionsStep(float,bool)` (ELF `0x0089d1b4`, 304 bytes) now has an ordered callback adapter for the exact manager call sequence: reset step counters, mark move command nodes, dynamic actions before transforms, transform actions, rotation actions, dynamic actions after transforms, move actions, player follow, advanced follow, follow, area actions, and the conditional quick position update. Tests verify the sequence and reject incomplete callback sets.
+- These are exact orchestration contracts, not fake implementations of the managers. Their callbacks still need concrete game-state owners before the live runtime can enable them.
 
 ## Runtime integration status
 

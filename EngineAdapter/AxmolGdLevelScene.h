@@ -44,6 +44,7 @@ private:
     ax::MenuItemLabel* _fpsLimitItem{nullptr};
     ax::MenuItemLabel* _textureFilterItem{nullptr};
     ax::Label* _resolutionInfoLabel{nullptr};
+    ax::Label* _graphicsTitleLabel{nullptr};
     std::vector<ax::Texture2D*> _levelTextures;
     int _fpsLimit{60};
     bool _showFps{false};

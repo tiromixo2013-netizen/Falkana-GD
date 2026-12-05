@@ -52,7 +52,8 @@ inline Gd22ObbProjectionFrame gd22ObbComputeAxes(
 }
 
 // Direct finite-coordinate translation of OBB2D::orderCorners()
-// (ELF 0x58d44c, 548 bytes). The original produces clockwise order:
+// (ELF 0x58d44c, 548 bytes). Input must retain calculateWithCenter's
+// corner winding: bottom-left, bottom-right, top-right, top-left. Output is:
 // top-left, top-right, bottom-right, bottom-left. The two selection passes
 // retain the original tie-breaks on X. NaN flag parity is not claimed here.
 inline std::array<Gd22ObbPoint, 4> gd22ObbOrderCorners(

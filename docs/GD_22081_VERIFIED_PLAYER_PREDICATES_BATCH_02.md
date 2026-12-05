@@ -43,6 +43,7 @@ The Falkana typed port is `Gd22OriginalPredicates::playerIsFallingBugged`, expos
 - `addToYVelocity`: ELF VA `0x00622b10`; adds to stored velocity and tail-branches to setYVelocity.
 - `getModifiedSlopeYVel`: ELF VA `0x00623198`; threshold approximately 0.1 and minimum multiplier approximately 0.4, preserving float/double operations.
 - `isSafeFlip`: existing isolated predicate port.
+- `isFlying`: ELF VA `0x006253bc`; returns the OR of PlayerObject bytes `+0x991`, `+0x992`, `+0x994`, and `+0x99c`.
 - `Gd22StepPlan`: timing subdivision helper.
 
 ## Not yet portable as isolated formulas

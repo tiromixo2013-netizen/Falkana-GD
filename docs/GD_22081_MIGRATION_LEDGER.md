@@ -323,3 +323,12 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Added `kTriggerDispatchEvidence` for the exact `playerTouchedTrigger` callsites: slot `0x710` remains unnamed; slots `0x500` and `0x5c0` are recorded as the base `triggerObject` and `triggerActivated` identities.
 - Recorded that `playerTouchedRing` also invokes slot `0x710` on `RingObject*`, while deliberately not inventing a call-instruction address absent from the published evidence summary.
 - This makes slot `0x710` a shared unresolved dispatch target for follow-up RTTI/base-vtable resolution. It is not safe to assign a method name or implement a common callback yet.
+
+
+## 16. Receiver-specific slot 0x710 resolution (2026-12-05)
+
+- The earlier unresolved label for slot `0x710` is superseded by receiver-specific proof from exact call instructions and original ELF vtable relocations.
+- `GJBaseGameLayer::playerTouchedTrigger`: call instruction `0x88775c`, receiver `EffectGameObject*`, vptr-relative slot `0x710`; vtable symbol `0x1168630`, slot relocation address `0x1168d50`, target `0x640b3c` = `EnhancedGameObject::powerOnObject(int)`. The integer argument is loaded from `GJBaseGameLayer +976`.
+- `GJBaseGameLayer::playerTouchedRing`: call instruction `0x88b6cc`, receiver `RingObject*`, vptr-relative slot `0x710`; vtable symbol `0x1166df0`, slot relocation address `0x1167510`, target `0x755e5c` = `RingObject::powerOnObject(int)`. The integer argument is loaded from `GJBaseGameLayer +976`.
+- These are distinct receiver-specific overrides, not one shared method identity. Falkana's ring-touch callback now carries the integer argument and the subsequent `ringJump(false)` argument explicitly.
+- This resolves the virtual target and argument provenance only. It does not port the full trigger manager, power-on side effects, ring circle-wave lifecycle, or connect the callback into a live RobTop simulation.

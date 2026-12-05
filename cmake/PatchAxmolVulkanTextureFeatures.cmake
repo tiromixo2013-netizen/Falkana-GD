@@ -38,14 +38,17 @@ set(_falkana_eds_query [=[
         supportedFeatures2.pNext = &supportedExtDynState;
     }
 ]=])
-string(FIND "${_falkana_vk_source}" "    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))" _falkana_query_anchor)
-if(_falkana_query_anchor EQUAL -1)
-    message(FATAL_ERROR "Axmol Vulkan feature query insertion point changed; review EDS patch")
+string(FIND "${_falkana_vk_source}" "supportedExtDynState{}" _falkana_eds_query_already_present)
+if(_falkana_eds_query_already_present EQUAL -1)
+    string(FIND "${_falkana_vk_source}" "    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))" _falkana_query_anchor)
+    if(_falkana_query_anchor EQUAL -1)
+        message(FATAL_ERROR "Axmol Vulkan feature query insertion point changed; review EDS patch")
+    endif()
+    string(REPLACE
+        "    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))"
+        "${_falkana_eds_query}\n    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))"
+        _falkana_vk_source "${_falkana_vk_source}")
 endif()
-string(REPLACE
-    "    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))"
-    "${_falkana_eds_query}\n    if (!vulkan12OrNewer && hasExtension(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME))"
-    _falkana_vk_source "${_falkana_vk_source}")
 
 set(_falkana_eds_enable [=[
     // Extended Dynamic State is optional. Never put an unsupported feature in

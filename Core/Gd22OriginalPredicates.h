@@ -23,8 +23,6 @@ public:
         return gravityFlipped ? -1 : 1;
     }
 
-private:
-public:
     // Exact comparison shape from PlayerObject::isSafeFlip(float), 0x629aa0.
     static bool isSafeFlip(const Gd22SafeFlipInput& s) noexcept {
         if (s.referenceHeight == 0.0)

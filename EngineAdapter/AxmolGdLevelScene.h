@@ -12,6 +12,7 @@
 namespace falkana::engine {
 
 class Gd22AxmolRuntime;
+class Texture2D;
 
 // Original-content render scene. Owns a persistent spatial index over the
 // decoded level so gameplay can query off-screen collision candidates.
@@ -35,10 +36,15 @@ private:
     std::size_t _renderedSpriteCount{0};
     ax::MenuItemLabel* _fpsDisplayItem{nullptr};
     ax::MenuItemLabel* _fpsLimitItem{nullptr};
+    ax::MenuItemLabel* _textureFilterItem{nullptr};
+    ax::Label* _resolutionInfoLabel{nullptr};
+    std::vector<ax::Texture2D*> _levelTextures;
     int _fpsLimit{60};
     bool _showFps{false};
+    bool _textureFilterNearest{false};
     void refreshGraphicsMenu();
     void cycleFpsLimit();
+    void cycleTextureFilter();
     void toggleFpsDisplay();
 };
 

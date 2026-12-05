@@ -3,7 +3,7 @@ project(FalkanaCore LANGUAGES CXX)
 
 find_package(ZLIB REQUIRED)
 
-add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp)
+add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp)
 target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -36,6 +36,10 @@ add_test(NAME object_section_index_tests COMMAND object_section_index_tests)
 add_executable(gd22_velocity_quantization_tests tests/gd22_velocity_quantization_tests.cpp)
 target_link_libraries(gd22_velocity_quantization_tests PRIVATE falkana_core)
 add_test(NAME gd22_velocity_quantization_tests COMMAND gd22_velocity_quantization_tests)
+
+add_executable(gd22_slope_velocity_tests tests/gd22_slope_velocity_tests.cpp)
+target_link_libraries(gd22_slope_velocity_tests PRIVATE falkana_core)
+add_test(NAME gd22_slope_velocity_tests COMMAND gd22_slope_velocity_tests)
 
 add_executable(motion_depth_provider_tests tests/motion_depth_provider_tests.cpp)
 target_link_libraries(motion_depth_provider_tests PRIVATE falkana_core)

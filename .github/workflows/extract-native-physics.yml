@@ -154,6 +154,7 @@ jobs:
           // @category Falkana
           import ghidra.app.decompiler.*;
           import ghidra.program.model.listing.*;
+          import ghidra.program.model.data.*;
           import ghidra.program.model.symbol.*;
           import ghidra.program.model.address.*;
           import ghidra.util.task.ConsoleTaskMonitor;
@@ -237,6 +238,65 @@ jobs:
                   retry.toggleSyntaxTree(true);
                   retry.setSimplificationStyle("decompile");
                   retry.openProgram(currentProgram);
+
+                  // Ghidra's imported C++ class/this types conflict with the
+                  // original ARM64 function bodies for these four routines.
+                  // Replace only their prototypes with ABI-sized opaque
+                  // pointers and exact scalar arguments before retrying.
+                  DataType opaqueThis = new PointerDataType(Undefined1DataType.dataType);
+                  FunctionDefinitionDataType sig;
+                  Function target;
+
+                  target = currentProgram.getFunctionManager().getFunctionAt(toAddr(0x0073bc08L));
+                  if (target != null) {
+                      sig = new FunctionDefinitionDataType("ringJump_raw_this", currentProgram.getDataTypeManager());
+                      sig.setReturnType(VoidDataType.dataType);
+                      sig.setArguments(new ParameterDefinition[] {
+                          new ParameterDefinitionImpl("this", opaqueThis, null),
+                          new ParameterDefinitionImpl("ring", opaqueThis, null),
+                          new ParameterDefinitionImpl("force", BooleanDataType.dataType, null)
+                      });
+                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      println("Applied opaque ABI prototype to PlayerObject::ringJump");
+                  }
+
+                  target = currentProgram.getFunctionManager().getFunctionAt(toAddr(0x00734c40L));
+                  if (target != null) {
+                      sig = new FunctionDefinitionDataType("updateJump_raw_this", currentProgram.getDataTypeManager());
+                      sig.setReturnType(VoidDataType.dataType);
+                      sig.setArguments(new ParameterDefinition[] {
+                          new ParameterDefinitionImpl("this", opaqueThis, null),
+                          new ParameterDefinitionImpl("dt", FloatDataType.dataType, null)
+                      });
+                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      println("Applied opaque ABI prototype to PlayerObject::updateJump");
+                  }
+
+                  target = currentProgram.getFunctionManager().getFunctionAt(toAddr(0x0072e7d8L));
+                  if (target != null) {
+                      sig = new FunctionDefinitionDataType("flipGravity_raw_this", currentProgram.getDataTypeManager());
+                      sig.setReturnType(VoidDataType.dataType);
+                      sig.setArguments(new ParameterDefinition[] {
+                          new ParameterDefinitionImpl("this", opaqueThis, null),
+                          new ParameterDefinitionImpl("flipped", BooleanDataType.dataType, null),
+                          new ParameterDefinitionImpl("updateEffects", BooleanDataType.dataType, null)
+                      });
+                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      println("Applied opaque ABI prototype to PlayerObject::flipGravity");
+                  }
+
+                  target = currentProgram.getFunctionManager().getFunctionAt(toAddr(0x0072b290L));
+                  if (target != null) {
+                      sig = new FunctionDefinitionDataType("updateMove_raw_this", currentProgram.getDataTypeManager());
+                      sig.setReturnType(VoidDataType.dataType);
+                      sig.setArguments(new ParameterDefinition[] {
+                          new ParameterDefinitionImpl("this", opaqueThis, null),
+                          new ParameterDefinitionImpl("dt", FloatDataType.dataType, null)
+                      });
+                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      println("Applied opaque ABI prototype to PlayerObject::updateMove");
+                  }
+
                   String[] priorityTerms = {"updateJump", "ringJump", "flipGravity", "updateMove",
                       "updateJumpVariables", "collidedWithSlopeInternal", "spiderTestJumpInternal",
                       "collisionCheckObjects", "getModifiedSlopeYVel", "isFlying",

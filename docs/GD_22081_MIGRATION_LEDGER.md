@@ -141,3 +141,20 @@ The work-package order, hard time budgets, dependency gates, and asynchronous CI
 - Independent Android Vulkan workflow run: `47491810321`; native engine compilation is still in progress. No APK success is claimed yet.
 - The OBB +424 cached-field discrepancy remains unresolved. No guessed OBB layout or live collision replacement has been committed.
 - Gameplay runtime integration remains gated: the 15 RobTop phase callbacks are not yet backed by complete implementations, and the existing player/collision/trigger helpers remain non-parity support code.
+
+
+## 10. Batch package disposition (current evidence)
+
+| Package | Current disposition | Evidence / gate |
+|---|---|---|
+| A — resolve OBB +424 | BLOCKED | `computeAxes` writes +408/+416 while `overlaps1Way` reads +416/+424; constructor/writer chain still not fully correlated. |
+| B — typed OBB port | BLOCKED | No typed cache layout or exact portable implementation is committed; do not substitute generic SAT. |
+| C — spatial candidate adapter | PARTIAL | `GdLevelSpatialIndex` builds from decoded level objects and exposes player-X collision candidate queries; `AxmolGdLevelScene` retains it. No live player/collision-phase consumer is connected yet. Existing deterministic-order tests pass in the Core CI baseline. |
+| D — collision dispatch audit | PARTIAL | Exact function ranges, indirect-dispatch counts, and both one-way OBB callsites are recorded; unresolved receiver/override identities and filters still prevent a complete port. |
+| E — movement/jump/gravity | PARTIAL | Isolated predicates, slope-Y scalar, velocity quantization, add-Y-velocity, and step planning are ported/tested. Full `updateJump`, `updateMove`, and `flipGravity` remain unported. |
+| F — rings/portals/triggers | PARTIAL | Ring touch order, trigger entry point, command queue, spawn-trigger stride and ID registry behavior have been audited. Complete manager/action and portal side effects remain unported. |
+| G — connect 15 simulation phases | BLOCKED | No real implementations exist for all 15 callbacks; partial/no-op callback tables are intentionally rejected. |
+| H — runtime/player lifecycle | BLOCKED | Level rendering and spatial index exist, but no RobTop-compatible player/object lifecycle is connected to `Gd22AxmolRuntime`. |
+| I — parity/build checkpoint | RUNNING | Native extraction/decompile workflow `47491810374` and Android Vulkan workflow `47491810321` are independently running. Neither is yet a completed parity or playable-APK result. |
+
+This disposition is intentionally conservative: PARTIAL means a bounded subset is implemented or audited, not that the full gameplay feature is complete.

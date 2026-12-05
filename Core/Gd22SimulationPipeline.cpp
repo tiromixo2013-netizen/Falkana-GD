@@ -47,6 +47,16 @@ void Gd22SimulationPipeline::run(
     }
 }
 
+Gd22RunResult Gd22SimulationPipeline::runCompleteAdaptive(
+    double modifiedFrameDelta,
+    double initialTimewarp,
+    const std::function<double()>& currentTimewarp,
+    const PhaseCallbacks& callbacks) {
+    if (!hasAllCallbacks(callbacks))
+        throw std::logic_error("GD 2.2 adaptive simulation is incomplete: one or more phase callbacks are not wired");
+    return runAdaptive(modifiedFrameDelta, initialTimewarp, currentTimewarp, callbacks);
+}
+
 Gd22RunResult Gd22SimulationPipeline::runAdaptive(
     double modifiedFrameDelta,
     double initialTimewarp,

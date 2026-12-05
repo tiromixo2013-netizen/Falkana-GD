@@ -122,6 +122,23 @@ inline std::array<Gd22ObbPoint, 4> gd22ObbOrderCorners(
     }};
 }
 
+struct Gd22ObbGeometry {
+    std::array<Gd22ObbPoint, 4> rawCorners{};
+    std::array<Gd22ObbPoint, 4> orderedCorners{};
+    Gd22ObbProjectionFrame projectionFrame{};
+};
+
+// Combined calculateWithCenter sequence: construct raw corners, compute the
+// projection axes/bases from those raw corners, then write ordered corners.
+inline Gd22ObbGeometry gd22ObbBuildGeometry(
+    Gd22ObbPoint center, float width, float height, float angle) noexcept {
+    Gd22ObbGeometry geometry{};
+    geometry.rawCorners = gd22ObbCalculateCorners(center, width, height, angle);
+    geometry.projectionFrame = gd22ObbComputeAxes(geometry.rawCorners);
+    geometry.orderedCorners = gd22ObbOrderCorners(geometry.rawCorners);
+    return geometry;
+}
+
 inline bool gd22ObbOverlapsOneWay(
     const Gd22ObbProjectionFrame& receiver,
     const std::array<Gd22ObbPoint, 4>& otherCorners) noexcept {

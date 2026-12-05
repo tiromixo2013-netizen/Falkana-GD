@@ -1,0 +1,17 @@
+{
+  "source": "Exact symbol-bounded Geometry Dash 2.2081 Android ARM64 disassembly",
+  "apk_sha256": "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0",
+  "warning": "Candidate offsets are static memory operands through registers copied from x0; alias lifetime and field semantics are not proven. This is not a C++ reconstruction.",
+  "functions": [
+    {"symbol":"PlayerObject::updateJump(float)","elf_va":"0x00634c40","bytes":4284,"instructions":1071,"branches":241,"calls":88,"candidate_offsets":60},
+    {"symbol":"PlayerObject::updateMove(float)","elf_va":"0x0062b290","bytes":5512,"instructions":1378,"branches":357,"calls":66,"candidate_offsets":57},
+    {"symbol":"PlayerObject::update(float)","elf_va":"0x0063f4d8","bytes":3324,"instructions":831,"branches":154,"calls":93,"candidate_offsets":73},
+    {"symbol":"PlayerObject::flipGravity(bool,bool)","elf_va":"0x0062e7d8","bytes":520,"instructions":130,"branches":23,"calls":14,"candidate_offsets":17},
+    {"symbol":"PlayerObject::hitGround(GameObject*,bool)","elf_va":"0x0062cfd0","bytes":1664,"instructions":416,"branches":74,"calls":53,"candidate_offsets":47},
+    {"symbol":"PlayerObject::preSlopeCollision(float,GameObject*)","elf_va":"0x00633270","bytes":1252,"instructions":313,"branches":47,"calls":36,"candidate_offsets":15},
+    {"symbol":"GJBaseGameLayer::update(float)","elf_va":"0x0089d808","bytes":4392,"instructions":1098,"branches":125,"calls":127,"candidate_offsets":57},
+    {"symbol":"GJBaseGameLayer::collisionCheckObjects(...)","elf_va":"0x0088b734","bytes":4132,"instructions":1033,"branches":113,"calls":172,"candidate_offsets":25},
+    {"symbol":"GJBaseGameLayer::checkCollisions(...)","elf_va":"0x00894970","bytes":3956,"instructions":989,"branches":143,"calls":114,"candidate_offsets":39}
+  ],
+  "totals": {"functions":9,"instructions":7259,"branches":1277,"calls":763}
+}

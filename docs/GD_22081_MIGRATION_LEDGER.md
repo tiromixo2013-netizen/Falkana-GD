@@ -35,7 +35,7 @@ Primary evidence:
 
 | Original behavior | Falkana implementation | Status |
 |---|---|---|
-| `GJBaseGameLayer::playerTouchedRing` callback/guard order | `Gd22RingTouchDispatch.h` | Orchestration order ported; slot `0x710` remains opaque; engine callbacks and ringJump implementation remain external. |
+| `GJBaseGameLayer::playerTouchedRing` callback/guard order | `Gd22RingTouchDispatch.h` | Orchestration order ported; receiver-specific slot `0x710` resolves to `RingObject::powerOnObject(int)` with argument from layer +976; engine callbacks and ringJump implementation remain external. |
 
 | Original behavior | Falkana implementation | Status |
 |---|---|---|
@@ -318,11 +318,10 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Android run `47495914044` was later cancelled during native compilation; APK packaging was skipped. This is not a successful Android build.
 
 
-## Trigger/ring shared virtual-dispatch evidence — 2026-12-05
+## Trigger/ring virtual-dispatch evidence — superseded by receiver-specific resolution below
 
-- Added `kTriggerDispatchEvidence` for the exact `playerTouchedTrigger` callsites: slot `0x710` remains unnamed; slots `0x500` and `0x5c0` are recorded as the base `triggerObject` and `triggerActivated` identities.
-- Recorded that `playerTouchedRing` also invokes slot `0x710` on `RingObject*`, while deliberately not inventing a call-instruction address absent from the published evidence summary.
-- This makes slot `0x710` a shared unresolved dispatch target for follow-up RTTI/base-vtable resolution. It is not safe to assign a method name or implement a common callback yet.
+- The initial pass recorded slots `0x500` and `0x5c0` as the base `triggerObject` and `triggerActivated` identities, and marked slot `0x710` unresolved pending RTTI correlation.
+- The exact call instruction and relocation audit below resolves the two `0x710` uses to different receiver-specific overrides; the initial unresolved label is no longer current.
 
 
 ## 16. Receiver-specific slot 0x710 resolution (2026-12-05)

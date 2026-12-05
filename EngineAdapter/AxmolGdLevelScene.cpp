@@ -54,7 +54,10 @@ PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
     record.y = static_cast<float>(y * worldToView) + 90.0f;
     record.flipX = object.integer(4).value_or(0) != 0;
     record.flipY = object.integer(5).value_or(0) != 0;
-    if (const auto rotation = object.number(6)) {\n        record.rotation = static_cast<float>(*rotation);\n        record.hasRotation = true;\n    }
+    if (const auto rotation = object.number(6)) {
+        record.rotation = static_cast<float>(*rotation);
+        record.hasRotation = true;
+    }
     if (const auto scale = object.number(32)) {
         record.scale = static_cast<float>(*scale * worldToView);
         record.hasScale = true;

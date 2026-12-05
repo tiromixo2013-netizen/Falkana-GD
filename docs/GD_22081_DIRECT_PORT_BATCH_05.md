@@ -19,3 +19,9 @@ Falkana port: `Core/Gd22ObbProjection.h`. Tests cover axis construction, project
 The port now includes `gd22ObbOverlapsOneWay()` and the bidirectional wrapper `gd22ObbOverlaps()`. The one-way test projects all four raw corners of the other OBB onto the receiver's two cached axes, compares against each receiver interval `[projectionBase, projectionBase + 1.0]`, and treats touching edges as overlap. The wrapper preserves the original two-direction requirement.
 
 Tests cover overlapping rectangles, separated rectangles, and exact edge-touching. This remains a finite-coordinate scalar port; NaN/unordered condition-code parity, corner construction/order, and original caller filtering/order remain open.
+
+## Added exact OBB2D::orderCorners subroutine
+
+The exact body at ELF `0x0058d44c` (548 bytes) has now been translated into `gd22ObbOrderCorners()`. It preserves the original two-pass selection of the two highest-Y and two lowest-Y corners, the X tie-breaks, and clockwise output order: top-left, top-right, bottom-right, bottom-left.
+
+Important precondition: the input must be the four points produced by `calculateWithCenter` in their original winding (bottom-left, bottom-right, top-right, top-left for zero rotation). The function is not a generic sorter for arbitrarily permuted points. Tests use this source winding and equal-height pairs. NaN/unordered condition-code equivalence is still not claimed.

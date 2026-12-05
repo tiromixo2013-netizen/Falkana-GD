@@ -22,6 +22,48 @@
 #include <vector>
 
 namespace falkana::engine {
+namespace {
+#if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
+ax::JobSystem& levelPreprocessJobs() {
+    static ax::JobSystem jobs([] {
+        const unsigned int reported = std::thread::hardware_concurrency();
+        return static_cast<int>(reported > 1
+            ? std::min<unsigned int>(7, reported - 1) : 1);
+    }());
+    return jobs;
+}
+#endif
+
+struct PreparedRenderObject {
+    std::string_view frameName{};
+    float x{0.0f}, y{0.0f}, rotation{0.0f}, scale{0.0f};
+    int z{0};
+    bool flipX{false}, flipY{false}, hasScale{false}, valid{false};
+};
+
+PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
+                                         double x, double y,
+                                         double worldToView) noexcept {
+    PreparedRenderObject record;
+    record.frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(
+        object.objectId().value_or(-1));
+    if (record.frameName.empty())
+        return record;
+    record.x = static_cast<float>(x * worldToView);
+    record.y = static_cast<float>(y * worldToView) + 90.0f;
+    record.flipX = object.integer(4).value_or(0) != 0;
+    record.flipY = object.integer(5).value_or(0) != 0;
+    record.rotation = static_cast<float>(object.number(6).value_or(0.0));
+    if (const auto scale = object.number(32)) {
+        record.scale = static_cast<float>(*scale * worldToView);
+        record.hasScale = true;
+    }
+    record.z = object.integer(25).value_or(object.integer(24).value_or(0));
+    record.valid = true;
+    return record;
+}
+} // namespace
+
 
 bool AxmolGdLevelScene::init() {
     if (!ax::Scene::init())
@@ -59,13 +101,11 @@ bool AxmolGdLevelScene::init() {
     const std::size_t objectCount = level.document.objects.size();
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     constexpr std::size_t parallelThreshold = 512;
-    constexpr std::size_t maxWorkerThreads = 7;
     const unsigned int reportedHardwareThreads = std::thread::hardware_concurrency();
     const std::size_t availableWorkerThreads = reportedHardwareThreads > 1
-        ? std::min<std::size_t>(maxWorkerThreads, reportedHardwareThreads - 1)
-        : 1;
+        ? std::min<std::size_t>(7, reportedHardwareThreads - 1) : 1;
     if (objectCount >= parallelThreshold && availableWorkerThreads > 1) {
-        static ax::JobSystem jobs(static_cast<int>(availableWorkerThreads));
+        auto& jobs = levelPreprocessJobs();
         const std::size_t chunkCount = std::min(availableWorkerThreads, objectCount);
         const std::size_t chunkSize = (objectCount + chunkCount - 1) / chunkCount;
         std::vector<ax::JobHandle> handles;
@@ -73,8 +113,7 @@ bool AxmolGdLevelScene::init() {
         for (std::size_t chunk = 0; chunk < chunkCount; ++chunk) {
             const std::size_t begin = chunk * chunkSize;
             const std::size_t end = std::min(objectCount, begin + chunkSize);
-            if (begin >= end)
-                break;
+            if (begin >= end) break;
             handles.emplace_back(jobs.enqueue([&, begin, end] {
                 for (std::size_t i = begin; i < end; ++i) {
                     const auto& object = level.document.objects[i];
@@ -134,64 +173,80 @@ bool AxmolGdLevelScene::init() {
     std::size_t mappedCandidates = 0;
     std::string firstMappedObject = "none";
 
-    // Bounds now consume the coordinate buffers. This removes the former
-    // second full object-property scan (including repeated x()/y() lookups).
-    double minX = 0.0;
-    double maxX = 0.0;
-    double minY = 0.0;
-    double maxY = 0.0;
-    if (objectCount != 0) {
-        minX = maxX = xPositions.front();
-        minY = maxY = yPositions.front();
-        for (std::size_t i = 1; i < objectCount; ++i) {
-            minX = std::min(minX, xPositions[i]);
-            maxX = std::max(maxX, xPositions[i]);
-            minY = std::min(minY, yPositions[i]);
-            maxY = std::max(maxY, yPositions[i]);
+    // Worker jobs prepare immutable draw records only. Sprite creation,
+    // SpriteFrameCache access and scene-graph mutation stay on the main thread.
+    std::vector<PreparedRenderObject> prepared(renderCandidates.size());
+#if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
+    if (renderCandidates.size() >= parallelThreshold && availableWorkerThreads > 1) {
+        auto& jobs = levelPreprocessJobs();
+        const std::size_t chunkCount = std::min(availableWorkerThreads, renderCandidates.size());
+        const std::size_t chunkSize = (renderCandidates.size() + chunkCount - 1) / chunkCount;
+        std::vector<ax::JobHandle> handles;
+        handles.reserve(chunkCount);
+        for (std::size_t chunk = 0; chunk < chunkCount; ++chunk) {
+            const std::size_t begin = chunk * chunkSize;
+            const std::size_t end = std::min(renderCandidates.size(), begin + chunkSize);
+            if (begin >= end) break;
+            handles.emplace_back(jobs.enqueue([&, begin, end] {
+                for (std::size_t i = begin; i < end; ++i) {
+                    const auto objectIndex = renderCandidates[i];
+                    if (objectIndex < objectCount)
+                        prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
+                            xPositions[objectIndex], yPositions[objectIndex], worldToView);
+                }
+            }));
+        }
+        bool allJobsCompleted = true;
+        for (const auto& handle : handles) {
+            handle.wait();
+            allJobsCompleted = allJobsCompleted &&
+                handle.status() == ax::JobStatus::Completed;
+        }
+        if (!allJobsCompleted) {
+            for (std::size_t i = 0; i < renderCandidates.size(); ++i) {
+                const auto objectIndex = renderCandidates[i];
+                if (objectIndex < objectCount)
+                    prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
+                        xPositions[objectIndex], yPositions[objectIndex], worldToView);
+            }
+        }
+    } else
+#endif
+    {
+        for (std::size_t i = 0; i < renderCandidates.size(); ++i) {
+            const auto objectIndex = renderCandidates[i];
+            if (objectIndex < objectCount)
+                prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
+                    xPositions[objectIndex], yPositions[objectIndex], worldToView);
         }
     }
 
-    for (const auto index : renderCandidates) {
-        if (index >= level.document.objects.size())
-            continue;
-
-        const auto& object = level.document.objects[index];
-        const int objectId = object.objectId().value_or(-1);
-        const auto frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(objectId);
-        if (frameName.empty())
-            continue;
+    // Consume records in original candidate order to preserve deterministic
+    // addChild/z-order behavior and Axmol's contiguous-material batching.
+    for (std::size_t i = 0; i < prepared.size(); ++i) {
+        const auto& record = prepared[i];
+        if (!record.valid) continue;
         ++mappedCandidates;
         if (firstMappedObject == "none") {
+            const auto objectIndex = renderCandidates[i];
+            const int objectId = level.document.objects[objectIndex].objectId().value_or(-1);
             firstMappedObject = "id=" + std::to_string(objectId) +
-                " x=" + std::to_string(xPositions[index]) +
-                " y=" + std::to_string(yPositions[index]);
+                " x=" + std::to_string(xPositions[objectIndex]) +
+                " y=" + std::to_string(yPositions[objectIndex]);
         }
-
-        if (!frames->getSpriteFrameByName(frameName)) {
+        if (!frames->getSpriteFrameByName(record.frameName)) {
             ++missingFrames;
             continue;
         }
-
-        auto* sprite = ax::Sprite::createWithSpriteFrameName(frameName);
-        if (!sprite)
-            continue;
-
-        const float x = static_cast<float>(xPositions[index] * worldToView);
-        const float y = static_cast<float>(yPositions[index] * worldToView) + 90.0f;
-        sprite->setPosition(origin + ax::Vec2(x, y));
-        sprite->setScale(sprite->getScale() * static_cast<float>(worldToView));
-
-        if (const auto flipX = object.integer(4); flipX && *flipX != 0)
-            sprite->setFlippedX(true);
-        if (const auto flipY = object.integer(5); flipY && *flipY != 0)
-            sprite->setFlippedY(true);
-        if (const auto rotation = object.number(6))
-            sprite->setRotation(static_cast<float>(*rotation));
-        if (const auto scale = object.number(32))
-            sprite->setScale(static_cast<float>(*scale * worldToView));
-
-        const int z = object.integer(25).value_or(object.integer(24).value_or(0));
-        sprite->setLocalZOrder(z);
+        auto* sprite = ax::Sprite::createWithSpriteFrameName(record.frameName);
+        if (!sprite) continue;
+        sprite->setPosition(origin + ax::Vec2(record.x, record.y));
+        if (record.hasScale) sprite->setScale(record.scale);
+        else sprite->setScale(sprite->getScale() * static_cast<float>(worldToView));
+        if (record.flipX) sprite->setFlippedX(true);
+        if (record.flipY) sprite->setFlippedY(true);
+        sprite->setRotation(record.rotation);
+        sprite->setLocalZOrder(record.z);
         addChild(sprite);
         ++rendered;
     }

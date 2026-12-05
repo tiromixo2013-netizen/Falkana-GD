@@ -102,6 +102,9 @@ bool TemporalFramePipeline::applySpriteAuxiliary(
 }
 
 void TemporalFramePipeline::invalidate() noexcept {
+    if (_activeAuxiliaryShader)
+        _activeAuxiliaryShader->restoreBlendFuncs();
+    _activeAuxiliaryShader = nullptr;
     _colorHistory.invalidate();
     _objectHistory.invalidate();
 }

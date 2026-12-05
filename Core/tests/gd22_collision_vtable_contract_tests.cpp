@@ -15,5 +15,9 @@ int main() {
     assert(kCollisionCheckObjectsSites.front().elfAddress == 0x88b78c);
     assert(kCollisionCheckObjectsSites.back().elfAddress == 0x88c748);
     assert(kCheckCollisionsResolvedSites.front().elfAddress == 0x894a50);
+    static_assert(kTriggerDispatchEvidence.size() == 3);
+    static_assert(kTriggerDispatchEvidence[0].slot == 0x710);
+    static_assert(kRingTouchDispatch.functionEntry == 0x0088b68c);
+    static_assert(kRingTouchDispatch.slot == 0x710);
     return 0;
 }

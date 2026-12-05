@@ -165,3 +165,7 @@ Do not re-extract the function. Inspect the original OBB constructor/update rout
 ## Direct port update — OBB2D::orderCorners
 
 The exact `orderCorners()` body at `0x58d44c` (548 bytes) is now represented by `gd22ObbOrderCorners()` in `Core/Gd22ObbProjection.h`. It selects the upper and lower corner pairs and emits clockwise order. It assumes the exact winding produced by `calculateWithCenter`; it is not a generic point-cloud sorter. Tests cover axis-aligned and equal-height pairs. Non-finite/NaN branch parity and live GameObject integration remain open.
+
+## Direct port update — calculateWithCenter and orderCorners
+
+The exact `calculateWithCenter` body at `0x58d670` (460 bytes) is now translated to `gd22ObbCalculateCorners()`: it computes `cosf/sinf`, scales the two perpendicular axes by half-width/half-height, and constructs the four raw corners in the original winding. `gd22ObbBuildGeometry()` then calls `gd22ObbComputeAxes()` followed by `gd22ObbOrderCorners()`, matching the original call order. Both raw and ordered corners are retained. This does not yet implement object allocation/init or the GameObject dirty/cache update path.

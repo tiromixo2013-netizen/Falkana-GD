@@ -256,3 +256,13 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Corrected the comment in `EngineAdapter/TemporalAuxiliaryTarget.h` so it no longer claims nearest-fragment depth. This is a documentation correction, not a behavior change.
 - Before temporal reconstruction/FG can consume depth, implement and validate a depth-tested auxiliary pipeline with explicit depth-test/write state, or derive depth consistently from the actual 2D layer ordering. Test overlapping opaque and alpha-cutout sprites, preserving the original blend and draw order.
 - The capability probe itself remains read-only and must pass Android compile before runtime results are available.
+
+## 20. Packed temporal-output blend correctness (2026-12-05)
+
+- Audited `falkana_temporal_fs.hlsl`: motion and linear-depth are encoded into RGBA8 byte channels. Normal Sprite alpha blending would mathematically mix these packed data bytes with the previously written pixel and corrupt motion/depth values.
+- Updated `TemporalAuxiliaryShader::apply()` to save each Sprite's original `BlendFunc` once per auxiliary pass and set `BlendFunc::DISABLE` while writing packed auxiliary data.
+- Added `restoreBlendFuncs()` and wired `TemporalFramePipeline` to restore the saved blend state immediately after each auxiliary pass's original-material restoration callback, and on pipeline invalidation. Render commands have already captured their state when the callback runs.
+- This fixes a correctness prerequisite for future motion/depth use. It does not integrate the pipeline into the current scene, enable depth testing, add an upscaler, generate frames, or provide GMEM residency.
+- The RGBA8 depth pass remains painter-order depth, not physical nearest-fragment depth; D24S8 is cleared but default 2D Sprite queue depth testing/writes are disabled in Axmol. Use it only with a validated 2D visibility/order policy until a dedicated depth-enabled pipeline is implemented.
+- Source commits: `014a6fbbf08feef9d21c92dd4858a5b0ec5a2282276eb36a02bbadb306097dca`, `093a8d941066fbbad3956cb601c6c6d6c4af5f39a1de9c5b720136cb0761e78a`, `90d56928f543b06e15502489d96cf64e0cf005441a796be5c001f699d3145d60`, `975b97ab3a3515e693d923bbc2593279ad5a8c61152ed38f17c3ebaa60a2710d`, and `4bcdcfa7d05458133f7bcddf8ee28c9528e52e6cd565f96d5cb6609f2830cbe0`.
+- Android compile for these changes is pending; Core CI does not compile the Android-only Axmol temporal adapter.

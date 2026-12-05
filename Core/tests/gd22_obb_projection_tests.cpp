@@ -46,5 +46,29 @@ int main() {
         assert(!std::isfinite(frame.axes[1].x));
         assert(!std::isfinite(frame.axes[1].y));
     }
+    {
+        const auto rectangle = [](float left, float bottom, float right, float top) {
+            return std::array<Gd22ObbPoint, 4>{{
+                {left, bottom}, {right, bottom}, {right, top}, {left, top}
+            }};
+        };
+        const auto a = rectangle(0.0F, 0.0F, 4.0F, 2.0F);
+        const auto overlap = rectangle(3.0F, 1.0F, 7.0F, 3.0F);
+        const auto separated = rectangle(5.0F, 0.0F, 9.0F, 2.0F);
+        const auto touching = rectangle(4.0F, 0.0F, 8.0F, 2.0F);
+        const auto aFrame = gd22ObbComputeAxes(a);
+        const auto overlapFrame = gd22ObbComputeAxes(overlap);
+        const auto separatedFrame = gd22ObbComputeAxes(separated);
+        const auto touchingFrame = gd22ObbComputeAxes(touching);
+
+        assert(gd22ObbOverlapsOneWay(aFrame, overlap));
+        assert(gd22ObbOverlaps(aFrame, a, overlapFrame, overlap));
+        assert(!gd22ObbOverlapsOneWay(aFrame, separated));
+        assert(!gd22ObbOverlaps(aFrame, a, separatedFrame, separated));
+        // Strict separation checks preserve edge-touching as overlap.
+        assert(gd22ObbOverlapsOneWay(aFrame, touching));
+        assert(gd22ObbOverlaps(aFrame, a, touchingFrame, touching));
+    }
+
     return 0;
 }

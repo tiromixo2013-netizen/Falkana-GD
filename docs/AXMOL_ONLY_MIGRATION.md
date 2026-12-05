@@ -66,7 +66,7 @@ The API is registered in `falkana_core` and has a dedicated CTest. It is deliber
 
 `App/Android/AxmolMotionDepthCapture.h/.cpp` now bridges Axmol's `SceneRenderState` into `MotionDepthProvider`. It transforms each node's local anchor point through its world transform and the active camera view-projection matrix, divides by clip W to produce NDC coordinates, and obtains camera-space depth from Axmol's render state. The caller must invoke `beginFrame(frameId)` once per rendered frame and `capture(stableObjectId, node, renderState)` for each visible object to track.
 
-This is object-level motion/depth metadata, not yet a full-screen per-pixel G-buffer. The next step for pixel-level temporal algorithms is an Axmol render pass that writes motion and linear depth into dedicated GLES 3.x render targets; the current adapter does not claim that pass is already installed.
+This is object-level motion/depth metadata, not yet a full-screen per-pixel G-buffer. The next step for pixel-level temporal algorithms is an Axmol Vulkan render pass that writes motion and linear depth into dedicated Vulkan render targets; the current adapter does not claim that pass is already installed.
 
 
 ### Dual-backend temporal data contract

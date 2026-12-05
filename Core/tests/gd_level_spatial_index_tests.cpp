@@ -27,13 +27,13 @@ int main() {
 
     std::vector<std::size_t> candidates;
     assert(index.queryCollisionCandidates(410, 180, 220, candidates));
-    const std::array<std::size_t, 4> expected{1, 3, 4, 5};
+    const std::array<std::size_t, 5> expected{1, 3, 4, 5, 6};
     assert(candidates.size() == expected.size());
     for (std::size_t i=0; i<expected.size(); ++i) assert(candidates[i] == expected[i]);
 
     candidates.clear();
     assert(index.queryCollisionCandidates(120, 100, 200, candidates));
-    const std::array<std::size_t, 3> movedExpected{0, 1, 2};
+    const std::array<std::size_t, 4> movedExpected{0, 1, 2, 6};
     assert(candidates.size() == movedExpected.size());
     for (std::size_t i=0; i<movedExpected.size(); ++i) assert(candidates[i] == movedExpected[i]);
 

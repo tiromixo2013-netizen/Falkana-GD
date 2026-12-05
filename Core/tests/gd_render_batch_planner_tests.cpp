@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cassert>
+#include <span>
 #include <vector>
 
 using namespace falkana::gameplay;
@@ -43,14 +44,14 @@ int main() {
     std::array<int, 6> compacted{};
     std::size_t written = 0;
     assert(falkana::core::gd22StableFilterCandidates(
-        ordered, compacted, [](int value) { return value % 2 == 0; }, written));
+        std::span<const int>(ordered), std::span<int>(compacted), [](int value) { return value % 2 == 0; }, written));
     assert(written == 3);
     assert(compacted[0] == 2 && compacted[1] == 8 && compacted[2] == 4);
 
     std::array<int, 2> tooSmall{};
     written = 77;
     assert(!falkana::core::gd22StableFilterCandidates(
-        ordered, tooSmall, [](int) { return true; }, written));
+        std::span<const int>(ordered), std::span<int>(tooSmall), [](int) { return true; }, written));
     assert(written == 0);
     return 0;
 }

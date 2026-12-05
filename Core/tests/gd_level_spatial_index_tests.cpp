@@ -1,0 +1,48 @@
+#include "GdLevelSpatialIndex.h"
+#include <array>
+#include <cassert>
+#include <limits>
+#include <string>
+#include <vector>
+using namespace falkana::gameplay;
+
+namespace {
+GdLevelObject objectAt(double x) {
+    GdLevelObject object;
+    object.properties.emplace(2, std::to_string(x));
+    object.properties.emplace(3, "0");
+    return object;
+}
+}
+int main() {
+    std::array<GdLevelObject, 7> objects{
+        objectAt(50), objectAt(260), objectAt(120), objectAt(680),
+        objectAt(400), objectAt(610), objectAt(310)
+    };
+    GdLevelSpatialIndex index(100.0);
+    assert(index.build(objects));
+    assert(index.valid());
+    assert(index.objectCount() == objects.size());
+    assert(index.sectionCount() == 7);
+
+    std::vector<std::size_t> candidates;
+    assert(index.queryCollisionCandidates(410, 180, 220, candidates));
+    const std::array<std::size_t, 4> expected{1, 3, 4, 5};
+    assert(candidates.size() == expected.size());
+    for (std::size_t i=0; i<expected.size(); ++i) assert(candidates[i] == expected[i]);
+
+    candidates.clear();
+    assert(index.queryCollisionCandidates(120, 100, 200, candidates));
+    const std::array<std::size_t, 3> movedExpected{0, 1, 2};
+    assert(candidates.size() == movedExpected.size());
+    for (std::size_t i=0; i<movedExpected.size(); ++i) assert(candidates[i] == movedExpected[i]);
+
+    candidates = {999};
+    assert(!index.queryCollisionCandidates(std::numeric_limits<double>::quiet_NaN(),100,100,candidates));
+    assert(candidates.size()==1 && candidates.front()==999);
+
+    GdLevelSpatialIndex invalid(0.0);
+    assert(!invalid.build(objects));
+    assert(!invalid.valid());
+    return 0;
+}

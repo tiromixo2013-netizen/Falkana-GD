@@ -50,14 +50,6 @@ bool AxmolGdLevelScene::init() {
         return true;
     }
 
-    // Build and retain a gameplay index from the decoded original objects.
-    // It is independent of the render candidate list and remains available
-    // after this init pass for player-relative collision queries.
-    auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
-    if (!levelSpatialIndex->build(level.document.objects))
-        return false;
-    _levelSpatialIndex = std::move(levelSpatialIndex);
-
     // CPU-only coordinate extraction is selectable so Release A/B builds can
     // isolate the one-time Axmol JobSystem preprocessing cost. The pool may
     // use up to seven workers (plus this caller) when the OS reports eight
@@ -112,6 +104,14 @@ bool AxmolGdLevelScene::init() {
         for (std::size_t i = 0; i < objectCount; ++i)
             xPositions[i] = level.document.objects[i].x().value_or(0.0);
     }
+
+    // Both gameplay and render section indexes consume the same completed
+    // coordinate buffer. This avoids a second serial object-property scan
+    // after the parallel preprocessing pass.
+    auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
+    if (!levelSpatialIndex->buildFromXPositions(xPositions))
+        return false;
+    _levelSpatialIndex = std::move(levelSpatialIndex);
 
     gameplay::ObjectSectionIndex sectionIndex(100.0);
     sectionIndex.build(xPositions);

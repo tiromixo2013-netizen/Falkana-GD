@@ -6,6 +6,7 @@
 // command translation.
 
 #include "axmol/rhi/VulkanInterop.h"
+#include "Gd22081GlesAbi.h"
 
 #include <mutex>
 

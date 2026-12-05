@@ -28,10 +28,9 @@ public:
     static bool build(std::span<const GdRenderBatchCandidate> candidates,
                       std::size_t maxInstances,
                       std::vector<GdRenderBatchRun>& output) {
+        output.clear();
         if (maxInstances == 0)
             return false;
-
-        output.clear();
         std::size_t runFirst = 0;
         std::size_t runCount = 0;
         std::uint64_t runKey = 0;

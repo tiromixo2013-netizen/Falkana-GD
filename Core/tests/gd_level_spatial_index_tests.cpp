@@ -35,8 +35,9 @@ int main() {
     std::vector<std::size_t> sharedCandidates;
     assert(sharedCoordinates.queryCollisionCandidates(410, 180, 220, sharedCandidates));
     assert(sharedCandidates.size() == 5);
+    const std::array<std::size_t, 5> sharedExpected{1, 3, 4, 5, 6};
     for (std::size_t i = 0; i < sharedCandidates.size(); ++i)
-        assert(sharedCandidates[i] == std::array<std::size_t, 5>{1, 3, 4, 5, 6}[i]);
+        assert(sharedCandidates[i] == sharedExpected[i]);
 
     std::vector<std::size_t> candidates;
     assert(index.queryCollisionCandidates(410, 180, 220, candidates));

@@ -1,0 +1,150 @@
+name: Falkana Vulkan build (private original assets)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: falkana-vulkan-private-assets
+  cancel-in-progress: false
+
+jobs:
+  android-vulkan-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      AX_ROOT: ${{ github.workspace }}/axmol
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.2.12479018
+    steps:
+      - name: Configure Falkana Git object format before checkout
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout public Falkana source
+        uses: actions/checkout@v4
+        with:
+          ref: falkana-core
+          submodules: recursive
+
+      - name: Download original APK from private asset release
+        env:
+          GH_TOKEN: ${{ secrets.FALKANA_ASSETS_TOKEN }}
+          EXPECTED_SHA256: 51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0
+        run: |
+          test -n "$GH_TOKEN" || { echo "Missing repository secret FALKANA_ASSETS_TOKEN"; exit 2; }
+          mkdir -p "$RUNNER_TEMP/original"
+          gh release download gd-2.2081-original \
+            --repo "tiromixo2013-netizen/Falkana-GD-Assets" \
+            --pattern "Geometry_Dash_2.2081.apk" \
+            --dir "$RUNNER_TEMP/original"
+          echo "$EXPECTED_SHA256  $RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" | sha256sum -c -
+
+      - name: Stage verified original game assets
+        run: |
+          python3 tools/prepare_original_gd_assets.py \
+            --apk "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" \
+            --destination Content
+
+      - name: Prepare upstream Git object format and checkout Axmol
+        run: |
+          git config --global --unset init.defaultObjectFormat
+      - uses: actions/checkout@v4
+        with:
+          repository: axmolengine/axmol
+          ref: e0e8181770ff914e54ae33be61dab2595430303c
+          path: axmol
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.31.0
+
+      - name: Configure Axmol Android SDK profile
+        run: |
+          mkdir -p "$AX_ROOT/1k"
+          printf 'android_sdk_root=%s\\nactive_mirror=origin\\n' "$ANDROID_HOME" > "$AX_ROOT/1k/.env"
+          sed -i 's/^target_sdk=.*/target_sdk=36/' "$AX_ROOT/1k/build.profiles"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.3'
+
+      - name: Install Axmol-required Ninja
+        run: |
+          curl -fsSL "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip" -o /tmp/ninja.zip
+          unzip -o /tmp/ninja.zip -d /tmp/ninja
+          sudo install /tmp/ninja/ninja /usr/local/bin/ninja
+          ninja --version
+
+      - name: Install pinned Axmol shader compiler
+        env:
+          AXSLCC_SHA256: 008846a76016878b0adb0a08fcab3af79f460806b85ef7231d9954d09de09f0e
+        run: |
+          mkdir -p "$AX_ROOT/tools/external/axslcc/bin"
+          curl -fsSL "https://github.com/axmolengine/axslcc/releases/download/v4.0.2/axslcc-4.0.2-linux-x64.tar.gz" -o /tmp/axslcc.tar.gz
+          echo "$AXSLCC_SHA256  /tmp/axslcc.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/axslcc
+          tar -xzf /tmp/axslcc.tar.gz -C /tmp/axslcc
+          AXSLCC_BIN="$(find /tmp/axslcc -type f -name axslcc -perm -u+x | head -n 1)"
+          test -n "$AXSLCC_BIN"
+          cp -a "$(dirname "$AXSLCC_BIN")/." "$AX_ROOT/tools/external/axslcc/bin/"
+          chmod +x "$AX_ROOT/tools/external/axslcc/bin/axslcc"
+          "$AX_ROOT/tools/external/axslcc/bin/axslcc" --version
+
+      - name: Configure Vulkan 1.1+ ARM64 engine
+        run: |
+          cmake -S . -B build/android-vk \
+            -DFETCHCONTENT_SOURCE_DIR_AXMOL="$AX_ROOT" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAX_RENDER_API=vk \
+            -DAX_BUILD_TESTS=OFF
+
+      - name: Build native engine and app library
+        run: cmake --build build/android-vk --target axmol falkana_core Falkana --parallel 2
+
+      - name: Build installable Vulkan APKs
+        run: gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleVulkanParallelDebug :app:assembleVulkanSerialDebug
+
+      - name: Verify APKs contain original level and atlases
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          apks = glob.glob('proj.android/app/build/outputs/apk/**/*.apk', recursive=True)
+          assert apks, 'No APKs produced'
+          for apk in apks:
+              with zipfile.ZipFile(apk) as z:
+                  names = set(z.namelist())
+                  required = ('assets/levels/1.txt', 'assets/GJ_GameSheet.png',
+                              'assets/GJ_GameSheet02.png')
+                  missing = [name for name in required if name not in names]
+                  print(apk, 'missing:', missing)
+                  assert not missing, f'Original game content missing from {apk}: {missing}'
+          PY
+
+      - name: Store completed APKs in the private asset repository release
+        env:
+          GH_TOKEN: ${{ secrets.FALKANA_ASSETS_TOKEN }}
+        run: |
+          TAG="falkana-vk-arm64-build"
+          REPO="tiromixo2013-netizen/Falkana-GD-Assets"
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$REPO" \
+              --title "Falkana Vulkan ARM64 build" \
+              --notes "Builds from the public Falkana-GD falkana-core source. Original Geometry Dash source APK remains in the private asset repository."
+          find proj.android/app/build/outputs/apk -type f -name '*.apk' -print0 | \
+            xargs -0 -r -n 1 gh release upload "$TAG" --repo "$REPO" --clobber
+

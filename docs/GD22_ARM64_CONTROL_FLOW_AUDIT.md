@@ -46,6 +46,10 @@ The script reports candidate offsets only when a memory operand uses a register 
 - `GJBaseGameLayer::processMoveActionsStep(float,bool)` (ELF `0x0089d1b4`, 304 bytes) now has an ordered callback adapter for the exact manager call sequence: reset step counters, mark move command nodes, dynamic actions before transforms, transform actions, rotation actions, dynamic actions after transforms, move actions, player follow, advanced follow, follow, area actions, and the conditional quick position update. Tests verify the sequence and reject incomplete callback sets.
 - These are exact orchestration contracts, not fake implementations of the managers. Their callbacks still need concrete game-state owners before the live runtime can enable them.
 
+- `PlayerObject::updateInternalActions(float)` (ELF `0x00631f4c`, 12 bytes) now forwards the frame delta to the player's action manager with the original `false` flag.
+- `PlayerObject::gameEventTriggered(int,int)` (ELF `0x00623f78`, 24 bytes) now preserves the null-layer early return and forwards event ID, player ID (original offset `+0x384`), and extra argument in original order.
+- Both forwarding paths are exported in the direct-port batch and have dedicated tests.
+
 ## Runtime integration status
 
 The active Axmol level scene owns the guarded GD22 runtime host, but the 15 phase callbacks remain intentionally uninstalled. No approximate player movement or AABB collision has been connected to the live scene. The next implementation gate is a field/branch map cross-checked against constructor/reset code, followed by deterministic reference traces and only then authoritative player rendering.

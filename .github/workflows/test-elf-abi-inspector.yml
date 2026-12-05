@@ -1,0 +1,26 @@
+name: Android ELF ABI Inspector
+
+on:
+  push:
+    branches:
+      - axmol-cocos-compat-vulkan11
+    paths:
+      - "tools/inspect_android_elf_abi.py"
+      - "tools/tests/test_inspect_android_elf_abi.py"
+      - ".github/workflows/test-elf-abi-inspector.yml"
+  pull_request:
+    paths:
+      - "tools/inspect_android_elf_abi.py"
+      - "tools/tests/test_inspect_android_elf_abi.py"
+      - ".github/workflows/test-elf-abi-inspector.yml"
+
+jobs:
+  parser-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test ELF ABI parser
+        run: python -m unittest discover -s tools/tests -p "test_inspect_android_elf_abi.py" -v

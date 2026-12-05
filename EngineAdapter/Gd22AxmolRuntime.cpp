@@ -73,11 +73,14 @@ void Gd22AxmolRuntime::clearPhaseCallbacks() {
 }
 
 bool Gd22AxmolRuntime::hasSimulationCallbacks() const noexcept {
+    // A partially populated phase table is not a valid game simulation:
+    // silently skipping any phase can change RobTop's update ordering.
+    // Require the complete 15-phase adapter before advancing simulation time.
     for (const auto& callback : _callbacks) {
-        if (callback)
-            return true;
+        if (!callback)
+            return false;
     }
-    return false;
+    return true;
 }
 
 } // namespace falkana::engine

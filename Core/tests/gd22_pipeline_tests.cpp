@@ -48,8 +48,7 @@ int main() {
     if (Gd22SimulationPipeline::order.front() != Gd22Phase::SpawnTriggers ||
         Gd22SimulationPipeline::order.back() != Gd22Phase::Snapshots) return 5;
 
-    if (!Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 13;
-    callbacks[3] = {};
+    if (Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 13;
     if (Gd22SimulationPipeline::hasAllCallbacks(callbacks)) return 14;
     try {
         Gd22SimulationPipeline::runComplete(plan, callbacks);

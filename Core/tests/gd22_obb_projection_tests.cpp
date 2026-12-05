@@ -132,5 +132,25 @@ int main() {
         assert(ordered[3].x == -4.0F && ordered[3].y == -2.0F);
     }
 
+    {
+        const auto axisAligned = gd22ObbCalculateCorners(
+            {10.0F, 20.0F}, 4.0F, 2.0F, 0.0F);
+        assert(axisAligned[0].x == 8.0F && axisAligned[0].y == 19.0F);
+        assert(axisAligned[1].x == 12.0F && axisAligned[1].y == 19.0F);
+        assert(axisAligned[2].x == 12.0F && axisAligned[2].y == 21.0F);
+        assert(axisAligned[3].x == 8.0F && axisAligned[3].y == 21.0F);
+
+        const float halfPi = 1.5707963267948966F;
+        const auto rotated = gd22ObbCalculateCorners(
+            {10.0F, 20.0F}, 4.0F, 2.0F, halfPi);
+        assert(std::abs(rotated[0].x - 11.0F) < 1.0e-6F);
+        assert(std::abs(rotated[0].y - 18.0F) < 1.0e-6F);
+        assert(std::abs(rotated[2].x - 9.0F) < 1.0e-6F);
+        assert(std::abs(rotated[2].y - 22.0F) < 1.0e-6F);
+        const auto ordered = gd22ObbOrderCorners(rotated);
+        assert(std::abs(ordered[0].x - 9.0F) < 1.0e-6F);
+        assert(std::abs(ordered[0].y - 22.0F) < 1.0e-6F);
+    }
+
     return 0;
 }

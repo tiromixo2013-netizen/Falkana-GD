@@ -51,6 +51,7 @@ struct PreparedRenderObject {
 
 PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
                                          double x, double y,
+                                         double cameraLeft,
                                          double worldToView) noexcept {
     PreparedRenderObject record;
     record.frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(
@@ -58,7 +59,7 @@ PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
     if (record.frameName.empty())
         return record;
     const auto transform = gameplay::GdRenderObjectTransform::fromObject(
-        object, x, y, worldToView, 90.0);
+        object, x, y, cameraLeft, worldToView, 90.0);
     record.x = transform.x;
     record.y = transform.y;
     record.rotation = transform.rotation;
@@ -238,7 +239,7 @@ bool AxmolGdLevelScene::init() {
                     const auto objectIndex = renderCandidates[i];
                     if (objectIndex < objectCount)
                         prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                            xPositions[objectIndex], yPositions[objectIndex], worldToView);
+                            xPositions[objectIndex], yPositions[objectIndex], cameraLeft, worldToView);
                 }
             }));
         }
@@ -253,7 +254,7 @@ bool AxmolGdLevelScene::init() {
                 const auto objectIndex = renderCandidates[i];
                 if (objectIndex < objectCount)
                     prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                        xPositions[objectIndex], yPositions[objectIndex], worldToView);
+                        xPositions[objectIndex], yPositions[objectIndex], cameraLeft, worldToView);
             }
         }
     } else

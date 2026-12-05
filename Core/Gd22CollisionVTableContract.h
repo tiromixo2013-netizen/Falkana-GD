@@ -105,6 +105,7 @@ inline constexpr std::array<DispatchSite, 35> kCheckCollisionsResolvedSites{{
     {0x895344, GameObjectVSlot::GetObjectRect},
     {0x8953b4, GameObjectVSlot::GetObjectRect},
     {0x895400, GameObjectVSlot::UpdateOrientedBox},
+    {0x8954b0, GameObjectVSlot::Slot500ReceiverUnresolved},
     {0x8954c8, GameObjectVSlot::GetOrientedBox},
     {0x8954dc, GameObjectVSlot::GetOrientedBox},
     {0x895598, GameObjectVSlot::GetPosition},
@@ -115,8 +116,7 @@ inline constexpr std::array<DispatchSite, 35> kCheckCollisionsResolvedSites{{
     {0x89573c, GameObjectVSlot::GetPosition},
     {0x8957f0, GameObjectVSlot::GetPosition},
     {0x895814, GameObjectVSlot::SetPosition},
-    {0x895868, GameObjectVSlot::GetPosition},
-    {0x8954b0, GameObjectVSlot::Slot500ReceiverUnresolved}
+    {0x895868, GameObjectVSlot::GetPosition}
 }};
 
 constexpr bool isAscending(const auto& sites) noexcept {

@@ -157,3 +157,9 @@ add_executable(gd22_hit_ground_no_jump_tests
 target_link_libraries(gd22_hit_ground_no_jump_tests PRIVATE falkana_core)
 add_test(NAME gd22_hit_ground_no_jump_tests
     COMMAND gd22_hit_ground_no_jump_tests)
+
+add_executable(gd22_reset_collision_values_tests
+    tests/gd22_reset_collision_values_tests.cpp)
+target_link_libraries(gd22_reset_collision_values_tests PRIVATE falkana_core)
+add_test(NAME gd22_reset_collision_values_tests
+    COMMAND gd22_reset_collision_values_tests)

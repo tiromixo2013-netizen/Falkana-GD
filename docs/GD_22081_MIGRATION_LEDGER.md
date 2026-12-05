@@ -27,6 +27,10 @@ Primary evidence:
 
 | Original behavior | Falkana implementation | Status |
 |---|---|---|
+| OBB broad-phase AABB + two-way projection candidate | `Gd22ObbCandidate.h` | Reusable candidate helper + tests; not wired into live GameObject collision loop. |
+
+| Original behavior | Falkana implementation | Status |
+|---|---|---|
 | `GJBaseGameLayer::playerTouchedRing` callback/guard order | `Gd22RingTouchDispatch.h` | Orchestration order ported; slot `0x710` remains opaque; engine callbacks and ringJump implementation remain external. |
 
 | Original behavior | Falkana implementation | Status |

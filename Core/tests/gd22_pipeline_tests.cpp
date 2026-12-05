@@ -80,7 +80,13 @@ int main() {
         };
     }
 
-    const auto adaptive = Gd22SimulationPipeline::runAdaptive(
+    try {
+        Gd22SimulationPipeline::runCompleteAdaptive(
+            1.0 / 60.0, 1.0, [&]() { return liveTimewarp; }, callbacks);
+        return 18;
+    } catch (const std::logic_error&) {
+    }
+    const auto adaptive = Gd22SimulationPipeline::runCompleteAdaptive(
         1.0 / 60.0, 1.0, [&]() { return liveTimewarp; }, adaptiveCallbacks);
     if (adaptive.segments != 2 || adaptive.physicsSteps != 7) return 7;
     if (std::abs(adaptive.reprocessedSeconds - 3.0 / 240.0) > 1e-10) return 8;

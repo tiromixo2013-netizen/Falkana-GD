@@ -10,3 +10,4 @@
 #include "Gd22TriggeredIdRegistry.h"
 #include "Gd22JumpVariableSnapshot.h"
 #include "Gd22CountdownState.h"
+#include "Gd22PowerOnObject.h"

@@ -224,3 +224,16 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Source commits: `0149c667b78b793175c08cd530f634e1beef57ea0e69c840e7473d9ab738334d`, `53d30b7181fc25ed4fc0fb487676c882f73f511b53023c76400aa313ad1d7717`, `ce3baa244490178ea95db1b54c76d262986eadc37af0bf1b936a5086328762ce`, and compile-correctness fix `e85734bc0a384c74527ce199af718fb0b07e5447cfac7d543e327231691fec96`.
 - Core CI run `47495129053` passed all configured Core tests. Android Vulkan run `47495151116` is in progress at Gradle setup; native compilation and APK packaging have not yet completed.
 - This is actual SpriteBatchNode submission, but no device benchmark or confirmed reduction in frame draw calls/FPS/CPU is claimed until the Android build and on-device renderer counters are checked. Low-level CustomCommand instancing remains a separate future path.
+
+## 17. Vulkan tile-local and temporal data research (2026-12-05)
+
+- Added design document `docs/VULKAN_TILE_TEMPORAL_PIPELINE.md` separating current-pass transient attachments, same-pixel subpass inputs, spatial neighborhood sampling, motion vectors, and cross-frame temporal history.
+- Corrected the GMEM assumption: it is implementation-managed tile memory, not a directly allocatable application heap. Vulkan render-pass structure can enable tile-local retention, but subpass merging and actual bandwidth savings are driver-dependent.
+- Standard Vulkan input attachments are same-framebuffer-coordinate reads; they are not a drop-in mechanism for arbitrary-neighborhood FSR-like upscaling. A general spatial upscaler still needs sampleable image/compute resources and may access external memory.
+- Depth can be transient only when no later stage needs it. Motion/history used across frames must persist in device-local images; `DONT_CARE` is invalid for required history.
+- `VK_QCOM_tile_shading` is optional, newer, non-ratified and not guaranteed by Vulkan 1.1 or the Adreno 610 target. `VK_QCOM_render_pass_shader_resolve` is a multisample resolve facility, not optical flow or a general upscaler. Fragment density maps do not generate motion vectors.
+- Proposed future 2D motion path uses previous/current object transforms. The current scene is static and lacks live object transform history, so real motion vectors are not yet available.
+- Memory aliasing is permitted only for compatible resources with non-overlapping live lifetimes and correct synchronization. Async compute is enabled only if a distinct compute queue exists and profiling proves useful overlap.
+- Next technical task after the active Android build: add a read-only Vulkan device/extension/feature/format/memory/queue capability report and capture actual Galaxy M14 driver output. Do not enable optional vendor paths based on extension names alone.
+- Research source: `docs/VULKAN_TILE_TEMPORAL_PIPELINE.md`. Supporting references include Khronos subpasses and tile-based rendering guidance, Vulkan render-pass rules, Qualcomm extension specifications, and Qualcomm Snapdragon 680 product brief.
+- Android Vulkan run `47495151116` remains in progress at native engine/app library compilation; APK packaging and artifact upload are pending. No Android build success or APK is claimed.

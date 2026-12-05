@@ -109,9 +109,9 @@ int main() {
     }
 
     {
-        // Scrambled input order: output is clockwise from top-left.
+        // calculateWithCenter order: bottom-left, bottom-right, top-right, top-left.
         const std::array<Gd22ObbPoint, 4> raw{{
-            {10.0F, 0.0F}, {0.0F, 5.0F}, {0.0F, 0.0F}, {10.0F, 5.0F}
+            {0.0F, 0.0F}, {10.0F, 0.0F}, {10.0F, 5.0F}, {0.0F, 5.0F}
         }};
         const auto ordered = gd22ObbOrderCorners(raw);
         assert(ordered[0].x == 0.0F && ordered[0].y == 5.0F);
@@ -121,9 +121,9 @@ int main() {
     }
 
     {
-        // Equal-height top and bottom pairs use the original X tie-breaks.
+        // Equal-height pairs retain calculateWithCenter winding and X tie-breaks.
         const std::array<Gd22ObbPoint, 4> raw{{
-            {4.0F, -2.0F}, {-4.0F, -2.0F}, {4.0F, 2.0F}, {-4.0F, 2.0F}
+            {-4.0F, -2.0F}, {4.0F, -2.0F}, {4.0F, 2.0F}, {-4.0F, 2.0F}
         }};
         const auto ordered = gd22ObbOrderCorners(raw);
         assert(ordered[0].x == -4.0F && ordered[0].y == 2.0F);

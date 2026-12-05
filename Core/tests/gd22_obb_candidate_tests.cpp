@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <limits>
 
 int main() {
     using namespace falkana::gameplay;
@@ -23,6 +24,10 @@ int main() {
     assert(gd22ObbAabbMayOverlap(touchingA, touchingB));
 
     const Gd22ObbRect invalid{-1.0F, -1.0F, -2.0F, 1.0F};
+    const Gd22ObbRect nanRect{0.0F, 0.0F, std::numeric_limits<float>::quiet_NaN(), 1.0F};
+    const Gd22ObbRect infiniteRect{0.0F, 0.0F, 1.0F, std::numeric_limits<float>::infinity()};
     assert(!gd22ObbAabbMayOverlap(invalid, touchingA));
+    assert(!gd22ObbAabbMayOverlap(nanRect, touchingA));
+    assert(!gd22ObbAabbMayOverlap(infiniteRect, touchingA));
     return 0;
 }

@@ -1,4 +1,5 @@
 #include "GdRenderBatchPlanner.h"
+#include "Gd22StableCandidateFilter.h"
 
 #include <array>
 #include <cassert>
@@ -15,7 +16,6 @@ int main() {
     std::vector<GdRenderBatchRun> runs;
     assert(GdRenderBatchPlanner::build(input, 3, runs));
     assert(runs.size() == 5);
-
     const std::array<GdRenderBatchRun, 5> expected{{
         {0, 2, 1}, {2, 2, 2}, {5, 3, 1}, {8, 1, 1}, {9, 1, 3}
     }};
@@ -35,9 +35,22 @@ int main() {
 
     assert(!GdRenderBatchPlanner::build(input, 0, runs));
     assert(runs.empty());
-
     const std::array<GdRenderBatchCandidate, 0> empty{};
     assert(GdRenderBatchPlanner::build(empty, 16, runs));
     assert(runs.empty());
+
+    const std::array<int, 6> ordered{{9, 3, 7, 2, 8, 4}};
+    std::array<int, 6> compacted{};
+    std::size_t written = 0;
+    assert(falkana::core::gd22StableFilterCandidates(
+        ordered, compacted, [](int value) { return value % 2 == 0; }, written));
+    assert(written == 3);
+    assert(compacted[0] == 2 && compacted[1] == 8 && compacted[2] == 4);
+
+    std::array<int, 2> tooSmall{};
+    written = 77;
+    assert(!falkana::core::gd22StableFilterCandidates(
+        ordered, tooSmall, [](int) { return true; }, written));
+    assert(written == 0);
     return 0;
 }

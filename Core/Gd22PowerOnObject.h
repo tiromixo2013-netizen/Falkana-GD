@@ -58,4 +58,46 @@ Gd22RingPowerOnResult gd22RingPowerOnObject(
     return Gd22RingPowerOnResult::SpawnCircleRequested;
 }
 
+struct Gd22RingSpawnCircleInputs {
+    bool playLayerAvailable = false;      // GameManager shared-state +0x1d8 != null
+    std::uint8_t ringGuardAt404 = 0;       // RingObject +0x404
+    std::int32_t ringObjectIdAt3F4 = 0;    // RingObject +0x3f4
+};
+
+struct Gd22RingCircleWaveCreateArgs {
+    float argument0 = 5.0F;    // s0 at CCCircleWave::create
+    float argument1 = 55.0F;   // s1 loaded from literal pool 0x755e58
+    float argument2 = 0.25F;   // s2 at CCCircleWave::create
+    bool argument3 = false;    // w0 at CCCircleWave::create
+};
+
+enum class Gd22RingSpawnCircleResult : std::uint8_t {
+    NoPlayLayer,
+    RingGuardSet,
+    ExcludedObjectId,
+    SpawnRequested
+};
+
+// Exact entry guards and create() arguments from RingObject::spawnCircle()
+// (ELF 0x755d68, 240 bytes). The callback owns engine-specific wave creation,
+// positioning, followObject, layer attachment, and PlayLayer::addCircle.
+template <class CreateAndAttach>
+Gd22RingSpawnCircleResult gd22RingSpawnCircle(
+    const Gd22RingSpawnCircleInputs& inputs,
+    CreateAndAttach&& createAndAttach) {
+    if (!inputs.playLayerAvailable) {
+        return Gd22RingSpawnCircleResult::NoPlayLayer;
+    }
+    if (inputs.ringGuardAt404 != 0) {
+        return Gd22RingSpawnCircleResult::RingGuardSet;
+    }
+    if (inputs.ringObjectIdAt3F4 == 0xE3B) {
+        return Gd22RingSpawnCircleResult::ExcludedObjectId;
+    }
+
+    std::forward<CreateAndAttach>(createAndAttach)(
+        Gd22RingCircleWaveCreateArgs{});
+    return Gd22RingSpawnCircleResult::SpawnRequested;
+}
+
 } // namespace falkana::gameplay

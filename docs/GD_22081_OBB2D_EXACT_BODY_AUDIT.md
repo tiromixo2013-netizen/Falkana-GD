@@ -55,6 +55,38 @@ The function forms four dot-product-like scalar values per projection phase usin
 - NaN/unordered comparison behavior is observable through the ARM64 condition flags; a C++ translation must account for it deliberately.
 - Keep single-precision multiplication/FMA behavior and the explicit float-to-double conversions in the same sequence. Do not silently promote all inputs to double or replace FMA with separate multiply/add operations if bit-level parity is required.
 
+
+## Related original OBB entry point found in the same exact-range artifact
+
+The same artifact also contains:
+
+- `GameObject::calculateOrientedBox()`
+- ELF VA: `0x00647c00`
+- ELF size: `64` bytes
+
+Its complete body is:
+
+```asm
+0x647c00  stp x29, x30, [sp, #-32]!
+0x647c04  mov w2, #1
+0x647c08  mov x29, sp
+0x647c0c  ldr x1, [x0]
+0x647c10  str x19, [sp, #16]
+0x647c14  mov x19, x0
+0x647c18  strb w2, [x0, #744]
+0x647c1c  ldr x1, [x1, #1552]   // vptr-relative slot 0x610
+0x647c20  blr x1               // updateOrientedBox()
+0x647c24  ldr x1, [x19]
+0x647c28  mov x0, x19
+0x647c2c  ldr x1, [x1, #1312]  // vptr-relative slot 0x520
+0x647c30  blr x1               // getObjectRect()
+0x647c34  ldr x19, [sp, #16]
+0x647c38  ldp x29, x30, [sp], #32
+0x647c3c  ret
+```
+
+This proves the wrapper sets the dirty/needs-recalculation byte at `this + 744`, dispatches virtual `updateOrientedBox()`, then dispatches virtual `getObjectRect()`. It does **not** expose the body that writes the OBB fields consumed by `overlaps1Way`; those virtual implementations and their field writers remain to be recovered from the existing symbol/vtable and disassembly artifacts.
+
 ## Porting status and boundary
 
 **Extracted: yes. Decompiled to portable source: no. Ported into Falkana: no.**

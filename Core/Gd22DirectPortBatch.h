@@ -28,6 +28,7 @@
 #include "Gd22ProcessMoveActionsStep.h"
 #include "Gd22PlayerManagerDispatch.h"
 #include "Gd22StopRotation.h"
+#include "Gd22DeactivateStreak.h"
 
 #include "Gd22ReverseAuditManifest.h"
 #include "Gd22UpdateCallsiteManifest.h"

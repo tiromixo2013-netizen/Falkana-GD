@@ -36,3 +36,10 @@ Machine-readable compact inventory: `docs/gd22-critical-function-inventory.json`
 5. Add deterministic traces against the original reference behavior before enabling the runtime phases.
 
 No approximate callbacks are installed to make readiness appear green. The runtime stays fail-closed until these owners are real.
+
+
+## Exact gravity routine evidence added
+
+`Core/Gd22FlipGravityManifest.h` now records all 14 direct callsites and 17 explicit `x19)-based memory operations in `PlayerObject::flipGravity(bool,bool)`, with original instruction addresses and raw offsets. `Core/tests/gd22_flip_gravity_manifest_tests.cpp` checks the function bounds, sorted instruction records, and representative entries.
+
+This manifest is an executable evidence index, not a replacement gravity implementation. The game-event, collision-log, scale/art, streak, portal and rotation side effects still need real state/manager implementations before the runtime can enable gravity transitions.

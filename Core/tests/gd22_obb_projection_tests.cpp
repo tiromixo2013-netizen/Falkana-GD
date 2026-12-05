@@ -152,5 +152,18 @@ int main() {
         assert(std::abs(ordered[0].y - 22.0F) < 1.0e-6F);
     }
 
+    {
+        const auto geometry = gd22ObbBuildGeometry(
+            {10.0F, 20.0F}, 4.0F, 2.0F, 0.0F);
+        assert(geometry.rawCorners[0].x == 8.0F);
+        assert(geometry.rawCorners[0].y == 19.0F);
+        assert(geometry.projectionFrame.axes[0].x == 0.25F);
+        assert(geometry.projectionFrame.axes[1].y == 0.5F);
+        assert(geometry.orderedCorners[0].x == 8.0F);
+        assert(geometry.orderedCorners[0].y == 21.0F);
+        assert(geometry.orderedCorners[2].x == 12.0F);
+        assert(geometry.orderedCorners[2].y == 19.0F);
+    }
+
     return 0;
 }

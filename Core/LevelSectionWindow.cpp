@@ -71,4 +71,14 @@ bool LevelSectionWindow::appendRenderCandidates(
     return true;
 }
 
+bool LevelSectionWindow::appendCollisionCandidates(
+    const LevelSectionWindowPlan& plan, const ObjectSectionIndex& index,
+    std::vector<std::size_t>& output) {
+    if (!plan.valid || !index.valid() || plan.collision.empty() ||
+        plan.collision.first >= index.sectionCount())
+        return plan.valid && index.valid() && plan.collision.empty();
+    index.appendObjectsInSections(plan.collision.first, plan.collision.end, output);
+    return true;
+}
+
 } // namespace falkana::gameplay

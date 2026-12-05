@@ -1,6 +1,7 @@
 #pragma once
 
 #include "axmol/scene/Scene.h"
+#include "axmol/2d/Label.h"
 #include "GdLevelSpatialIndex.h"
 
 #include <cstddef>
@@ -14,6 +15,7 @@ namespace falkana::engine {
 class AxmolGdLevelScene final : public ax::Scene {
 public:
     bool init() override;
+    void update(float delta) override;
     CREATE_FUNC(AxmolGdLevelScene);
 
     bool queryCollisionCandidates(double playerWorldX,
@@ -23,6 +25,8 @@ public:
 
 private:
     std::unique_ptr<gameplay::GdLevelSpatialIndex> _levelSpatialIndex;
+    ax::Label* _renderStatsLabel{nullptr};
+    std::size_t _renderedSpriteCount{0};
 };
 
 } // namespace falkana::engine

@@ -56,5 +56,39 @@ int main() {
         assert(state.poweredAt533 == 1);
         assert(state.poweredAt2F8 == 1);
     }
+    {
+        Gd22RingSpawnCircleInputs inputs{};
+        inputs.playLayerAvailable = true;
+        inputs.ringObjectIdAt3F4 = 100;
+        int createCalls = 0;
+        Gd22RingCircleWaveCreateArgs captured{};
+        const auto result = gd22RingSpawnCircle(inputs, [&](const auto& args) {
+            ++createCalls;
+            captured = args;
+        });
+        assert(result == Gd22RingSpawnCircleResult::SpawnRequested);
+        assert(createCalls == 1);
+        assert(captured.argument0 == 5.0F);
+        assert(captured.argument1 == 55.0F);
+        assert(captured.argument2 == 0.25F);
+        assert(captured.argument3 == false);
+    }
+
+    {
+        Gd22RingSpawnCircleInputs inputs{};
+        int createCalls = 0;
+        assert(gd22RingSpawnCircle(inputs, [&](const auto&) { ++createCalls; }) ==
+               Gd22RingSpawnCircleResult::NoPlayLayer);
+        inputs.playLayerAvailable = true;
+        inputs.ringGuardAt404 = 1;
+        assert(gd22RingSpawnCircle(inputs, [&](const auto&) { ++createCalls; }) ==
+               Gd22RingSpawnCircleResult::RingGuardSet);
+        inputs.ringGuardAt404 = 0;
+        inputs.ringObjectIdAt3F4 = 0xE3B;
+        assert(gd22RingSpawnCircle(inputs, [&](const auto&) { ++createCalls; }) ==
+               Gd22RingSpawnCircleResult::ExcludedObjectId);
+        assert(createCalls == 0);
+    }
+
     return 0;
 }

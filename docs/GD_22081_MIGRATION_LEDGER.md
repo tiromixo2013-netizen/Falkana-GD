@@ -27,6 +27,10 @@ Primary evidence:
 
 | Original behavior | Falkana implementation | Status |
 |---|---|---|
+| `GJBaseGameLayer::playerTouchedRing` callback/guard order | `Gd22RingTouchDispatch.h` | Orchestration order ported; slot `0x710` remains opaque; engine callbacks and ringJump implementation remain external. |
+
+| Original behavior | Falkana implementation | Status |
+|---|---|---|
 | Gravity direction multiplier (`flipMod`) | `Gd22OriginalPredicates::flipMod` | Ported; Core tests pass. |
 | Safe-flip predicate | `Gd22OriginalPredicates::isSafeFlip` | Ported; Core tests pass. |
 | Falling predicate | `Gd22OriginalPredicates::playerIsFalling` | Ported; comparison direction corrected; Core tests pass. |

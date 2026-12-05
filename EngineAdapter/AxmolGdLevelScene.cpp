@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -38,7 +39,7 @@ struct PreparedRenderObject {
     std::string_view frameName{};
     float x{0.0f}, y{0.0f}, rotation{0.0f}, scale{0.0f};
     int z{0};
-    bool flipX{false}, flipY{false}, hasScale{false}, valid{false};
+    bool flipX{false}, flipY{false}, hasRotation{false}, hasScale{false}, valid{false};
 };
 
 PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
@@ -53,7 +54,7 @@ PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
     record.y = static_cast<float>(y * worldToView) + 90.0f;
     record.flipX = object.integer(4).value_or(0) != 0;
     record.flipY = object.integer(5).value_or(0) != 0;
-    record.rotation = static_cast<float>(object.number(6).value_or(0.0));
+    if (const auto rotation = object.number(6)) {\n        record.rotation = static_cast<float>(*rotation);\n        record.hasRotation = true;\n    }
     if (const auto scale = object.number(32)) {
         record.scale = static_cast<float>(*scale * worldToView);
         record.hasScale = true;
@@ -245,7 +246,7 @@ bool AxmolGdLevelScene::init() {
         else sprite->setScale(sprite->getScale() * static_cast<float>(worldToView));
         if (record.flipX) sprite->setFlippedX(true);
         if (record.flipY) sprite->setFlippedY(true);
-        sprite->setRotation(record.rotation);
+        if (record.hasRotation) sprite->setRotation(record.rotation);
         sprite->setLocalZOrder(record.z);
         addChild(sprite);
         ++rendered;

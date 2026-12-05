@@ -9,7 +9,6 @@
 #include "axmol/2d/Sprite.h"
 #include "axmol/2d/Label.h"
 #include "axmol/math/Vec2.h"
-#include "axmol/math/Size.h"
 #include "axmol/math/Rect.h"
 
 #include <type_traits>
@@ -21,7 +20,7 @@ using Scene = ax::Scene;
 using Sprite = ax::Sprite;
 using Label = ax::Label;
 using Point = ax::Vec2;
-using Size = ax::Size;
+using Size = ax::Vec2;
 using Rect = ax::Rect;
 
 // Explicit factories keep creation routed through Axmol's autorelease/lifetime

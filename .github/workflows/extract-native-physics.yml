@@ -259,7 +259,7 @@ jobs:
                           new ParameterDefinitionImpl("ring", opaqueThis, null),
                           new ParameterDefinitionImpl("force", BooleanDataType.dataType, null)
                       });
-                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      target.updateFunction(target.getCallingConventionName(), sig, SourceType.USER_DEFINED, true, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
                       println("Applied opaque ABI prototype to PlayerObject::ringJump");
                   }
 
@@ -271,7 +271,7 @@ jobs:
                           new ParameterDefinitionImpl("this", opaqueThis, null),
                           new ParameterDefinitionImpl("dt", FloatDataType.dataType, null)
                       });
-                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      target.updateFunction(target.getCallingConventionName(), sig, SourceType.USER_DEFINED, true, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
                       println("Applied opaque ABI prototype to PlayerObject::updateJump");
                   }
 
@@ -284,7 +284,7 @@ jobs:
                           new ParameterDefinitionImpl("flipped", BooleanDataType.dataType, null),
                           new ParameterDefinitionImpl("updateEffects", BooleanDataType.dataType, null)
                       });
-                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      target.updateFunction(target.getCallingConventionName(), sig, SourceType.USER_DEFINED, true, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
                       println("Applied opaque ABI prototype to PlayerObject::flipGravity");
                   }
 
@@ -296,7 +296,7 @@ jobs:
                           new ParameterDefinitionImpl("this", opaqueThis, null),
                           new ParameterDefinitionImpl("dt", FloatDataType.dataType, null)
                       });
-                      target.setSignature(sig, SourceType.USER_DEFINED);
+                      target.updateFunction(target.getCallingConventionName(), sig, SourceType.USER_DEFINED, true, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
                       println("Applied opaque ABI prototype to PlayerObject::updateMove");
                   }
 

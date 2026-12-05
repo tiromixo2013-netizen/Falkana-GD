@@ -43,3 +43,10 @@ No approximate callbacks are installed to make readiness appear green. The runti
 `Core/Gd22FlipGravityManifest.h` now records all 14 direct callsites and 17 explicit `x19)-based memory operations in `PlayerObject::flipGravity(bool,bool)`, with original instruction addresses and raw offsets. `Core/tests/gd22_flip_gravity_manifest_tests.cpp` checks the function bounds, sorted instruction records, and representative entries.
 
 This manifest is an executable evidence index, not a replacement gravity implementation. The game-event, collision-log, scale/art, streak, portal and rotation side effects still need real state/manager implementations before the runtime can enable gravity transitions.
+
+
+## Exact streak activation port added
+
+`PlayerObject::activateStreak()` is now represented by `Gd22ActivateStreak`, with the verified 224-byte ELF range at `0x006295b0`. The port preserves the level-flipping / GameManager / player-flag gate, the `+0x950` active-state write, and the conditional HardStreak effect sequence. The virtual slot at vtable offset `+0x380` remains an opaque call record with argument `-1`; no semantic method name is guessed.
+
+This is a tested control-flow/effect plan and adapter boundary only. It does not execute live Cocos streak objects or connect raw PlayerObject memory. See `docs/GD22_ACTIVATE_STREAK.md`.

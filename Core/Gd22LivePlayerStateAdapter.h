@@ -28,6 +28,7 @@ struct Gd22LivePlayerState {
     bool flag549{false};          // +0x549
 
     Gd22CollisionLogSlots collisionLog{};
+    Gd22StopRotationState rotation{};
 };
 
 struct Gd22PlayerPredicateSnapshot {
@@ -61,6 +62,10 @@ public:
         });
         result.flipMod = Gd22VerifiedPhysics::flipMod(state.gravityFlipped);
         return result;
+    }
+
+    static void stopRotation(Gd22LivePlayerState& state) noexcept {
+        Gd22StopRotation::apply(state.rotation);
     }
 
     template <typename Dictionary>

@@ -1,0 +1,34 @@
+# GD 2.2081 ARM64 player and collision control-flow audit
+
+Source: exact symbol-bounded AArch64 disassembly extracted from the SHA-256-verified Geometry Dash 2.2081 Android APK:
+`51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0`.
+
+The instruction ranges are ELF virtual addresses and sizes from the original symbol table. Counts below were generated from the exact disassembly artifact, not estimated from source names.
+
+| Original routine | ELF VA | Size | Branches | Calls |
+|---|---:|---:|---:|---:|
+| PlayerObject::updateJump | 0x00634c40 | 4,284 B | 241 | 88 |
+| PlayerObject::updateMove | 0x0062b290 | 5,512 B | 357 | 66 |
+| PlayerObject::update | 0x0063f4d8 | 3,324 B | 154 | 93 |
+| PlayerObject::flipGravity | 0x0062e7d8 | 520 B | 23 | 14 |
+| PlayerObject::hitGround | 0x0062cfd0 | 1,664 B | 74 | 53 |
+| PlayerObject::preSlopeCollision | 0x00633270 | 1,252 B | 47 | 36 |
+| PlayerObject::collidedWithObjectInternal | 0x0062ea78 | 6,768 B | 342 | 180 |
+| GJBaseGameLayer::update | 0x0089d808 | 4,392 B | 125 | 127 |
+| GJBaseGameLayer::collisionCheckObjects | 0x0088b734 | 4,132 B | 113 | 172 |
+| GJBaseGameLayer::checkCollisions | 0x00894970 | 3,956 B | 143 | 114 |
+
+## Consequences for the port
+
+- The main player update functions are large, branch-heavy routines with many internal calls. Replacing them with the current compact PlayerMotionKernel would discard substantial original behavior.
+- Collision is not one AABB predicate: the original object and layer routines contain hundreds of branches/calls and depend on GameObject virtual dispatch, object bounds, OBB state and mutable layer/player state.
+- The native function ranges are now encoded in `Core/Gd22NativeFunctionManifest.h`, with compile-time and unit-test checks so future ports cannot silently drift to wrong addresses or sizes.
+- `tools/gd22_cfg_audit.py` regenerates a machine-readable call/branch/candidate-offset inventory from the exact disassembly artifact.
+
+## Offset caution
+
+The script reports candidate offsets only when a memory operand uses a register copied from incoming `x0`. It does not perform full register-liveness analysis. Such offsets are not field names and must be cross-checked against `PlayerObject::init`, reset paths, and all relevant callsites before use.
+
+## Runtime integration status
+
+The active Axmol level scene owns the guarded GD22 runtime host, but the 15 phase callbacks remain intentionally uninstalled. No approximate player movement or AABB collision has been connected to the live scene. The next implementation gate is a field/branch map cross-checked against constructor/reset code, followed by deterministic reference traces and only then authoritative player rendering.

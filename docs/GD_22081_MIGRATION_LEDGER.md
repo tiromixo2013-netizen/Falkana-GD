@@ -338,3 +338,29 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Added `Gd22PlayerTouchedTriggerManifest.h` for seven exact calls in `GJBaseGameLayer::playerTouchedTrigger` (ELF `0x887514`, 716 bytes): `hasBeenTriggered`, `storeTriggeredID`, `triggerObject`, `triggerActivated`, receiver-specific `powerOnObject`, `removeTriggeredID`, and `SpawnTriggerGameObject::updateRemapKeys`.
 - The manifest stores exact instruction addresses, receiver/target identity, and observed argument provenance; it is not a substitute for the full ordered-tree manager logic or the trigger's branch predicates.
 - Added a dedicated Core test and registered it with CTest. The full trigger manager/action lifecycle remains unported.
+
+
+## Unified build assembly — Geometry Dash preview identity (2026-12-05)
+
+The `geometry-dash-unified` branch assembles the independently reviewed code batches into one Android Vulkan build candidate:
+
+- Batch 02–09: verified scalar physics/state helpers, OBB math/candidate tests, spawn-trigger stepping, ring dispatch, collision contracts, and the exact player-touched-trigger callsite manifest.
+- Batch 10–11: velocity edge-case tests, symbol-bounded reverse-audit manifest, and 28 direct update callsite records.
+- Batch 12–13: 15-phase scheduler order tests and strict runtime readiness gate. The gate correctly refuses to advance simulation until all phase callbacks exist.
+- Batch 14: stable allocation-free candidate filtering; existing scene renderer continues to batch only adjacent same-texture/exact-Z sprites and parallelizes CPU-only level preprocessing with up to seven worker threads.
+- Android identity: launcher label and native render-view title are `Geometry Dash`; a new original green cube vector launcher icon is provided. The Android application ID remains the Falkana package ID so this preview cannot overwrite the installed official Geometry Dash app.
+
+### Motion/depth history memory update
+
+- `MotionDepthProvider` now uses a bounded dense object table instead of per-object `unordered_map` nodes.
+- Previous NDC position is packed into two signed 16-bit values plus a 32-bit rolling frame tag: 8 bytes per object entry, with the frame sample vector reserved to the configured capacity.
+- Object IDs are one-based dense indices; callers must call `reserveObjects(objectCount + 1)` before submitting. Invalid/out-of-capacity IDs are rejected.
+- This is a CPU-side history-storage optimization. It is not yet proof of a live temporal upscaler or a measured RAM/FPS gain.
+
+### Remaining integration boundary (must not be hidden)
+
+- The active Android scene is still `AxmolGdLevelScene`, which decodes and renders original Level 1 content. It is a level-render preview, not a fully playable Geometry Dash replacement.
+- `TemporalFramePipeline`, two-slot color history, and auxiliary motion/linear-depth targets exist as renderer components, but the active level scene does not yet call the capture pipeline. The auxiliary depth color target is painter-order encoded output, not a physical nearest-surface depth attachment.
+- `Gd22AxmolRuntime` is not yet attached to the active scene with real RobTop phase callbacks. Its strict gate prevents placeholder callbacks from advancing a fake simulation.
+- Player movement, collision response, trigger ownership, camera/game state, input/replay, and lifecycle are not yet connected end-to-end. Keep the original RobTop library/logic as fallback until behavior parity and device tests pass.
+- No M14 device test or measured performance comparison has been completed for this unified branch.

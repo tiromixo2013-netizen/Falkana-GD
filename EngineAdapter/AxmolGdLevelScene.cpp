@@ -4,6 +4,7 @@
 #include "Gd22AxmolRuntime.h"
 #include "GdObjectSpriteCatalog.h"
 #include "GdRenderObjectTransform.h"
+#include "GdRenderBatchPlanner.h"
 #include "LevelSectionWindow.h"
 #include "GdLevelSpatialIndex.h"
 #include "ObjectSectionIndex.h"
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -306,64 +308,89 @@ bool AxmolGdLevelScene::init() {
         if (record.hasRotation) sprite->setRotation(record.rotation);
     };
 
-    // Batch only adjacent sprites with the same atlas texture and exact Z.
-    // This preserves sibling ordering across batch boundaries and avoids
-    // changing alpha/blend/material state. All SpriteBatchNode operations
-    // remain on the render thread.
-    for (std::size_t i = 0; i < prepared.size();) {
-        if (!resolvedFrames[i]) {
-            ++i;
-            continue;
-        }
+    // The tested core planner creates stable adjacent material runs. The
+    // Axmol adapter further splits each run at exact Z boundaries so sibling
+    // order remains unchanged for transparent sprites.
+    std::vector<gameplay::GdRenderBatchCandidate> batchCandidates;
+    batchCandidates.reserve(resolvedFrames.size());
+    for (auto* frame : resolvedFrames) {
+        const auto* texture = frame ? frame->getTexture() : nullptr;
+        batchCandidates.push_back({
+            static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(texture)),
+            frame != nullptr && texture != nullptr
+        });
+    }
+    std::vector<gameplay::GdRenderBatchRun> batchRuns;
+    const std::size_t maxBatchInstances =
+        std::max<std::size_t>(1, resolvedFrames.size());
+    const bool batchPlanValid = gameplay::GdRenderBatchPlanner::build(
+        batchCandidates, maxBatchInstances, batchRuns);
 
-        auto* firstFrame = resolvedFrames[i];
-        auto* texture = firstFrame->getTexture();
-        const int batchZ = prepared[i].z;
-        std::size_t runEnd = i + 1;
-        while (runEnd < prepared.size() && resolvedFrames[runEnd] &&
-               resolvedFrames[runEnd]->getTexture() == texture &&
-               prepared[runEnd].z == batchZ) {
-            ++runEnd;
-        }
+    const auto drawUnbatched = [&](std::size_t index) {
+        if (!resolvedFrames[index]) return;
+        auto* sprite = ax::Sprite::createWithSpriteFrame(resolvedFrames[index]);
+        if (!sprite) return;
+        applySpriteRecord(sprite, prepared[index]);
+        sprite->setLocalZOrder(prepared[index].z);
+        addChild(sprite);
+        ++rendered;
+    };
 
-        const std::size_t runCount = runEnd - i;
-        auto* batch = runCount > 1
-            ? ax::SpriteBatchNode::createWithTexture(texture, static_cast<ssize_t>(runCount))
-            : nullptr;
-        std::vector<std::pair<std::size_t, ax::Sprite*>> runSprites;
-        runSprites.reserve(runCount);
-        bool allSpritesCreated = true;
-        for (std::size_t j = i; j < runEnd; ++j) {
-            auto* sprite = ax::Sprite::createWithSpriteFrame(resolvedFrames[j]);
-            if (!sprite) {
-                allSpritesCreated = false;
-                continue;
-            }
-            applySpriteRecord(sprite, prepared[j]);
-            runSprites.emplace_back(j, sprite);
-        }
+    if (!batchPlanValid) {
+        for (std::size_t i = 0; i < resolvedFrames.size(); ++i)
+            drawUnbatched(i);
+    } else {
+        for (const auto& materialRun : batchRuns) {
+            const std::size_t runEnd = materialRun.first + materialRun.count;
+            for (std::size_t i = materialRun.first; i < runEnd;) {
+                const auto* texture = resolvedFrames[i]->getTexture();
+                const int batchZ = prepared[i].z;
+                std::size_t zRunEnd = i + 1;
+                while (zRunEnd < runEnd &&
+                       resolvedFrames[zRunEnd]->getTexture() == texture &&
+                       prepared[zRunEnd].z == batchZ) {
+                    ++zRunEnd;
+                }
 
-        if (batch && allSpritesCreated && runSprites.size() == runCount) {
-            for (const auto& entry : runSprites) {
-                auto* sprite = entry.second;
-                sprite->setLocalZOrder(0);
-                batch->addChild(sprite, 0, -1);
-            }
-            batch->setLocalZOrder(batchZ);
-            addChild(batch);
-            ++spriteBatchRuns;
-            batchedSprites += runCount;
-            rendered += runCount;
-        } else {
-            // Safe fallback for unsupported or failed batch creation.
-            for (const auto& entry : runSprites) {
-                auto* sprite = entry.second;
-                sprite->setLocalZOrder(prepared[entry.first].z);
-                addChild(sprite);
-                ++rendered;
+                const std::size_t runCount = zRunEnd - i;
+                auto* batch = runCount > 1
+                    ? ax::SpriteBatchNode::createWithTexture(
+                        resolvedFrames[i]->getTexture(),
+                        static_cast<ssize_t>(runCount))
+                    : nullptr;
+                std::vector<std::pair<std::size_t, ax::Sprite*>> runSprites;
+                runSprites.reserve(runCount);
+                bool allSpritesCreated = true;
+                for (std::size_t j = i; j < zRunEnd; ++j) {
+                    auto* sprite = ax::Sprite::createWithSpriteFrame(resolvedFrames[j]);
+                    if (!sprite) {
+                        allSpritesCreated = false;
+                        continue;
+                    }
+                    applySpriteRecord(sprite, prepared[j]);
+                    runSprites.emplace_back(j, sprite);
+                }
+
+                if (batch && allSpritesCreated && runSprites.size() == runCount) {
+                    for (const auto& entry : runSprites) {
+                        entry.second->setLocalZOrder(0);
+                        batch->addChild(entry.second, 0, -1);
+                    }
+                    batch->setLocalZOrder(batchZ);
+                    addChild(batch);
+                    ++spriteBatchRuns;
+                    batchedSprites += runCount;
+                    rendered += runCount;
+                } else {
+                    for (const auto& entry : runSprites) {
+                        entry.second->setLocalZOrder(prepared[entry.first].z);
+                        addChild(entry.second);
+                        ++rendered;
+                    }
+                }
+                i = zRunEnd;
             }
         }
-        i = runEnd;
     }
 
     const double spriteBuildMs = std::chrono::duration<double, std::milli>(

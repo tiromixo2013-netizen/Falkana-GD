@@ -12,6 +12,12 @@ struct Gd22ObbCachedShape {
     bool valid{false};
 };
 
+inline bool gd22ObbRectFiniteAndValid(const Gd22ObbRect& r) noexcept {
+    return std::isfinite(r.x) && std::isfinite(r.y) &&
+           std::isfinite(r.width) && std::isfinite(r.height) &&
+           r.width >= 0.0F && r.height >= 0.0F;
+}
+
 inline Gd22ObbCachedShape gd22ObbBuildCachedShape(
     Gd22ObbPoint center, float width, float height, float angle) noexcept {
     Gd22ObbCachedShape result{};
@@ -29,12 +35,6 @@ inline Gd22ObbCachedShape gd22ObbBuildCachedShape(
             std::isfinite(point.x) && std::isfinite(point.y);
     }
     return result;
-}
-
-inline bool gd22ObbRectFiniteAndValid(const Gd22ObbRect& r) noexcept {
-    return std::isfinite(r.x) && std::isfinite(r.y) &&
-           std::isfinite(r.width) && std::isfinite(r.height) &&
-           r.width >= 0.0F && r.height >= 0.0F;
 }
 
 // Strict separation retains touching edges for the exact SAT pass.

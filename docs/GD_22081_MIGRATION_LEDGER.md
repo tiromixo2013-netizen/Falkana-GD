@@ -168,3 +168,13 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Scope remains one-time CPU-only level-coordinate preprocessing. This does not parallelize RobTop physics, collision response, trigger side effects, scene graph mutation, Vulkan command submission, or audio. Those require separate dependency and deterministic-order audits.
 - Core CI run `47493184729` completed successfully after this change. Android Vulkan run `47493184978` was still configuring at the last check; the earlier Android run `47492957663` was still compiling. No APK success is claimed for the scheduler change until the new Android workflow completes.
 - Native research run `47492957637`: `prepare-native` succeeded and `decompile-physics` remained active; do not repeat the successful preparation job.
+
+
+## 12. Shared coordinate preprocessing for both indexes (2026-12-05)
+
+- Added `GdLevelSpatialIndex::buildFromXPositions(std::span<const double>)` so the gameplay collision-candidate index can consume the already-prepared immutable X-coordinate buffer.
+- `AxmolGdLevelScene::init()` now runs the coordinate extraction once, then builds both the gameplay spatial index and render section index from that same buffer. Previously the gameplay index performed its own serial `object.x()` scan before the parallel preprocessing pass, duplicating property extraction and reducing the value of the worker pool.
+- Kept the original `build(std::span<const GdLevelObject>)` API as a compatibility wrapper; it extracts positions and delegates to the new path.
+- Added coverage in `gd_level_spatial_index_tests.cpp` to compare candidates from pre-extracted coordinates with the existing object-based build path.
+- CI triggered by this change: Core run `47493356054` and Android Vulkan run `47493356072` are in progress; Android run `47493334720` for the preceding implementation commit is also in progress. No success is claimed until the jobs finish.
+- This improves one-time level preprocessing only. It does not yet parallelize live collision queries or RobTop gameplay phases.

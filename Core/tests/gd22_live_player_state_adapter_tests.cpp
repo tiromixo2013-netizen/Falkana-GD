@@ -1,0 +1,58 @@
+#include "Gd22LivePlayerStateAdapter.h"
+
+#include <array>
+#include <cassert>
+
+namespace {
+struct FakeDictionary {
+    int clearCount{0};
+    void removeAllObjects() { ++clearCount; }
+};
+}
+
+int main() {
+    using namespace falkana::gameplay;
+
+    Gd22LivePlayerState state;
+    state.yVelocity = 4.0;
+    auto normal = Gd22LivePlayerStateAdapter::evaluate(state, 0.5f);
+    assert(normal.movingUp);
+    assert(!normal.falling);
+    assert(normal.flipMod == 1);
+
+    state.gravityFlipped = true;
+    state.yVelocity = -4.0;
+    auto flipped = Gd22LivePlayerStateAdapter::evaluate(state, 0.5f);
+    assert(flipped.movingUp);
+    assert(!flipped.falling);
+    assert(flipped.flipMod == -1);
+
+    state.mode992 = true;
+    assert(Gd22LivePlayerStateAdapter::evaluate(state, 0.5f).flying);
+
+    state.mode992 = false;
+    state.mode99c = true;
+    state.gravity = 0.5;
+    state.yVelocity = 0.0;
+    assert(Gd22LivePlayerStateAdapter::evaluate(state, 0.5f).fallingBugged);
+
+    std::array<FakeDictionary, 4> owned{};
+    std::array<FakeDictionary*, 4> dictionaries{
+        &owned[0], &owned[1], &owned[2], &owned[3]
+    };
+    state.collisionLog = {10, 20, 30, 40, 50, 60};
+    Gd22LivePlayerStateAdapter::resetCollisionLog(state, dictionaries, false);
+    for (const auto& dictionary : owned) assert(dictionary.clearCount == 1);
+    assert(state.collisionLog.slot5cc == 20);
+    assert(state.collisionLog.slot5c8 == 10);
+    assert(state.collisionLog.slot5b8 == -1);
+    assert(state.collisionLog.slot5bc == -1);
+    assert(state.collisionLog.slot5c0 == -1);
+    assert(state.collisionLog.slot5c4 == -1);
+
+    state.collisionLog = {1, 2, 3, 4, 5, 6};
+    Gd22LivePlayerStateAdapter::resetCollisionLog(state, dictionaries, true);
+    assert(state.collisionLog.slot5cc == -1);
+    assert(state.collisionLog.slot5c8 == -1);
+    return 0;
+}

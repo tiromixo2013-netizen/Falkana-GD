@@ -51,32 +51,23 @@ bool AxmolGdLevelScene::init() {
         return true;
     }
 
-    // CPU-only coordinate extraction is selectable so Release A/B builds can
-    // isolate the one-time Axmol JobSystem preprocessing cost. The pool may
-    // use up to seven workers (plus this caller) when the OS reports eight
-    // logical CPUs; it is not a claim that gameplay physics or rendering is
-    // already parallel. Axmol scene graph and rendering APIs remain on the
-    // main/render thread in both modes.
+    // Extract both coordinates in one pass. The same immutable buffers feed
+    // the render/gameplay indexes and the level bounds diagnostics below.
+    // The Axmol scene graph remains main-thread-only.
     std::vector<double> xPositions(level.document.objects.size());
+    std::vector<double> yPositions(level.document.objects.size());
     const std::size_t objectCount = level.document.objects.size();
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     constexpr std::size_t parallelThreshold = 512;
-    constexpr std::size_t maxWorkerThreads = 7; // reserve one logical CPU for the caller/OS
+    constexpr std::size_t maxWorkerThreads = 7;
     const unsigned int reportedHardwareThreads = std::thread::hardware_concurrency();
     const std::size_t availableWorkerThreads = reportedHardwareThreads > 1
         ? std::min<std::size_t>(maxWorkerThreads, reportedHardwareThreads - 1)
         : 1;
     if (objectCount >= parallelThreshold && availableWorkerThreads > 1) {
-        // Use Axmol's persistent native pool, sized once from the device's
-        // reported logical CPU count. Workers only read immutable parsed
-        // objects and write disjoint xPositions ranges; the main thread joins
-        // before indexing or touching the scene graph. No CPU affinity is
-        // forced: Android's scheduler remains free to place workers on LITTLE
-        // or big cores and migrate them under thermal/power constraints.
         static ax::JobSystem jobs(static_cast<int>(availableWorkerThreads));
         const std::size_t chunkCount = std::min(availableWorkerThreads, objectCount);
-        const std::size_t chunkSize =
-            (objectCount + chunkCount - 1) / chunkCount;
+        const std::size_t chunkSize = (objectCount + chunkCount - 1) / chunkCount;
         std::vector<ax::JobHandle> handles;
         handles.reserve(chunkCount);
         for (std::size_t chunk = 0; chunk < chunkCount; ++chunk) {
@@ -85,8 +76,11 @@ bool AxmolGdLevelScene::init() {
             if (begin >= end)
                 break;
             handles.emplace_back(jobs.enqueue([&, begin, end] {
-                for (std::size_t i = begin; i < end; ++i)
-                    xPositions[i] = level.document.objects[i].x().value_or(0.0);
+                for (std::size_t i = begin; i < end; ++i) {
+                    const auto& object = level.document.objects[i];
+                    xPositions[i] = object.x().value_or(0.0);
+                    yPositions[i] = object.y().value_or(0.0);
+                }
             }));
         }
         bool allJobsCompleted = true;
@@ -96,19 +90,22 @@ bool AxmolGdLevelScene::init() {
                 handle.status() == ax::JobStatus::Completed;
         }
         if (!allJobsCompleted) {
-            for (std::size_t i = 0; i < objectCount; ++i)
-                xPositions[i] = level.document.objects[i].x().value_or(0.0);
+            for (std::size_t i = 0; i < objectCount; ++i) {
+                const auto& object = level.document.objects[i];
+                xPositions[i] = object.x().value_or(0.0);
+                yPositions[i] = object.y().value_or(0.0);
+            }
         }
     } else
 #endif
     {
-        for (std::size_t i = 0; i < objectCount; ++i)
-            xPositions[i] = level.document.objects[i].x().value_or(0.0);
+        for (std::size_t i = 0; i < objectCount; ++i) {
+            const auto& object = level.document.objects[i];
+            xPositions[i] = object.x().value_or(0.0);
+            yPositions[i] = object.y().value_or(0.0);
+        }
     }
 
-    // Both gameplay and render section indexes consume the same completed
-    // coordinate buffer. This avoids a second serial object-property scan
-    // after the parallel preprocessing pass.
     auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
     if (!levelSpatialIndex->buildFromXPositions(xPositions))
         return false;
@@ -119,8 +116,6 @@ bool AxmolGdLevelScene::init() {
 
     const auto visible = director->getVisibleSize();
     const auto origin = director->getVisibleOrigin();
-    // GD level coordinates are wider than the 480-point Axmol design view.
-    // Use a 1200-unit initial world window and map it into the 480-point view.
     constexpr double initialWorldWidth = 1200.0;
     const double worldToView = static_cast<double>(visible.width) / initialWorldWidth;
     const double cameraLeft = 0.0;
@@ -138,18 +133,24 @@ bool AxmolGdLevelScene::init() {
     std::size_t missingFrames = 0;
     std::size_t mappedCandidates = 0;
     std::string firstMappedObject = "none";
-    double minX = level.document.objects.empty() ? 0.0 : level.document.objects.front().x().value_or(0.0);
-    double maxX = minX;
-    double minY = level.document.objects.empty() ? 0.0 : level.document.objects.front().y().value_or(0.0);
-    double maxY = minY;
-    for (const auto& object : level.document.objects) {
-        const double x = object.x().value_or(0.0);
-        const double y = object.y().value_or(0.0);
-        minX = std::min(minX, x);
-        maxX = std::max(maxX, x);
-        minY = std::min(minY, y);
-        maxY = std::max(maxY, y);
+
+    // Bounds now consume the coordinate buffers. This removes the former
+    // second full object-property scan (including repeated x()/y() lookups).
+    double minX = 0.0;
+    double maxX = 0.0;
+    double minY = 0.0;
+    double maxY = 0.0;
+    if (objectCount != 0) {
+        minX = maxX = xPositions.front();
+        minY = maxY = yPositions.front();
+        for (std::size_t i = 1; i < objectCount; ++i) {
+            minX = std::min(minX, xPositions[i]);
+            maxX = std::max(maxX, xPositions[i]);
+            minY = std::min(minY, yPositions[i]);
+            maxY = std::max(maxY, yPositions[i]);
+        }
     }
+
     for (const auto index : renderCandidates) {
         if (index >= level.document.objects.size())
             continue;
@@ -158,12 +159,12 @@ bool AxmolGdLevelScene::init() {
         const int objectId = object.objectId().value_or(-1);
         const auto frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(objectId);
         if (frameName.empty())
-            continue; // triggers/editor-only IDs are retained in the document, not drawn here
+            continue;
         ++mappedCandidates;
         if (firstMappedObject == "none") {
             firstMappedObject = "id=" + std::to_string(objectId) +
-                " x=" + std::to_string(object.x().value_or(0.0)) +
-                " y=" + std::to_string(object.y().value_or(0.0));
+                " x=" + std::to_string(xPositions[index]) +
+                " y=" + std::to_string(yPositions[index]);
         }
 
         if (!frames->getSpriteFrameByName(frameName)) {
@@ -175,10 +176,8 @@ bool AxmolGdLevelScene::init() {
         if (!sprite)
             continue;
 
-        const float x = static_cast<float>(object.x().value_or(0.0) * worldToView);
-        // Convert original GD world coordinates into the current 480x320
-        // Axmol view. Keep the vertical baseline offset in view coordinates.
-        const float y = static_cast<float>(object.y().value_or(0.0) * worldToView) + 90.0f;
+        const float x = static_cast<float>(xPositions[index] * worldToView);
+        const float y = static_cast<float>(yPositions[index] * worldToView) + 90.0f;
         sprite->setPosition(origin + ax::Vec2(x, y));
         sprite->setScale(sprite->getScale() * static_cast<float>(worldToView));
 
@@ -200,7 +199,7 @@ bool AxmolGdLevelScene::init() {
     auto title = ax::Label::createWithSystemFont(
         "Geometry Dash 2.2081 - Level 1", "sans-serif", 20.0f);
     auto status = ax::Label::createWithSystemFont(
-        "Objects: " + std::to_string(level.document.objects.size()) +
+        "Objects: " + std::to_string(objectCount) +
         " | Candidates: " + std::to_string(renderCandidates.size()) +
         " | Mapped: " + std::to_string(mappedCandidates) +
         " | Drawn: " + std::to_string(rendered) +
@@ -226,9 +225,6 @@ bool AxmolGdLevelScene::init() {
         addChild(diagnostics);
     }
 
-    // Axmol clears renderer counters immediately after Scene::tick() and
-    // before rendering. Reading them in update() therefore captures the
-    // previous completed frame, giving us real draw-batch/vertex telemetry.
     _renderStatsLabel = ax::Label::createWithSystemFont(
         "Previous frame: draw batches pending", "sans-serif", 10.0f);
     if (_renderStatsLabel) {

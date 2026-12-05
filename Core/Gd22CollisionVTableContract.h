@@ -141,16 +141,27 @@ struct TriggerDispatchEvidence {
 // Trigger/ring callsites resolved from the exact GD 2.2081 ELF audit.
 // Slot 0x710 remains intentionally unnamed: its common-base identity is not
 // proven by the receiver-specific callsites alone.
-inline constexpr std::array<TriggerDispatchEvidence, 4> kTriggerDispatchEvidence{{
+inline constexpr std::array<TriggerDispatchEvidence, 3> kTriggerDispatchEvidence{{
     {0x0088775c, 0x710, "EffectGameObject*", "unresolved virtual operation"},
     {0x008876dc, 0x500, "EffectGameObject*", "GameObject::triggerObject base slot"},
-    {0x008876f0, 0x5c0, "EffectGameObject*", "GameObject::triggerActivated base slot"},
-    {0x0088b6f0, 0x710, "RingObject*", "unresolved virtual operation"}
+    {0x008876f0, 0x5c0, "EffectGameObject*", "GameObject::triggerActivated base slot"}
 }};
+
+// Ring-touch audit confirms the same unresolved slot 0x710 on RingObject*,
+// but does not publish the exact BLR instruction address in its summary.
+struct FunctionDispatchEvidence {
+    std::uint32_t functionEntry;
+    std::uint16_t slot;
+    const char* receiver;
+    const char* identity;
+};
+inline constexpr FunctionDispatchEvidence kRingTouchDispatch{
+    0x0088b68c, 0x710, "RingObject*", "unresolved virtual operation"
+};
 
 static_assert(kTriggerDispatchEvidence[0].slot == 0x710);
 static_assert(kTriggerDispatchEvidence[1].slot == 0x500);
 static_assert(kTriggerDispatchEvidence[2].slot == 0x5c0);
-static_assert(kTriggerDispatchEvidence[3].slot == 0x710);
+static_assert(kRingTouchDispatch.slot == 0x710);
 
 } // namespace falkana::gameplay::abi22081

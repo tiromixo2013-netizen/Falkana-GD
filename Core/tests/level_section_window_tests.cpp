@@ -26,11 +26,24 @@ int main() {
     for (std::size_t i = 0; i < visible.size(); ++i)
         assert(visible[i] == expectedVisible[i]);
 
+    std::vector<std::size_t> collisionCandidates{777};
+    assert(LevelSectionWindow::appendCollisionCandidates(plan, objectIndex, collisionCandidates));
+    constexpr std::array<std::size_t, 5> expectedCollision{777, 1, 4, 5, 6};
+    assert(collisionCandidates.size() == expectedCollision.size());
+    for (std::size_t i = 0; i < collisionCandidates.size(); ++i)
+        assert(collisionCandidates[i] == expectedCollision[i]);
+
     const auto nearStart = LevelSectionWindow::build(
         -80.0, 130.0, 20.0, 100.0, 5, 2, 100.0, 200.0);
     assert(nearStart.valid);
     assert(nearStart.render.first == 0 && nearStart.render.end == 4);
     assert(nearStart.collision.first == 0 && nearStart.collision.end == 3);
+    std::vector<std::size_t> startCollision;
+    assert(LevelSectionWindow::appendCollisionCandidates(nearStart, objectIndex, startCollision));
+    constexpr std::array<std::size_t, 3> expectedStartCollision{0, 1, 2};
+    assert(startCollision.size() == expectedStartCollision.size());
+    for (std::size_t i = 0; i < startCollision.size(); ++i)
+        assert(startCollision[i] == expectedStartCollision[i]);
 
     const auto beyondEnd = LevelSectionWindow::build(
         900.0, 1200.0, 1100.0, 100.0, 10, 1, 100.0, 100.0);

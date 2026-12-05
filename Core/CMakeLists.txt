@@ -3,7 +3,7 @@ project(FalkanaCore LANGUAGES CXX)
 
 find_package(ZLIB REQUIRED)
 
-add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
+add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
 target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -87,3 +87,7 @@ add_test(NAME gd_object_sprite_catalog_tests COMMAND gd_object_sprite_catalog_te
 add_executable(gd22_original_predicates_tests tests/gd22_original_predicates_tests.cpp)
 target_link_libraries(gd22_original_predicates_tests PRIVATE falkana_core)
 add_test(NAME gd22_original_predicates_tests COMMAND gd22_original_predicates_tests)
+
+add_executable(gd22_verified_physics_tests tests/gd22_verified_physics_tests.cpp)
+target_link_libraries(gd22_verified_physics_tests PRIVATE falkana_core)
+add_test(NAME gd22_verified_physics_tests COMMAND gd22_verified_physics_tests)

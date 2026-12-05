@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 
@@ -15,13 +16,21 @@ namespace falkana::engine {
 // this class does not pretend to own or replace the game's renderer.
 class TemporalFramePipeline {
 public:
+    // Four RGBA8 images are reserved (two color-history, one motion, one depth).
+    // The 12 MiB nominal budget keeps this opt-in path bounded on 4 GB devices.
+    static constexpr std::size_t kDefaultGpuBudgetBytes = 12u * 1024u * 1024u;
+    static constexpr std::size_t kNominalBytesPerPixel = 4u * 4u;
+
     explicit TemporalFramePipeline(TemporalAuxiliaryTarget& auxiliaryTarget)
         : _auxiliaryTarget(auxiliaryTarget), _auxiliaryCapture(auxiliaryTarget) {}
 
     TemporalFramePipeline(const TemporalFramePipeline&) = delete;
     TemporalFramePipeline& operator=(const TemporalFramePipeline&) = delete;
 
-    bool initialize(int width, int height);
+    // Dimensions may be reduced while preserving aspect ratio to respect the
+    // nominal four-target GPU budget. No target is allocated by construction.
+    bool initialize(int width, int height,
+                    std::size_t maxGpuBytes = kDefaultGpuBudgetBytes);
 
     bool captureFrame(
         std::uint64_t frameId,
@@ -67,6 +76,10 @@ public:
     bool historyValid() const noexcept { return _colorHistory.historyValid() && _objectHistory.historyValid(); }
     int width() const noexcept { return _colorHistory.width(); }
     int height() const noexcept { return _colorHistory.height(); }
+    std::size_t nominalGpuBytes() const noexcept {
+        return static_cast<std::size_t>(width()) * static_cast<std::size_t>(height()) *
+               kNominalBytesPerPixel;
+    }
 
 private:
     TemporalAuxiliaryTarget& _auxiliaryTarget;

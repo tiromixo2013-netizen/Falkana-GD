@@ -6,3 +6,4 @@
 #include "Gd22OriginalPredicates.h"
 #include "Gd22SlopeVelocity.h"
 #include "Gd22VelocityQuantization.h"
+#include "Gd22StepPlan.h"

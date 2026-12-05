@@ -22,5 +22,21 @@ int main() {
     if(!TriggerDispatcher::shouldDispatch(in[0],records)) return 7;
     TriggerDispatcher::clearPlayer(1,records);
     if(!records.empty()) return 8;
+
+    // Eligible ordering removes inactive touch triggers and suppresses duplicate
+    // one-shot candidates in the same batch, without mutating caller records.
+    std::vector<TriggerCandidate> batch{
+        {20,2,TriggerKind::Ring,0,false},
+        {20,2,TriggerKind::Ring,1,false},
+        {21,2,TriggerKind::TouchTrigger,2,false},
+        {22,2,TriggerKind::TouchTrigger,3,true},
+        {23,2,TriggerKind::Solid,4,false},
+        {23,2,TriggerKind::Solid,5,false}
+    };
+    const auto eligible=TriggerDispatcher::orderEligible(batch,records);
+    if(eligible.size()!=4) return 9;
+    if(eligible[0].candidate.objectId!=20 || eligible[1].candidate.objectId!=22) return 10;
+    if(eligible[2].candidate.objectId!=23 || eligible[3].candidate.objectId!=23) return 11;
+    if(!records.empty()) return 12;
     return 0;
 }

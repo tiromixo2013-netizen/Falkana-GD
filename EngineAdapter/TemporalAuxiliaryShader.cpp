@@ -84,23 +84,39 @@ bool TemporalAuxiliaryShader::apply(ax::Sprite* sprite,
     state->setUniform(_farPlane, &farPlane, sizeof(farPlane));
     state->setUniform(_alphaThreshold, &alphaThreshold, sizeof(alphaThreshold));
 
-    if (sprite->getProgramState() == state)
-        return true;
-    return sprite->setProgramState(state, false);
+    if (sprite->getProgramState() != state && !sprite->setProgramState(state, false))
+        return false;
+
+    if (_blendRestore.find(stableObjectId) == _blendRestore.end()) {
+        _blendRestore.emplace(stableObjectId,
+                              BlendRestore{sprite, sprite->getBlendFunc()});
+    }
+    sprite->setBlendFunc(ax::BlendFunc::DISABLE);
+    return true;
+}
+
+void TemporalAuxiliaryShader::restoreBlendFuncs() {
+    for (auto& entry : _blendRestore) {
+        if (entry.second.sprite)
+            entry.second.sprite->setBlendFunc(entry.second.blend);
+    }
+    _blendRestore.clear();
 }
 
 void TemporalAuxiliaryShader::forgetObject(std::uint64_t stableObjectId) {
     auto it = _objectStates.find(stableObjectId);
-    if (it == _objectStates.end())
-        return;
-    for (auto* state : it->second) {
-        if (state)
-            state->release();
+    if (it != _objectStates.end()) {
+        for (auto* state : it->second) {
+            if (state)
+                state->release();
+        }
+        _objectStates.erase(it);
     }
-    _objectStates.erase(it);
+    _blendRestore.erase(stableObjectId);
 }
 
 void TemporalAuxiliaryShader::clear() {
+    restoreBlendFuncs();
     for (auto& entry : _objectStates) {
         for (auto* state : entry.second) {
             if (state)

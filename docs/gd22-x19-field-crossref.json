@@ -1,1 +1,216 @@
-{}
+{
+  "source": "Exact GD 2.2081 Android ARM64 symbol-bounded disassembly",
+  "method": "Conservative linear scan of explicit x19-based memory operands after mov x19,x0; alias invalidated on every later x19/w19 destination write. This is not full CFG/dataflow analysis and does not infer semantic field names.",
+  "warning": "Only offsets present both in a gameplay routine and in PlayerObject::resetObject writes are listed. A reset write does not prove the field's type or meaning.",
+  "resetObject": {
+    "symbol": "PlayerObject::resetObject()",
+    "elf_va": "0x006322fc",
+    "bytes": 976,
+    "x19_explicit_accesses": 83,
+    "unique_offsets": 78,
+    "explicit_writes": 71
+  },
+  "intersections": [
+    {
+      "symbol": "PlayerObject::updateJump(float)",
+      "elf_va": "0x00634c40",
+      "accesses": 105,
+      "unique_offsets": 48,
+      "reset_write_intersections": [
+        "0x648",
+        "0x668",
+        "0x92a",
+        "0x988",
+        "0x989",
+        "0x98c",
+        "0x999",
+        "0x9c8",
+        "0x9e4",
+        "0x9e8",
+        "0x9f4",
+        "0xa70",
+        "0xb0c",
+        "0xb29",
+        "0xb2a",
+        "0xb54"
+      ]
+    },
+    {
+      "symbol": "PlayerObject::updateMove(float)",
+      "elf_va": "0x0062b290",
+      "accesses": 80,
+      "unique_offsets": 43,
+      "reset_write_intersections": [
+        "0x668",
+        "0x880",
+        "0x908",
+        "0x988",
+        "0x989",
+        "0x990",
+        "0x9e4",
+        "0x9f0",
+        "0xa70",
+        "0xac8",
+        "0xae0",
+        "0xae8",
+        "0xaf8",
+        "0xb0c",
+        "0xb29",
+        "0xb2a",
+        "0xb64"
+      ]
+    },
+    {
+      "symbol": "PlayerObject::update(float)",
+      "elf_va": "0x0063f4d8",
+      "accesses": 7,
+      "unique_offsets": 5,
+      "reset_write_intersections": [
+        "0x998",
+        "0xac8"
+      ]
+    },
+    {
+      "symbol": "PlayerObject::flipGravity(bool,bool)",
+      "elf_va": "0x0062e7d8",
+      "accesses": 17,
+      "unique_offsets": 14,
+      "reset_write_intersections": [
+        "0x7c1",
+        "0x989",
+        "0x999",
+        "0xa70"
+      ],
+      "x19_accesses": [
+        [
+          "0x62e804",
+          "write",
+          "0x997",
+          "strb w20, [x19, #2455]"
+        ],
+        [
+          "0x62e808",
+          "read",
+          "0xc18",
+          "ldr x0, [x19, #3096]"
+        ],
+        [
+          "0x62e824",
+          "read",
+          "0xa70",
+          "ldr x1, [x19, #2672]"
+        ],
+        [
+          "0x62e828",
+          "read",
+          "0x989",
+          "ldrb w0, [x19, #2441]"
+        ],
+        [
+          "0x62e830",
+          "write",
+          "0xa01",
+          "strb wzr, [x19, #2561]"
+        ],
+        [
+          "0x62e834",
+          "write",
+          "0x7e0",
+          "str x1, [x19, #2016]"
+        ],
+        [
+          "0x62e838",
+          "write",
+          "0x938",
+          "str d0, [x19, #2360]"
+        ],
+        [
+          "0x62e83c",
+          "write",
+          "0x930",
+          "str d0, [x19, #2352]"
+        ],
+        [
+          "0x62e844",
+          "read",
+          "0x67c",
+          "ldrb w0, [x19, #1660]"
+        ],
+        [
+          "0x62e84c",
+          "write",
+          "0x67c",
+          "strb w0, [x19, #1660]"
+        ],
+        [
+          "0x62e85c",
+          "read",
+          "0x7c1",
+          "ldrb w0, [x19, #1985]"
+        ],
+        [
+          "0x62e864",
+          "read",
+          "0x978",
+          "ldr d0, [x19, #2424]"
+        ],
+        [
+          "0x62e870",
+          "write",
+          "0x978",
+          "str d0, [x19, #2424]"
+        ],
+        [
+          "0x62e888",
+          "read",
+          "0x993",
+          "ldrb w0, [x19, #2451]"
+        ],
+        [
+          "0x62e89c",
+          "write",
+          "0x999",
+          "strb wzr, [x19, #2457]"
+        ],
+        [
+          "0x62e8a0",
+          "read",
+          "0x993",
+          "ldrb w0, [x19, #2451]"
+        ],
+        [
+          "0x62e8a8",
+          "read",
+          "0x99c",
+          "ldrb w0, [x19, #2460]"
+        ]
+      ]
+    },
+    {
+      "symbol": "PlayerObject::hitGround(GameObject*,bool)",
+      "elf_va": "0x0062cfd0",
+      "accesses": 25,
+      "unique_offsets": 22,
+      "reset_write_intersections": [
+        "0x7c3",
+        "0x988",
+        "0x999",
+        "0x9e4",
+        "0x9e8",
+        "0xa70",
+        "0xaf8"
+      ]
+    },
+    {
+      "symbol": "PlayerObject::preSlopeCollision(float,GameObject*)",
+      "elf_va": "0x00633270",
+      "accesses": 14,
+      "unique_offsets": 9,
+      "reset_write_intersections": [
+        "0x659",
+        "0x678",
+        "0x988"
+      ]
+    }
+  ]
+}

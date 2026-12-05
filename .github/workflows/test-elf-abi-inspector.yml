@@ -1,5 +1,9 @@
 name: Android ELF ABI Inspector (Falkana)
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -18,7 +22,13 @@ jobs:
   parser-tests:
     runs-on: ubuntu-latest
     steps:
+      # This repository uses Git's SHA-256 object format. Configure before
+      # checkout and use the source ref rather than the synthetic PR merge ref.
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

@@ -8,3 +8,4 @@
 #include "Gd22VelocityQuantization.h"
 #include "Gd22StepPlan.h"
 #include "Gd22TriggeredIdRegistry.h"
+#include "Gd22JumpVariableSnapshot.h"

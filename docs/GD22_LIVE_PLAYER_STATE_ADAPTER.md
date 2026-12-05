@@ -9,7 +9,7 @@ Included native state inputs:
 - flying-mode flags +0x991, +0x992, +0x994, +0x99c
 - bugged-falling selector flags +0x99b, +0xb40, +0x549
 
-The adapter delegates to Gd22VerifiedPhysics; it does not duplicate predicate logic. Its collision-log reset delegates to the verified four-dictionary / six-slot port and preserves both native branches.
+The adapter delegates to Gd22VerifiedPhysics; it does not duplicate predicate logic. The predicate snapshot also exposes the verified safe-flip height test using the captured reference/current heights and caller-supplied threshold. Its collision-log reset delegates to the verified four-dictionary / six-slot port and preserves both native branches.
 
 ## Scope
 

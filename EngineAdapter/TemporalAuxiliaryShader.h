@@ -33,6 +33,9 @@ public:
                float nearPlane = 0.1f,
                float farPlane = 1000.0f,
                float alphaThreshold = 0.01f);
+    // Auxiliary motion/depth outputs encode data in RGBA; blending must be
+    // disabled while those values are written, then restored before normal draw.
+    void restoreBlendFuncs();
     void forgetObject(std::uint64_t stableObjectId);
     void clear();
 
@@ -51,10 +54,15 @@ private:
     ax::rhi::UniformLocation _nearPlane;
     ax::rhi::UniformLocation _farPlane;
     ax::rhi::UniformLocation _alphaThreshold;
+    struct BlendRestore {
+        ax::Sprite* sprite{nullptr};
+        ax::BlendFunc blend{};
+    };
     // Motion and depth draws are queued in the same frame; each needs an
     // immutable, distinct ProgramState so later uniform writes cannot alter
-    // an earlier queued draw command.
+    // an earlier queued draw command. Packed RGBA data also requires no blending.
     std::unordered_map<std::uint64_t, std::array<ax::rhi::ProgramState*, 2>> _objectStates;
+    std::unordered_map<std::uint64_t, BlendRestore> _blendRestore;
 };
 
 } // namespace falkana::engine

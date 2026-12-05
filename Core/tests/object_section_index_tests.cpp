@@ -35,6 +35,10 @@ int main() {
     index.appendObjectsInSections(3, 999, candidates);
     if (candidates.size() != 6 || candidates.back() != 6) return 12;
 
+    // Reports the retained capacity of the two compact CSR arrays.
+    if (index.estimatedStorageBytes() <
+        (index.sectionCount() + 1 + x.size()) * sizeof(std::size_t)) return 13;
+
     ObjectSectionIndex invalid(0.0);
     invalid.build(x);
     if (invalid.valid() || invalid.sectionCount() != 0) return 9;
@@ -47,6 +51,11 @@ int main() {
     if (finiteOnly.objectsInSection(0).size() != 2 ||
         finiteOnly.objectsInSection(0)[0] != 0 ||
         finiteOnly.objectsInSection(0)[1] != 2) return 10;
+
+    ObjectSectionIndex empty;
+    empty.build({});
+    if (empty.sectionCount() != 0 || empty.objectCount() != 0 ||
+        empty.estimatedStorageBytes() != 0) return 14;
 
     return 0;
 }

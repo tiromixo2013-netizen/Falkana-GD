@@ -25,6 +25,28 @@ int main() {
     assert(Gd22VerifiedPhysics::isFlying({true, false, false, false}));
     assert(Gd22VerifiedPhysics::isFlying({false, false, true, false}));
     assert(!Gd22VerifiedPhysics::isFlying({false, false, false, false}));
+    assert(Gd22VerifiedPhysics::playerIsMovingUp({1.0, false}));
+    assert(!Gd22VerifiedPhysics::playerIsMovingUp({-1.0, false}));
+    assert(Gd22VerifiedPhysics::playerIsMovingUp({-1.0, true}));
+    assert(!Gd22VerifiedPhysics::playerIsMovingUp({1.0, true}));
+    assert(!Gd22VerifiedPhysics::playerIsMovingUp({0.0, false}));
+    assert(!Gd22VerifiedPhysics::playerIsMovingUp({-0.0, true}));
+    assert(Gd22VerifiedPhysics::evaluateGroundJump(
+        {true, true, false, false, false, false, true, false}) ==
+        falkana::gameplay::GroundJumpRoute::StandardJump);
+    assert(Gd22VerifiedPhysics::evaluateGroundJump(
+        {true, true, false, false, false, false, true, true}) ==
+        falkana::gameplay::GroundJumpRoute::SpiderJump);
+    assert(Gd22VerifiedPhysics::evaluateGroundJump(
+        {true, true, false, true, false, false, true, false}) ==
+        falkana::gameplay::GroundJumpRoute::None);
+    assert(Gd22VerifiedPhysics::evaluateGroundJump(
+        {true, true, false, false, true, false, true, false}) ==
+        falkana::gameplay::GroundJumpRoute::None);
+    assert(Gd22VerifiedPhysics::evaluateGroundJump(
+        {true, true, false, false, false, true, false, false}) ==
+        falkana::gameplay::GroundJumpRoute::None);
+    assert(!Gd22VerifiedPhysics::playerIsMovingUp({NAN, false}));
     assert(std::abs(Gd22VerifiedPhysics::modifiedSlopeYVelocity(10.0f, 0.05) - 5.0f) < 1e-6f);
     assert(std::abs(Gd22VerifiedPhysics::setYVelocity(1.23456) - 1.235) < 1e-12);
     assert(std::abs(Gd22VerifiedPhysics::addToYVelocity(1.0, 0.23456) - 1.235) < 1e-12);

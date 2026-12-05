@@ -3,9 +3,9 @@
 #include "AxmolGdLevelLoader.h"
 #include "Gd22AxmolRuntime.h"
 #include "GdObjectSpriteCatalog.h"
-#include "LevelSectionWindow.h"
+#include "GdRenderObjectTransform.h"
+#include "GdRenderBatchPlanner.h"
 #include "GdLevelSpatialIndex.h"
-#include "ObjectSectionIndex.h"
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
 #include "axmol/base/JobSystem.h"
 #endif
@@ -16,12 +16,14 @@
 #include "axmol/2d/SpriteFrameCache.h"
 #include "axmol/base/Director.h"
 #include "axmol/renderer/Renderer.h"
+#include "axmol/renderer/Texture2D.h"
 #include "axmol/2d/Label.h"
 #include "axmol/2d/Menu.h"
 #include "axmol/base/UserDefault.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -49,27 +51,27 @@ struct PreparedRenderObject {
 };
 
 PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
-                                         double x, double y,
+                                         double cameraLeft,
                                          double worldToView) noexcept {
     PreparedRenderObject record;
+    const double x = object.x().value_or(0.0);
+    const double y = object.y().value_or(0.0);
     record.frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(
         object.objectId().value_or(-1));
     if (record.frameName.empty())
         return record;
-    record.x = static_cast<float>(x * worldToView);
-    record.y = static_cast<float>(y * worldToView) + 90.0f;
-    record.flipX = object.integer(4).value_or(0) != 0;
-    record.flipY = object.integer(5).value_or(0) != 0;
-    if (const auto rotation = object.number(6)) {
-        record.rotation = static_cast<float>(*rotation);
-        record.hasRotation = true;
-    }
-    if (const auto scale = object.number(32)) {
-        record.scale = static_cast<float>(*scale * worldToView);
-        record.hasScale = true;
-    }
-    record.z = object.integer(25).value_or(object.integer(24).value_or(0));
-    record.valid = true;
+    const auto transform = gameplay::GdRenderObjectTransform::fromObject(
+        object, x, y, cameraLeft, worldToView, 90.0);
+    record.x = transform.x;
+    record.y = transform.y;
+    record.rotation = transform.rotation;
+    record.scale = transform.scale;
+    record.z = transform.z;
+    record.flipX = transform.flipX;
+    record.flipY = transform.flipY;
+    record.hasRotation = transform.hasRotation;
+    record.hasScale = transform.hasScale;
+    record.valid = transform.valid;
     return record;
 }
 } // namespace
@@ -86,6 +88,7 @@ bool AxmolGdLevelScene::init() {
     auto* preferences = ax::UserDefault::getInstance();
     _showFps = preferences->getBoolForKey("falkana.graphics.show_fps", false);
     _fpsLimit = preferences->getIntegerForKey("falkana.graphics.fps_limit", 60);
+    _textureFilterNearest = preferences->getIntegerForKey("falkana.graphics.texture_filter", 0) == 1;
     if (_fpsLimit != 30 && _fpsLimit != 60 && _fpsLimit != 90 && _fpsLimit != 120)
         _fpsLimit = 60;
     director->setStatsDisplay(_showFps);
@@ -119,12 +122,11 @@ bool AxmolGdLevelScene::init() {
         return false;
     addChild(_simulationRuntime);
 
-    // Extract both coordinates in one pass. The same immutable buffers feed
-    // the render/gameplay indexes and the level bounds diagnostics below.
+    // Extract X once for the spatial index. Y is read from immutable object
+    // properties when needed, avoiding a second full-size coordinate buffer.
     // The Axmol scene graph remains main-thread-only.
     const auto coordinatePrepStart = std::chrono::steady_clock::now();
     std::vector<double> xPositions(level.document.objects.size());
-    std::vector<double> yPositions(level.document.objects.size());
     const std::size_t objectCount = level.document.objects.size();
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     constexpr std::size_t parallelThreshold = 512;
@@ -145,7 +147,6 @@ bool AxmolGdLevelScene::init() {
                 for (std::size_t i = begin; i < end; ++i) {
                     const auto& object = level.document.objects[i];
                     xPositions[i] = object.x().value_or(0.0);
-                    yPositions[i] = object.y().value_or(0.0);
                 }
             }));
         }
@@ -159,7 +160,6 @@ bool AxmolGdLevelScene::init() {
             for (std::size_t i = 0; i < objectCount; ++i) {
                 const auto& object = level.document.objects[i];
                 xPositions[i] = object.x().value_or(0.0);
-                yPositions[i] = object.y().value_or(0.0);
             }
         }
     } else
@@ -168,23 +168,23 @@ bool AxmolGdLevelScene::init() {
         for (std::size_t i = 0; i < objectCount; ++i) {
             const auto& object = level.document.objects[i];
             xPositions[i] = object.x().value_or(0.0);
-            yPositions[i] = object.y().value_or(0.0);
         }
     }
     const double coordinatePrepMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - coordinatePrepStart).count();
 
-    // Bounds are derived from the shared coordinate buffers so diagnostics do
-    // not re-parse object properties or depend on the rendering candidate set.
+    // Bounds use the retained X extraction and read Y directly from each
+    // immutable object, avoiding a second per-object double array.
     double minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
     if (!xPositions.empty()) {
         minX = maxX = xPositions.front();
-        minY = maxY = yPositions.front();
-        for (std::size_t i = 1; i < xPositions.size(); ++i) {
+        minY = maxY = level.document.objects.front().y().value_or(0.0);
+        for (std::size_t i = 0; i < xPositions.size(); ++i) {
             minX = std::min(minX, xPositions[i]);
             maxX = std::max(maxX, xPositions[i]);
-            minY = std::min(minY, yPositions[i]);
-            maxY = std::max(maxY, yPositions[i]);
+            const double y = level.document.objects[i].y().value_or(0.0);
+            minY = std::min(minY, y);
+            maxY = std::max(maxY, y);
         }
     }
 
@@ -192,9 +192,9 @@ bool AxmolGdLevelScene::init() {
     if (!levelSpatialIndex->buildFromXPositions(xPositions))
         return false;
     _levelSpatialIndex = std::move(levelSpatialIndex);
-
-    gameplay::ObjectSectionIndex sectionIndex(100.0);
-    sectionIndex.build(xPositions);
+    // The persistent spatial index now owns the required X buckets. Release
+    // the temporary coordinate staging before candidate and sprite buffers grow.
+    std::vector<double>().swap(xPositions);
 
     const auto visible = director->getVisibleSize();
     const auto origin = director->getVisibleOrigin();
@@ -202,13 +202,12 @@ bool AxmolGdLevelScene::init() {
     const double worldToView = static_cast<double>(visible.width) / initialWorldWidth;
     const double cameraLeft = 0.0;
     const double cameraRight = static_cast<double>(visible.width) / worldToView;
-    const auto window = gameplay::LevelSectionWindow::build(
-        cameraLeft, cameraRight, 120.0, 100.0,
-        sectionIndex.sectionCount(), 2, 120.0, 240.0);
 
+    // Reuse the persistent gameplay spatial index for render culling as well;
+    // building a second section index duplicated its retained bucket memory.
     std::vector<std::size_t> renderCandidates;
-    if (!gameplay::LevelSectionWindow::appendRenderCandidates(
-            window, sectionIndex, renderCandidates))
+    if (!_levelSpatialIndex->queryRenderCandidates(
+            cameraLeft, cameraRight, 2, renderCandidates))
         return false;
 
     const std::size_t totalRenderCandidates = renderCandidates.size();
@@ -239,7 +238,7 @@ bool AxmolGdLevelScene::init() {
                     const auto objectIndex = renderCandidates[i];
                     if (objectIndex < objectCount)
                         prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                            xPositions[objectIndex], yPositions[objectIndex], worldToView);
+                            cameraLeft, worldToView);
                 }
             }));
         }
@@ -254,7 +253,7 @@ bool AxmolGdLevelScene::init() {
                 const auto objectIndex = renderCandidates[i];
                 if (objectIndex < objectCount)
                     prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                        xPositions[objectIndex], yPositions[objectIndex], worldToView);
+                        cameraLeft, worldToView);
             }
         }
     } else
@@ -264,7 +263,7 @@ bool AxmolGdLevelScene::init() {
             const auto objectIndex = renderCandidates[i];
             if (objectIndex < objectCount)
                 prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                    xPositions[objectIndex], yPositions[objectIndex], worldToView);
+                    cameraLeft, worldToView);
         }
     }
 
@@ -282,20 +281,27 @@ bool AxmolGdLevelScene::init() {
         if (firstMappedObject == "none") {
             const auto objectIndex = renderCandidates[i];
             const int objectId = level.document.objects[objectIndex].objectId().value_or(-1);
+            const auto& object = level.document.objects[objectIndex];
             firstMappedObject = "id=" + std::to_string(objectId) +
-                " x=" + std::to_string(xPositions[objectIndex]) +
-                " y=" + std::to_string(yPositions[objectIndex]);
+                " x=" + std::to_string(object.x().value_or(0.0)) +
+                " y=" + std::to_string(object.y().value_or(0.0));
         }
         resolvedFrames[i] = frames->getSpriteFrameByName(record.frameName);
         if (!resolvedFrames[i]) ++missingFrames;
+        else {
+            auto* texture = resolvedFrames[i]->getTexture();
+            if (texture && std::find(_levelTextures.begin(), _levelTextures.end(), texture) == _levelTextures.end()) {
+                _levelTextures.push_back(texture);
+                if (_textureFilterNearest) texture->setAliasTexParameters();
+                else texture->setAntiAliasTexParameters();
+            }
+        }
     }
 
     // Candidate indices and coordinate staging are no longer needed after
     // frame resolution. Release their capacity before allocating scene sprites
     // to reduce peak CPU-side RAM during level construction.
     std::vector<std::size_t>().swap(renderCandidates);
-    std::vector<double>().swap(xPositions);
-    std::vector<double>().swap(yPositions);
 
     const auto applySpriteRecord = [&](ax::Sprite* sprite, const PreparedRenderObject& record) {
         sprite->setPosition(origin + ax::Vec2(record.x, record.y));
@@ -306,64 +312,89 @@ bool AxmolGdLevelScene::init() {
         if (record.hasRotation) sprite->setRotation(record.rotation);
     };
 
-    // Batch only adjacent sprites with the same atlas texture and exact Z.
-    // This preserves sibling ordering across batch boundaries and avoids
-    // changing alpha/blend/material state. All SpriteBatchNode operations
-    // remain on the render thread.
-    for (std::size_t i = 0; i < prepared.size();) {
-        if (!resolvedFrames[i]) {
-            ++i;
-            continue;
-        }
+    // The tested core planner creates stable adjacent material runs. The
+    // Axmol adapter further splits each run at exact Z boundaries so sibling
+    // order remains unchanged for transparent sprites.
+    std::vector<gameplay::GdRenderBatchCandidate> batchCandidates;
+    batchCandidates.reserve(resolvedFrames.size());
+    for (auto* frame : resolvedFrames) {
+        const auto* texture = frame ? frame->getTexture() : nullptr;
+        batchCandidates.push_back({
+            static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(texture)),
+            frame != nullptr && texture != nullptr
+        });
+    }
+    std::vector<gameplay::GdRenderBatchRun> batchRuns;
+    const std::size_t maxBatchInstances =
+        std::max<std::size_t>(1, resolvedFrames.size());
+    const bool batchPlanValid = gameplay::GdRenderBatchPlanner::build(
+        batchCandidates, maxBatchInstances, batchRuns);
 
-        auto* firstFrame = resolvedFrames[i];
-        auto* texture = firstFrame->getTexture();
-        const int batchZ = prepared[i].z;
-        std::size_t runEnd = i + 1;
-        while (runEnd < prepared.size() && resolvedFrames[runEnd] &&
-               resolvedFrames[runEnd]->getTexture() == texture &&
-               prepared[runEnd].z == batchZ) {
-            ++runEnd;
-        }
+    const auto drawUnbatched = [&](std::size_t index) {
+        if (!resolvedFrames[index]) return;
+        auto* sprite = ax::Sprite::createWithSpriteFrame(resolvedFrames[index]);
+        if (!sprite) return;
+        applySpriteRecord(sprite, prepared[index]);
+        sprite->setLocalZOrder(prepared[index].z);
+        addChild(sprite);
+        ++rendered;
+    };
 
-        const std::size_t runCount = runEnd - i;
-        auto* batch = runCount > 1
-            ? ax::SpriteBatchNode::createWithTexture(texture, static_cast<ssize_t>(runCount))
-            : nullptr;
-        std::vector<std::pair<std::size_t, ax::Sprite*>> runSprites;
-        runSprites.reserve(runCount);
-        bool allSpritesCreated = true;
-        for (std::size_t j = i; j < runEnd; ++j) {
-            auto* sprite = ax::Sprite::createWithSpriteFrame(resolvedFrames[j]);
-            if (!sprite) {
-                allSpritesCreated = false;
-                continue;
-            }
-            applySpriteRecord(sprite, prepared[j]);
-            runSprites.emplace_back(j, sprite);
-        }
+    if (!batchPlanValid) {
+        for (std::size_t i = 0; i < resolvedFrames.size(); ++i)
+            drawUnbatched(i);
+    } else {
+        for (const auto& materialRun : batchRuns) {
+            const std::size_t runEnd = materialRun.first + materialRun.count;
+            for (std::size_t i = materialRun.first; i < runEnd;) {
+                const auto* texture = resolvedFrames[i]->getTexture();
+                const int batchZ = prepared[i].z;
+                std::size_t zRunEnd = i + 1;
+                while (zRunEnd < runEnd &&
+                       resolvedFrames[zRunEnd]->getTexture() == texture &&
+                       prepared[zRunEnd].z == batchZ) {
+                    ++zRunEnd;
+                }
 
-        if (batch && allSpritesCreated && runSprites.size() == runCount) {
-            for (const auto& entry : runSprites) {
-                auto* sprite = entry.second;
-                sprite->setLocalZOrder(0);
-                batch->addChild(sprite, 0, -1);
-            }
-            batch->setLocalZOrder(batchZ);
-            addChild(batch);
-            ++spriteBatchRuns;
-            batchedSprites += runCount;
-            rendered += runCount;
-        } else {
-            // Safe fallback for unsupported or failed batch creation.
-            for (const auto& entry : runSprites) {
-                auto* sprite = entry.second;
-                sprite->setLocalZOrder(prepared[entry.first].z);
-                addChild(sprite);
-                ++rendered;
+                const std::size_t runCount = zRunEnd - i;
+                auto* batch = runCount > 1
+                    ? ax::SpriteBatchNode::createWithTexture(
+                        resolvedFrames[i]->getTexture(),
+                        static_cast<ssize_t>(runCount))
+                    : nullptr;
+                std::vector<std::pair<std::size_t, ax::Sprite*>> runSprites;
+                runSprites.reserve(runCount);
+                bool allSpritesCreated = true;
+                for (std::size_t j = i; j < zRunEnd; ++j) {
+                    auto* sprite = ax::Sprite::createWithSpriteFrame(resolvedFrames[j]);
+                    if (!sprite) {
+                        allSpritesCreated = false;
+                        continue;
+                    }
+                    applySpriteRecord(sprite, prepared[j]);
+                    runSprites.emplace_back(j, sprite);
+                }
+
+                if (batch && allSpritesCreated && runSprites.size() == runCount) {
+                    for (const auto& entry : runSprites) {
+                        entry.second->setLocalZOrder(0);
+                        batch->addChild(entry.second, 0, -1);
+                    }
+                    batch->setLocalZOrder(batchZ);
+                    addChild(batch);
+                    ++spriteBatchRuns;
+                    batchedSprites += runCount;
+                    rendered += runCount;
+                } else {
+                    for (const auto& entry : runSprites) {
+                        entry.second->setLocalZOrder(prepared[entry.first].z);
+                        addChild(entry.second);
+                        ++rendered;
+                    }
+                }
+                i = zRunEnd;
             }
         }
-        i = runEnd;
     }
 
     const double spriteBuildMs = std::chrono::duration<double, std::milli>(
@@ -391,7 +422,8 @@ bool AxmolGdLevelScene::init() {
         "] | First: " + firstMappedObject +
         " | CPU prep(ms): coords=" + std::to_string(coordinatePrepMs) +
         " records=" + std::to_string(recordPrepMs) +
-        " sprites=" + std::to_string(spriteBuildMs),
+        " sprites=" + std::to_string(spriteBuildMs) +
+        " | Spatial index bytes=" + std::to_string(_levelSpatialIndex->estimatedStorageBytes()),
         "sans-serif", 10.0f);
     if (title && status && diagnostics) {
         title->setAnchorPoint({0.0f, 1.0f});
@@ -418,24 +450,55 @@ bool AxmolGdLevelScene::init() {
         scheduleUpdate();
     }
 
-    // Functional Graphics controls: persisted FPS cap and Axmol's live FPS stats.
+    // Settings entry point, matching Geometry Dash's Options -> Graphics flow.
+    // The Graphics submenu contains only controls backed by live Axmol APIs.
     ax::MenuItemFont::setFontSize(15);
+    _settingsItem = ax::MenuItemFont::create("Settings", [this](ax::Object*) {
+        toggleSettingsMenu();
+    });
+    _graphicsItem = ax::MenuItemFont::create("Graphics", [this](ax::Object*) {
+        openGraphicsMenu();
+    });
     _fpsDisplayItem = ax::MenuItemFont::create("", [this](ax::Object*) {
         toggleFpsDisplay();
     });
     _fpsLimitItem = ax::MenuItemFont::create("", [this](ax::Object*) {
         cycleFpsLimit();
     });
-    auto* graphicsMenu = ax::Menu::create(_fpsDisplayItem, _fpsLimitItem, nullptr);
-    auto* graphicsTitle = ax::Label::createWithSystemFont("GRAPHICS", "sans-serif", 16.0f);
-    if (_fpsDisplayItem && _fpsLimitItem && graphicsMenu && graphicsTitle) {
-        graphicsMenu->alignItemsVerticallyWithPadding(8.0f);
-        graphicsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 48.0f));
-        graphicsMenu->setLocalZOrder(100001);
-        graphicsTitle->setPosition(origin + ax::Vec2(visible.width * 0.5f, 88.0f));
-        graphicsTitle->setLocalZOrder(100001);
-        addChild(graphicsTitle);
-        addChild(graphicsMenu);
+    _textureFilterItem = ax::MenuItemFont::create("", [this](ax::Object*) {
+        cycleTextureFilter();
+    });
+    _graphicsBackItem = ax::MenuItemFont::create("Back", [this](ax::Object*) {
+        closeGraphicsMenu();
+    });
+
+    _settingsMenu = ax::Menu::create(_settingsItem, _graphicsItem, nullptr);
+    _graphicsMenu = ax::Menu::create(
+        _fpsDisplayItem, _fpsLimitItem, _textureFilterItem, _graphicsBackItem, nullptr);
+    _graphicsTitleLabel = ax::Label::createWithSystemFont("GRAPHICS", "sans-serif", 16.0f);
+    _resolutionInfoLabel = ax::Label::createWithSystemFont(
+        "Resolution: Native device output (fixed)", "sans-serif", 10.0f);
+    if (_settingsItem && _graphicsItem && _fpsDisplayItem && _fpsLimitItem &&
+        _textureFilterItem && _graphicsBackItem && _settingsMenu && _graphicsMenu &&
+        _graphicsTitleLabel && _resolutionInfoLabel) {
+        _settingsMenu->alignItemsVerticallyWithPadding(7.0f);
+        _settingsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 34.0f));
+        _settingsMenu->setLocalZOrder(100002);
+        _graphicsMenu->alignItemsVerticallyWithPadding(6.0f);
+        _graphicsMenu->setPosition(origin + ax::Vec2(visible.width * 0.5f, 83.0f));
+        _graphicsMenu->setLocalZOrder(100003);
+        _graphicsItem->setVisible(false);
+        _graphicsMenu->setVisible(false);
+        _graphicsTitleLabel->setPosition(origin + ax::Vec2(visible.width * 0.5f, visible.height - 96.0f));
+        _graphicsTitleLabel->setLocalZOrder(100003);
+        _graphicsTitleLabel->setVisible(false);
+        _resolutionInfoLabel->setPosition(origin + ax::Vec2(visible.width * 0.5f, visible.height - 112.0f));
+        _resolutionInfoLabel->setLocalZOrder(100003);
+        _resolutionInfoLabel->setVisible(false);
+        addChild(_graphicsTitleLabel);
+        addChild(_resolutionInfoLabel);
+        addChild(_settingsMenu);
+        addChild(_graphicsMenu);
         refreshGraphicsMenu();
     }
 
@@ -470,11 +533,47 @@ bool AxmolGdLevelScene::queryCollisionCandidates(
         playerWorldX, collisionBehind, collisionAhead, output);
 }
 
+void AxmolGdLevelScene::toggleSettingsMenu() {
+    if (_graphicsMenuOpen) {
+        closeGraphicsMenu();
+        return;
+    }
+    _settingsMenuExpanded = !_settingsMenuExpanded;
+    if (_graphicsItem)
+        _graphicsItem->setVisible(_settingsMenuExpanded);
+    if (_settingsMenu)
+        _settingsMenu->alignItemsVerticallyWithPadding(7.0f);
+}
+
+void AxmolGdLevelScene::openGraphicsMenu() {
+    _graphicsMenuOpen = true;
+    if (_settingsMenu) _settingsMenu->setVisible(false);
+    if (_graphicsMenu) _graphicsMenu->setVisible(true);
+    if (_graphicsTitleLabel) _graphicsTitleLabel->setVisible(true);
+    if (_resolutionInfoLabel) _resolutionInfoLabel->setVisible(true);
+    refreshGraphicsMenu();
+}
+
+void AxmolGdLevelScene::closeGraphicsMenu() {
+    _graphicsMenuOpen = false;
+    _settingsMenuExpanded = true;
+    if (_graphicsMenu) _graphicsMenu->setVisible(false);
+    if (_graphicsTitleLabel) _graphicsTitleLabel->setVisible(false);
+    if (_resolutionInfoLabel) _resolutionInfoLabel->setVisible(false);
+    if (_graphicsItem) _graphicsItem->setVisible(true);
+    if (_settingsMenu) {
+        _settingsMenu->setVisible(true);
+        _settingsMenu->alignItemsVerticallyWithPadding(7.0f);
+    }
+}
+
 void AxmolGdLevelScene::refreshGraphicsMenu() {
     if (_fpsDisplayItem)
         _fpsDisplayItem->setString(std::string("Show FPS: ") + (_showFps ? "ON" : "OFF"));
     if (_fpsLimitItem)
         _fpsLimitItem->setString("FPS Limit: " + std::to_string(_fpsLimit));
+    if (_textureFilterItem)
+        _textureFilterItem->setString(std::string("Texture Filter: ") + (_textureFilterNearest ? "Nearest" : "Linear"));
     auto* director = ax::Director::getInstance();
     if (director) {
         director->setStatsDisplay(_showFps);
@@ -486,6 +585,19 @@ void AxmolGdLevelScene::toggleFpsDisplay() {
     _showFps = !_showFps;
     auto* preferences = ax::UserDefault::getInstance();
     preferences->setBoolForKey("falkana.graphics.show_fps", _showFps);
+    preferences->flush();
+    refreshGraphicsMenu();
+}
+
+void AxmolGdLevelScene::cycleTextureFilter() {
+    _textureFilterNearest = !_textureFilterNearest;
+    for (auto* texture : _levelTextures) {
+        if (!texture) continue;
+        if (_textureFilterNearest) texture->setAliasTexParameters();
+        else texture->setAntiAliasTexParameters();
+    }
+    auto* preferences = ax::UserDefault::getInstance();
+    preferences->setIntegerForKey("falkana.graphics.texture_filter", _textureFilterNearest ? 1 : 0);
     preferences->flush();
     refreshGraphicsMenu();
 }

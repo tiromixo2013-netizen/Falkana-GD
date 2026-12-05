@@ -24,6 +24,7 @@ int main() {
     assert(index.valid());
     assert(index.objectCount() == objects.size());
     assert(index.sectionCount() == 7);
+    assert(index.estimatedStorageBytes() > 0);
 
     // The engine's parallel preprocessing path supplies this same immutable
     // coordinate buffer to both gameplay and render indexes.
@@ -38,6 +39,13 @@ int main() {
     const std::array<std::size_t, 5> sharedExpected{1, 3, 4, 5, 6};
     for (std::size_t i = 0; i < sharedCandidates.size(); ++i)
         assert(sharedCandidates[i] == sharedExpected[i]);
+
+    std::vector<std::size_t> renderCandidates;
+    assert(index.queryRenderCandidates(250.0, 650.0, 0, renderCandidates));
+    const std::array<std::size_t, 5> renderExpected{1, 3, 4, 5, 6};
+    assert(renderCandidates.size() == renderExpected.size());
+    for (std::size_t i = 0; i < renderExpected.size(); ++i)
+        assert(renderCandidates[i] == renderExpected[i]);
 
     std::vector<std::size_t> candidates;
     assert(index.queryCollisionCandidates(410, 180, 220, candidates));

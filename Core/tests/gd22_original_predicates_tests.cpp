@@ -30,5 +30,13 @@ int main() {
         {0.4, 0.5, true, false, true, false, false, false}));
     assert(Gd22OriginalPredicates::playerIsFallingBugged(
         {0.4, -0.5, false, true, false, false, true, false}));
+
+    // Exact isFlying() OR chain: all four source flags are independently sufficient.
+    assert(!Gd22OriginalPredicates::isFlying({false, false, false, false}));
+    assert(Gd22OriginalPredicates::isFlying({true, false, false, false}));
+    assert(Gd22OriginalPredicates::isFlying({false, true, false, false}));
+    assert(Gd22OriginalPredicates::isFlying({false, false, true, false}));
+    assert(Gd22OriginalPredicates::isFlying({false, false, false, true}));
+    assert(Gd22OriginalPredicates::isFlying({true, true, true, true}));
     return 0;
 }

@@ -4,6 +4,7 @@
 // These APIs consume typed values and do not expose Cocos nodes, RobTop object
 // offsets, or scene graph ownership.
 #include "Gd22OriginalPredicates.h"
+#include "Gd22GroundJumpEligibility.h"
 #include "Gd22SlopeVelocity.h"
 #include "Gd22VelocityQuantization.h"
 #include "Gd22StepPlan.h"
@@ -17,6 +18,19 @@
 #include "Gd22ObbCandidate.h"
 #include "Gd22CollisionVTableContract.h"
 #include "Gd22PlayerTouchedTriggerManifest.h"
+#include "Gd22NativeFunctionManifest.h"
+#include "Gd22FlipGravityManifest.h"
+#include "Gd22NativeUpdateCallsiteManifest.h"
+#include "Gd22HitGroundNoJump.h"
+#include "Gd22ResetCollisionValues.h"
+#include "Gd22ResetCollisionLog.h"
+#include "Gd22UpdateTimeMod.h"
+#include "Gd22ProcessMoveActionsStep.h"
+#include "Gd22PlayerManagerDispatch.h"
+#include "Gd22StopRotation.h"
+#include "Gd22ActivateStreak.h"
+#include "Gd22DeactivateStreak.h"
+#include "Gd22UpdateSpecial.h"
 
 #include "Gd22ReverseAuditManifest.h"
 #include "Gd22UpdateCallsiteManifest.h"

@@ -13,6 +13,10 @@ public:
  static bool isOneShotPerPlayer(TriggerKind) noexcept;
  static bool shouldDispatch(const TriggerCandidate&,const std::vector<ActivationRecord>&) noexcept;
  static std::vector<TriggerDispatch> order(const std::vector<TriggerCandidate>&);
+ // Filters candidates against existing activation records and suppresses duplicate
+ // one-shot candidates within the same ordered batch without mutating caller state.
+ static std::vector<TriggerDispatch> orderEligible(const std::vector<TriggerCandidate>&,
+                                                   const std::vector<ActivationRecord>&);
  static void markActivated(const TriggerCandidate&,std::vector<ActivationRecord>&);
  static void clearPlayer(std::uint64_t playerId,std::vector<ActivationRecord>&);
 };

@@ -33,6 +33,19 @@ bool GdLevelSpatialIndex::buildFromXPositions(
     return true;
 }
 
+bool GdLevelSpatialIndex::queryRenderCandidates(
+    double cameraLeft, double cameraRight, std::size_t renderPaddingSections,
+    std::vector<std::size_t>& output) const {
+    if (!built_)
+        return false;
+    const auto plan = LevelSectionWindow::build(
+        cameraLeft, cameraRight, 0.0, sectionWidth_, index_.sectionCount(),
+        renderPaddingSections, 0.0, 0.0);
+    if (!plan.valid)
+        return false;
+    return LevelSectionWindow::appendRenderCandidates(plan, index_, output);
+}
+
 bool GdLevelSpatialIndex::queryCollisionCandidates(
     double playerX, double collisionBehind, double collisionAhead,
     std::vector<std::size_t>& output) const {
@@ -51,4 +64,7 @@ bool GdLevelSpatialIndex::valid() const noexcept {
 }
 std::size_t GdLevelSpatialIndex::objectCount() const noexcept { return objectCount_; }
 std::size_t GdLevelSpatialIndex::sectionCount() const noexcept { return index_.sectionCount(); }
+std::size_t GdLevelSpatialIndex::estimatedStorageBytes() const noexcept {
+    return index_.estimatedStorageBytes();
+}
 } // namespace falkana::gameplay

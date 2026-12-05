@@ -61,6 +61,10 @@ add_executable(gd_level_spatial_index_tests tests/gd_level_spatial_index_tests.c
 target_link_libraries(gd_level_spatial_index_tests PRIVATE falkana_core)
 add_test(NAME gd_level_spatial_index_tests COMMAND gd_level_spatial_index_tests)
 
+add_executable(gd_render_object_transform_tests tests/gd_render_object_transform_tests.cpp)
+target_link_libraries(gd_render_object_transform_tests PRIVATE falkana_core)
+add_test(NAME gd_render_object_transform_tests COMMAND gd_render_object_transform_tests)
+
 add_executable(gd_render_batch_planner_tests tests/gd_render_batch_planner_tests.cpp)
 target_link_libraries(gd_render_batch_planner_tests PRIVATE falkana_core)
 add_test(NAME gd_render_batch_planner_tests COMMAND gd_render_batch_planner_tests)
@@ -95,6 +99,10 @@ add_test(NAME gd22_original_predicates_tests COMMAND gd22_original_predicates_te
 add_executable(gd22_verified_physics_tests tests/gd22_verified_physics_tests.cpp)
 target_link_libraries(gd22_verified_physics_tests PRIVATE falkana_core)
 add_test(NAME gd22_verified_physics_tests COMMAND gd22_verified_physics_tests)
+
+add_executable(gd22_visual_effect_manifest_tests tests/gd22_visual_effect_manifest_tests.cpp)
+target_link_libraries(gd22_visual_effect_manifest_tests PRIVATE falkana_core)
+add_test(NAME gd22_visual_effect_manifest_tests COMMAND gd22_visual_effect_manifest_tests)
 
 add_executable(gd22_triggered_id_registry_tests tests/gd22_triggered_id_registry_tests.cpp)
 target_link_libraries(gd22_triggered_id_registry_tests PRIVATE falkana_core)
@@ -145,3 +153,80 @@ add_executable(gd22_native_update_callsite_manifest_tests
 target_link_libraries(gd22_native_update_callsite_manifest_tests PRIVATE falkana_core)
 add_test(NAME gd22_native_update_callsite_manifest_tests
     COMMAND gd22_native_update_callsite_manifest_tests)
+
+add_executable(gd22_native_function_manifest_tests
+    tests/gd22_native_function_manifest_tests.cpp)
+target_link_libraries(gd22_native_function_manifest_tests PRIVATE falkana_core)
+add_test(NAME gd22_native_function_manifest_tests
+    COMMAND gd22_native_function_manifest_tests)
+
+add_executable(gd22_hit_ground_no_jump_tests
+    tests/gd22_hit_ground_no_jump_tests.cpp)
+target_link_libraries(gd22_hit_ground_no_jump_tests PRIVATE falkana_core)
+add_test(NAME gd22_hit_ground_no_jump_tests
+    COMMAND gd22_hit_ground_no_jump_tests)
+
+add_executable(gd22_reset_collision_values_tests
+    tests/gd22_reset_collision_values_tests.cpp)
+target_link_libraries(gd22_reset_collision_values_tests PRIVATE falkana_core)
+add_test(NAME gd22_reset_collision_values_tests
+    COMMAND gd22_reset_collision_values_tests)
+
+add_executable(gd22_reset_collision_log_tests
+    tests/gd22_reset_collision_log_tests.cpp)
+target_link_libraries(gd22_reset_collision_log_tests PRIVATE falkana_core)
+add_test(NAME gd22_reset_collision_log_tests
+    COMMAND gd22_reset_collision_log_tests)
+
+add_executable(gd22_update_time_mod_tests tests/gd22_update_time_mod_tests.cpp)
+target_link_libraries(gd22_update_time_mod_tests PRIVATE falkana_core)
+add_test(NAME gd22_update_time_mod_tests COMMAND gd22_update_time_mod_tests)
+
+add_executable(gd22_process_move_actions_step_tests tests/gd22_process_move_actions_step_tests.cpp)
+target_link_libraries(gd22_process_move_actions_step_tests PRIVATE falkana_core)
+add_test(NAME gd22_process_move_actions_step_tests COMMAND gd22_process_move_actions_step_tests)
+
+add_executable(gd22_player_manager_dispatch_tests tests/gd22_player_manager_dispatch_tests.cpp)
+target_link_libraries(gd22_player_manager_dispatch_tests PRIVATE falkana_core)
+add_test(NAME gd22_player_manager_dispatch_tests COMMAND gd22_player_manager_dispatch_tests)
+
+add_executable(gd22_stop_rotation_tests tests/gd22_stop_rotation_tests.cpp)
+target_link_libraries(gd22_stop_rotation_tests PRIVATE falkana_core)
+add_test(NAME gd22_stop_rotation_tests COMMAND gd22_stop_rotation_tests)
+
+add_executable(gd22_deactivate_streak_tests tests/gd22_deactivate_streak_tests.cpp)
+target_link_libraries(gd22_deactivate_streak_tests PRIVATE falkana_core)
+add_test(NAME gd22_deactivate_streak_tests COMMAND gd22_deactivate_streak_tests)
+
+add_executable(gd22_activate_streak_tests tests/gd22_activate_streak_tests.cpp)
+target_link_libraries(gd22_activate_streak_tests PRIVATE falkana_core)
+add_test(NAME gd22_activate_streak_tests COMMAND gd22_activate_streak_tests)
+
+add_executable(gd22_update_special_tests tests/gd22_update_special_tests.cpp)
+target_link_libraries(gd22_update_special_tests PRIVATE falkana_core)
+add_test(NAME gd22_update_special_tests COMMAND gd22_update_special_tests)
+
+add_executable(gd22_flip_gravity_manifest_tests
+    tests/gd22_flip_gravity_manifest_tests.cpp)
+target_link_libraries(gd22_flip_gravity_manifest_tests PRIVATE falkana_core)
+add_test(NAME gd22_flip_gravity_manifest_tests
+    COMMAND gd22_flip_gravity_manifest_tests)
+
+# Isolated adapters/scaffolds: these tests do not claim full RobTop gameplay parity.
+add_executable(portal_transition_scaffold_tests tests/portal_transition_scaffold_tests.cpp)
+target_link_libraries(portal_transition_scaffold_tests PRIVATE falkana_core)
+add_test(NAME portal_transition_scaffold_tests COMMAND portal_transition_scaffold_tests)
+
+add_executable(trigger_dispatcher_scaffold_tests tests/trigger_dispatcher_scaffold_tests.cpp)
+target_link_libraries(trigger_dispatcher_scaffold_tests PRIVATE falkana_core)
+add_test(NAME trigger_dispatcher_scaffold_tests COMMAND trigger_dispatcher_scaffold_tests)
+
+add_executable(collision_pass_scaffold_tests tests/collision_pass_scaffold_tests.cpp)
+target_link_libraries(collision_pass_scaffold_tests PRIVATE falkana_core)
+add_test(NAME collision_pass_scaffold_tests COMMAND collision_pass_scaffold_tests)
+
+add_executable(gd22_live_player_state_adapter_tests
+    tests/gd22_live_player_state_adapter_tests.cpp)
+target_link_libraries(gd22_live_player_state_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22_live_player_state_adapter_tests
+    COMMAND gd22_live_player_state_adapter_tests)

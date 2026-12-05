@@ -289,7 +289,7 @@ bool AxmolGdLevelScene::init() {
             continue;
         }
 
-        const auto* firstFrame = resolvedFrames[i];
+        auto* firstFrame = resolvedFrames[i];
         auto* texture = firstFrame->getTexture();
         const int batchZ = prepared[i].z;
         std::size_t runEnd = i + 1;

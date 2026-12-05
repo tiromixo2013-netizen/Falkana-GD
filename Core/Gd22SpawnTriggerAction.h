@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <cstddef>
+#include <span>
 
 namespace falkana::gameplay {
 
@@ -33,6 +35,33 @@ inline void gd22SpawnTriggerStep(
 inline bool gd22SpawnTriggerIsFinished(
     const Gd22SpawnTriggerActionState& action) noexcept {
     return action.finishedAt0 != 0;
+}
+
+struct Gd22SpawnTriggerQueueStepResult {
+    std::size_t finishedCount = 0;
+};
+
+// Deterministic portion of GJEffectManager::updateSpawnTriggers:
+// step each active record exactly once in source order, then query completion.
+// The caller supplies enough index storage for the worst case (one completion
+// per action); no heap allocation or unstable erase is performed here.
+inline bool gd22StepSpawnTriggerQueue(
+    std::span<Gd22SpawnTriggerActionState> actions,
+    float deltaTime,
+    std::span<std::size_t> finishedIndices,
+    Gd22SpawnTriggerQueueStepResult& result) noexcept {
+    result.finishedCount = 0;
+    if (finishedIndices.size() < actions.size()) {
+        return false;
+    }
+
+    for (std::size_t i = 0; i < actions.size(); ++i) {
+        gd22SpawnTriggerStep(actions[i], deltaTime);
+        if (gd22SpawnTriggerIsFinished(actions[i])) {
+            finishedIndices[result.finishedCount++] = i;
+        }
+    }
+    return true;
 }
 
 } // namespace falkana::gameplay

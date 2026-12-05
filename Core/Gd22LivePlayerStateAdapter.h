@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gd22ResetCollisionLog.h"
+#include "Gd22ActivateStreak.h"
 #include "Gd22VerifiedPhysics.h"
 
 #include <array>
@@ -29,6 +30,7 @@ struct Gd22LivePlayerState {
 
     Gd22CollisionLogSlots collisionLog{};
     Gd22StopRotationState rotation{};
+    Gd22ActivateStreakState streakActivation{};
     Gd22DeactivateStreakState streak{};
 };
 
@@ -69,7 +71,7 @@ public:
         Gd22StopRotation::apply(state.rotation);
     }
 
-    static Gd22DeactivateStreakPlan deactivateStreak(
+    static Gd22ActivateStreakPlan activateStreak(\n        Gd22LivePlayerState& state, const Gd22ActivateStreakInputs& inputs) noexcept {\n        return Gd22ActivateStreak::apply(state.streakActivation, inputs);\n    }\n\n    static Gd22DeactivateStreakPlan deactivateStreak(
         Gd22LivePlayerState& state, bool argument) noexcept {
         return Gd22DeactivateStreak::apply(state.streak, argument);
     }

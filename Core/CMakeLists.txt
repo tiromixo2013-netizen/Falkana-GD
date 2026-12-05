@@ -190,6 +190,10 @@ add_executable(gd22_player_manager_dispatch_tests tests/gd22_player_manager_disp
 target_link_libraries(gd22_player_manager_dispatch_tests PRIVATE falkana_core)
 add_test(NAME gd22_player_manager_dispatch_tests COMMAND gd22_player_manager_dispatch_tests)
 
+add_executable(gd22_stop_rotation_tests tests/gd22_stop_rotation_tests.cpp)
+target_link_libraries(gd22_stop_rotation_tests PRIVATE falkana_core)
+add_test(NAME gd22_stop_rotation_tests COMMAND gd22_stop_rotation_tests)
+
 add_executable(gd22_flip_gravity_manifest_tests
     tests/gd22_flip_gravity_manifest_tests.cpp)
 target_link_libraries(gd22_flip_gravity_manifest_tests PRIVATE falkana_core)

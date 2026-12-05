@@ -15,14 +15,14 @@ This batch re-runs the audit against the exact symbol-bounded Android ARM64 disa
 | GJBaseGameLayer::update | 0x0089d808 | 4,392 | 1,098 | 125 | 127 |
 | GJBaseGameLayer::collisionCheckObjects | 0x0088b734 | 4,132 | 1,033 | 113 | 172 |
 | GJBaseGameLayer::checkCollisions | 0x00894970 | 3,956 | 989 | 143 | 114 |
-| **Total** | | **24,?** | **7,259** | **1,277** | **763** |
+| **Total** | | **29,036** | **7,259** | **1,277** | **763** |
 
 Machine-readable compact inventory: `docs/gd22-critical-function-inventory.json`.
 
 ## What this proves—and what it does not
 
 - The player update, movement, jump, gravity, ground-contact, and layer collision paths are not interchangeable with the existing compact `PlayerMotionKernel` or the generic AABB helpers.
-- The layer collision path alone contains 285 branches and 286 calls across `collisionCheckObjects` and `checkCollisions`; a single rectangle-intersection helper cannot reproduce its dispatch and side effects.
+- The layer collision path alone contains 256 branches and 286 calls across `collisionCheckObjects` and `checkCollisions`; a single rectangle-intersection helper cannot reproduce its dispatch and side effects.
 - Candidate object offsets are useful for cross-referencing constructors, reset functions, and callsites. They are not field definitions: the current static scanner does not prove register alias lifetime, object ownership, or semantic type.
 - The existing direct adapters for small verified routines remain valid as narrow ports. The larger routines remain gated from the live runtime until their field map, virtual dispatch, manager side effects, and deterministic reference traces are verified.
 - Render transforms must consume the authoritative player/object state after simulation. The current original-level sprite placement is static level rendering, not a live player transform implementation.

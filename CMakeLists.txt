@@ -61,6 +61,7 @@ add_subdirectory(Core)
 if(ANDROID)
     add_library(Falkana SHARED
         App/Android/AppDelegate.cpp
+        EngineAdapter/AxmolVulkanCapabilityProbe.cpp
         EngineAdapter/AxmolTextureCompressionProbe.cpp
         EngineAdapter/AxmolTextureAssetLoader.cpp
         EngineAdapter/AxmolGdLevelLoader.cpp

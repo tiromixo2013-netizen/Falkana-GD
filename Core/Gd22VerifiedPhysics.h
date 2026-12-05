@@ -12,6 +12,7 @@ public:
     static bool playerIsFallingBugged(const Gd22BuggedFallingInput& input) noexcept;
     static bool isFlying(const Gd22FlyingStateInput& input) noexcept;
     static bool playerIsMovingUp(const Gd22MovingUpInput& input) noexcept;
+    static GroundJumpRoute evaluateGroundJump(const Gd22GroundJumpInput& input) noexcept;
     static float modifiedSlopeYVelocity(float baseVelocity,
                                         double slopeDifference) noexcept;
     static double setYVelocity(double velocity);

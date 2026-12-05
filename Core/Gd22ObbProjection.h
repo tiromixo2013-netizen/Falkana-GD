@@ -122,6 +122,41 @@ inline std::array<Gd22ObbPoint, 4> gd22ObbOrderCorners(
     }};
 }
 
+struct Gd22ObbRect {
+    float x = 0.0F;
+    float y = 0.0F;
+    float width = 0.0F;
+    float height = 0.0F;
+};
+
+// Direct finite-coordinate translation of OBB2D::getBoundingRect()
+// (ELF 0x58dc94, 256 bytes). Preserve the original zero-initialized
+// extrema and zero-sentinel min updates; this is not normalized to std::min/max.
+inline Gd22ObbRect gd22ObbGetBoundingRect(
+    const std::array<Gd22ObbPoint, 4>& corners) noexcept {
+    float maxX = 0.0F;
+    float minX = 0.0F;
+    float maxY = 0.0F;
+    float minY = 0.0F;
+
+    for (const auto& point : corners) {
+        if (point.x > maxX) {
+            maxX = point.x;
+        }
+        if (point.x < minX || minX == 0.0F) {
+            minX = point.x;
+        }
+        if (point.y > maxY) {
+            maxY = point.y;
+        }
+        if (point.y < minY || minY == 0.0F) {
+            minY = point.y;
+        }
+    }
+
+    return {minX, minY, maxX - minX, maxY - minY};
+}
+
 struct Gd22ObbGeometry {
     std::array<Gd22ObbPoint, 4> rawCorners{};
     std::array<Gd22ObbPoint, 4> orderedCorners{};

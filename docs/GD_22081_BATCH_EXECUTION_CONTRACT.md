@@ -58,3 +58,12 @@ Only escalate a package immediately if it hits a hard error, exceeds its hard li
 - Physics export run `47490782832` failed in the Ghidra script, not in APK extraction: the script passed `FunctionDefinitionDataType` where Ghidra's `Function.updateFunction` expects a return `Variable` and parameter `Variable[]`.
 - Replaced those four signature updates with `ReturnParameterImpl` and `ParameterImpl` instances in commit `246b9673cede87ec7609e10105fd89c08d1e47eeadccadd939cb3deadb5b058f`.
 - Automatic retry runs queued from that commit: physics `47491502664`; Android `47491502647`. They are asynchronous; source work does not wait on them.
+
+
+## Job-level retry behavior (2026-12-05)
+
+- Native research is now split into `prepare-native` and `decompile-physics` jobs. The first job publishes the verified ARM64 inputs as `gd2081-native-analysis-inputs`; the second consumes that artifact. A Ghidra/API/decompiler failure therefore does not repeat APK download, SHA-256 verification, ELF extraction, or OBB symbol export.
+- The Android Vulkan build remains a separate workflow from native research and Core tests. A failure in one workflow must not restart the other workflows.
+- Retry policy: inspect the failed job and its logs, patch the exact cause, then re-run only that job. If an upstream job had failed and downstream jobs were skipped, rerun the downstream job after the upstream artifact has been produced; do not restart successful independent workflows.
+- Keep intermediate artifacts short-lived and named by stage. Final APK and research artifacts remain separate outputs.
+- Current runs: native split workflow `47491810374` (`prepare-native` succeeded; `decompile-physics` is running), Android Vulkan `47491810321` (configure/build preparation in progress).

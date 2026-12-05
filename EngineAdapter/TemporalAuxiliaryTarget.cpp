@@ -22,11 +22,11 @@ bool TemporalAuxiliaryTarget::initialize(int width, int height) {
 
     // RGBA8 is color-renderable on the GLES 3.x baseline and Vulkan.
     _motionTarget = ax::RenderTexture::create(width, height, ax::rhi::PixelFormat::RGBA8,
-                                               ax::rhi::PixelFormat::D24S8);
+                                               ax::rhi::PixelFormat::NONE);
     if (_motionTarget)
         _motionTarget->retain();
     _depthTarget = ax::RenderTexture::create(width, height, ax::rhi::PixelFormat::RGBA8,
-                                              ax::rhi::PixelFormat::D24S8);
+                                              ax::rhi::PixelFormat::NONE);
     if (_depthTarget)
         _depthTarget->retain();
     if (!_motionTarget || !_depthTarget) {
@@ -47,7 +47,7 @@ bool TemporalAuxiliaryTarget::ready() const noexcept {
 void TemporalAuxiliaryTarget::beginMotionPass(const ax::Camera* camera) {
     if (!ready() || active()) return;
     _motionPass->begin(camera);
-    _motionPass->clearAll({.color = ax::Color(0, 0, 0, 0), .depth = 1.0f, .stencil = 0});
+    _motionPass->clear(ax::ClearFlag::COLOR, {.color = ax::Color(0, 0, 0, 0)});
     _activePass = ActivePass::Motion;
 }
 
@@ -60,8 +60,7 @@ void TemporalAuxiliaryTarget::endMotionPass() {
 void TemporalAuxiliaryTarget::beginDepthPass(const ax::Camera* camera) {
     if (!ready() || active()) return;
     _depthPass->begin(camera);
-    _depthPass->clear(ax::ClearFlag::COLOR | ax::ClearFlag::DEPTH | ax::ClearFlag::STENCIL,
-                      {.color = ax::Color(0, 0, 0, 0), .depth = 1.0f, .stencil = 0});
+    _depthPass->clear(ax::ClearFlag::COLOR, {.color = ax::Color(0, 0, 0, 0)});
     _activePass = ActivePass::Depth;
 }
 

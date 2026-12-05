@@ -25,6 +25,19 @@ int main() {
     assert(index.objectCount() == objects.size());
     assert(index.sectionCount() == 7);
 
+    // The engine's parallel preprocessing path supplies this same immutable
+    // coordinate buffer to both gameplay and render indexes.
+    const std::array<double, 7> preExtracted{50, 260, 120, 680, 400, 610, 310};
+    GdLevelSpatialIndex sharedCoordinates(100.0);
+    assert(sharedCoordinates.buildFromXPositions(preExtracted));
+    assert(sharedCoordinates.valid());
+    assert(sharedCoordinates.objectCount() == objects.size());
+    std::vector<std::size_t> sharedCandidates;
+    assert(sharedCoordinates.queryCollisionCandidates(410, 180, 220, sharedCandidates));
+    assert(sharedCandidates.size() == 5);
+    for (std::size_t i = 0; i < sharedCandidates.size(); ++i)
+        assert(sharedCandidates[i] == std::array<std::size_t, 5>{1, 3, 4, 5, 6}[i]);
+
     std::vector<std::size_t> candidates;
     assert(index.queryCollisionCandidates(410, 180, 220, candidates));
     const std::array<std::size_t, 5> expected{1, 3, 4, 5, 6};

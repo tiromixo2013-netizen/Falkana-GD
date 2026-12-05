@@ -44,3 +44,9 @@ Estimated serial budget: 18 h 15 min. Independent source extraction and document
 ## Reporting rule
 
 Only escalate a package immediately if it hits a hard error, exceeds its hard limit, or discovers a dependency that invalidates downstream work. Otherwise record its output in the migration ledger and continue with independent work. No completion claim is valid without source changes and passing evidence.
+
+## First batch error and recovery (2026-12-05)
+
+- Physics export run `47490782832` failed in the Ghidra script, not in APK extraction: the script passed `FunctionDefinitionDataType` where Ghidra's `Function.updateFunction` expects a return `Variable` and parameter `Variable[]`.
+- Replaced those four signature updates with `ReturnParameterImpl` and `ParameterImpl` instances in commit `246b9673cede87ec7609e10105fd89c08d1e47eeadccadd939cb3deadb5b058f`.
+- Automatic retry runs queued from that commit: physics `47491502664`; Android `47491502647`. They are asynchronous; source work does not wait on them.

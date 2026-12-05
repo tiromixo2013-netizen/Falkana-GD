@@ -145,7 +145,7 @@ void AxmolGdSandboxScene::refreshHud() {
         "  vy=" + std::to_string(s.verticalVelocity).substr(0, 5) +
         "\ngrounded=" + (s.grounded ? "yes" : "no") +
         "  gravity=" + (s.gravityFlipped ? "flipped" : "normal") +
-        "  steps=" + std::to_string(s.steps) + "\nResult: " + result);
+        "  steps=" + std::to_string(s.steps) + "\nFPS=" + std::to_string(static_cast<int>(_fpsValue)) + "  Result: " + result);
 }
 
 } // namespace falkana::engine

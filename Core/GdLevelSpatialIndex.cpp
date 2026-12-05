@@ -9,17 +9,26 @@ GdLevelSpatialIndex::GdLevelSpatialIndex(double sectionWidth) noexcept
     : sectionWidth_(sectionWidth), index_(sectionWidth) {}
 
 bool GdLevelSpatialIndex::build(std::span<const GdLevelObject> objects) {
-    built_ = false;
-    objectCount_ = objects.size();
-    if (!index_.valid())
-        return false;
     std::vector<double> positions;
     positions.reserve(objects.size());
     for (const auto& object : objects) {
         const auto x = object.x();
         positions.push_back(x ? *x : std::numeric_limits<double>::quiet_NaN());
     }
-    index_.build(positions);
+    return buildFromXPositions(positions);
+}
+
+bool GdLevelSpatialIndex::buildFromXPositions(
+    std::span<const double> objectXPositions) {
+    built_ = false;
+    objectCount_ = objectXPositions.size();
+    if (!index_.valid())
+        return false;
+    index_.build(objectXPositions);
+    // ObjectSectionIndex may reject pathological sparse coordinates by
+    // clearing its count. Do not publish a partially valid spatial index.
+    if (index_.objectCount() != objectXPositions.size())
+        return false;
     built_ = true;
     return true;
 }

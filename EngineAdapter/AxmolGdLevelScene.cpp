@@ -3,6 +3,7 @@
 #include "AxmolGdLevelLoader.h"
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
+#include "GdLevelSpatialIndex.h"
 #include "ObjectSectionIndex.h"
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
 #include "axmol/base/JobSystem.h"
@@ -46,6 +47,14 @@ bool AxmolGdLevelScene::init() {
         }
         return true;
     }
+
+    // Build and retain a gameplay index from the decoded original objects.
+    // It is independent of the render candidate list and remains available
+    // after this init pass for player-relative collision queries.
+    auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
+    if (!levelSpatialIndex->build(level.document.objects))
+        return false;
+    _levelSpatialIndex = std::move(levelSpatialIndex);
 
     // CPU-only coordinate extraction is selectable so Release A/B builds can
     // isolate the one-time Axmol JobSystem preprocessing cost. Axmol scene

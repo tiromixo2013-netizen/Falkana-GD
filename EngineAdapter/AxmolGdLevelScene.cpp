@@ -153,6 +153,20 @@ bool AxmolGdLevelScene::init() {
     const double coordinatePrepMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - coordinatePrepStart).count();
 
+    // Bounds are derived from the shared coordinate buffers so diagnostics do
+    // not re-parse object properties or depend on the rendering candidate set.
+    double minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
+    if (!xPositions.empty()) {
+        minX = maxX = xPositions.front();
+        minY = maxY = yPositions.front();
+        for (std::size_t i = 1; i < xPositions.size(); ++i) {
+            minX = std::min(minX, xPositions[i]);
+            maxX = std::max(maxX, xPositions[i]);
+            minY = std::min(minY, yPositions[i]);
+            maxY = std::max(maxY, yPositions[i]);
+        }
+    }
+
     auto levelSpatialIndex = std::make_unique<gameplay::GdLevelSpatialIndex>(100.0);
     if (!levelSpatialIndex->buildFromXPositions(xPositions))
         return false;

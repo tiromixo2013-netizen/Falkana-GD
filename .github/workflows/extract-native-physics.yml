@@ -195,6 +195,7 @@ jobs:
           import ghidra.program.model.data.*;
           import ghidra.program.model.symbol.*;
           import ghidra.program.model.address.*;
+          import ghidra.program.model.pcode.*;
           import ghidra.util.task.ConsoleTaskMonitor;
           import java.io.*;
           import java.util.*;
@@ -354,8 +355,30 @@ jobs:
                           priority.println("/* NORMALIZE DECOMPILATION SUCCEEDED */");
                           priority.println(rr.getDecompiledFunction().getC());
                       } else {
-                          priority.println("/* NORMALIZE DECOMPILATION FAILED: " +
-                              (rr == null ? "null result" : rr.getErrorMessage()) + " */");
+                          priority.println("/* NORMALIZE DECOMPILATION FAILED */");
+                          priority.println("/* RESULT NULL: " + (rr == null) + " */");
+                          if (rr != null) {
+                              priority.println("/* DECOMPILE COMPLETED: " + rr.decompileCompleted() + " */");
+                              priority.println("/* ERROR MESSAGE: " + rr.getErrorMessage() + " */");
+                              HighFunction high = rr.getHighFunction();
+                              priority.println("/* HIGH FUNCTION AVAILABLE: " + (high != null) + " */");
+                              if (high != null) {
+                                  Iterator<PcodeOpAST> pcode = high.getPcodeOps();
+                                  while (pcode.hasNext()) {
+                                      PcodeOpAST op = pcode.next();
+                                      StringBuilder line = new StringBuilder();
+                                      line.append("PCODE ").append(op.getSeqnum().getTarget())
+                                          .append(" ").append(op.getMnemonic()).append(" ");
+                                      if (op.getOutput() != null)
+                                          line.append(op.getOutput()).append(" = ");
+                                      for (int inputIndex = 0; inputIndex < op.getNumInputs(); inputIndex++) {
+                                          if (inputIndex != 0) line.append(", ");
+                                          line.append(op.getInput(inputIndex));
+                                      }
+                                      priority.println(line.toString());
+                                  }
+                              }
+                          }
                       }
                       priority.println("/* ARM64 DISASSEMBLY FALLBACK */");
                       InstructionIterator instructions = listing.getInstructions(f.getBody(), true);

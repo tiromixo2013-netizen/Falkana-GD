@@ -26,11 +26,11 @@ int main() {
             [&]{ order.push_back(1); },
             [&](int,int,int){ order.push_back(2); },
             [&]{ order.push_back(3); },
-            [&]{ order.push_back(4); },
+            [&](int argument){ assert(argument == 42); order.push_back(4); },
             []{ return true; },
-            [&]{ order.push_back(6); }
+            [&](bool value){ assert(!value); order.push_back(6); }
         };
-        assert(!gd22PlayerTouchedRing(ring, cb));
+        assert(!gd22PlayerTouchedRing(ring, 42, cb));
         assert((order == std::vector<int>{3,4}));
     }
     {
@@ -40,17 +40,17 @@ int main() {
             [&]{ order.push_back(1); },
             [&](int,int,int){ order.push_back(2); },
             [&]{ order.push_back(3); },
-            [&]{ order.push_back(4); },
+            [&](int argument){ assert(argument == 42); order.push_back(4); },
             []{ return false; },
-            [&]{ order.push_back(6); }
+            [&](bool value){ assert(!value); order.push_back(6); }
         };
-        assert(!gd22PlayerTouchedRing(ring, cb));
+        assert(!gd22PlayerTouchedRing(ring, 42, cb));
         assert((order == std::vector<int>{3,4}));
     }
     {
         Gd22RingTouchState ring{};
         Gd22RingTouchCallbacks cb{};
-        assert(!gd22PlayerTouchedRing(ring, cb));
+        assert(!gd22PlayerTouchedRing(ring, 42, cb));
     }
     return 0;
 }

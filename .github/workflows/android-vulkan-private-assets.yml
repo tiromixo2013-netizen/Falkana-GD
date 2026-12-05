@@ -2,6 +2,10 @@ name: Falkana Vulkan build (private original assets)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [falkana-core]
+    paths:
+      - '.github/workflows/android-vulkan-private-assets.yml'
 
 permissions:
   contents: read
@@ -111,6 +115,7 @@ jobs:
             -DANDROID_PLATFORM=android-24 \
             -DCMAKE_BUILD_TYPE=Release \
             -DAX_RENDER_API=vk \
+            -DAXSLCC_FIND_PROG_ROOT="$AX_ROOT/tools/external/axslcc/bin" \
             -DAX_BUILD_TESTS=OFF
 
       - name: Build native engine and app library

@@ -11,3 +11,4 @@
 #include "Gd22JumpVariableSnapshot.h"
 #include "Gd22CountdownState.h"
 #include "Gd22PowerOnObject.h"
+#include "Gd22ObbProjection.h"

@@ -289,10 +289,11 @@ jobs:
                   if (target != null) {
                       target.updateFunction(target.getCallingConventionName(),
                           new ReturnParameterImpl(VoidDataType.dataType, currentProgram),
-                          new Variable[] { new ParameterImpl("this", opaqueThis, currentProgram),
+                          Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS, true,
+                          SourceType.USER_DEFINED,
+                          new ParameterImpl[] { new ParameterImpl("this", opaqueThis, currentProgram),
                           new ParameterImpl("ring", opaqueThis, currentProgram),
-                          new ParameterImpl("force", BooleanDataType.dataType, currentProgram) },
-                          SourceType.USER_DEFINED, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
+                          new ParameterImpl("force", BooleanDataType.dataType, currentProgram) });
                       println("Applied opaque ABI prototype to PlayerObject::ringJump");
                   }
 
@@ -300,9 +301,10 @@ jobs:
                   if (target != null) {
                       target.updateFunction(target.getCallingConventionName(),
                           new ReturnParameterImpl(VoidDataType.dataType, currentProgram),
-                          new Variable[] { new ParameterImpl("this", opaqueThis, currentProgram),
-                          new ParameterImpl("dt", FloatDataType.dataType, currentProgram) },
-                          SourceType.USER_DEFINED, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
+                          Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS, true,
+                          SourceType.USER_DEFINED,
+                          new ParameterImpl[] { new ParameterImpl("this", opaqueThis, currentProgram),
+                          new ParameterImpl("dt", FloatDataType.dataType, currentProgram) });
                       println("Applied opaque ABI prototype to PlayerObject::updateJump");
                   }
 
@@ -310,10 +312,11 @@ jobs:
                   if (target != null) {
                       target.updateFunction(target.getCallingConventionName(),
                           new ReturnParameterImpl(VoidDataType.dataType, currentProgram),
-                          new Variable[] { new ParameterImpl("this", opaqueThis, currentProgram),
+                          Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS, true,
+                          SourceType.USER_DEFINED,
+                          new ParameterImpl[] { new ParameterImpl("this", opaqueThis, currentProgram),
                           new ParameterImpl("flipped", BooleanDataType.dataType, currentProgram),
-                          new ParameterImpl("updateEffects", BooleanDataType.dataType, currentProgram) },
-                          SourceType.USER_DEFINED, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
+                          new ParameterImpl("updateEffects", BooleanDataType.dataType, currentProgram) });
                       println("Applied opaque ABI prototype to PlayerObject::flipGravity");
                   }
 
@@ -321,9 +324,10 @@ jobs:
                   if (target != null) {
                       target.updateFunction(target.getCallingConventionName(),
                           new ReturnParameterImpl(VoidDataType.dataType, currentProgram),
-                          new Variable[] { new ParameterImpl("this", opaqueThis, currentProgram),
-                          new ParameterImpl("dt", FloatDataType.dataType, currentProgram) },
-                          SourceType.USER_DEFINED, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS);
+                          Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS, true,
+                          SourceType.USER_DEFINED,
+                          new ParameterImpl[] { new ParameterImpl("this", opaqueThis, currentProgram),
+                          new ParameterImpl("dt", FloatDataType.dataType, currentProgram) });
                       println("Applied opaque ABI prototype to PlayerObject::updateMove");
                   }
 

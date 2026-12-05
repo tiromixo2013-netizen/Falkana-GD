@@ -26,7 +26,8 @@ enum class Gd22VisualFeature : std::uint8_t {
 enum class Gd22VisualFeatureState : std::uint8_t {
     PartialAssetOrMetadataSupport,
     LogicScaffoldOnly,
-    NotImplemented
+    NotImplemented,
+    RuntimeIntegrated
 };
 
 struct Gd22VisualFeatureRecord {
@@ -76,7 +77,8 @@ constexpr const Gd22VisualFeatureRecord& gd22VisualFeatureRecord(
 
 constexpr bool gd22VisualFeatureIsRuntimeReady(
     Gd22VisualFeature feature) noexcept {
-    return false; // No listed 2.2 visual feature is fully integrated yet.
+    return gd22VisualFeatureRecord(feature).state ==
+           Gd22VisualFeatureState::RuntimeIntegrated;
 }
 
 } // namespace falkana::gameplay

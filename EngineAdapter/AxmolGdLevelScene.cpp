@@ -192,6 +192,7 @@ bool AxmolGdLevelScene::init() {
             window, sectionIndex, renderCandidates))
         return false;
 
+    const std::size_t totalRenderCandidates = renderCandidates.size();
     std::size_t rendered = 0;
     std::size_t spriteBatchRuns = 0;
     std::size_t batchedSprites = 0;
@@ -358,7 +359,7 @@ bool AxmolGdLevelScene::init() {
         "Geometry Dash 2.2081 - Level 1", "sans-serif", 20.0f);
     auto status = ax::Label::createWithSystemFont(
         "Objects: " + std::to_string(objectCount) +
-        " | Candidates: " + std::to_string(renderCandidates.size()) +
+        " | Candidates: " + std::to_string(totalRenderCandidates) +
         " | Mapped: " + std::to_string(mappedCandidates) +
         " | Drawn: " + std::to_string(rendered) +
         " | Batch runs: " + std::to_string(spriteBatchRuns) +

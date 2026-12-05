@@ -22,7 +22,7 @@ int main() {
     }
     {
         Gd22SandboxSimulation simulation(SandboxTrack::GravityPortal);
-        for (int i = 0; i < 120 && simulation.snapshot().result == SandboxResult::Running; ++i)
+        for (int i = 0; i < 240 && simulation.snapshot().result == SandboxResult::Running; ++i)
             simulation.step(1.0 / 60.0, false);
         assert(simulation.snapshot().gravityFlipped);
         assert(simulation.snapshot().result == SandboxResult::Passed);

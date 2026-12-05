@@ -51,4 +51,44 @@ inline Gd22ObbProjectionFrame gd22ObbComputeAxes(
     return result;
 }
 
+inline bool gd22ObbOverlapsOneWay(
+    const Gd22ObbProjectionFrame& receiver,
+    const std::array<Gd22ObbPoint, 4>& otherCorners) noexcept {
+    for (const auto& axis : receiver.axes) {
+        double minProjection = 0.0;
+        double maxProjection = 0.0;
+        for (std::size_t i = 0; i != otherCorners.size(); ++i) {
+            const float yProduct = axis.y * otherCorners[i].y;
+            const float projected =
+                std::fma(axis.x, otherCorners[i].x, yProduct);
+            const double value = static_cast<double>(projected);
+            if (i == 0) {
+                minProjection = value;
+                maxProjection = value;
+            } else {
+                if (value < minProjection) minProjection = value;
+                if (value > maxProjection) maxProjection = value;
+            }
+        }
+
+        // The original stores the projection of corner[0] and compares
+        // against [base, base + 1.0] in double precision. Strict separation
+        // means touching edges remain overlapping.
+        const double upper = axis.projectionBase + 1.0;
+        if (minProjection > upper || maxProjection < axis.projectionBase) {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline bool gd22ObbOverlaps(
+    const Gd22ObbProjectionFrame& firstFrame,
+    const std::array<Gd22ObbPoint, 4>& firstCorners,
+    const Gd22ObbProjectionFrame& secondFrame,
+    const std::array<Gd22ObbPoint, 4>& secondCorners) noexcept {
+    return gd22ObbOverlapsOneWay(firstFrame, secondCorners) &&
+           gd22ObbOverlapsOneWay(secondFrame, firstCorners);
+}
+
 } // namespace falkana::gameplay

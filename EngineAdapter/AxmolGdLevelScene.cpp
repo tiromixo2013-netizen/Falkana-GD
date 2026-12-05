@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -58,23 +59,34 @@ bool AxmolGdLevelScene::init() {
     _levelSpatialIndex = std::move(levelSpatialIndex);
 
     // CPU-only coordinate extraction is selectable so Release A/B builds can
-    // isolate the one-time Axmol JobSystem preprocessing cost. Axmol scene
-    // graph and rendering APIs remain on the main/render thread in both modes.
+    // isolate the one-time Axmol JobSystem preprocessing cost. The pool may
+    // use up to seven workers (plus this caller) when the OS reports eight
+    // logical CPUs; it is not a claim that gameplay physics or rendering is
+    // already parallel. Axmol scene graph and rendering APIs remain on the
+    // main/render thread in both modes.
     std::vector<double> xPositions(level.document.objects.size());
     const std::size_t objectCount = level.document.objects.size();
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     constexpr std::size_t parallelThreshold = 512;
-    constexpr std::size_t maxParallelChunks = 3;
-    if (objectCount >= parallelThreshold) {
-        // Use Axmol's pinned native pool. Workers only read immutable parsed
+    constexpr std::size_t maxWorkerThreads = 7; // reserve one logical CPU for the caller/OS
+    const unsigned int reportedHardwareThreads = std::thread::hardware_concurrency();
+    const std::size_t availableWorkerThreads = reportedHardwareThreads > 1
+        ? std::min<std::size_t>(maxWorkerThreads, reportedHardwareThreads - 1)
+        : 1;
+    if (objectCount >= parallelThreshold && availableWorkerThreads > 1) {
+        // Use Axmol's persistent native pool, sized once from the device's
+        // reported logical CPU count. Workers only read immutable parsed
         // objects and write disjoint xPositions ranges; the main thread joins
-        // before indexing or touching the scene graph.
-        static ax::JobSystem jobs(static_cast<int>(maxParallelChunks));
+        // before indexing or touching the scene graph. No CPU affinity is
+        // forced: Android's scheduler remains free to place workers on LITTLE
+        // or big cores and migrate them under thermal/power constraints.
+        static ax::JobSystem jobs(static_cast<int>(availableWorkerThreads));
+        const std::size_t chunkCount = std::min(availableWorkerThreads, objectCount);
         const std::size_t chunkSize =
-            (objectCount + maxParallelChunks - 1) / maxParallelChunks;
+            (objectCount + chunkCount - 1) / chunkCount;
         std::vector<ax::JobHandle> handles;
-        handles.reserve(maxParallelChunks);
-        for (std::size_t chunk = 0; chunk < maxParallelChunks; ++chunk) {
+        handles.reserve(chunkCount);
+        for (std::size_t chunk = 0; chunk < chunkCount; ++chunk) {
             const std::size_t begin = chunk * chunkSize;
             const std::size_t end = std::min(objectCount, begin + chunkSize);
             if (begin >= end)

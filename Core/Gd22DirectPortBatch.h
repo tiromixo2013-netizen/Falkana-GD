@@ -20,6 +20,8 @@
 #include "Gd22NativeFunctionManifest.h"
 #include "Gd22HitGroundNoJump.h"
 #include "Gd22ResetCollisionValues.h"
+#include "Gd22UpdateTimeMod.h"
+#include "Gd22ProcessMoveActionsStep.h"
 
 #include "Gd22ReverseAuditManifest.h"
 #include "Gd22UpdateCallsiteManifest.h"

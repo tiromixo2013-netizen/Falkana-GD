@@ -238,3 +238,11 @@ add_test(NAME gd22_sandbox_simulation_tests COMMAND gd22_sandbox_simulation_test
 add_executable(temporal_gpu_budget_tests tests/temporal_gpu_budget_tests.cpp)
 target_link_libraries(temporal_gpu_budget_tests PRIVATE falkana_core)
 add_test(NAME temporal_gpu_budget_tests COMMAND temporal_gpu_budget_tests)
+
+add_executable(gd22081_cocos_object_abi_tests
+    tests/gd22081_cocos_object_abi_tests.cpp)
+target_include_directories(gd22081_cocos_object_abi_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_cocos_object_abi_tests PRIVATE falkana_core)
+add_test(NAME gd22081_cocos_object_abi_tests
+    COMMAND gd22081_cocos_object_abi_tests)

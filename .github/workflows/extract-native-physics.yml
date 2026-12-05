@@ -134,12 +134,30 @@ jobs:
           print("Extracted", len(matches), "OBB2D overlaps1Way implementation(s)")
           PY
       - name: Download Ghidra
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
           import json, urllib.request
           u="https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
-          req=urllib.request.Request(u,headers={"User-Agent":"Falkana-GD-Research"})
-          data=json.load(urllib.request.urlopen(req,timeout=30))
+          import os, time
+          headers={"User-Agent":"Falkana-GD-Research","Accept":"application/vnd.github+json"}
+          token=os.environ.get("GH_TOKEN","")
+          if token:
+              headers["Authorization"]="Bearer "+token
+          req=urllib.request.Request(u,headers=headers)
+          last=None
+          for attempt in range(5):
+              try:
+                  with urllib.request.urlopen(req,timeout=60) as response:
+                      data=json.load(response)
+                  break
+              except Exception as exc:
+                  last=exc
+                  if attempt == 4: raise
+                  time.sleep(2 ** attempt)
+          else:
+              raise last
           assets=[a for a in data["assets"] if a["name"].endswith(".zip") and "PUBLIC" in a["name"]]
           if not assets: raise SystemExit("No public Ghidra ZIP asset found")
           a=assets[0]

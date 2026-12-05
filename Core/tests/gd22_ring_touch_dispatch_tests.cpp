@@ -12,11 +12,11 @@ int main() {
             [&]{ order.push_back(1); },
             [&](int a,int b,int c){ assert(a==7 && b==0 && c==0); order.push_back(2); },
             [&]{ order.push_back(3); },
-            [&]{ order.push_back(4); },
+            [&](int argument){ assert(argument == 42); order.push_back(4); },
             []{ return false; },
-            [&]{ order.push_back(6); }
+            [&](bool value){ assert(!value); order.push_back(6); }
         };
-        assert(gd22PlayerTouchedRing(ring, cb));
+        assert(gd22PlayerTouchedRing(ring, 42, cb));
         assert((order == std::vector<int>{1,2,3,4,6}));
     }
     {

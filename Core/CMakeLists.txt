@@ -189,3 +189,16 @@ add_executable(gd22_flip_gravity_manifest_tests
 target_link_libraries(gd22_flip_gravity_manifest_tests PRIVATE falkana_core)
 add_test(NAME gd22_flip_gravity_manifest_tests
     COMMAND gd22_flip_gravity_manifest_tests)
+
+# Isolated adapters/scaffolds: these tests do not claim full RobTop gameplay parity.
+add_executable(portal_transition_scaffold_tests tests/portal_transition_scaffold_tests.cpp)
+target_link_libraries(portal_transition_scaffold_tests PRIVATE falkana_core)
+add_test(NAME portal_transition_scaffold_tests COMMAND portal_transition_scaffold_tests)
+
+add_executable(trigger_dispatcher_scaffold_tests tests/trigger_dispatcher_scaffold_tests.cpp)
+target_link_libraries(trigger_dispatcher_scaffold_tests PRIVATE falkana_core)
+add_test(NAME trigger_dispatcher_scaffold_tests COMMAND trigger_dispatcher_scaffold_tests)
+
+add_executable(collision_pass_scaffold_tests tests/collision_pass_scaffold_tests.cpp)
+target_link_libraries(collision_pass_scaffold_tests PRIVATE falkana_core)
+add_test(NAME collision_pass_scaffold_tests COMMAND collision_pass_scaffold_tests)

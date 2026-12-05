@@ -272,3 +272,11 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Added per-workflow/per-ref GitHub Actions concurrency groups to `android-engine.yml` and `test-falkana-core.yml`, with `cancel-in-progress: true`. New commits on `falkana-core` cancel stale runs from the same workflow instead of leaving multiple redundant Android builds queued/running.
 - Latest workflow-file commits: Android `4bdd5e6054dc9981c268cb8b97355dbcff429c7cc2a041f0daeb0209e523dbc5`; Core `3bd642cc4cc61cf13f67d3269f471dc5be76ed7604f564288889d7c1a3c73c98`.
 - Latest runs for the workflow update are queued: Android `47495873865`, Core `47495873777`. Older runs created before concurrency was introduced may still be finishing; no APK is claimed.
+
+## 22. Remove unused hardware depth attachments from auxiliary captures (2026-12-05)
+
+- Follow-up to the depth audit: because the current 2D auxiliary pass does not enable depth testing/writes, allocating D24S8 for both motion and linear-depth RenderTextures was unnecessary.
+- Changed both auxiliary RenderTextures to RGBA8 color-only targets (`PixelFormat::NONE` depth/stencil) and changed pass clears to color-only. This avoids allocating/clearing depth-stencil attachments that the current Sprite pipeline cannot use.
+- Linear view depth remains encoded into the RGBA8 color output and follows painter/submission order. It is not a physical nearest-depth buffer. A later dedicated depth-enabled pipeline may add a real depth attachment when its state and ordering are validated.
+- Updated `TemporalAuxiliaryTarget.h` comments to reflect the color-only targets and current semantics. No live scene integration, GMEM guarantee, upscaler, or FG is claimed.
+- Source commits: `c77c85ab0c7ceb22ae5bc218777e5a1f80aeadb720b39af9ecead01dd6bb2375` and `a9d6c7a1d95ea76a85b4e76d6fbdf909c8a4771b4df907772031639590ba1bfe`.

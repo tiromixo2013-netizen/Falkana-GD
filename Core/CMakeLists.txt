@@ -3,7 +3,7 @@ project(FalkanaCore LANGUAGES CXX)
 
 find_package(ZLIB REQUIRED)
 
-add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
+add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp GdRenderBatchPlanner.cpp)
 target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -60,6 +60,10 @@ add_test(NAME level_section_window_tests COMMAND level_section_window_tests)
 add_executable(gd_level_spatial_index_tests tests/gd_level_spatial_index_tests.cpp)
 target_link_libraries(gd_level_spatial_index_tests PRIVATE falkana_core)
 add_test(NAME gd_level_spatial_index_tests COMMAND gd_level_spatial_index_tests)
+
+add_executable(gd_render_batch_planner_tests tests/gd_render_batch_planner_tests.cpp)
+target_link_libraries(gd_render_batch_planner_tests PRIVATE falkana_core)
+add_test(NAME gd_render_batch_planner_tests COMMAND gd_render_batch_planner_tests)
 
 add_executable(texture_format_policy_tests tests/texture_format_policy_tests.cpp)
 target_include_directories(texture_format_policy_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)

@@ -20,7 +20,7 @@ bool TemporalAuxiliaryTarget::initialize(int width, int height) {
     if (_motionTarget) { _motionTarget->release(); _motionTarget = nullptr; }
     if (_depthTarget) { _depthTarget->release(); _depthTarget = nullptr; }
 
-    // RGBA8 is color-renderable on the GLES 3.x baseline and Vulkan.
+    // Vulkan-only render targets. Android builds disable GL/GLES in Axmol CMake.
     _motionTarget = ax::RenderTexture::create(width, height, ax::rhi::PixelFormat::RGBA8,
                                                ax::rhi::PixelFormat::NONE);
     if (_motionTarget)

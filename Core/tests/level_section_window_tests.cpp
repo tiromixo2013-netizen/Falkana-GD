@@ -28,7 +28,7 @@ int main() {
 
     std::vector<std::size_t> collisionCandidates{777};
     assert(LevelSectionWindow::appendCollisionCandidates(plan, objectIndex, collisionCandidates));
-    constexpr std::array<std::size_t, 5> expectedCollision{777, 1, 3, 4, 5, 6};
+    constexpr std::array<std::size_t, 6> expectedCollision{777, 1, 3, 4, 5, 6};
     assert(collisionCandidates.size() == expectedCollision.size());
     for (std::size_t i = 0; i < collisionCandidates.size(); ++i)
         assert(collisionCandidates[i] == expectedCollision[i]);

@@ -5,9 +5,7 @@
 #include "GdObjectSpriteCatalog.h"
 #include "GdRenderObjectTransform.h"
 #include "GdRenderBatchPlanner.h"
-#include "LevelSectionWindow.h"
 #include "GdLevelSpatialIndex.h"
-#include "ObjectSectionIndex.h"
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
 #include "axmol/base/JobSystem.h"
 #endif
@@ -53,10 +51,11 @@ struct PreparedRenderObject {
 };
 
 PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
-                                         double x, double y,
                                          double cameraLeft,
                                          double worldToView) noexcept {
     PreparedRenderObject record;
+    const double x = object.x().value_or(0.0);
+    const double y = object.y().value_or(0.0);
     record.frameName = gameplay::GdObjectSpriteCatalog::frameForObjectId(
         object.objectId().value_or(-1));
     if (record.frameName.empty())
@@ -123,12 +122,11 @@ bool AxmolGdLevelScene::init() {
         return false;
     addChild(_simulationRuntime);
 
-    // Extract both coordinates in one pass. The same immutable buffers feed
-    // the render/gameplay indexes and the level bounds diagnostics below.
+    // Extract X once for the spatial index. Y is read from immutable object
+    // properties when needed, avoiding a second full-size coordinate buffer.
     // The Axmol scene graph remains main-thread-only.
     const auto coordinatePrepStart = std::chrono::steady_clock::now();
     std::vector<double> xPositions(level.document.objects.size());
-    std::vector<double> yPositions(level.document.objects.size());
     const std::size_t objectCount = level.document.objects.size();
 #if FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     constexpr std::size_t parallelThreshold = 512;
@@ -149,7 +147,6 @@ bool AxmolGdLevelScene::init() {
                 for (std::size_t i = begin; i < end; ++i) {
                     const auto& object = level.document.objects[i];
                     xPositions[i] = object.x().value_or(0.0);
-                    yPositions[i] = object.y().value_or(0.0);
                 }
             }));
         }
@@ -163,7 +160,6 @@ bool AxmolGdLevelScene::init() {
             for (std::size_t i = 0; i < objectCount; ++i) {
                 const auto& object = level.document.objects[i];
                 xPositions[i] = object.x().value_or(0.0);
-                yPositions[i] = object.y().value_or(0.0);
             }
         }
     } else
@@ -172,23 +168,23 @@ bool AxmolGdLevelScene::init() {
         for (std::size_t i = 0; i < objectCount; ++i) {
             const auto& object = level.document.objects[i];
             xPositions[i] = object.x().value_or(0.0);
-            yPositions[i] = object.y().value_or(0.0);
         }
     }
     const double coordinatePrepMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - coordinatePrepStart).count();
 
-    // Bounds are derived from the shared coordinate buffers so diagnostics do
-    // not re-parse object properties or depend on the rendering candidate set.
+    // Bounds use the retained X extraction and read Y directly from each
+    // immutable object, avoiding a second per-object double array.
     double minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
     if (!xPositions.empty()) {
         minX = maxX = xPositions.front();
-        minY = maxY = yPositions.front();
-        for (std::size_t i = 1; i < xPositions.size(); ++i) {
+        minY = maxY = level.document.objects.front().y().value_or(0.0);
+        for (std::size_t i = 0; i < xPositions.size(); ++i) {
             minX = std::min(minX, xPositions[i]);
             maxX = std::max(maxX, xPositions[i]);
-            minY = std::min(minY, yPositions[i]);
-            maxY = std::max(maxY, yPositions[i]);
+            const double y = level.document.objects[i].y().value_or(0.0);
+            minY = std::min(minY, y);
+            maxY = std::max(maxY, y);
         }
     }
 
@@ -196,9 +192,9 @@ bool AxmolGdLevelScene::init() {
     if (!levelSpatialIndex->buildFromXPositions(xPositions))
         return false;
     _levelSpatialIndex = std::move(levelSpatialIndex);
-
-    gameplay::ObjectSectionIndex sectionIndex(100.0);
-    sectionIndex.build(xPositions);
+    // The persistent spatial index now owns the required X buckets. Release
+    // the temporary coordinate staging before candidate and sprite buffers grow.
+    std::vector<double>().swap(xPositions);
 
     const auto visible = director->getVisibleSize();
     const auto origin = director->getVisibleOrigin();
@@ -206,13 +202,12 @@ bool AxmolGdLevelScene::init() {
     const double worldToView = static_cast<double>(visible.width) / initialWorldWidth;
     const double cameraLeft = 0.0;
     const double cameraRight = static_cast<double>(visible.width) / worldToView;
-    const auto window = gameplay::LevelSectionWindow::build(
-        cameraLeft, cameraRight, 120.0, 100.0,
-        sectionIndex.sectionCount(), 2, 120.0, 240.0);
 
+    // Reuse the persistent gameplay spatial index for render culling as well;
+    // building a second section index duplicated its retained bucket memory.
     std::vector<std::size_t> renderCandidates;
-    if (!gameplay::LevelSectionWindow::appendRenderCandidates(
-            window, sectionIndex, renderCandidates))
+    if (!_levelSpatialIndex->queryRenderCandidates(
+            cameraLeft, cameraRight, 2, renderCandidates))
         return false;
 
     const std::size_t totalRenderCandidates = renderCandidates.size();
@@ -243,7 +238,7 @@ bool AxmolGdLevelScene::init() {
                     const auto objectIndex = renderCandidates[i];
                     if (objectIndex < objectCount)
                         prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                            xPositions[objectIndex], yPositions[objectIndex], cameraLeft, worldToView);
+                            cameraLeft, worldToView);
                 }
             }));
         }
@@ -258,7 +253,7 @@ bool AxmolGdLevelScene::init() {
                 const auto objectIndex = renderCandidates[i];
                 if (objectIndex < objectCount)
                     prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                        xPositions[objectIndex], yPositions[objectIndex], cameraLeft, worldToView);
+                        cameraLeft, worldToView);
             }
         }
     } else
@@ -268,7 +263,7 @@ bool AxmolGdLevelScene::init() {
             const auto objectIndex = renderCandidates[i];
             if (objectIndex < objectCount)
                 prepared[i] = prepareRenderObject(level.document.objects[objectIndex],
-                    xPositions[objectIndex], yPositions[objectIndex], cameraLeft, worldToView);
+                    cameraLeft, worldToView);
         }
     }
 
@@ -286,9 +281,10 @@ bool AxmolGdLevelScene::init() {
         if (firstMappedObject == "none") {
             const auto objectIndex = renderCandidates[i];
             const int objectId = level.document.objects[objectIndex].objectId().value_or(-1);
+            const auto& object = level.document.objects[objectIndex];
             firstMappedObject = "id=" + std::to_string(objectId) +
-                " x=" + std::to_string(xPositions[objectIndex]) +
-                " y=" + std::to_string(yPositions[objectIndex]);
+                " x=" + std::to_string(object.x().value_or(0.0)) +
+                " y=" + std::to_string(object.y().value_or(0.0));
         }
         resolvedFrames[i] = frames->getSpriteFrameByName(record.frameName);
         if (!resolvedFrames[i]) ++missingFrames;
@@ -306,7 +302,6 @@ bool AxmolGdLevelScene::init() {
     // frame resolution. Release their capacity before allocating scene sprites
     // to reduce peak CPU-side RAM during level construction.
     std::vector<std::size_t>().swap(renderCandidates);
-    std::vector<double>().swap(xPositions);    std::vector<double>().swap(yPositions);
 
     const auto applySpriteRecord = [&](ax::Sprite* sprite, const PreparedRenderObject& record) {
         sprite->setPosition(origin + ax::Vec2(record.x, record.y));
@@ -427,7 +422,8 @@ bool AxmolGdLevelScene::init() {
         "] | First: " + firstMappedObject +
         " | CPU prep(ms): coords=" + std::to_string(coordinatePrepMs) +
         " records=" + std::to_string(recordPrepMs) +
-        " sprites=" + std::to_string(spriteBuildMs),
+        " sprites=" + std::to_string(spriteBuildMs) +
+        " | Spatial index bytes=" + std::to_string(_levelSpatialIndex->estimatedStorageBytes()),
         "sans-serif", 10.0f);
     if (title && status && diagnostics) {
         title->setAnchorPoint({0.0f, 1.0f});

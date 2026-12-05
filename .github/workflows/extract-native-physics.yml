@@ -338,7 +338,8 @@ jobs:
 
                   String[] priorityTerms = {"updateJump", "ringJump", "flipGravity", "updateMove",
                       "updateJumpVariables", "collidedWithSlopeInternal", "spiderTestJumpInternal",
-                      "collisionCheckObjects", "getModifiedSlopeYVel", "isFlying",
+                      "checkCollisions", "collisionCheckObjects", "updateSpecial",
+                      "updateInternalActions", "getModifiedSlopeYVel", "isFlying",
                       "playerIsFallingBugged", "flipMod", "gameEventTriggered",
                       "addToYVelocity", "setYVelocity", "updatePlayerScale",
                       "updatePlayerArt", "spawnPortalCircle", "stopRotation",

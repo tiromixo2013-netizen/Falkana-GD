@@ -22,19 +22,25 @@ gameplay::GdLevelDocumentParseResult AxmolGdLevelLoader::loadBuiltIn(int levelId
     }
 
     const auto path = std::string("levels/") + std::to_string(levelId) + ".txt";
-    const auto encoded = fileUtils->getStringFromFile(path);
+    auto encoded = fileUtils->getStringFromFile(path);
     if (encoded.empty()) {
         result.error = "level asset not found or empty: " + path;
         return result;
     }
 
-    const auto decoded = gameplay::GdLevelCodec::decode(encoded);
+    auto decoded = gameplay::GdLevelCodec::decode(encoded);
+    // The encoded Base64 payload is no longer needed after decompression.
+    // Release it before parsing allocates the per-object property records.
+    std::string().swap(encoded);
     if (!decoded) {
         result.error = path + ": " + decoded.error;
         return result;
     }
 
     result = gameplay::GdLevelDocumentParser::parseDecoded(decoded.decoded);
+    // Parsed objects now own their property values; release the full decoded
+    // text before the caller starts building indexes and render records.
+    std::string().swap(decoded.decoded);
     if (!result)
         result.error = path + ": " + result.error;
     return result;

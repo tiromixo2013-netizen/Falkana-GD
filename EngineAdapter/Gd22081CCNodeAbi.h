@@ -55,6 +55,7 @@ inline constexpr std::size_t kCCNodeChildIndexingEnabledFlagOffset = 0x138;
 inline constexpr std::uintptr_t kCCNodeVTableSymbolAddress = 0x01200120;
 inline constexpr std::uintptr_t kCCNodeVTableAddressPoint = 0x01200130;
 inline constexpr std::size_t kCCNodeVTableSymbolSize = 896;
-inline constexpr std::size_t kCCNodeVTableSlotCount = 112;
+inline constexpr std::size_t kCCNodeVTableEntryCountIncludingHeader = 112;
+inline constexpr std::size_t kCCNodeVTableSlotCount = 110; // 112 total words minus 2 Itanium header words
 
 } // namespace falkana::gd22081::cocos_abi

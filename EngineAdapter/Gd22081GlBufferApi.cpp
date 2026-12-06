@@ -1,0 +1,333 @@
+#include "Gd22081GlBufferApi.h"
+
+#include <atomic>
+#include <cstring>
+#include <limits>
+#include <new>
+#include <stdexcept>
+#include <utility>
+
+namespace falkana::gd22081 {
+namespace {
+std::atomic<Gd22081GlBufferApi*> g_currentApi{nullptr};
+}
+
+bool Gd22081GlBufferApi::validTarget(GlEnum target) noexcept {
+    return target == GL_ARRAY_BUFFER_VALUE || target == GL_ELEMENT_ARRAY_BUFFER_VALUE;
+}
+
+bool Gd22081GlBufferApi::validUsage(GlEnum usage) noexcept {
+    return usage == GL_STATIC_DRAW_VALUE ||
+           usage == GL_DYNAMIC_DRAW_VALUE ||
+           usage == GL_STREAM_DRAW_VALUE;
+}
+
+GlUInt& Gd22081GlBufferApi::bindingFor(GlEnum target) {
+    return target == GL_ARRAY_BUFFER_VALUE ? arrayBinding_ : elementBinding_;
+}
+
+const GlUInt& Gd22081GlBufferApi::bindingFor(GlEnum target) const {
+    return target == GL_ARRAY_BUFFER_VALUE ? arrayBinding_ : elementBinding_;
+}
+
+void Gd22081GlBufferApi::setError(GlEnum error) noexcept {
+    if (error_ == GL_NO_ERROR_VALUE)
+        error_ = error;
+}
+
+void Gd22081GlBufferApi::genBuffers(GlInt count, GlUInt* output) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (count < 0 || (count > 0 && output == nullptr)) {
+        setError(GL_INVALID_VALUE_VALUE);
+        return;
+    }
+    if (count == 0)
+        return;
+
+    std::vector<GlUInt> generated;
+    if (!names_.generate(GlObjectNamespace::Buffer,
+                         static_cast<std::size_t>(count), generated)) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
+        return;
+    }
+    std::memcpy(output, generated.data(), generated.size() * sizeof(GlUInt));
+}
+
+void Gd22081GlBufferApi::deleteBuffers(GlInt count, const GlUInt* input) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (count < 0 || (count > 0 && input == nullptr)) {
+        setError(GL_INVALID_VALUE_VALUE);
+        return;
+    }
+
+    for (GlInt i = 0; i < count; ++i) {
+        const GlUInt name = input[i];
+        if (name == 0 || !names_.contains(GlObjectNamespace::Buffer, name))
+            continue;
+
+        const auto it = buffers_.find(name);
+        if (it != buffers_.end()) {
+            if (it->second.hasStorage) {
+                GraphicsCommand command{};
+                command.type = GraphicsCommandType::DeleteBuffer;
+                command.object = name;
+                (void)bridge_.submit(std::move(command));
+            }
+            if (arrayBinding_ == name)
+                arrayBinding_ = 0;
+            if (elementBinding_ == name)
+                elementBinding_ = 0;
+            buffers_.erase(it);
+        }
+        names_.erase(GlObjectNamespace::Buffer, name);
+    }
+}
+
+void Gd22081GlBufferApi::bindBuffer(GlEnum target, GlUInt name) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!validTarget(target)) {
+        setError(GL_INVALID_ENUM_VALUE);
+        return;
+    }
+    if (name == 0) {
+        bindingFor(target) = 0;
+        GraphicsCommand command{};
+        command.type = target == GL_ARRAY_BUFFER_VALUE
+            ? GraphicsCommandType::BindArrayBuffer
+            : GraphicsCommandType::BindElementBuffer;
+        command.object = 0;
+        (void)bridge_.submit(std::move(command));
+        return;
+    }
+    if (!names_.contains(GlObjectNamespace::Buffer, name)) {
+        setError(GL_INVALID_OPERATION_VALUE);
+        return;
+    }
+
+    auto it = buffers_.find(name);
+    if (it == buffers_.end()) {
+        try {
+            BufferRecord record{};
+            record.target = target;
+            buffers_.emplace(name, std::move(record));
+        } catch (const std::bad_alloc&) {
+            setError(GL_OUT_OF_MEMORY_VALUE);
+            return;
+        }
+    } else if (it->second.target != target) {
+        setError(GL_INVALID_OPERATION_VALUE);
+        return;
+    }
+    bindingFor(target) = name;
+
+    GraphicsCommand command{};
+    command.type = target == GL_ARRAY_BUFFER_VALUE
+        ? GraphicsCommandType::BindArrayBuffer
+        : GraphicsCommandType::BindElementBuffer;
+    command.object = name;
+    (void)bridge_.submit(std::move(command));
+}
+
+bool Gd22081GlBufferApi::submitStorage(
+    GlUInt name, BufferRecord& record, bool firstAllocation) {
+    GraphicsCommand command{};
+    command.object = name;
+    command.target = record.target;
+    command.payload = record.shadow;
+    if (firstAllocation) {
+        command.type = GraphicsCommandType::CreateBuffer;
+        command.args[0] = record.shadow.size();
+        command.args[1] = record.usage;
+    } else {
+        command.type = GraphicsCommandType::UploadBuffer;
+        command.args[0] = 1;
+        command.args[1] = record.shadow.size();
+    }
+    return bridge_.submit(std::move(command));
+}
+
+void Gd22081GlBufferApi::bufferData(
+    GlEnum target, GlSize size, const void* data, GlEnum usage) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!validTarget(target) || !validUsage(usage)) {
+        setError(GL_INVALID_ENUM_VALUE);
+        return;
+    }
+    if (size < 0) {
+        setError(GL_INVALID_VALUE_VALUE);
+        return;
+    }
+    const GlUInt name = bindingFor(target);
+    if (name == 0) {
+        setError(GL_INVALID_OPERATION_VALUE);
+        return;
+    }
+
+    auto it = buffers_.find(name);
+    if (it == buffers_.end()) {
+        setError(GL_INVALID_OPERATION_VALUE);
+        return;
+    }
+
+    const auto unsignedSize = static_cast<std::uint64_t>(size);
+    if (unsignedSize > static_cast<std::uint64_t>(it->second.shadow.max_size())) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
+        return;
+    }
+
+    try {
+        std::vector<std::byte> replacement(static_cast<std::size_t>(size));
+        if (data != nullptr && size > 0)
+            std::memcpy(replacement.data(), data, static_cast<std::size_t>(size));
+        it->second.shadow.swap(replacement);
+    } catch (const std::bad_alloc&) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
+        return;
+    } catch (const std::length_error&) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
+        return;
+    }
+
+    it->second.usage = usage;
+    if (size == 0) {
+        if (it->second.hasStorage) {
+            GraphicsCommand command{};
+            command.type = GraphicsCommandType::DeleteBuffer;
+            command.object = name;
+            (void)bridge_.submit(std::move(command));
+        }
+        it->second.hasStorage = false;
+        return;
+    }
+
+    const bool firstAllocation = !it->second.hasStorage;
+    if (!submitStorage(name, it->second, firstAllocation)) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
+        return;
+    }
+    it->second.hasStorage = true;
+}
+
+void Gd22081GlBufferApi::bufferSubData(
+    GlEnum target, GlSize offset, GlSize size, const void* data) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!validTarget(target)) {
+        setError(GL_INVALID_ENUM_VALUE);
+        return;
+    }
+    if (offset < 0 || size < 0) {
+        setError(GL_INVALID_VALUE_VALUE);
+        return;
+    }
+    const GlUInt name = bindingFor(target);
+    if (name == 0) {
+        setError(GL_INVALID_OPERATION_VALUE);
+        return;
+    }
+    auto it = buffers_.find(name);
+    if (it == buffers_.end() || !it->second.hasStorage) {
+        setError(GL_INVALID_OPERATION_VALUE);
+        return;
+    }
+    const auto begin = static_cast<std::uint64_t>(offset);
+    const auto bytes = static_cast<std::uint64_t>(size);
+    const auto total = static_cast<std::uint64_t>(it->second.shadow.size());
+    if (begin > total || bytes > total - begin) {
+        setError(GL_INVALID_VALUE_VALUE);
+        return;
+    }
+    if (size == 0)
+        return;
+    if (data == nullptr) {
+        setError(GL_INVALID_VALUE_VALUE);
+        return;
+    }
+
+    try {
+        std::memcpy(it->second.shadow.data() + static_cast<std::size_t>(begin),
+                    data, static_cast<std::size_t>(bytes));
+        // Axmol DYNAMIC buffers have per-frame backing stores. A complete
+        // shadow snapshot initializes each replacement consistently; this
+        // favors GL persistence correctness over allocation cost until a
+        // multi-frame device test proves a safe in-place update strategy.
+        if (!submitStorage(name, it->second, false))
+            setError(GL_OUT_OF_MEMORY_VALUE);
+    } catch (const std::bad_alloc&) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
+    }
+}
+
+GlEnum Gd22081GlBufferApi::getError() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const GlEnum result = error_;
+    error_ = GL_NO_ERROR_VALUE;
+    return result;
+}
+
+std::size_t Gd22081GlBufferApi::bufferObjectCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return buffers_.size();
+}
+
+GlUInt Gd22081GlBufferApi::boundBuffer(GlEnum target) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!validTarget(target))
+        return 0;
+    return bindingFor(target);
+}
+
+void installGd22081GlBufferApi(Gd22081GlBufferApi* api) noexcept {
+    g_currentApi.store(api, std::memory_order_release);
+}
+
+void uninstallGd22081GlBufferApi(Gd22081GlBufferApi* api) noexcept {
+    auto* expected = api;
+    (void)g_currentApi.compare_exchange_strong(
+        expected, nullptr, std::memory_order_acq_rel, std::memory_order_acquire);
+}
+
+} // namespace falkana::gd22081
+
+extern "C" {
+
+void glGenBuffers(falkana::gd22081::GlInt count,
+                  falkana::gd22081::GlUInt* buffers) {
+    if (auto* api = falkana::gd22081::g_currentApi.load(std::memory_order_acquire))
+        api->genBuffers(count, buffers);
+}
+
+void glDeleteBuffers(falkana::gd22081::GlInt count,
+                     const falkana::gd22081::GlUInt* buffers) {
+    if (auto* api = falkana::gd22081::g_currentApi.load(std::memory_order_acquire))
+        api->deleteBuffers(count, buffers);
+}
+
+void glBindBuffer(falkana::gd22081::GlEnum target,
+                  falkana::gd22081::GlUInt buffer) {
+    if (auto* api = falkana::gd22081::g_currentApi.load(std::memory_order_acquire))
+        api->bindBuffer(target, buffer);
+}
+
+void glBufferData(falkana::gd22081::GlEnum target,
+                  falkana::gd22081::GlSize size,
+                  const void* data,
+                  falkana::gd22081::GlEnum usage) {
+    if (auto* api = falkana::gd22081::g_currentApi.load(std::memory_order_acquire))
+        api->bufferData(target, size, data, usage);
+}
+
+void glBufferSubData(falkana::gd22081::GlEnum target,
+                     falkana::gd22081::GlSize offset,
+                     falkana::gd22081::GlSize size,
+                     const void* data) {
+    if (auto* api = falkana::gd22081::g_currentApi.load(std::memory_order_acquire))
+        api->bufferSubData(target, offset, size, data);
+}
+
+falkana::gd22081::GlEnum glGetError() {
+    if (auto* api = falkana::gd22081::g_currentApi.load(std::memory_order_acquire))
+        return api->getError();
+    return falkana::gd22081::GL_NO_ERROR_VALUE;
+}
+
+} // extern "C"

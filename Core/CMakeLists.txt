@@ -33,6 +33,10 @@ add_test(NAME gd22081_graphics_command_bridge_tests COMMAND gd22081_graphics_com
 
 
 add_executable(gd22081_shader_program_api_tests tests/gd22081_shader_program_api_tests.cpp)
+
+add_executable(gd22081_gl_draw_api_tests tests/gd22081_gl_draw_api_tests.cpp)
+target_include_directories(gd22081_gl_draw_api_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gl_draw_api_tests COMMAND gd22081_gl_draw_api_tests)
 target_include_directories(gd22081_shader_program_api_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_shader_program_api_tests COMMAND gd22081_shader_program_api_tests)
 

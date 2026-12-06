@@ -35,10 +35,10 @@ inline constexpr std::array<CCArraySymbolRecord, 16> kCCArraySymbolManifest{{
     {0x00b20fb4ULL, 64U, CCArraySymbolKind::BackingArrayHelper, "_ZN7cocos2d19ccArrayAppendObjectEPNS_8_ccArrayEPNS_8CCObjectE"},
     {0x00b212d8ULL, 112U, CCArraySymbolKind::BackingArrayHelper, "_ZN7cocos2d26ccArrayRemoveObjectAtIndexEPNS_8_ccArrayEjb"},
     {0x00b2149cULL, 68U, CCArraySymbolKind::BackingArrayHelper, "_ZN7cocos2d23ccArrayRemoveAllObjectsEPNS_8_ccArrayE"},
+    {0x00b218b4ULL, 92U, CCArraySymbolKind::BackingArrayHelper, "_ZN7cocos2d11ccCArrayNewEj"},
     {0x00f17d00ULL, 19U, CCArraySymbolKind::TypeName, "_ZTSN7cocos2d7CCArrayE"},
     {0x01200bc0ULL, 24U, CCArraySymbolKind::TypeInfo, "_ZTIN7cocos2d7CCArrayE"},
     {0x01200be0ULL, 96U, CCArraySymbolKind::VTable, "_ZTVN7cocos2d7CCArrayE"},
-    {0x00b218b4ULL, 92U, CCArraySymbolKind::BackingArrayHelper, "_ZN7cocos2d11ccCArrayNewEj"},
 }};
 
 inline constexpr std::uint64_t kCCArrayVTableAddress = 0x01200be0ULL;

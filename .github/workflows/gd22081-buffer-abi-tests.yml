@@ -1,0 +1,30 @@
+name: Geometry Dash 2.2081 Buffer ABI Tests
+
+on:
+  pull_request:
+    paths:
+      - "Core/CMakeLists.txt"
+      - "Core/tests/gd22081_gl_buffer_api_tests.cpp"
+      - "Core/tests/gd22081_graphics_command_bridge_tests.cpp"
+      - "EngineAdapter/Gd22081GlBufferApi.h"
+      - "EngineAdapter/Gd22081GlBufferApi.cpp"
+      - "EngineAdapter/Gd22081GraphicsCommandBridge.h"
+      - "EngineAdapter/Gd22081GlObjectNameRegistry.h"
+      - ".github/workflows/gd22081-buffer-abi-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  buffer-abi-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure repository Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.head_ref || github.ref }}
+      - name: Configure focused Core tests
+        run: cmake -S Core -B build/core -DCMAKE_BUILD_TYPE=Release
+      - name: Build buffer and command bridge tests
+        run: cmake --build build/core --target gd22081_gl_buffer_api_tests gd22081_graphics_command_bridge_tests --parallel 2
+      - name: Run buffer and command bridge tests
+        run: ctest --test-dir build/core --output-on-failure -R "gd22081_(gl_buffer_api|graphics_command_bridge)_tests"

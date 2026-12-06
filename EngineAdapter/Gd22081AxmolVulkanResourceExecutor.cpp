@@ -71,8 +71,14 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         const bool replace = command.args[0] != 0;
         bool ok = false;
         if (replace) {
-            ok = store_.replaceBufferData(command.object, command.payload.size(),
-                                          command.payload.empty() ? nullptr : command.payload.data());
+            // args[1] is the GL buffer store size; an empty payload represents
+            // glBufferData(..., nullptr, ...) and still allocates storage.
+            if (command.args[1] > std::numeric_limits<std::size_t>::max() ||
+                command.payload.size() > command.args[1])
+                return false;
+            ok = store_.replaceBufferData(command.object,
+                static_cast<std::size_t>(command.args[1]),
+                command.payload.empty() ? nullptr : command.payload.data());
             // Replacing storage creates a new RHI object; refresh any current
             // Axmol binding so the context cannot retain the released object.
             if (ok && boundArrayBuffer_ == command.object)

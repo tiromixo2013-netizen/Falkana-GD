@@ -60,3 +60,36 @@ because it enters `CCPoolManager::sharedPoolManager()->addObject()`; pool
 ownership, pool drain order, and destructor timing must be mapped before that
 path is replaced. The prefix also does not claim a complete derived-class
 layout.
+
+
+## Autorelease-pool ABI evidence (2026-12-06)
+
+Exact ARM64 symbol ranges and disassembly were exported from the hash-verified
+2.2081 APK in workflow run `47587001468`, artifact
+`cocos-runtime-abi-disassembly` (SHA-256
+`d66c1eeb19b1ed90ad84633324946923b7e1079f5e311884a8fbddf6f164f7c5`).
+
+Verified field and behavior findings:
+
+- `CCObject` constructor initializes the 32-bit field at `+0x18` to zero.
+- `CCObject::~CCObject` checks `[this + 0x18]`; when nonzero it calls
+  `CCPoolManager::sharedPoolManager()->removeObject(this)`.
+- `CCAutoreleasePool` stores its `CCArray*` at `+0x38`; the pool object is
+  0x40 bytes in this ABI slice.
+- `CCPoolManager` stores its pool array at `+0x00` and current pool at
+  `+0x08`; the manager object is 0x10 bytes in this ABI slice.
+- Pool `addObject` first adds the object to the array, increments the object's
+  `+0x18` autorelease-pool counter, then calls `CCObject::release()`.
+- Pool `clear` decrements each stored object's `+0x18` counter before the
+  array releases its retained entries.
+- `push` creates and appends a pool; `pop` clears the current pool and
+  removes it only when the stack contains more than the root pool.
+- `getCurReleasePool` lazily pushes a pool if no current pool exists.
+- The manager's destructor finalizes all pools and releases the root pool.
+
+Falkana now records the verified `+0x18` field as
+`CCObjectPrefix::autoreleasePoolCount` and implements
+`Gd22081AutoreleasePoolAdapter` with nested-pool, duplicate-entry, and
+retain/release regression tests. This adapter reproduces the observed lifetime
+semantics with Falkana-owned storage; it is **not** a claim that the native
+`CCArray` binary layout or complete Cocos vtables have been implemented.

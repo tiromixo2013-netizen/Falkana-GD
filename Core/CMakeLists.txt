@@ -17,6 +17,10 @@ add_executable(falkana_core_tests tests/core_tests.cpp)
 target_link_libraries(falkana_core_tests PRIVATE falkana_core)
 add_test(NAME falkana_core_tests COMMAND falkana_core_tests)
 
+add_executable(gd22081_ccnode_abi_tests tests/gd22081_ccnode_abi_tests.cpp)
+target_include_directories(gd22081_ccnode_abi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_ccnode_abi_tests COMMAND gd22081_ccnode_abi_tests)
+
 add_executable(gd22_step_plan_tests tests/gd22_step_plan_tests.cpp)
 target_link_libraries(gd22_step_plan_tests PRIVATE falkana_core)
 add_test(NAME gd22_step_plan_tests COMMAND gd22_step_plan_tests)

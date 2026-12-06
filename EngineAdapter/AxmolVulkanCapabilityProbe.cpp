@@ -58,13 +58,14 @@ void AxmolVulkanCapabilityProbe::logActiveDevice() {
             return std::string(extension.extensionName) == name;
         });
     };
-    const std::array<const char*, 8> interestingExtensions = {
+    const std::array<const char*, 9> interestingExtensions = {
         "VK_QCOM_tile_properties",
         "VK_QCOM_tile_shading",
         "VK_QCOM_render_pass_store_ops",
         "VK_QCOM_render_pass_shader_resolve",
         "VK_QCOM_fragment_density_map",
         "VK_KHR_dynamic_rendering_local_read",
+        "VK_EXT_subpass_merge_feedback",
         "VK_KHR_synchronization2",
         "VK_KHR_timeline_semaphore"
     };

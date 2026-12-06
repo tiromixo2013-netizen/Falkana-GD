@@ -43,7 +43,7 @@ public:
         // Keep generation atomic: on exhaustion, publish no partial name list.
         for (std::size_t i = 0; i < count; ++i) {
             std::size_t probes = 0;
-            while (candidate == 0 || names.contains(candidate)) {
+            while (candidate == 0 || names.find(candidate) != names.end()) {
                 ++candidate;
                 if (candidate == 0)
                     candidate = 1;
@@ -90,7 +90,7 @@ public:
         if (index >= spaces_.size() || name == 0)
             return false;
         std::lock_guard<std::mutex> lock(mutex_);
-        return spaces_[index].contains(name);
+        return spaces_[index].find(name) != spaces_[index].end();
     }
 
     std::size_t count(GlObjectNamespace space) const {

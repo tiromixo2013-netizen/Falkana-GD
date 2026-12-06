@@ -29,8 +29,13 @@ int main() {
     assert(!store.program(9)->linked);
     assert(store.program(9)->linkGeneration > generation);
 
-    // The program itself remains alive while current, even after glDeleteProgram.
+    // Reattach a fresh vertex shader before a second successful GLES2 link.
+    assert(store.createShader(3, ShaderStage::Vertex));
+    assert(store.setCompiled(3, true));
+    assert(store.attach(9, 3));
     assert(store.markLinked(9, true));
+
+    // The program itself remains alive while current, even after glDeleteProgram.
     assert(store.useProgram(9));
     assert(store.currentProgram() == 9);
     assert(store.markProgramDelete(9));
@@ -44,6 +49,8 @@ int main() {
     assert(store.program(9) == nullptr);
     assert(store.shader(2) != nullptr);
     assert(store.shader(2)->attachedPrograms.empty());
+    assert(store.shader(3) != nullptr);
+    assert(store.shader(3)->attachedPrograms.empty());
 
     // A delete-pending shader with no program attachments is collected.
     assert(store.markShaderDelete(2));

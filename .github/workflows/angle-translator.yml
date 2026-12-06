@@ -80,9 +80,13 @@ jobs:
     name: Build ANGLE translator for Android ARM64 Vulkan
     runs-on: ubuntu-24.04
     steps:
+      - name: Configure repository Git object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref || github.ref_name }}
+          ref: ${{ github.head_ref || github.ref }}
+      - name: Restore default Git object format
+        run: git config --global --unset init.defaultObjectFormat
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-36 ndk;27.2.12479018

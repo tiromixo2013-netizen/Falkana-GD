@@ -86,10 +86,13 @@ void testZeroSizeAndDelete() {
 
     CaptureSink sink;
     assert(bridge.flush(sink));
-    assert(sink.commands.size() == 3);
+    assert(sink.commands.size() == 4);
     assert(sink.commands[0].type == GraphicsCommandType::BindElementBuffer);
     assert(sink.commands[1].type == GraphicsCommandType::CreateBuffer);
     assert(sink.commands[2].type == GraphicsCommandType::DeleteBuffer);
+    assert(sink.commands[2].target == GL_ARRAY_BUFFER_VALUE);
+    assert(sink.commands[3].type == GraphicsCommandType::DeleteBuffer);
+    assert(sink.commands[3].target == GL_ELEMENT_ARRAY_BUFFER_VALUE);
 }
 
 void testStorageRespecificationKeepsBinding() {

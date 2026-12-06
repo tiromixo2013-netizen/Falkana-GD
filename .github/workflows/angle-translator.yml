@@ -43,17 +43,17 @@ jobs:
         run: |
           gn gen out/Host --args='target_os="linux" target_cpu="x64" is_component_build=false is_debug=false angle_enable_vulkan=true'
           cat >> BUILD.gn <<'EOF'
-FALKANA_ROOT = getenv("FALKANA_ROOT")
-angle_executable("falkana_angle_adapter_compile_check") {
-  sources = [
-    "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
-    "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
-  ]
-  include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
-  deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
-  defines = [ "ANGLE_ENABLE_VULKAN" ]
-}
-EOF
+          FALKANA_ROOT = getenv("FALKANA_ROOT")
+          angle_executable("falkana_angle_adapter_compile_check") {
+            sources = [
+              "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
+              "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
+            ]
+            include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
+            deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
+            defines = [ "ANGLE_ENABLE_VULKAN" ]
+          }
+          EOF
           autoninja -C out/Host angle_shader_translator falkana_angle_adapter_compile_check
           test -x out/Host/angle_shader_translator
           test -x out/Host/falkana_angle_adapter_compile_check
@@ -99,17 +99,17 @@ EOF
         run: |
           gn gen out/Android --args='target_os="android" target_cpu="arm64" is_component_build=false is_debug=false angle_enable_vulkan=true android_sdk_root="/usr/local/lib/android/sdk" android_ndk_root="/usr/local/lib/android/sdk/ndk/27.2.12479018"'
           cat >> BUILD.gn <<'EOF'
-FALKANA_ROOT = getenv("FALKANA_ROOT")
-angle_executable("falkana_angle_adapter_compile_check") {
-  sources = [
-    "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
-    "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
-  ]
-  include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
-  deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
-  defines = [ "ANGLE_ENABLE_VULKAN" ]
-}
-EOF
+          FALKANA_ROOT = getenv("FALKANA_ROOT")
+          angle_executable("falkana_angle_adapter_compile_check") {
+            sources = [
+              "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
+              "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
+            ]
+            include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
+            deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
+            defines = [ "ANGLE_ENABLE_VULKAN" ]
+          }
+          EOF
           autoninja -C out/Android angle_shader_translator translator falkana_angle_adapter_compile_check
           mkdir -p "$GITHUB_WORKSPACE/angle-android-artifacts"
           gn desc out/Android //:translator outputs | tee "$GITHUB_WORKSPACE/angle-android-artifacts/translator-outputs.txt"

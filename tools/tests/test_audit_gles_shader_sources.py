@@ -38,8 +38,8 @@ void main() { gl_FragColor = vec4(1.0); }
         self.assertIsNone(MODULE.analyze_source("Geometry Dash level object list", "plain.txt"))
 
     def test_scans_printable_shader_string_from_elf_like_blob(self):
-        shader = b"#version 100\\nprecision mediump float;\\nvoid main(){gl_FragColor=vec4(1.0);}"
-        blob = b"\\x7fELF" + b"\\x00" * 24 + shader + b"\\x00"
+        shader = b"#version 100\nprecision mediump float;\nvoid main(){gl_FragColor=vec4(1.0);}"
+        blob = bytes((0x7f, 0x45, 0x4c, 0x46)) + bytes(24) + shader + bytes(1)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "libgame.so"
             path.write_bytes(blob)

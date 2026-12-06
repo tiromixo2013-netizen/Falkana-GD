@@ -23,8 +23,8 @@ CCObjectPrefix* Gd22081AutoreleasePoolAdapter::autorelease(CCObjectPrefix* objec
     auto& pool = currentPool();
     pool.objects.push_back(object);
 
-    // Original CCAutoreleasePool::addObject first calls CCArray::addObject
-    // (which retains), increments CCObject +0x18, then calls release().
+    // Original CCAutoreleasePool::addObject records the entry in CCArray,
+    // increments +0x18, then balances the temporary retain with release().
     retain(object);
     ++object->autoreleasePoolCount;
     release(object);
@@ -39,7 +39,7 @@ void Gd22081AutoreleasePoolAdapter::clear(Pool& pool) noexcept {
     // Original clear() decrements every object's +0x18 counter before
     // CCArray::removeAllObjects releases the array's retained references.
     for (auto* object : pool.objects) {
-        if (object)
+        if (object && object->autoreleasePoolCount != 0)
             --object->autoreleasePoolCount;
     }
 
@@ -68,15 +68,20 @@ void Gd22081AutoreleasePoolAdapter::removeObject(CCObjectPrefix* object) noexcep
     if (!object || _pools.empty())
         return;
 
+    // CCPoolManager::removeObject delegates to the current release pool.
+    // Remove every matching entry without releasing: this is the destructor
+    // path, and each removed registration must also leave +0x18 bookkeeping.
     auto& entries = _pools.back().objects;
-    const auto occurrences = object->autoreleasePoolCount;
-    for (std::uint32_t removed = 0; removed < occurrences; ++removed) {
-        const auto it = std::find(entries.begin(), entries.end(), object);
-        if (it == entries.end())
-            break;
-        // Native removeObject passes cleanup=false: erase the array entry
-        // without issuing another release during object destruction.
-        entries.erase(it);
+    auto it = entries.begin();
+    while (it != entries.end()) {
+        if (*it != object) {
+            ++it;
+            continue;
+        }
+
+        it = entries.erase(it);
+        if (object->autoreleasePoolCount != 0)
+            --object->autoreleasePoolCount;
     }
 }
 

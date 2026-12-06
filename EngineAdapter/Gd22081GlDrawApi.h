@@ -23,8 +23,12 @@ public:
     explicit Gd22081GlDrawApi(GraphicsCommandBridge& bridge) : bridge_(bridge) {}
 
     bool drawArrays(GlDrawEnum mode, GlDrawInt first, GlDrawSize count) {
-        if (!validMode(mode) || first < 0 || count < 0) {
-            setError(GL_INVALID_VALUE_OR_ENUM);
+        if (!validMode(mode)) {
+            setError(GL_INVALID_ENUM_VALUE);
+            return false;
+        }
+        if (first < 0 || count < 0) {
+            setError(GL_INVALID_VALUE);
             return false;
         }
         GraphicsCommand command{};
@@ -44,11 +48,14 @@ public:
     // until their lifetime/copy semantics are implemented.
     bool drawElements(GlDrawEnum mode, GlDrawSize count, GlDrawEnum indexType,
                      GlDrawSizePtr byteOffset, GlDrawUInt elementBuffer) {
-        if (!validMode(mode) || count < 0 || byteOffset < 0 ||
-            elementBuffer == 0 ||
+        if (!validMode(mode) ||
             (indexType != GL_UNSIGNED_BYTE_VALUE &&
              indexType != GL_UNSIGNED_SHORT_VALUE)) {
-            setError(GL_INVALID_VALUE_OR_ENUM);
+            setError(GL_INVALID_ENUM_VALUE);
+            return false;
+        }
+        if (count < 0 || byteOffset < 0 || elementBuffer == 0) {
+            setError(GL_INVALID_VALUE);
             return false;
         }
         const std::size_t alignment =
@@ -94,10 +101,6 @@ private:
     static constexpr GlDrawEnum GL_UNSIGNED_BYTE_VALUE = 0x1401;
     static constexpr GlDrawEnum GL_UNSIGNED_SHORT_VALUE = 0x1403;
 
-    // GLES reports INVALID_ENUM for an unknown primitive/index enum and
-    // INVALID_VALUE for negative scalar arguments. Kept separate from the
-    // command queue so errors are consumed with GLES glGetError semantics.
-    static constexpr GlDrawEnum GL_INVALID_VALUE_OR_ENUM = GL_INVALID_VALUE;
 
     static bool validMode(GlDrawEnum mode) noexcept {
         return mode == GL_POINTS_VALUE || mode == GL_LINES_VALUE ||

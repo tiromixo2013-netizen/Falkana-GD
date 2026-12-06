@@ -62,7 +62,7 @@ int main() {
 
     assert(removeObjectAtIndex(storage, 0, false));
     assert(storage->count == 0);
-    assert(reinterpret_cast<Object**>(storage->objects)[0] == nullptr);
+    assert(reinterpret_cast<Object**>(storage->objects)[0] == &a.abi); // Original helper leaves the stale tail slot untouched.
     assert(a.abi.referenceCount == 2);
 
     assert(appendObject(storage, &a.abi));

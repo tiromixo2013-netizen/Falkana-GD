@@ -19,13 +19,11 @@ class FailOnceVulkanSink final : public VulkanCommandSink {
 public:
     bool executeVulkan(const GraphicsCommand& command) override {
         seen.push_back(command.type);
-        if (failNext) {
-            failNext = false;
-            return false;
-        }
+        ++calls;
+        if (calls == 2) return false;
         return true;
     }
-    bool failNext{true};
+    unsigned calls{};
     std::vector<GraphicsCommandType> seen;
 };
 
@@ -67,17 +65,17 @@ static void testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses() {
     assert(bridge.submit(makeCommand(GraphicsCommandType::UploadBuffer)));
     assert(bridge.submit(makeCommand(GraphicsCommandType::DrawArrays)));
 
-    // The sink rejects the first command. The bridge must retain the complete
-    // unexecuted batch, preserving FIFO order for a later retry.
+    // The first command succeeds and the second fails. Only the failed command
+    // and its tail must be retained; already executed work must not be replayed.
     assert(!bridge.flush(vulkan));
-    assert(bridge.pending() == 3);
-    assert(vulkan.seen.size() == 1);
+    assert(bridge.pending() == 2);
+    assert(vulkan.seen.size() == 2);
     assert(vulkan.seen[0] == GraphicsCommandType::CreateBuffer);
+    assert(vulkan.seen[1] == GraphicsCommandType::UploadBuffer);
 
     assert(bridge.flush(vulkan));
     assert(bridge.pending() == 0);
     assert(vulkan.seen.size() == 4);
-    assert(vulkan.seen[1] == GraphicsCommandType::CreateBuffer);
     assert(vulkan.seen[2] == GraphicsCommandType::UploadBuffer);
     assert(vulkan.seen[3] == GraphicsCommandType::DrawArrays);
 }

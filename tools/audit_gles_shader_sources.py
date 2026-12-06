@@ -29,7 +29,7 @@ MARKERS = (
 
 
 def analyze_source(source: str, origin: str, offset: int | None = None) -> dict[str, object] | None:
-    normalized = source.replace("\\0", "")
+    normalized = source.replace(chr(0), "")
     markers = [marker for marker in MARKERS if marker in normalized]
     has_main = "void main" in normalized
     has_stage_builtin = any(x in normalized for x in ("gl_Position", "gl_FragColor", "gl_FragData"))
@@ -58,7 +58,7 @@ def analyze_source(source: str, origin: str, offset: int | None = None) -> dict[
         "stage_guess": stage,
         "version_directive": version,
         "dialect_guess": dialect,
-        "precision_qualifiers": sorted(set(re.findall(r"\\bprecision\\s+(?:lowp|mediump|highp)\\s+\\w+\\s*;", normalized))),
+         "precision_qualifiers": sorted(set(re.findall(r"\bprecision\s+(?:lowp|mediump|highp)\s+\w+\s*;", normalized))),
         "extension_directives": EXTENSION_RE.findall(normalized),
         "markers": markers,
         "source": normalized[:65536],
@@ -92,11 +92,11 @@ def scan_path(path: Path, max_file_bytes: int) -> list[dict[str, object]]:
             candidate = analyze_source(data.decode("utf-8", errors="replace"), str(file_path))
             if candidate is not None:
                 results.append(candidate)
-        elif file_path.suffix.lower() in BINARY_SUFFIXES or b"\\x7fELF" == data[:4]:
+        elif file_path.suffix.lower() in BINARY_SUFFIXES or data[:4] == bytes((0x7f, 0x45, 0x4c, 0x46)):
             results.extend(scan_binary(data, str(file_path)))
         else:
             # Also inspect small text-like assets (for example plist/xml bundles).
-            if b"\\x00" not in data[:4096]:
+            if 0 not in data[:4096]:
                 candidate = analyze_source(data.decode("utf-8", errors="replace"), str(file_path))
                 if candidate is not None:
                     results.append(candidate)
@@ -137,7 +137,7 @@ def main() -> int:
     }
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     if args.output:
-        args.output.write_text(rendered + "\\n", encoding="utf-8")
+        args.output.write_text(rendered + "\n", encoding="utf-8")
     else:
         print(rendered)
     return 0

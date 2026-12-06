@@ -1,5 +1,7 @@
 #include "Gd22081GlVertexInputState.h"
 
+#include <new>
+
 namespace falkana::engine {
 
 bool Gd22081GlVertexInputState::setPointer(
@@ -20,20 +22,28 @@ bool Gd22081GlVertexInputState::setPointer(
         (stride != 0 && stride % componentBytes != 0))
         return false;
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto& state = attributes_[index];
-    const bool wasEnabled = state.enabled;
-    state = {bufferName, componentCount, componentType, normalized,
-             stride, byteOffset, wasEnabled, true};
-    return true;
+    try {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto& state = attributes_[index];
+        const bool wasEnabled = state.enabled;
+        state = {bufferName, componentCount, componentType, normalized,
+                 stride, byteOffset, wasEnabled, true};
+        return true;
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
 }
 
 bool Gd22081GlVertexInputState::setEnabled(std::uint32_t index, bool enabled) {
     if (index >= maxAttributes_)
         return false;
-    std::lock_guard<std::mutex> lock(mutex_);
-    attributes_[index].enabled = enabled;
-    return true;
+    try {
+        std::lock_guard<std::mutex> lock(mutex_);
+        attributes_[index].enabled = enabled;
+        return true;
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
 }
 
 void Gd22081GlVertexInputState::detachBuffer(std::uint32_t bufferName) {

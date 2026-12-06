@@ -53,8 +53,13 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             command.args[0] > std::numeric_limits<std::size_t>::max())
             return false;
         const void* initial = command.payload.empty() ? nullptr : command.payload.data();
-        return store_.createBuffer(command.object, static_cast<std::size_t>(command.args[0]),
-                                   type, usage, initial);
+        const bool created = store_.createBuffer(command.object, static_cast<std::size_t>(command.args[0]),
+                                                 type, usage, initial);
+        if (created && boundArrayBuffer_ == command.object)
+            context.setVertexBuffer(store_.findBuffer(command.object));
+        if (created && boundElementBuffer_ == command.object)
+            context.setIndexBuffer(store_.findBuffer(command.object));
+        return created;
     }
     case GraphicsCommandType::DeleteBuffer:
         if (boundArrayBuffer_ == command.object) {
@@ -93,15 +98,13 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
     }
 
     case GraphicsCommandType::BindArrayBuffer:
-        if (command.object != 0 && !store_.findBuffer(command.object))
-            return false;
+        // GL permits binding a generated buffer name before it has storage.
+        // Axmol receives a null RHI binding until the first glBufferData.
         context.setVertexBuffer(store_.findBuffer(command.object));
         boundArrayBuffer_ = command.object;
         return true;
 
     case GraphicsCommandType::BindElementBuffer:
-        if (command.object != 0 && !store_.findBuffer(command.object))
-            return false;
         context.setIndexBuffer(store_.findBuffer(command.object));
         boundElementBuffer_ = command.object;
         return true;

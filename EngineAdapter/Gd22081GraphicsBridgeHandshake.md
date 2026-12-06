@@ -62,3 +62,7 @@ Vulkan buffer, create/upload/delete an RGBA8 texture, and verify both names
 were removed. A PASS log confirms RHI resource allocation and upload only; it
 does not prove a visible draw, shader translation, GLES import coverage or
 Geometry Dash binary compatibility. Target-device execution remains pending.
+
+## GLES object-name boundary
+
+The ABI groundwork now includes `Gd22081GlObjectNameRegistry.h`, a Vulkan-neutral registry for the six GLES object namespaces used by the imported binary (buffers, textures, framebuffers, renderbuffers, shaders and programs). It allocates nonzero names, keeps namespaces independent, rejects duplicate reservations and supports deletion/lookup. This is the name/lifetime layer needed by future `glGen*` and `glCreate*` thunks; it does not allocate GPU resources or export GLES symbols. The registry has a dedicated CTest target.

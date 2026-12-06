@@ -127,6 +127,16 @@ jobs:
       - name: Build native engine and app library
         run: cmake --build build/android-${{ matrix.renderer }} --target axmol falkana_core Falkana --parallel 2
 
+      - name: Verify original GLES buffer ABI exports
+        run: |
+          LIB="$(find build/android-${{ matrix.renderer }} -type f -name libFalkana.so -print -quit)"
+          test -n "$LIB"
+          NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          test -x "$NM"
+          for symbol in glGenBuffers glDeleteBuffers glBindBuffer glBufferData glBufferSubData glGetError; do
+            "$NM" -D --defined-only "$LIB" | awk '{print $NF}' | grep -Fx "$symbol"
+          done
+
       - name: Build installable Android APK
         run: |
           gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleVulkanParallelDebug :app:assembleVulkanSerialDebug

@@ -42,6 +42,7 @@ void testGenerateBindAllocateAndPartialUpdate() {
     assert(sink.commands[2].type == GraphicsCommandType::UploadBuffer);
     assert(sink.commands[2].args[0] == 1);
     assert(sink.commands[2].args[1] == sizeof(initial));
+    assert(sink.commands[2].args[2] == GL_DYNAMIC_DRAW_VALUE);
     assert(sink.commands[2].payload.size() == sizeof(initial));
     std::uint32_t observed[4]{};
     std::memcpy(observed, sink.commands[2].payload.data(), sizeof(observed));

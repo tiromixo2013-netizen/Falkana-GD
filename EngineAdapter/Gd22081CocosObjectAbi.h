@@ -11,11 +11,13 @@ struct alignas(8) CCObjectPrefix {
     std::uintptr_t vtableAddressPoint;       // +0x00
     std::byte unknown08To13[0x0c];            // +0x08
     std::uint32_t referenceCount;             // +0x14
-    std::byte unknown18To37[0x20];            // +0x18
+    std::uint32_t autoreleasePoolCount;        // +0x18, verified by destructor/pool code
+    std::byte unknown1cTo37[0x1c];             // +0x1c
 };
 
 static_assert(offsetof(CCObjectPrefix, vtableAddressPoint) == 0x00);
 static_assert(offsetof(CCObjectPrefix, referenceCount) == 0x14);
+static_assert(offsetof(CCObjectPrefix, autoreleasePoolCount) == 0x18);
 static_assert(sizeof(CCObjectPrefix) == 0x38);
 
 inline constexpr std::size_t kCCObjectReferenceCountOffset = 0x14;

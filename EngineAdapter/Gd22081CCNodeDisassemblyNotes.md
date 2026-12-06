@@ -42,3 +42,51 @@ drop-in CCNode, call its virtual methods, or claim full compatibility yet.
 Before implementation, audit the vtable slot order, every constructor /
 destructor access, child ownership, scheduler/action lifecycle, and the
 original call sites. The 0x140 size is directly confirmed by CCNode::create.
+
+
+## Child-tree and visit path audit (direct AArch64 disassembly)
+
+The following are direct field-offset observations from the original binary:
+
+- `CCNode::childrenAlloc` at `0x00acc8f8` creates a `CCArray` with
+  capacity 4 and stores it at `this + 0xd0`, then retains it.
+- `CCNode::addChild(child,z,tag)` at `0x00acca7c` ensures the child array
+  exists, calls `insertChild`, writes the tag at `child + 0x10`, and sets
+  the child's parent through its virtual slot at vtable byte offset
+  `0x1e8`. It conditionally enters/runs lifecycle callbacks depending on
+  the child's running-state field at `child + 0x34`.
+- `CCNode::insertChild` at `0x00acca00` appends through
+  `ccArrayAppendObjectWithResize` or the child-aware variant
+  `ccArrayAppendObjectWithResizeChild`, selected by the parent's byte flag
+  at `this + 0x138`. It then writes the child's z-order at `child + 0x2c`
+  via the child vtable slot at byte offset `0x60`.
+- `CCNode::detachChild` at `0x00acc920` checks parent's running flag at
+  `this + 0x110`, calls child lifecycle hooks when needed, and removes from
+  the parent's array using either `CCArray::removeObject` or
+  `CCArray::removeObjectAtIndexChild`. The child-aware path uses the
+  child's stored index at `child + 0x24`.
+- `CCNode::visit` at `0x00acce40` uses the grid pointer at `this + 0xc8`,
+  the child array at `this + 0xd0`, and the child's z-order at
+  `child + 0x2c` to traverse negative-z children, draw the parent, then
+  traverse non-negative-z children.
+- The destructor at `0x00acbedc` clears each remaining child's parent
+  pointer at `child + 0xd8` before releasing the retained children array.
+  This confirms the parent pointer offset `+0xd8`.
+
+### Important correction to the current implementation boundary
+
+The object size `0x140` is proven for the `CCNode::create()` allocation
+path, not yet proven as a universal allocation size for every derived class.
+The base constructor touches offsets through `+0x139`; derived classes may
+allocate larger objects. Treat `0x140` as the minimum/base allocation
+observed for this exact factory path, not a universal size for all node
+subclasses.
+
+The vtable symbol is 896 bytes (112 64-bit entries); this is the symbol's
+byte size, not proof that a compatible replacement may use only those slots.
+The address point is `0x01200130` under the Itanium ABI.
+
+These observations are sufficient to define the parent/child storage
+relationships, but not yet to implement a drop-in CCNode. The virtual slot
+mapping, all lifecycle state semantics, scheduler/action ownership, and
+exception/failure paths still require audit.

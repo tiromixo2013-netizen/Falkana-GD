@@ -13,3 +13,7 @@ This slice adds original-facing buffer API semantics for glGenBuffers, glDeleteB
 ## Not claimed
 
 This does not yet load libcocos2dcpp.so, redirect all 84 GLES imports, or provide the full GL state machine. libGLESv2.so remains in the original binary dependency list. The API is not device-verified until Vulkan device creation succeeds on the target phone.
+
+## Explicit limitation
+
+The current adapter assigns one GL buffer object to the first target used for it and rejects binding that same name to the other target. GLES buffer objects can be rebound across targets; full cross-target aliasing requires the Vulkan resource store to represent both vertex and index views (or a verified Axmol path that safely accepts one RHI buffer for both). This is intentionally not claimed as complete until Geometry Dash call sites are audited and the dual-binding path is implemented/tested.

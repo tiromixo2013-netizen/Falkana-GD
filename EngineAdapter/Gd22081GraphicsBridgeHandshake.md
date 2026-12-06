@@ -16,3 +16,17 @@ if required by the original ELF. A retained compatibility file must be only
 an ABI-preserving trampoline into Falkana's command intake: no GLES renderer
 and no calls to Android's GLES driver. Do not remove required symbols until
 all 84 imports are covered and original-binary loading is validated.
+
+The engine handoff now also has an Axmol render-hook adapter in
+`Gd22081GraphicsBridgeRenderHook.h`. It queues a bridge flush through
+`Gd22081RenderQueue`, so the executor is invoked from Axmol's ordered RHI
+callback with the active `GraphicsContext` and `RenderTarget`. The executor
+interface is intentionally injected: this adapter establishes frame/order
+integration but does not itself encode Vulkan commands. A concrete executor
+must use Falkana's Vulkan-native resource and pipeline implementation; it
+must not call GLES or create a second Vulkan device.
+
+The render hook and executor are scaffolding until a concrete executor is
+implemented and tested against the Axmol Vulkan RHI. Call `scheduleFrame`
+again on later frames while bridge commands remain pending after a failed
+encode; the bridge preserves the failed command and its unexecuted tail.

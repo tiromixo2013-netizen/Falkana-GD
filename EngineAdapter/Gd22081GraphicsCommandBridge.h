@@ -35,10 +35,8 @@ public:
         for (std::size_t i = 0; i < batch.size(); ++i) {
             if (!sink.executeVulkan(batch[i])) {
                 std::lock_guard<std::mutex> lock(mutex_);
-                while (!batch.empty()) {
-                    queue_.emplace_front(std::move(batch.back()));
-                    batch.pop_back();
-                }
+                for (std::size_t pending = batch.size(); pending > i; --pending)
+                    queue_.emplace_front(std::move(batch[pending - 1]));
                 return false;
             }
         }

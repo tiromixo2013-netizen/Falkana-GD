@@ -26,19 +26,19 @@ public:
         return value ? value->capacity : 0;
     }
 
-    Object* objectAtIndex(std::uint32_t index) const noexcept {
+    CCObjectPrefix* objectAtIndex(std::uint32_t index) const noexcept {
         const auto* value = storage();
         if (!value || index >= value->count)
             return nullptr;
-        auto* objects = reinterpret_cast<Object**>(value->objects);
+        auto* objects = reinterpret_cast<CCObjectPrefix**>(value->objects);
         return objects[index];
     }
 
-    bool addObject(Object* object) const noexcept {
+    bool addObject(CCObjectPrefix* object) const noexcept {
         return ccarray::appendObject(storage(), object);
     }
 
-    bool insertObject(Object* object, std::uint32_t index) const noexcept {
+    bool insertObject(CCObjectPrefix* object, std::uint32_t index) const noexcept {
         return ccarray::insertObjectAtIndex(storage(), object, index);
     }
 
@@ -60,7 +60,7 @@ public:
         return ccarray::fastRemoveObjectAtIndexChild(storage(), index);
     }
 
-    bool removeObject(Object* object,
+    bool removeObject(CCObjectPrefix* object,
                       bool releaseObject = true) const noexcept {
         return ccarray::removeObject(storage(), object, releaseObject);
     }
@@ -69,11 +69,11 @@ public:
         ccarray::removeAllObjects(storage());
     }
 
-    std::int32_t indexOfObject(const Object* object) const noexcept {
+    std::int32_t indexOfObject(const CCObjectPrefix* object) const noexcept {
         return ccarray::indexOfObject(storage(), object);
     }
 
-    bool containsObject(const Object* object) const noexcept {
+    bool containsObject(const CCObjectPrefix* object) const noexcept {
         return ccarray::containsObject(storage(), object);
     }
 
@@ -87,7 +87,7 @@ public:
     }
 
 private:
-    Storage* storage() const noexcept {
+    ccarray::Storage* storage() const noexcept {
         return array_ ? reinterpret_cast<Storage*>(array_->arrayStorage) : nullptr;
     }
 

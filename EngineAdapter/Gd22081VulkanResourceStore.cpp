@@ -104,7 +104,7 @@ ax::rhi::Buffer* Gd22081VulkanResourceStore::findBuffer(std::uint32_t name) cons
 bool Gd22081VulkanResourceStore::createTexture(
     std::uint32_t name, const ax::rhi::TextureDesc& desc) {
     if (name == 0 || desc.width == 0 || desc.height == 0 ||
-        desc.depth == 0 || desc.arraySize == 0 || desc.mipLevels == 0)
+        desc.depth == 0 || desc.arraySize == 0)
         return false;
     auto* device = activeVulkanDevice();
     if (!device)
@@ -140,7 +140,8 @@ bool Gd22081VulkanResourceStore::updateTexture(
     if (it == textures_.end())
         return false;
     if (width > it->second->getWidth() || height > it->second->getHeight() ||
-        level >= it->second->getMipLevels() || layer >= it->second->getArraySize())
+        (it->second->getMipLevels() > 0 && level >= it->second->getMipLevels()) ||
+        layer >= it->second->getArraySize())
         return false;
     it->second->updateData(data, width, height, level, layer);
     return true;
@@ -183,6 +184,47 @@ ax::rhi::Texture* Gd22081VulkanResourceStore::findTexture(std::uint32_t name) co
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = textures_.find(name);
     return it == textures_.end() ? nullptr : it->second;
+}
+
+
+bool Gd22081VulkanResourceStore::runSmokeTest() {
+    if (!activeVulkanDevice())
+        return false;
+
+    constexpr std::uint32_t bufferName = 0xFFFFFFFEu;
+    constexpr std::uint32_t textureName = 0xFFFFFFFDu;
+    const std::uint32_t initialBuffer[4] = {1u, 2u, 3u, 4u};
+    const std::uint32_t updatedBuffer = 0xA5A5A5A5u;
+    const std::uint8_t pixels[16] = {
+        255, 0, 0, 255, 0, 255, 0, 255,
+        0, 0, 255, 255, 255, 255, 255, 255
+    };
+
+    bool ok = createBuffer(bufferName, sizeof(initialBuffer),
+                           ax::rhi::BufferType::VERTEX,
+                           ax::rhi::BufferUsage::DYNAMIC, initialBuffer);
+    if (ok)
+        ok = updateBufferSubData(bufferName, sizeof(std::uint32_t),
+                                 sizeof(updatedBuffer), &updatedBuffer);
+
+    ax::rhi::TextureDesc desc{};
+    desc.width = 2;
+    desc.height = 2;
+    desc.depth = 1;
+    desc.arraySize = 1;
+    desc.mipLevels = 1;
+    desc.textureType = ax::rhi::TextureType::TEXTURE_2D;
+    desc.pixelFormat = ax::rhi::PixelFormat::RGBA8;
+    desc.textureUsage = ax::rhi::TextureUsage::READ;
+    if (ok)
+        ok = createTexture(textureName, desc);
+    if (ok)
+        ok = updateTexture(textureName, pixels, 2, 2, 0, 0);
+
+    const bool bufferRemoved = deleteBuffer(bufferName);
+    const bool textureRemoved = deleteTexture(textureName);
+    return ok && bufferRemoved && textureRemoved &&
+           findBuffer(bufferName) == nullptr && findTexture(textureName) == nullptr;
 }
 
 void Gd22081VulkanResourceStore::clear() {

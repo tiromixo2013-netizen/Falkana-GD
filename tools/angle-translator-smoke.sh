@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TRANSLATOR="\${1:?usage: angle-translator-smoke.sh /path/to/angle_shader_translator}"
+TRANSLATOR="${1:?usage: angle-translator-smoke.sh /path/to/angle_shader_translator}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

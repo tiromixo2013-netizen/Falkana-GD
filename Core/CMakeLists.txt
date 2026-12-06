@@ -48,6 +48,12 @@ add_executable(gd22081_gl_vertex_input_api_tests
     ../EngineAdapter/Gd22081GlDrawApi.cpp)
 target_include_directories(gd22081_gl_vertex_input_api_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_gl_vertex_input_api_tests COMMAND gd22081_gl_vertex_input_api_tests)
+
+add_executable(gd22081_gl_vertex_input_state_tests
+    tests/gd22081_gl_vertex_input_state_tests.cpp
+    ../EngineAdapter/Gd22081GlVertexInputState.cpp)
+target_include_directories(gd22081_gl_vertex_input_state_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gl_vertex_input_state_tests COMMAND gd22081_gl_vertex_input_state_tests)
 target_include_directories(gd22081_shader_program_api_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_shader_program_api_tests COMMAND gd22081_shader_program_api_tests)
 

@@ -115,6 +115,49 @@ void testStorageRespecificationKeepsBinding() {
     assert(sink.commands[4].type == GraphicsCommandType::CreateBuffer);
 }
 
+void testOneBufferNameCanServeBothTargets() {
+    GraphicsCommandBridge bridge;
+    Gd22081GlBufferApi api(bridge);
+    GlUInt name = 0;
+    api.genBuffers(1, &name);
+    api.bindBuffer(GL_ARRAY_BUFFER_VALUE, name);
+    const std::uint32_t initial[3] = {3, 5, 7};
+    api.bufferData(GL_ARRAY_BUFFER_VALUE, sizeof(initial), initial, GL_DYNAMIC_DRAW_VALUE);
+
+    // OpenGL buffer objects are not permanently typed by their first target.
+    api.bindBuffer(GL_ELEMENT_ARRAY_BUFFER_VALUE, name);
+    assert(api.getError() == GL_NO_ERROR_VALUE);
+    assert(api.boundBuffer(GL_ARRAY_BUFFER_VALUE) == name);
+    assert(api.boundBuffer(GL_ELEMENT_ARRAY_BUFFER_VALUE) == name);
+
+    const std::uint32_t replacement = 11;
+    api.bufferSubData(GL_ELEMENT_ARRAY_BUFFER_VALUE, sizeof(std::uint32_t),
+                      sizeof(replacement), &replacement);
+    assert(api.getError() == GL_NO_ERROR_VALUE);
+
+    CaptureSink sink;
+    assert(bridge.flush(sink));
+    std::size_t vertexCreates = 0;
+    std::size_t indexReplacements = 0;
+    std::size_t vertexReplacements = 0;
+    for (const auto& command : sink.commands) {
+        if (command.type == GraphicsCommandType::CreateBuffer &&
+            command.target == GL_ARRAY_BUFFER_VALUE)
+            ++vertexCreates;
+        if (command.type == GraphicsCommandType::UploadBuffer &&
+            command.target == GL_ARRAY_BUFFER_VALUE)
+            ++vertexReplacements;
+        if (command.type == GraphicsCommandType::UploadBuffer &&
+            command.target == GL_ELEMENT_ARRAY_BUFFER_VALUE)
+            ++indexReplacements;
+    }
+    assert(vertexCreates == 1);
+    // Binding the second target materializes its view from the same shadow;
+    // the later sub-data update is then broadcast to both target views.
+    assert(indexReplacements == 2);
+    assert(vertexReplacements == 2);
+}
+
 void testFirstDataAllocationAndInvalidUsage() {
     GraphicsCommandBridge bridge;
     Gd22081GlBufferApi api(bridge);
@@ -146,5 +189,6 @@ int main() {
     testZeroSizeAndDelete();
     testStorageRespecificationKeepsBinding();
     testFirstDataAllocationAndInvalidUsage();
+    testOneBufferNameCanServeBothTargets();
     return 0;
 }

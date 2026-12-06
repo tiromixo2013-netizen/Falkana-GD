@@ -81,8 +81,15 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             if (command.args[1] > std::numeric_limits<std::size_t>::max() ||
                 command.payload.size() > command.args[1])
                 return false;
-            ok = store_.replaceBufferData(command.object,
-                static_cast<std::size_t>(command.args[1]),
+            ax::rhi::BufferType type{};
+            ax::rhi::BufferUsage usage{};
+            if (!decodeBufferType(command.target, type) ||
+                !decodeBufferUsage(command.args[2], usage))
+                return false;
+            // createBuffer replaces an existing name atomically and also
+            // supports a first store allocation if the prior RHI object is absent.
+            ok = store_.createBuffer(command.object,
+                static_cast<std::size_t>(command.args[1]), type, usage,
                 command.payload.empty() ? nullptr : command.payload.data());
             // Replacing storage creates a new RHI object; refresh any current
             // Axmol binding so the context cannot retain the released object.

@@ -25,6 +25,14 @@ bool fastRemoveObjectAtIndex(Storage* storage,
 bool removeObject(Storage* storage, Object* object,
                   bool releaseObject) noexcept;
 void removeAllObjects(Storage* storage) noexcept;
+void updateChildIndexes(Storage* storage) noexcept;
+void recreateChildIndexes(Storage* storage) noexcept;
+bool appendObjectChild(Storage* storage, Object* object) noexcept;
+bool removeObjectAtIndexChild(Storage* storage, std::uint32_t index,
+                              bool releaseObject) noexcept;
+bool fastRemoveObjectAtIndexChild(Storage* storage,
+                                  std::uint32_t index) noexcept;
+std::int32_t objectChildIndex(const Object* object) noexcept;
 std::int32_t indexOfObject(const Storage* storage,
                            const Object* object) noexcept;
 bool containsObject(const Storage* storage,

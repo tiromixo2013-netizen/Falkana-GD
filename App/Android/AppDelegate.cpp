@@ -1,5 +1,6 @@
 #include "AppDelegate.h"
 #include "Gd22081VulkanBindingCapture.h"
+#include "Gd22081VulkanResourceStore.h"
 #include "axmol/2d/Menu.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "AxmolVulkanCapabilityProbe.h"
@@ -87,6 +88,14 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
     }
 
     falkana::engine::AxmolVulkanCapabilityProbe::logActiveDevice();
+
+    // Real RHI smoke test: allocate/update/release a Vulkan buffer and image.
+    // This validates the engine-owned resource path, not original GD loading.
+    falkana::engine::Gd22081VulkanResourceStore resourceSmokeTest;
+    if (resourceSmokeTest.runSmokeTest())
+        AXLOGI("Falkana Vulkan resources: buffer + texture allocation/upload/release PASS");
+    else
+        AXLOGE("Falkana Vulkan resources: buffer/texture smoke test FAILED");
     director->setAnimationInterval(1.0 / 60.0);
     renderView->setDesignResolutionSize(480, 320, ax::ResolutionPolicy::SHOW_ALL);
 

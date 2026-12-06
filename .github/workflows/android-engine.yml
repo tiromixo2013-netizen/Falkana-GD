@@ -133,7 +133,7 @@ jobs:
           test -n "$LIB"
           NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
           test -x "$NM"
-          for symbol in glGenBuffers glDeleteBuffers glBindBuffer glBufferData glBufferSubData glGetError; do
+          for symbol in glGenBuffers glDeleteBuffers glBindBuffer glBufferData glBufferSubData glDrawArrays glDrawElements glGetError; do
             "$NM" -D --defined-only "$LIB" | awk '{print $NF}' | grep -Fx "$symbol"
           done
 

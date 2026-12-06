@@ -91,7 +91,6 @@ GdSpirvModule AngleGlesToSpirvTranslator::translate(const GdShaderCompileInput& 
 
     ShCompileOptions options{};
     options.objectCode = true;
-    options.variables = true;
     options.emitSPIRV14 = true;
     options.initializeUninitializedLocals = true;
     options.removeInactiveVariables = true;

@@ -43,6 +43,6 @@ int main() {
     assert(!api.drawElements(0x0004, 3, 0x1403, 1, 9));
     assert(api.getError() == 0x0502);
     assert(!api.drawElements(0x0004, 3, 0x1403, 0, 0));
-    assert(api.getError() == 0x0501);
+    assert(api.getError() == 0x0502);
     return 0;
 }

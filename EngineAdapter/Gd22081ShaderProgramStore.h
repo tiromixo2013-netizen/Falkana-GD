@@ -3,6 +3,7 @@
 // GLES2 shader/program name lifetime model. Compilation, reflection, linking
 // and Vulkan pipeline creation remain explicit backend responsibilities.
 #include <cstdint>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -22,6 +23,8 @@ struct ProgramObject {
     bool linked{};
     std::vector<std::uint32_t> attachedShaders;
     std::uint64_t linkGeneration{};
+    std::unordered_map<std::string, int> uniformLocations;
+    std::unordered_map<std::string, int> attributeLocations;
 };
 
 class Gd22081ShaderProgramStore final {
@@ -142,7 +145,43 @@ public:
         }
         it->second.linked = success;
         ++it->second.linkGeneration;
+        it->second.uniformLocations.clear();
+        it->second.attributeLocations.clear();
         return true;
+    }
+
+    // Locations are supplied by the real linker/reflection backend. This
+    // store never invents locations; missing/inactive names return GLES -1.
+    bool setUniformLocation(std::uint32_t programName, const std::string& name, int location) {
+        auto p = programs_.find(programName);
+        if (p == programs_.end() || !p->second.linked || name.empty() || location < 0)
+            return false;
+        p->second.uniformLocations[name] = location;
+        return true;
+    }
+
+    bool setAttributeLocation(std::uint32_t programName, const std::string& name, int location) {
+        auto p = programs_.find(programName);
+        if (p == programs_.end() || !p->second.linked || name.empty() || location < 0)
+            return false;
+        p->second.attributeLocations[name] = location;
+        return true;
+    }
+
+    int uniformLocation(std::uint32_t programName, const std::string& name) const {
+        const auto p = programs_.find(programName);
+        if (p == programs_.end() || !p->second.linked)
+            return -1;
+        const auto it = p->second.uniformLocations.find(name);
+        return it == p->second.uniformLocations.end() ? -1 : it->second;
+    }
+
+    int attributeLocation(std::uint32_t programName, const std::string& name) const {
+        const auto p = programs_.find(programName);
+        if (p == programs_.end() || !p->second.linked)
+            return -1;
+        const auto it = p->second.attributeLocations.find(name);
+        return it == p->second.attributeLocations.end() ? -1 : it->second;
     }
 
     std::uint32_t currentProgram() const { return currentProgram_; }
@@ -179,6 +218,8 @@ private:
     static void invalidate(ProgramObject& program) {
         program.linked = false;
         ++program.linkGeneration;
+        program.uniformLocations.clear();
+        program.attributeLocations.clear();
     }
 
     void collectShader(std::uint32_t shaderName) {

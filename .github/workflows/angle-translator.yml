@@ -31,7 +31,7 @@ jobs:
           mkdir -p angle_checkout
           cd angle_checkout
           gclient config https://chromium.googlesource.com/angle/angle.git
-          gclient sync --nohooks --revision "src@\${ANGLE_REVISION}"
+          gclient sync --nohooks --revision "src@${ANGLE_REVISION}"
           test "$(git -C src rev-parse HEAD)" = "$ANGLE_REVISION"
       - name: Install Linux build dependencies
         run: sudo ./angle_checkout/src/build/install-build-deps.sh --no-prompt
@@ -70,7 +70,7 @@ jobs:
           mkdir -p angle_checkout
           cd angle_checkout
           gclient config https://chromium.googlesource.com/angle/angle.git
-          gclient sync --nohooks --revision "src@\${ANGLE_REVISION}"
+          gclient sync --nohooks --revision "src@${ANGLE_REVISION}"
           test "$(git -C src rev-parse HEAD)" = "$ANGLE_REVISION"
       - name: Install Linux build dependencies
         run: sudo ./angle_checkout/src/build/install-build-deps.sh --no-prompt

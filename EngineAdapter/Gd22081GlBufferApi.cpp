@@ -8,7 +8,7 @@
 #include <utility>
 
 namespace falkana::gd22081 {
-GlDrawEnum takeGd22081GlDrawError() noexcept;
+std::uint32_t takeGd22081GlDrawError() noexcept;
 namespace {
 std::atomic<Gd22081GlBufferApi*> g_currentApi{nullptr};
 }

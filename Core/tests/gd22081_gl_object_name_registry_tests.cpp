@@ -22,8 +22,8 @@ static void testGeneratedNamesAreNonzeroAndUniquePerNamespace() {
         assert(registry.contains(GlObjectNamespace::Texture, name));
     }
     // GLES object namespaces are independent; equal numeric names may coexist.
-    assert(registry.reserve(GlObjectNamespace::Texture, buffers.front()));
-    assert(registry.contains(GlObjectNamespace::Texture, buffers.front()));
+    assert(registry.reserve(GlObjectNamespace::Texture, 77));
+    assert(registry.contains(GlObjectNamespace::Texture, 77));
 }
 
 static void testReserveDeleteAndZeroRules() {

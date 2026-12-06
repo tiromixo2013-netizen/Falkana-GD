@@ -1,12 +1,9 @@
 #pragma once
 
-// Captures the engine-owned Vulkan device so a future original-GD graphics
-// compatibility layer can share Axmol's device instead of creating a second
-// Vulkan device. This does not yet provide command-buffer ordering or GLES
-// command translation.
+// Captures Axmol's engine-owned Vulkan binding for native Falkana systems.
+// This is Vulkan device/queue observation only; it has no GLES ABI or shim role.
 
 #include "axmol/rhi/VulkanInterop.h"
-#include "Gd22081GlesAbi.h"
 
 #include <mutex>
 

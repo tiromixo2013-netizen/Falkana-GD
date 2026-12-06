@@ -24,7 +24,6 @@ public:
 
     bool createBuffer(std::uint32_t name, std::size_t size, ax::rhi::BufferType type,
                       ax::rhi::BufferUsage usage, const void* initialData = nullptr);
-    bool replaceBufferData(std::uint32_t name, std::size_t size, const void* data);
     bool updateBufferSubData(std::uint32_t name, ax::rhi::BufferType type,
                              std::size_t offset, std::size_t size, const void* data);
     bool deleteBuffer(std::uint32_t name, ax::rhi::BufferType type);

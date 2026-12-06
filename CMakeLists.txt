@@ -41,6 +41,20 @@ FetchContent_Declare(
     GIT_SUBMODULES_RECURSE TRUE
 )
 FetchContent_MakeAvailable(axmol)
+
+if(ANDROID)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    execute_process(
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_axmol_rhi_callback.py
+            --axmol-root ${axmol_SOURCE_DIR}
+        RESULT_VARIABLE FALKANA_AXMOL_RHI_PATCH_RESULT
+    )
+    if(NOT FALKANA_AXMOL_RHI_PATCH_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to apply Falkana's ordered Axmol RHI callback patch")
+    endif()
+endif()
+
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
 
 if(ANDROID AND NOT AX_ENABLE_VK)

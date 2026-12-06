@@ -90,3 +90,37 @@ These observations are sufficient to define the parent/child storage
 relationships, but not yet to implement a drop-in CCNode. The virtual slot
 mapping, all lifecycle state semantics, scheduler/action ownership, and
 exception/failure paths still require audit.
+
+
+## CCNode vtable relocation audit
+
+The original ELF's `R_AARCH64_RELATIVE` relocation table was inspected for
+`_ZTVN7cocos2d6CCNodeE`. The vtable symbol occupies 896 bytes (112
+64-bit words) beginning at `0x01200120`. The Itanium address point is
+`0x01200130`, after the two header words; therefore there are **110
+callable vtable slots**, not 112. The header constant and regression test
+were corrected accordingly.
+
+Selected address-point slot observations (function addresses are ELF
+virtual addresses after applying the RELATIVE relocation addend):
+
+| Callable slot | Vtable entry address | Function address | Current identification |
+|---:|---:|---:|---|
+| 0 | `0x01200130` | `0x00ad2918` | unresolved |
+| 1 | `0x01200138` | `0x00acbedc` | CCNode destructor body candidate |
+| 2 | `0x01200140` | `0x00acc01c` | unresolved |
+| 92 | `0x01200410` | `0x00acce40` | CCNode::visit |
+| 93 | `0x01200418` | `0x00acd018` | unresolved |
+
+The `CCNode::visit` slot is directly matched by its known disassembly
+entry point. The `addChild` function at `0x00acca7c` is not assumed to
+be a vtable entry merely because it is an important method; the slot
+mapping must be established from relocations and function bodies.
+
+A relocation at `0x012004a8` is outside the 896-byte vtable symbol and
+must not be counted as a CCNode vtable slot. This is why the previous
+112-callable-slot interpretation was wrong.
+
+This is still a relocation/address manifest, not a complete named vtable
+contract. Each remaining slot must be mapped by disassembling its target
+and checking call sites before a compatible vtable can be implemented.

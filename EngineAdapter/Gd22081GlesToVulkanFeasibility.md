@@ -1,76 +1,137 @@
-# Geometry Dash 2.2081 GLES-to-Vulkan conversion feasibility
+# Geometry Dash 2.2081 GLES command intake -> Falkana Vulkan-native execution
 
 Target binary: `libcocos2dcpp.so` (ARM64, Build ID
 `ca621323d54c1d94f5f13a2778ce9c8baa31b9a8`).
 
 Scope: the 84 distinct undefined `gl*` imports recorded in
-`Gd22081GlesImportManifest.h`. This is a feasibility assessment, not an
-implementation or proof of runtime compatibility.
+`Gd22081GlesImportManifest.h`.
 
-## Decision
+## Chosen architecture
 
-**Feasible in principle: YES. Direct one-function-to-one-function substitution:
-NO.**
+**Falkana itself owns the command front-end and Vulkan execution. Do not create
+a separate GLES renderer or a second compatibility renderer library.**
 
-The replacement should be a Vulkan-native shared library named
-`libFalkanaGLVk.so`. It exports the exact 84 imported GLES symbol names and
-ARM64-compatible C ABI, but internally maintains the subset of GLES2 state
-used by the game and records/translates that state into Vulkan resources,
-pipelines, descriptors, command buffers, and synchronization. It must not
-load, link to, or call a system GLES implementation or create an EGL/GLES
-context.
+The original Geometry Dash binary issues commands through its existing GLES2
+ABI imports. Falkana must take ownership of those call sites at the binary
+boundary, decode the command arguments into Falkana-owned graphics state and
+resources, then submit native Vulkan work through the already-existing Axmol
+Vulkan binding and ordered RHI render queue.
 
-This is a compatibility ABI at the binary boundary, not a GLES renderer:
-Vulkan is the only graphics backend.
+The `gl*` names/types are only the original binary's call boundary. They are
+not a graphics backend and must never dispatch to Android's GLES driver. The
+front-end is an internal Falkana subsystem; Vulkan is the only implementation
+backend.
 
-## Per-group feasibility
+Target flow:
 
-| Group | Imports | Feasibility | Vulkan implementation strategy |
+```
+Original libcocos2dcpp.so call sites
+        |
+        v
+Falkana command intake (ABI thunks / verified call redirection)
+        |
+        v
+Falkana graphics state + resource model
+        |
+        v
+Falkana Vulkan-native command encoder
+        |
+        v
+Existing Axmol Vulkan binding + ordered RHI render queue
+        |
+        v
+Vulkan 1.1+ device / GPU
+```
+
+There must be no GLES context, GLES driver call, EGL/GLES renderer, or
+OpenGL fallback in this path. Do not remove or rewrite the original binary's
+GLES dynamic dependency until every required import has a verified Falkana
+entry path and the original library can load and render without the system
+GLES library.
+
+## Binary facts
+
+- The original ELF has a direct `DT_NEEDED` dependency on `libGLESv2.so`.
+- It imports 84 unique undefined `gl*` symbols and no direct `egl*` imports.
+- The 84 names and their group classifications are recorded in
+  `Gd22081GlesImportManifest.h`.
+- The original library is an ARM64 ELF; preserve exact calling conventions,
+  symbol names or verified redirection targets, and argument widths.
+
+## Conversion feasibility by command family
+
+| Group | Imports | Feasibility | Falkana implementation |
 |---|---:|---|---|
-| Buffers | 5 | High | GL-name to VkBuffer allocation table; staging/device-local memory; preserve ARRAY/ELEMENT binding and BufferData/SubData semantics. |
-| Textures | 9 | High, with format caveats | GL-name to VkImage/VkImageView/sampler; upload staging; format mapping; mip generation via Vulkan blit or compute. Compressed formats must be checked against device features. |
-| Shader/program | 14 | Medium-high, major subsystem | Capture GLSL ES source; translate/compile to SPIR-V (including GLES precision, varying, built-ins and coordinate conventions); emulate attach/compile/link/status/log/source queries; build VkShaderModule and VkPipeline. |
-| Vertex input | 4 | High | Track enabled attributes, pointer/stride/type/normalization and buffer offsets; construct Vulkan vertex bindings/attributes and account for GLES default values. |
-| Draw | 2 | High | Translate draw arrays/elements into Vulkan draw commands; preserve index type, offsets, primitive topology and ordering. |
-| Framebuffers | 10 | Medium-high | GL FBO/RBO names map to VkImage attachments and VkFramebuffer/render-pass compatibility; implement completeness checks and attachment lifetime. |
-| Raster state | 16 | Medium | Store GLES state and bake it into Vulkan pipeline variants/dynamic state. Scissor, viewport, blend, depth, stencil and clear are mappable; line width and some exact legacy behavior depend on device features. |
-| Uniforms | 17 | High | Map GL program/location to descriptor-backed uniform storage or push constants; preserve location lookup, current-program rules, matrix transpose rules and update ordering. |
-| Query/readback | 7 | Medium | Emulate state/error/string queries; read pixels through image-to-buffer copy plus staging/readback and required synchronization. This is correct but can be expensive and must preserve pack/alignment rules. |
+| Buffers | 5 | High | Native VkBuffer allocations, staging/device-local memory, object-name table, binding and sub-data semantics |
+| Textures | 9 | High, format-dependent | VkImage/VkImageView/sampler resources, upload staging, format mapping and mip generation |
+| Shader/program | 14 | Medium-high | Capture GLSL ES, translate/compile to SPIR-V, reflect interfaces, preserve compile/link/status/log semantics |
+| Vertex input | 4 | High | Track enabled attributes, pointer/stride/type/normalization and buffer offsets; build Vulkan vertex input state |
+| Draw | 2 | High | Encode Vulkan draw calls while preserving primitive topology, index type, offsets and order |
+| Framebuffers | 10 | Medium-high | Map FBO/RBO attachments to Vulkan images, views, framebuffers and render-pass compatibility |
+| Raster state | 16 | Medium | Track state and resolve Vulkan pipeline variants/dynamic state for viewport, scissor, blend, depth, stencil and clear |
+| Uniforms | 17 | High | Track program/location values and upload through descriptors, uniform buffers or push constants |
+| Query/readback | 7 | Medium | Emulate state/error/string queries; implement pixel readback with image-to-buffer copy and synchronization |
 
-Counts above total 84 imports. They are counted from the checked-in manifest.
+Counts total 84 imports and are derived from the checked-in manifest.
 
 ## Highest-risk compatibility points
 
-1. **Shader translation:** GLES shader source cannot be passed directly to Vulkan. A GLSL ES-to-SPIR-V path and program-link reflection are required. Preserve attribute locations, varying interfaces, uniforms, precision qualifiers, built-ins, texture coordinate conventions and fragment output behavior.
-2. **Implicit state:** GLES is stateful. Calls such as `glBindBuffer`, `glUseProgram`, `glActiveTexture`, `glEnable`, `glBlendFunc` and `glVertexAttribPointer` mutate state that later draw calls consume. The bridge must snapshot/resolve the full draw state in original call order.
-3. **Pipeline creation:** Vulkan pipelines are immutable objects. GL state changes require compatible pipeline lookup/creation, not an immediate GL-style state toggle.
-4. **Framebuffer semantics:** FBO completeness, attachment dimensions/formats, render-pass compatibility and switching targets must match the game's expectations.
-5. **Readback and queries:** `glReadPixels`, `glGetIntegerv`, `glGetFloatv`, `glGetBooleanv`, `glIsEnabled` and `glGetError` require a software-maintained GL state model and, for pixels, explicit Vulkan readback.
-6. **Ordering and lifetime:** GL object deletion/binding semantics and deferred GPU use require reference tracking so resources are not destroyed while submitted command buffers still use them.
-7. **Surface/presentation ownership:** The bridge must use Falkana's existing Vulkan instance/device/queue and coordinate with its swapchain/render-pass ownership. It must not create an independent graphics device or EGL surface.
+1. **Shader translation:** GLES shader source is not Vulkan SPIR-V. Implement a
+   GLSL ES-to-SPIR-V compiler path and preserve precision, attributes,
+   varyings, built-ins, uniforms, fragment outputs and coordinate conventions.
+2. **Implicit state:** Calls such as `glBindBuffer`, `glUseProgram`,
+   `glActiveTexture`, `glEnable`, `glBlendFunc` and
+   `glVertexAttribPointer` mutate state consumed by later draws. Record them
+   in original call order and resolve a complete draw-state snapshot.
+3. **Immutable pipelines:** Vulkan pipeline objects cannot be toggled like GL
+   state. Use a pipeline cache keyed by the relevant shader, vertex, raster,
+   depth/stencil, blend and render-target state.
+4. **Framebuffer semantics:** Match attachment formats, dimensions,
+   completeness checks, render-pass compatibility and resource lifetimes.
+5. **Queries/readback:** Implement software-maintained state and error values;
+   use explicit Vulkan copies for pixel readback and preserve pack/alignment.
+6. **Ordering/lifetime:** Defer destruction until submitted GPU work no longer
+   references a resource. Preserve GL delete-while-bound behavior where used.
+7. **Surface ownership:** Use Falkana/Axmol's existing Vulkan instance, device,
+   graphics queue and swapchain ownership. Do not create a parallel device or
+   EGL surface.
 
 ## Implementation sequence
 
-1. Audit the actual call sites and shader assets in the original binary; identify formats, extensions, state combinations and readback use.
-2. Define `libFalkanaGLVk.so` ABI exports for all 84 names with exact prototypes and a symbol-coverage test.
-3. Implement GL object-name tables and state tracking (buffers, textures, shaders/programs, vertex attributes, FBOs and raster state).
-4. Implement GLES shader translation to SPIR-V and program reflection/link behavior.
-5. Connect draw submission to Falkana's existing Vulkan binding and render queue; add pipeline cache and resource lifetime tracking.
+1. Audit original binary call sites, shader assets, texture formats, extensions,
+   state combinations and readback usage.
+2. Define Falkana-owned ABI intake entry points for all 84 imports. Validate
+   exact ARM64 prototypes and symbol/callsite coverage.
+3. Implement engine-owned object-name tables and state tracking for buffers,
+   textures, shader/program objects, vertex input, FBOs and raster state.
+4. Implement GLSL ES -> SPIR-V compilation and program reflection/link behavior.
+5. Connect state snapshots and draw submission to the existing Vulkan binding
+   and ordered Axmol RHI queue. Add pipeline caching and deferred resource
+   lifetime tracking.
 6. Implement query/error/readback semantics.
-7. Test against the original binary and compare rendered output and behavior on the target Adreno 610 Vulkan device.
-8. Only after all symbols resolve and runtime tests pass, rewrite the original ELF `DT_NEEDED` entry from `libGLESv2.so` to `libFalkanaGLVk.so`. Verify the packaged APK has no system GLES dependency and no unresolved GL imports.
+7. Test original binary loading, command coverage, visual output and gameplay
+   on the target Adreno 610 Vulkan device.
+8. Only after all imported calls are resolved and runtime tests pass, redirect
+   the original ELF's GLES dependency/call relocations to Falkana-owned code.
+   Verify the packaged APK has no system GLES dependency and no unresolved GL
+   imports.
 
-## Explicit non-goals
+## Current implementation boundary
 
-- Do not call system GLES behind the replacement library.
-- Do not keep a GLES renderer as fallback.
-- Do not remove the `DT_NEEDED` entry before the replacement library exports every required symbol.
-- Do not claim the original game is running on Vulkan until the original binary loads and gameplay/rendering tests pass.
+Already present:
+- Exact 84-symbol import manifest and NDK prototype audit header.
+- Original ELF dependency contract and no-system-GLES policy.
+- Axmol Vulkan binding capture and ordered RHI callback queue.
+- Android build forces Axmol Vulkan on and GL renderer off.
 
-## Current evidence boundary
+Not yet implemented:
+- Complete 84-entry Falkana command-intake implementation.
+- Full state/resource model and Vulkan-native command encoder.
+- GLSL ES-to-SPIR-V compilation and program reflection.
+- Verified original-binary call redirection / dynamic dependency rewrite.
+- Original Geometry Dash library loading through Falkana and target-device
+  runtime parity.
 
-The import manifest and original ELF dependency inventory are present in the
-repository. The existing Falkana Vulkan renderer/binding/render-queue work is
-the integration target. The 84-symbol replacement library, shader translator,
-state machine, ELF rewrite, original-library loader integration and full
-device validation remain implementation work.
+This document records the chosen engine-owned architecture; it does not claim
+that GLES has already been removed or that the original game is currently
+running on Vulkan.

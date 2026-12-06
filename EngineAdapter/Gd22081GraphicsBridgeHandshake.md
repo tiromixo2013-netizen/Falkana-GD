@@ -39,3 +39,26 @@ provide a transport format for ABI thunks. This is a command schema only: it
 does not mean that the 84 imported symbols have been mapped, exported or
 implemented. Synchronous query/readback behavior still requires dedicated
 shadow-state and synchronization semantics before ABI entry points can use it.
+
+## Live Axmol Vulkan resource path
+
+`Gd22081VulkanResourceStore` now owns original numeric buffer/texture names
+and allocates the corresponding resources through
+`ax::rhi::GraphicsCore::device()`. It refuses to operate unless the active
+backend is Vulkan. Buffer storage replacement, bounded sub-data updates,
+texture creation, uncompressed/compressed uploads and explicit deletion are
+implemented through Axmol RHI objects; releasing the RHI objects delegates
+native Vulkan lifetime handling to Axmol.
+
+`Gd22081AxmolVulkanResourceExecutor` consumes the typed bridge commands for
+buffer and texture create/delete/upload and array/element buffer binding. The
+command argument contract is documented in the bridge header. It deliberately
+returns failure for shader/program, framebuffer, draw, raster-state and query
+commands that are not yet implemented, causing the bridge to retain the
+unexecuted tail instead of silently dropping work.
+
+Android startup runs a small real RHI smoke test: create/update/delete a
+Vulkan buffer, create/upload/delete an RGBA8 texture, and verify both names
+were removed. A PASS log confirms RHI resource allocation and upload only; it
+does not prove a visible draw, shader translation, GLES import coverage or
+Geometry Dash binary compatibility. Target-device execution remains pending.

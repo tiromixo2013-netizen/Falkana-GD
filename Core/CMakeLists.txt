@@ -278,3 +278,11 @@ target_include_directories(gd22081_ccarray_storage_ops_tests PRIVATE
 target_link_libraries(gd22081_ccarray_storage_ops_tests PRIVATE falkana_core)
 add_test(NAME gd22081_ccarray_storage_ops_tests
     COMMAND gd22081_ccarray_storage_ops_tests)
+
+add_executable(gd22081_ccarray_abi_view_tests
+    tests/gd22081_ccarray_abi_view_tests.cpp)
+target_include_directories(gd22081_ccarray_abi_view_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_ccarray_abi_view_tests PRIVATE falkana_core)
+add_test(NAME gd22081_ccarray_abi_view_tests
+    COMMAND gd22081_ccarray_abi_view_tests)

@@ -45,12 +45,18 @@ void Gd22081GlBufferApi::genBuffers(GlInt count, GlUInt* output) {
         return;
 
     std::vector<GlUInt> generated;
-    if (!names_.generate(GlObjectNamespace::Buffer,
-                         static_cast<std::size_t>(count), generated)) {
+    try {
+        if (!names_.generate(GlObjectNamespace::Buffer,
+                             static_cast<std::size_t>(count), generated)) {
+            setError(GL_OUT_OF_MEMORY_VALUE);
+            return;
+        }
+        std::memcpy(output, generated.data(), generated.size() * sizeof(GlUInt));
+    } catch (const std::bad_alloc&) {
         setError(GL_OUT_OF_MEMORY_VALUE);
-        return;
+    } catch (const std::length_error&) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
     }
-    std::memcpy(output, generated.data(), generated.size() * sizeof(GlUInt));
 }
 
 void Gd22081GlBufferApi::deleteBuffers(GlInt count, const GlUInt* input) {
@@ -70,7 +76,8 @@ void Gd22081GlBufferApi::deleteBuffers(GlInt count, const GlUInt* input) {
             GraphicsCommand command{};
             command.type = GraphicsCommandType::DeleteBuffer;
             command.object = name;
-            (void)bridge_.submit(std::move(command));
+            if (!bridge_.submit(std::move(command)))
+                setError(GL_OUT_OF_MEMORY_VALUE);
             if (arrayBinding_ == name)
                 arrayBinding_ = 0;
             if (elementBinding_ == name)
@@ -80,7 +87,8 @@ void Gd22081GlBufferApi::deleteBuffers(GlInt count, const GlUInt* input) {
             GraphicsCommand command{};
             command.type = GraphicsCommandType::DeleteBuffer;
             command.object = name;
-            (void)bridge_.submit(std::move(command));
+            if (!bridge_.submit(std::move(command)))
+                setError(GL_OUT_OF_MEMORY_VALUE);
         }
         names_.erase(GlObjectNamespace::Buffer, name);
     }
@@ -99,7 +107,8 @@ void Gd22081GlBufferApi::bindBuffer(GlEnum target, GlUInt name) {
             ? GraphicsCommandType::BindArrayBuffer
             : GraphicsCommandType::BindElementBuffer;
         command.object = 0;
-        (void)bridge_.submit(std::move(command));
+        if (!bridge_.submit(std::move(command)))
+            setError(GL_OUT_OF_MEMORY_VALUE);
         return;
     }
     if (!names_.contains(GlObjectNamespace::Buffer, name)) {
@@ -128,7 +137,8 @@ void Gd22081GlBufferApi::bindBuffer(GlEnum target, GlUInt name) {
         ? GraphicsCommandType::BindArrayBuffer
         : GraphicsCommandType::BindElementBuffer;
     command.object = name;
-    (void)bridge_.submit(std::move(command));
+    if (!bridge_.submit(std::move(command)))
+        setError(GL_OUT_OF_MEMORY_VALUE);
 }
 
 bool Gd22081GlBufferApi::submitStorage(
@@ -136,7 +146,11 @@ bool Gd22081GlBufferApi::submitStorage(
     GraphicsCommand command{};
     command.object = name;
     command.target = record.target;
-    command.payload = record.shadow;
+    try {
+        command.payload = record.shadow;
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
     if (firstAllocation) {
         command.type = GraphicsCommandType::CreateBuffer;
         command.args[0] = record.shadow.size();
@@ -197,14 +211,20 @@ void Gd22081GlBufferApi::bufferData(
             GraphicsCommand command{};
             command.type = GraphicsCommandType::DeleteBuffer;
             command.object = name;
-            (void)bridge_.submit(std::move(command));
+            if (!bridge_.submit(std::move(command))) {
+                setError(GL_OUT_OF_MEMORY_VALUE);
+                return;
+            }
             // Deleting only the backing store must not change GL's binding.
             GraphicsCommand rebind{};
             rebind.type = target == GL_ARRAY_BUFFER_VALUE
                 ? GraphicsCommandType::BindArrayBuffer
                 : GraphicsCommandType::BindElementBuffer;
             rebind.object = name;
-            (void)bridge_.submit(std::move(rebind));
+            if (!bridge_.submit(std::move(rebind))) {
+                setError(GL_OUT_OF_MEMORY_VALUE);
+                return;
+            }
         }
         it->second.hasStorage = false;
         return;

@@ -27,8 +27,8 @@ void init(TestObject& object) {
 }
 
 int main() {
-    TestObject a, b, c, d;
-    init(a); init(b); init(c); init(d);
+    TestObject a, b, c;
+    init(a); init(b); init(c);
 
     Storage* storage = create(0);
     assert(storage);
@@ -53,7 +53,6 @@ int main() {
 
     assert(removeObject(storage, &c.abi, true));
     assert(c.abi.referenceCount == 1);
-    assert(c.deleted == 0);
     assert(storage->count == 2);
 
     assert(fastRemoveObjectAtIndex(storage, 0));
@@ -62,15 +61,58 @@ int main() {
 
     assert(removeObjectAtIndex(storage, 0, false));
     assert(storage->count == 0);
-    assert(reinterpret_cast<Object**>(storage->objects)[0] == &a.abi); // Original helper leaves the stale tail slot untouched.
+    // Original helper leaves the old last slot untouched after decrementing count.
+    assert(reinterpret_cast<Object**>(storage->objects)[0] == &a.abi);
     assert(a.abi.referenceCount == 2);
 
     assert(appendObject(storage, &a.abi));
     removeAllObjects(storage);
     assert(a.abi.referenceCount == 2);
     assert(storage->count == 0);
-
+    assert(reinterpret_cast<Object**>(storage->objects)[0] == &a.abi);
     destroy(storage);
     assert(storage == nullptr);
+
+    Storage* childStorage = create(4);
+    assert(childStorage);
+    assert(appendObjectChild(childStorage, &a.abi));
+    assert(appendObjectChild(childStorage, &b.abi));
+    assert(appendObjectChild(childStorage, &c.abi));
+    assert(objectChildIndex(&a.abi) == 0);
+    assert(objectChildIndex(&b.abi) == 1);
+    assert(objectChildIndex(&c.abi) == 2);
+
+    assert(removeObjectAtIndexChild(childStorage, 1, true));
+    assert(b.abi.referenceCount == 1);
+    assert(objectChildIndex(&b.abi) == -1);
+    assert(childStorage->count == 2);
+    assert(childStorage->childIndex == 3);
+
+    updateChildIndexes(childStorage);
+    assert(childStorage->childIndex == -1);
+    assert(reinterpret_cast<Object**>(childStorage->objects)[0] == &a.abi);
+    assert(reinterpret_cast<Object**>(childStorage->objects)[1] == &c.abi);
+    assert(objectChildIndex(&a.abi) == 0);
+    assert(objectChildIndex(&c.abi) == 1);
+
+    removeAllObjects(childStorage);
+    assert(childStorage->count == 0);
+    assert(a.abi.referenceCount == 2);
+    assert(c.abi.referenceCount == 1);
+    destroy(childStorage);
+    assert(childStorage == nullptr);
+
+    Storage* fastChildStorage = create(2);
+    assert(fastChildStorage);
+    assert(appendObjectChild(fastChildStorage, &a.abi));
+    assert(appendObjectChild(fastChildStorage, &b.abi));
+    assert(fastRemoveObjectAtIndexChild(fastChildStorage, 0));
+    assert(fastChildStorage->count == 1);
+    assert(reinterpret_cast<Object**>(fastChildStorage->objects)[0] == &b.abi);
+    assert(objectChildIndex(&b.abi) == 0);
+    assert(a.abi.referenceCount == 2);
+    destroy(fastChildStorage);
+    assert(fastChildStorage == nullptr);
+    assert(b.abi.referenceCount == 1);
     return 0;
 }

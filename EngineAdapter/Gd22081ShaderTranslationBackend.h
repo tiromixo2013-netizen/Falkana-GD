@@ -12,29 +12,6 @@ enum class GdShaderStage : std::uint8_t { Vertex, Fragment };
 struct GdShaderCompileInput {
     GdShaderStage stage{};
     std::string_view source;
-    std::string entryPoint{"main"};
-};
-
-struct GdShaderTranslation {
-    bool success{false};
-    std::string vulkanGlsl;
-    std::string diagnostics;
-};
-
-// Implement with ANGLE's GLSL ES frontend configured for Vulkan output.
-// This interface intentionally does not claim that ANGLE's first output is
-// SPIR-V: ANGLE's Vulkan path performs link-time patching and then invokes
-// glslang for SPIR-V generation.
-class IGlesToVulkanGlslTranslator {
-public:
-    virtual ~IGlesToVulkanGlslTranslator() = default;
-    virtual GdShaderTranslation translate(const GdShaderCompileInput& input) = 0;
-};
-
-struct GdSpirvCompileInput {
-    GdShaderStage stage{};
-    std::string_view vulkanGlsl;
-    std::string entryPoint{"main"};
 };
 
 struct GdSpirvModule {
@@ -43,12 +20,15 @@ struct GdSpirvModule {
     std::string diagnostics;
 };
 
-// Implement with glslang's Vulkan SPIR-V frontend. The implementation must
-// validate the module and preserve stage/entry-point identity.
-class IVulkanGlslToSpirvCompiler {
+class IGlesToVulkanSpirvTranslator {
 public:
-    virtual ~IVulkanGlslToSpirvCompiler() = default;
-    virtual GdSpirvModule compile(const GdSpirvCompileInput& input) = 0;
+    virtual ~IGlesToVulkanSpirvTranslator() = default;
+    virtual GdSpirvModule translate(const GdShaderCompileInput& input) = 0;
+};
+
+class AngleGlesToSpirvTranslator final : public IGlesToVulkanSpirvTranslator {
+public:
+    GdSpirvModule translate(const GdShaderCompileInput& input) override;
 };
 
 } // namespace falkana::gd22081

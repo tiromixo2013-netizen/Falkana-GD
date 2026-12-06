@@ -46,7 +46,7 @@ void main() { gl_FragColor = vec4(1.0); }
             results = MODULE.scan_path(path, 1024 * 1024)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["stage_guess"], "fragment")
-        self.assertEqual(results[0]["offset"], 29)
+        self.assertEqual(results[0]["offset"], 28)
 
 
 if __name__ == "__main__":

@@ -37,6 +37,8 @@ bool Gd22081VulkanResourceStore::createBuffer(
         } else {
             buffers_.emplace(name, created);
         }
+        bufferTypes_[name] = type;
+        bufferUsages_[name] = usage;
     }
     if (previous)
         previous->release();

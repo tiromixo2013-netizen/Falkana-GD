@@ -1,6 +1,8 @@
 name: ANGLE GLSL ES 1.00 Vulkan translator build
 
 on:
+  push:
+    branches: [angle-android-arm64-build-poc]
   pull_request:
     paths:
       - '.github/workflows/angle-translator.yml'

@@ -2,6 +2,7 @@
 
 #include "Gd22081GraphicsBridgeRenderHook.h"
 #include "Gd22081VulkanResourceStore.h"
+#include "Gd22081GlVertexInputState.h"
 
 namespace falkana::engine {
 
@@ -23,6 +24,7 @@ private:
     static bool decodeBufferUsage(std::uint64_t usage, ax::rhi::BufferUsage& out);
 
     Gd22081VulkanResourceStore& store_;
+    Gd22081GlVertexInputState vertexInputState_{};
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};
 };

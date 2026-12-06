@@ -45,6 +45,9 @@ struct GraphicsCommand {
     // CreateTexture: args[0..4]=width,height,depth,mips,arraySize;
     //                args[5..7]=Axmol PixelFormat, TextureUsage, TextureType.
     // UploadTexture: args[0..4]=width,height,level,layer,compressed(0/1).
+    // SetVertexAttribute: object=GL_ARRAY_BUFFER name, first=attribute index,
+    //   count=component count, format=GL component type; args[0]=normalized,
+    //   args[1]=byte stride, args[2]=byte offset within the captured VBO.
     // payload stores copied data bytes; empty glBufferData payload means null.
     std::array<std::uint64_t, 8> args{};
     std::vector<std::byte> payload;

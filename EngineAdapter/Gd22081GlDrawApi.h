@@ -54,7 +54,11 @@ public:
             setError(GL_INVALID_ENUM_VALUE);
             return false;
         }
-        if (count < 0 || byteOffset < 0 || elementBuffer == 0) {
+        if (elementBuffer == 0) {
+            setError(GL_INVALID_OPERATION);
+            return false;
+        }
+        if (count < 0 || byteOffset < 0) {
             setError(GL_INVALID_VALUE);
             return false;
         }

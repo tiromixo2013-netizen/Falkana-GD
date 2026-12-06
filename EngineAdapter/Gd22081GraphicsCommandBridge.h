@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <new>
 #include <utility>
 #include <vector>
 
@@ -59,8 +60,12 @@ class GraphicsCommandBridge final {
 public:
     bool submit(GraphicsCommand command) {
         std::lock_guard<std::mutex> lock(mutex_);
-        queue_.emplace_back(std::move(command));
-        return true;
+        try {
+            queue_.emplace_back(std::move(command));
+            return true;
+        } catch (const std::bad_alloc&) {
+            return false;
+        }
     }
 
     bool flush(VulkanCommandSink& sink) {

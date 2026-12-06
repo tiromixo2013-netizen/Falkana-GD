@@ -4,12 +4,14 @@
 // This header only verifies the binary-facing function signatures. It does
 // not call GLES, export the shim symbols, or implement Vulkan translation.
 
+#include "Gd22081GlesImportManifest.h"
 #include <GLES2/gl2.h>
 #include <type_traits>
 
 namespace falkana::gd22081::abi {
 
 inline constexpr unsigned kImportedGlesSymbolCount = 84;
+static_assert(kImportedGlesSymbolCount == kGd22081GlesImports.size(), "GLES import manifest/ABI count mismatch");
 static_assert(std::is_same_v<decltype(&::glActiveTexture), PFNGLACTIVETEXTUREPROC>, "GLES ABI mismatch: glActiveTexture");
 static_assert(std::is_same_v<decltype(&::glAttachShader), PFNGLATTACHSHADERPROC>, "GLES ABI mismatch: glAttachShader");
 static_assert(std::is_same_v<decltype(&::glBindAttribLocation), PFNGLBINDATTRIBLOCATIONPROC>, "GLES ABI mismatch: glBindAttribLocation");

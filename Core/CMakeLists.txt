@@ -30,6 +30,12 @@ add_test(NAME gd22081_gl_object_name_registry_tests COMMAND gd22081_gl_object_na
 add_executable(gd22081_graphics_command_bridge_tests tests/gd22081_graphics_command_bridge_tests.cpp)
 target_include_directories(gd22081_graphics_command_bridge_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_graphics_command_bridge_tests COMMAND gd22081_graphics_command_bridge_tests)
+
+add_executable(gd22081_gl_buffer_api_tests
+    tests/gd22081_gl_buffer_api_tests.cpp
+    ../EngineAdapter/Gd22081GlBufferApi.cpp)
+target_include_directories(gd22081_gl_buffer_api_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gl_buffer_api_tests COMMAND gd22081_gl_buffer_api_tests)
 target_include_directories(gd22081_original_binary_contract_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_original_binary_contract_tests COMMAND gd22081_original_binary_contract_tests)
 

@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
 #include <vector>
 
 using namespace falkana::gd22081;
@@ -90,6 +91,29 @@ void testZeroSizeAndDelete() {
     assert(sink.commands[2].type == GraphicsCommandType::DeleteBuffer);
 }
 
+void testStorageRespecificationKeepsBinding() {
+    GraphicsCommandBridge bridge;
+    Gd22081GlBufferApi api(bridge);
+    GlUInt name = 0;
+    api.genBuffers(1, &name);
+    api.bindBuffer(GL_ARRAY_BUFFER_VALUE, name);
+    const std::uint32_t values[2] = {7, 8};
+    api.bufferData(GL_ARRAY_BUFFER_VALUE, sizeof(values), values, GL_DYNAMIC_DRAW_VALUE);
+    api.bufferData(GL_ARRAY_BUFFER_VALUE, 0, nullptr, GL_DYNAMIC_DRAW_VALUE);
+    assert(api.boundBuffer(GL_ARRAY_BUFFER_VALUE) == name);
+    api.bufferData(GL_ARRAY_BUFFER_VALUE, sizeof(values), values, GL_DYNAMIC_DRAW_VALUE);
+    assert(api.getError() == GL_NO_ERROR_VALUE);
+
+    CaptureSink sink;
+    assert(bridge.flush(sink));
+    assert(sink.commands.size() == 5);
+    assert(sink.commands[1].type == GraphicsCommandType::CreateBuffer);
+    assert(sink.commands[2].type == GraphicsCommandType::DeleteBuffer);
+    assert(sink.commands[3].type == GraphicsCommandType::BindArrayBuffer);
+    assert(sink.commands[3].object == name);
+    assert(sink.commands[4].type == GraphicsCommandType::CreateBuffer);
+}
+
 void testFirstDataAllocationAndInvalidUsage() {
     GraphicsCommandBridge bridge;
     Gd22081GlBufferApi api(bridge);
@@ -110,9 +134,16 @@ void testFirstDataAllocationAndInvalidUsage() {
 
 int main() {
     static_assert(sizeof(GlSize) == sizeof(void*));
+    static_assert(std::is_same_v<decltype(&glGenBuffers), void (*)(GlInt, GlUInt*)>);
+    static_assert(std::is_same_v<decltype(&glDeleteBuffers), void (*)(GlInt, const GlUInt*)>);
+    static_assert(std::is_same_v<decltype(&glBindBuffer), void (*)(GlEnum, GlUInt)>);
+    static_assert(std::is_same_v<decltype(&glBufferData), void (*)(GlEnum, GlSize, const void*, GlEnum)>);
+    static_assert(std::is_same_v<decltype(&glBufferSubData), void (*)(GlEnum, GlSize, GlSize, const void*)>);
+    static_assert(std::is_same_v<decltype(&glGetError), GlEnum (*)()>);
     testGenerateBindAllocateAndPartialUpdate();
     testValidationAndErrorLatch();
     testZeroSizeAndDelete();
+    testStorageRespecificationKeepsBinding();
     testFirstDataAllocationAndInvalidUsage();
     return 0;
 }

@@ -19,11 +19,12 @@ struct alignas(8) CCArrayAbi {
 
 // Native cocos2d::_ccArray backing allocation: malloc(0x18).
 // Field accesses in ccArrayNew/append/remove helpers confirm these offsets.
+// childIndex is initialized to -1; +0x0c remains opaque.
 struct alignas(8) CCArrayStorageAbi {
     std::uint32_t count;         // +0x00
     std::uint32_t capacity;      // +0x04
     std::int32_t childIndex;     // +0x08; initialized to -1
-    std::uint32_t reserved0c;    // +0x0c
+    std::uint32_t reserved0c;    // +0x0c; untouched by inspected helpers
     std::uintptr_t objects;      // +0x10; CCObject* array, 8 bytes each
 };
 

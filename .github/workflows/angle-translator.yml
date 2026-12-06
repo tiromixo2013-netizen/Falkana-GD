@@ -21,7 +21,6 @@ jobs:
   host-translator-smoke:
     name: Build host translator and compile GLES2 smoke shaders
     runs-on: ubuntu-24.04
-    env:
     steps:
       - uses: actions/checkout@v4
       - name: Install ANGLE depot_tools

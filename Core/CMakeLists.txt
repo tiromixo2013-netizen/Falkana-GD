@@ -316,3 +316,10 @@ target_include_directories(gd22081_ccarray_abi_view_tests PRIVATE
 target_link_libraries(gd22081_ccarray_abi_view_tests PRIVATE falkana_core)
 add_test(NAME gd22081_ccarray_abi_view_tests
     COMMAND gd22081_ccarray_abi_view_tests)
+
+add_executable(gd22081_shader_program_store_tests
+    tests/gd22081_shader_program_store_tests.cpp)
+target_include_directories(gd22081_shader_program_store_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_shader_program_store_tests
+    COMMAND gd22081_shader_program_store_tests)

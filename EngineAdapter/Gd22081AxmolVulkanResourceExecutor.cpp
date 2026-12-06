@@ -67,10 +67,14 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         ax::rhi::BufferType type{};
         if (!decodeBufferType(command.target, type))
             return false;
-        if (type == ax::rhi::BufferType::VERTEX && boundArrayBuffer_ == command.object)
+        if (type == ax::rhi::BufferType::VERTEX && boundArrayBuffer_ == command.object) {
             context.setVertexBuffer(nullptr);
-        if (type == ax::rhi::BufferType::INDEX && boundElementBuffer_ == command.object)
+            boundArrayBuffer_ = 0;
+        }
+        if (type == ax::rhi::BufferType::INDEX && boundElementBuffer_ == command.object) {
             context.setIndexBuffer(nullptr);
+            boundElementBuffer_ = 0;
+        }
         return store_.deleteBuffer(command.object, type);
     }
 

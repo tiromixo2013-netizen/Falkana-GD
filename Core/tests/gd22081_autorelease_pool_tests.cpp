@@ -73,20 +73,27 @@ void testNestedPoolDrainsOnlyCurrentPool() {
     assert(rootObject.deletingDestructorCalls == 1);
 }
 
-void testDuplicateAutoreleaseEntriesAreBalancedIndividually() {
+void testRemoveObjectErasesOnlyCurrentPoolEntriesAndBalancesCounter() {
     CCObjectDeletingDestructor vtable[3] = {nullptr, nullptr, &fakeDeletingDestructor};
     TestObject object{};
     initialize(object, vtable);
 
     Gd22081AutoreleasePoolAdapter pools;
     pools.autorelease(&object.base);
+    pools.push();
     pools.autorelease(&object.base);
 
-    assert(object.base.referenceCount == 1);
     assert(object.base.autoreleasePoolCount == 2);
-    assert(pools.currentAutoreleaseCount(&object.base) == 2);
+    assert(pools.currentAutoreleaseCount(&object.base) == 1);
 
-    pools.finalize();
+    pools.removeObject(&object.base);
+    assert(object.base.autoreleasePoolCount == 1);
+    assert(pools.currentObjectCount() == 0);
+    assert(pools.currentAutoreleaseCount(&object.base) == 0);
+    assert(object.base.referenceCount == 1);
+    assert(object.deletingDestructorCalls == 0);
+
+    pools.pop();
     assert(object.base.autoreleasePoolCount == 0);
     assert(object.base.referenceCount == 0);
     assert(object.deletingDestructorCalls == 1);
@@ -99,6 +106,6 @@ int main() {
     static_assert(offsetof(CCObjectPrefix, autoreleasePoolCount) == 0x18);
     testAutoreleaseBalancesRetainAndRelease();
     testNestedPoolDrainsOnlyCurrentPool();
-    testDuplicateAutoreleaseEntriesAreBalancedIndividually();
+    testRemoveObjectErasesOnlyCurrentPoolEntriesAndBalancesCounter();
     return 0;
 }

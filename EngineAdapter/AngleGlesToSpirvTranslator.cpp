@@ -3,8 +3,10 @@
 #include <GLSLANG/ShaderLang.h>
 #include <angle_gl.h>
 
+#include <algorithm>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace falkana::gd22081 {
 namespace {
@@ -22,35 +24,61 @@ void initializeAngle() {
     (void)initialized;
 }
 
-void configureGles2Resources(ShBuiltInResources& resources) {
+void configureGles2Resources(ShBuiltInResources& resources,
+                             const GdGles2ResourceLimits& limits) {
     sh::InitBuiltInResources(&resources);
-    resources.MaxVertexAttribs = 8;
-    resources.MaxVertexUniformVectors = 128;
-    resources.MaxVaryingVectors = 8;
-    resources.MaxVertexTextureImageUnits = 0;
-    resources.MaxCombinedTextureImageUnits = 8;
-    resources.MaxTextureImageUnits = 8;
-    resources.MaxFragmentUniformVectors = 16;
-    resources.MaxDrawBuffers = 1;
-    resources.MaxDualSourceDrawBuffers = 1;
-    resources.OES_standard_derivatives = 0;
-    resources.OES_EGL_image_external = 0;
+    resources.MaxVertexAttribs = limits.maxVertexAttribs;
+    resources.MaxVertexUniformVectors = limits.maxVertexUniformVectors;
+    resources.MaxVaryingVectors = limits.maxVaryingVectors;
+    resources.MaxVertexTextureImageUnits = limits.maxVertexTextureImageUnits;
+    resources.MaxCombinedTextureImageUnits = limits.maxCombinedTextureImageUnits;
+    resources.MaxTextureImageUnits = limits.maxTextureImageUnits;
+    resources.MaxFragmentUniformVectors = limits.maxFragmentUniformVectors;
+    resources.MaxDrawBuffers = limits.maxDrawBuffers;
+    resources.MaxDualSourceDrawBuffers = limits.maxDualSourceDrawBuffers;
+    resources.OES_standard_derivatives = limits.oesStandardDerivatives ? 1 : 0;
+    resources.OES_EGL_image_external = limits.oesEglImageExternal ? 1 : 0;
 }
 
 } // namespace
+
+AngleGlesToSpirvTranslator::AngleGlesToSpirvTranslator(GdGles2ResourceLimits limits)
+    : limits_(limits) {}
 
 GdSpirvModule AngleGlesToSpirvTranslator::translate(const GdShaderCompileInput& input) {
     std::lock_guard<std::mutex> lock(translatorMutex());
     GdSpirvModule result;
 
-    if (input.source.empty()) {
-        result.diagnostics = "GLSL ES source is empty";
+    if (input.sourceFragments.empty() || input.sourceFragments.size() > 64) {
+        result.diagnostics = "GLSL ES source fragment count must be between 1 and 64";
         return result;
+    }
+
+    std::vector<std::string> ownedSources;
+    std::vector<const char*> sourcePointers;
+    ownedSources.reserve(input.sourceFragments.size());
+    sourcePointers.reserve(input.sourceFragments.size());
+
+    std::size_t totalBytes = 0;
+    for (const std::string_view fragment : input.sourceFragments) {
+        if (fragment.find('\0') != std::string_view::npos) {
+            result.diagnostics = "GLSL ES source fragment contains an embedded NUL byte";
+            return result;
+        }
+        totalBytes += fragment.size();
+        if (totalBytes > 4u * 1024u * 1024u) {
+            result.diagnostics = "GLSL ES source exceeds the 4 MiB translator input limit";
+            return result;
+        }
+        ownedSources.emplace_back(fragment);
+    }
+    for (const std::string& source : ownedSources) {
+        sourcePointers.push_back(source.c_str());
     }
 
     initializeAngle();
     ShBuiltInResources resources{};
-    configureGles2Resources(resources);
+    configureGles2Resources(resources, limits_);
 
     const sh::GLenum shaderType =
         input.stage == GdShaderStage::Vertex ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER;
@@ -61,8 +89,6 @@ GdSpirvModule AngleGlesToSpirvTranslator::translate(const GdShaderCompileInput& 
         return result;
     }
 
-    const std::string source(input.source);
-    const char* sourceStrings[] = {source.c_str()};
     ShCompileOptions options{};
     options.objectCode = true;
     options.variables = true;
@@ -70,7 +96,7 @@ GdSpirvModule AngleGlesToSpirvTranslator::translate(const GdShaderCompileInput& 
     options.initializeUninitializedLocals = true;
     options.removeInactiveVariables = true;
 
-    result.success = sh::Compile(compiler, sourceStrings, 1, options);
+    result.success = sh::Compile(compiler, sourcePointers.data(), sourcePointers.size(), options);
     result.diagnostics = sh::GetInfoLog(compiler);
 
     if (result.success) {

@@ -15,13 +15,13 @@ permissions:
 
 env:
   ANGLE_REVISION: 9ef044235faf9a3c6c595258ef5d57999f28a0ae
+  FALKANA_ROOT: ${{ github.workspace }}
 
 jobs:
   host-translator-smoke:
     name: Build host translator and compile GLES2 smoke shaders
     runs-on: ubuntu-24.04
     env:
-      FALKANA_ROOT: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Install ANGLE depot_tools
@@ -113,7 +113,8 @@ EOF
           autoninja -C out/Android angle_shader_translator translator falkana_angle_adapter_compile_check
           mkdir -p "$GITHUB_WORKSPACE/angle-android-artifacts"
           gn desc out/Android //:translator outputs | tee "$GITHUB_WORKSPACE/angle-android-artifacts/translator-outputs.txt"
-          ARCHIVE="$(grep -E '\.a$' "$GITHUB_WORKSPACE/angle-android-artifacts/translator-outputs.txt" | head -n 1)"
+          ARCHIVE="$(grep -E '\\.a$' "$GITHUB_WORKSPACE/angle-android-artifacts/translator-outputs.txt" | head -n 1 | sed 's#^//##')"
+          if [ -n "$ARCHIVE" ] && [ ! -f "$ARCHIVE" ]; then ARCHIVE="out/Android/$ARCHIVE"; fi
           test -n "$ARCHIVE"
           cp "$ARCHIVE" "$GITHUB_WORKSPACE/angle-android-artifacts/"
           find out/Android -maxdepth 2 -type f \( -name 'angle_shader_translator' -o -name 'falkana_angle_adapter_compile_check' \) -exec cp {} "$GITHUB_WORKSPACE/angle-android-artifacts/" \;

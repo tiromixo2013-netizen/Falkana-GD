@@ -48,6 +48,8 @@ private:
 
     mutable std::mutex mutex_;
     std::unordered_map<std::uint32_t, ax::rhi::Buffer*> buffers_;
+    std::unordered_map<std::uint32_t, ax::rhi::BufferType> bufferTypes_;
+    std::unordered_map<std::uint32_t, ax::rhi::BufferUsage> bufferUsages_;
     std::unordered_map<std::uint32_t, ax::rhi::Texture*> textures_;
 };
 

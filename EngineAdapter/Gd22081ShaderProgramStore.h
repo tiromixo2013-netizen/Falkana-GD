@@ -1,13 +1,9 @@
 #pragma once
 
-// Host-side GL object lifetime model for shader/program names.
-// Compilation, SPIR-V generation, reflection, linking and Vulkan pipelines
-// are deliberately outside this class and must remain explicit failures
-// until a real translator/backend is connected.
+// GLES2 shader/program name lifetime model. Compilation, reflection, linking
+// and Vulkan pipeline creation remain explicit backend responsibilities.
 #include <cstdint>
 #include <unordered_map>
-#include <unordered_set>
-#include <utility>
 #include <vector>
 
 namespace falkana::gd22081 {
@@ -44,74 +40,95 @@ public:
         return true;
     }
 
-    bool attach(std::uint32_t program, std::uint32_t shader) {
-        auto p = programs_.find(program);
-        auto s = shaders_.find(shader);
+    bool attach(std::uint32_t programName, std::uint32_t shaderName) {
+        auto p = programs_.find(programName);
+        auto s = shaders_.find(shaderName);
         if (p == programs_.end() || s == shaders_.end() ||
-            p->second.deletePending || s->second.deletePending)
+            p->second.deletePending || s->second.deletePending ||
+            contains(p->second.attachedShaders, shaderName))
             return false;
-        if (contains(p->second.attachedShaders, shader))
-            return false;
-        p->second.attachedShaders.push_back(shader);
-        s->second.attachedPrograms.push_back(program);
+        p->second.attachedShaders.push_back(shaderName);
+        s->second.attachedPrograms.push_back(programName);
         invalidate(p->second);
         return true;
     }
 
-    bool detach(std::uint32_t program, std::uint32_t shader) {
-        auto p = programs_.find(program);
-        auto s = shaders_.find(shader);
-        if (p == programs_.end() || s == shaders_.end())
+    bool detach(std::uint32_t programName, std::uint32_t shaderName) {
+        auto p = programs_.find(programName);
+        auto s = shaders_.find(shaderName);
+        if (p == programs_.end() || s == shaders_.end() ||
+            !eraseOne(p->second.attachedShaders, shaderName))
             return false;
-        if (!eraseOne(p->second.attachedShaders, shader))
-            return false;
-        eraseOne(s->second.attachedPrograms, program);
+        eraseOne(s->second.attachedPrograms, programName);
         invalidate(p->second);
-        collectShader(shader);
-        if (p->second.deletePending && p->second.attachedShaders.empty())
-            programs_.erase(p);
+        collectShader(shaderName);
         return true;
     }
 
-    bool markShaderDelete(std::uint32_t shader) {
-        auto it = shaders_.find(shader);
+    bool markShaderDelete(std::uint32_t shaderName) {
+        auto it = shaders_.find(shaderName);
         if (it == shaders_.end())
             return false;
         it->second.deletePending = true;
-        collectShader(shader);
+        collectShader(shaderName);
         return true;
     }
 
-    bool markProgramDelete(std::uint32_t program) {
-        auto it = programs_.find(program);
+    // GLES defers deleting a program while it is the current program.
+    // Its attached shaders are detached only when the program is actually
+    // destroyed, not merely because its delete flag was set.
+    bool markProgramDelete(std::uint32_t programName) {
+        auto it = programs_.find(programName);
         if (it == programs_.end())
             return false;
         it->second.deletePending = true;
-        if (it->second.attachedShaders.empty())
-            programs_.erase(it);
+        if (currentProgram_ != programName)
+            destroyProgram(programName);
         return true;
     }
 
-    bool setCompiled(std::uint32_t shader, bool success) {
-        auto it = shaders_.find(shader);
+    // name==0 unbinds. A non-zero program must exist and be successfully
+    // linked. Switching away collects a previously delete-pending program.
+    bool useProgram(std::uint32_t programName) {
+        if (programName == currentProgram_)
+            return true;
+        if (programName != 0) {
+            const auto next = programs_.find(programName);
+            if (next == programs_.end() || next->second.deletePending ||
+                !next->second.linked)
+                return false;
+        }
+
+        const std::uint32_t previous = currentProgram_;
+        currentProgram_ = programName;
+        if (previous != 0) {
+            const auto old = programs_.find(previous);
+            if (old != programs_.end() && old->second.deletePending)
+                destroyProgram(previous);
+        }
+        return true;
+    }
+
+    bool setCompiled(std::uint32_t shaderName, bool success) {
+        auto it = shaders_.find(shaderName);
         if (it == shaders_.end() || it->second.deletePending)
             return false;
         it->second.compiled = success;
-        for (const auto program : it->second.attachedPrograms) {
-            auto p = programs_.find(program);
+        for (const auto programName : it->second.attachedPrograms) {
+            auto p = programs_.find(programName);
             if (p != programs_.end())
                 invalidate(p->second);
         }
         return true;
     }
 
-    bool markLinked(std::uint32_t program, bool success) {
-        auto it = programs_.find(program);
+    bool markLinked(std::uint32_t programName, bool success) {
+        auto it = programs_.find(programName);
         if (it == programs_.end() || it->second.deletePending)
             return false;
         if (success) {
-            for (const auto shader : it->second.attachedShaders) {
-                auto s = shaders_.find(shader);
+            for (const auto shaderName : it->second.attachedShaders) {
+                const auto s = shaders_.find(shaderName);
                 if (s == shaders_.end() || !s->second.compiled)
                     return false;
             }
@@ -120,6 +137,8 @@ public:
         ++it->second.linkGeneration;
         return true;
     }
+
+    std::uint32_t currentProgram() const { return currentProgram_; }
 
     const ShaderObject* shader(std::uint32_t name) const {
         const auto it = shaders_.find(name);
@@ -155,15 +174,33 @@ private:
         ++program.linkGeneration;
     }
 
-    void collectShader(std::uint32_t shader) {
-        auto it = shaders_.find(shader);
+    void collectShader(std::uint32_t shaderName) {
+        auto it = shaders_.find(shaderName);
         if (it != shaders_.end() && it->second.deletePending &&
             it->second.attachedPrograms.empty())
             shaders_.erase(it);
     }
 
+    void destroyProgram(std::uint32_t programName) {
+        auto p = programs_.find(programName);
+        if (p == programs_.end())
+            return;
+        const auto attached = p->second.attachedShaders;
+        programs_.erase(p);
+        if (currentProgram_ == programName)
+            currentProgram_ = 0;
+        for (const auto shaderName : attached) {
+            auto s = shaders_.find(shaderName);
+            if (s != shaders_.end()) {
+                eraseOne(s->second.attachedPrograms, programName);
+                collectShader(shaderName);
+            }
+        }
+    }
+
     std::unordered_map<std::uint32_t, ShaderObject> shaders_;
     std::unordered_map<std::uint32_t, ProgramObject> programs_;
+    std::uint32_t currentProgram_{0};
 };
 
 } // namespace falkana::gd22081

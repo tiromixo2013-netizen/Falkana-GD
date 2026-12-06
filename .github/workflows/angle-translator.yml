@@ -48,16 +48,19 @@ jobs:
       - name: Generate and build ANGLE Vulkan translator
         working-directory: angle_checkout/src
         run: |
+          mkdir -p falkana_adapter
+          cp "$GITHUB_WORKSPACE/EngineAdapter/Gd22081ShaderTranslationBackend.h" falkana_adapter/
+          cp "$GITHUB_WORKSPACE/EngineAdapter/AngleGlesToSpirvTranslator.cpp" falkana_adapter/
+          cp "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp" falkana_adapter/
           gn gen out/Host --args='target_os="linux" target_cpu="x64" is_component_build=false is_debug=false angle_enable_vulkan=true'
           cat >> BUILD.gn <<'EOF'
-          FALKANA_ROOT = getenv("FALKANA_ROOT")
           angle_executable("falkana_angle_adapter_compile_check") {
             sources = [
-              "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
-              "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
+              "falkana_adapter/AngleGlesToSpirvTranslator.cpp",
+              "falkana_adapter/angle_adapter_compile_check.cpp",
             ]
-            include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
-            deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
+            include_dirs = [ "falkana_adapter" ]
+            deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_headers", "${angle_spirv_tools_dir}:spvtools_val" ]
             defines = [ "ANGLE_ENABLE_VULKAN" ]
           }
           EOF
@@ -110,16 +113,19 @@ jobs:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/27.2.12479018
         run: |
+          mkdir -p falkana_adapter
+          cp "$GITHUB_WORKSPACE/EngineAdapter/Gd22081ShaderTranslationBackend.h" falkana_adapter/
+          cp "$GITHUB_WORKSPACE/EngineAdapter/AngleGlesToSpirvTranslator.cpp" falkana_adapter/
+          cp "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp" falkana_adapter/
           gn gen out/Android --args='target_os="android" target_cpu="arm64" is_component_build=false is_debug=false angle_enable_vulkan=true android_sdk_root="/usr/local/lib/android/sdk" android_ndk_root="/usr/local/lib/android/sdk/ndk/27.2.12479018"'
           cat >> BUILD.gn <<'EOF'
-          FALKANA_ROOT = getenv("FALKANA_ROOT")
           angle_executable("falkana_angle_adapter_compile_check") {
             sources = [
-              "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
-              "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
+              "falkana_adapter/AngleGlesToSpirvTranslator.cpp",
+              "falkana_adapter/angle_adapter_compile_check.cpp",
             ]
-            include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
-            deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
+            include_dirs = [ "falkana_adapter" ]
+            deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_headers", "${angle_spirv_tools_dir}:spvtools_val" ]
             defines = [ "ANGLE_ENABLE_VULKAN" ]
           }
           EOF

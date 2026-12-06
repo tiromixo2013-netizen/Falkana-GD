@@ -21,6 +21,13 @@ int main() {
     assert(store.markLinked(9, true));
     const auto generation = store.program(9)->linkGeneration;
 
+    // Reflection locations are provided by the linker and scoped to one link.
+    assert(store.setUniformLocation(9, "u_color", 3));
+    assert(store.setAttributeLocation(9, "a_position", 0));
+    assert(store.uniformLocation(9, "u_color") == 3);
+    assert(store.attributeLocation(9, "a_position") == 0);
+    assert(store.uniformLocation(9, "missing") == -1);
+
     // Shader deletion is deferred while it remains attached to a program.
     assert(store.markShaderDelete(1));
     assert(store.shader(1) != nullptr && store.shader(1)->deletePending);
@@ -28,12 +35,16 @@ int main() {
     assert(store.shader(1) == nullptr);
     assert(!store.program(9)->linked);
     assert(store.program(9)->linkGeneration > generation);
+    assert(store.uniformLocation(9, "u_color") == -1);
+    assert(store.attributeLocation(9, "a_position") == -1);
 
     // Reattach a fresh vertex shader before a second successful GLES2 link.
     assert(store.createShader(3, ShaderStage::Vertex));
     assert(store.setCompiled(3, true));
     assert(store.attach(9, 3));
     assert(store.markLinked(9, true));
+    assert(store.setUniformLocation(9, "u_color", 7));
+    assert(store.uniformLocation(9, "u_color") == 7);
 
     // The program itself remains alive while current, even after glDeleteProgram.
     assert(store.useProgram(9));

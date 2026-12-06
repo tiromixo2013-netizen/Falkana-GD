@@ -81,6 +81,7 @@ if(ANDROID)
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
         EngineAdapter/Gd22081VulkanResourceStore.cpp
+        EngineAdapter/Gd22081AxmolVulkanResourceExecutor.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

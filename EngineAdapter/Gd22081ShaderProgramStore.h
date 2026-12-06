@@ -127,11 +127,18 @@ public:
         if (it == programs_.end() || it->second.deletePending)
             return false;
         if (success) {
+            bool hasVertex = false;
+            bool hasFragment = false;
             for (const auto shaderName : it->second.attachedShaders) {
                 const auto s = shaders_.find(shaderName);
                 if (s == shaders_.end() || !s->second.compiled)
                     return false;
+                hasVertex = hasVertex || s->second.stage == ShaderStage::Vertex;
+                hasFragment = hasFragment || s->second.stage == ShaderStage::Fragment;
             }
+            // GLES2 graphics programs require both programmable stages.
+            if (!hasVertex || !hasFragment)
+                return false;
         }
         it->second.linked = success;
         ++it->second.linkGeneration;

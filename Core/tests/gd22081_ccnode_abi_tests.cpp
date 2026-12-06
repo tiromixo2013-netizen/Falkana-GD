@@ -1,0 +1,23 @@
+#include "Gd22081CCNodeAbi.h"
+
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
+
+using namespace falkana::gd22081::cocos_abi;
+
+int main() {
+    static_assert(sizeof(void*) == 8);
+    static_assert(sizeof(CCNodeAbi) == 0x140);
+    static_assert(offsetof(CCNodeAbi, opaque038To13f) == 0x38);
+    static_assert(kCCNodeCtorFinalByteOffset < sizeof(CCNodeAbi));
+    static_assert(kCCNodeCtorComponentContainerOffset + sizeof(std::uintptr_t)
+                  <= sizeof(CCNodeAbi));
+    static_assert(kCCNodeVTableAddressPoint - kCCNodeVTableSymbolAddress == 0x10);
+    static_assert(kCCNodeVTableSlotCount * sizeof(std::uintptr_t) ==
+                  kCCNodeVTableSymbolSize);
+    CCNodeAbi node{};
+    assert(reinterpret_cast<std::uintptr_t>(&node) % alignof(CCNodeAbi) == 0);
+    return 0;
+}

@@ -1,81 +1,94 @@
-# Geometry Dash 2.2081: Vulkan-only native port
+# Geometry Dash 2.2081 — original-library-compatible Falkana engine
 
-## Binding decision
+## Correct project objective
 
-Falkana is a **Vulkan-only replacement runtime**. It does not translate GLES calls at runtime, does not export a GLES compatibility ABI, and does not load or fall back to `libGLESv2.so`.
+Falkana is **not a replacement game and not a clean-room rewrite of Geometry Dash gameplay**. The original Geometry Dash 2.2081 game library remains the source of truth for game commands, gameplay behavior, physics, collisions, object logic, level semantics and update ordering.
 
-The old Geometry Dash 2.2081 Android binary imports 84 GLES symbols. That binary cannot be made GLES-free by merely deleting `libGLESv2.so` from `DT_NEEDED`: its relocations still require those symbols. Falkana therefore treats the old ELF and its decompilation as research/reference material, and ports the required game and engine behavior into Falkana's own native runtime.
+The project goal is to integrate the Falkana engine implementation into the original library/runtime boundary so that the original library's existing commands and expectations continue to work, while the old engine's internal services are replaced by Falkana's optimized implementations. In other words: **preserve the original library's contract; replace the engine implementation behind that contract.**
 
-## Target architecture
+This also means previously extracted and implemented work is retained and integrated. Do not discard the existing Core modules, ABI research, physics/collision findings, render optimizations, memory work, or GPU motion/depth work merely because integration is incomplete.
+
+## Required architecture
 
 ```
-Geometry Dash 2.2081 research data
-  - symbols, strings, decompilation, ELF metadata
-  - validated behavior notes and test fixtures
+Original Geometry Dash 2.2081 game code and library contract
+  - original gameplay commands and call sequence
+  - original physics, collision, object and level semantics
+  - original ABI/API expectations and data layouts
                  |
                  v
-Falkana native gameplay runtime
-  - game loop and lifecycle
-  - player/object state and callbacks
-  - physics, collision, triggers and timing
-  - level/resource model
+Falkana compatibility/integration boundary
+  - ABI-compatible entry points, symbols, calling conventions
+  - verified object layouts, vtables and ownership/lifetime rules
+  - original command semantics mapped to Falkana services
                  |
                  v
-Axmol RHI / Vulkan backend only
-  - Vulkan buffers, images, pipelines and descriptors
-  - Vulkan command recording and presentation
+Falkana engine implementation
+  - scene/object lifecycle and scheduling
+  - resource and texture management
+  - render submission and batching
+  - CPU/RAM and GPU-side optimizations
+  - Vulkan renderer and synchronization
                  |
                  v
-Android Vulkan 1.1+ (Adreno 610 target)
+Android Vulkan backend (target: Adreno 610)
 ```
 
-The original Cocos2d/GLES renderer is not part of the shipped runtime. Cocos-facing source APIs may be used as temporary porting references, but they must be replaced by native Falkana/Axmol interfaces before release. No binary shim is considered an acceptable final implementation.
+The original game logic must continue to issue the commands it already knows. Falkana must understand those commands through a compatible ABI/API boundary and execute them using its own implementations. The game must not be replaced by a separate approximation that merely resembles its behavior.
 
-## Vulkan-only build contract
+## Vulkan-only rendering with original command compatibility
 
-Android configuration must force:
+The legacy ARM64 `libcocos2dcpp.so` imports 84 GLES symbols. Those imports describe part of the original engine command interface; they do not mean Falkana should load or execute the GLES driver.
 
-- `AX_ENABLE_VK=ON`
-- `AX_ENABLE_GL=OFF`
-- `AX_RENDER_API=vk`
+The intended final arrangement is:
 
-The Android artifact must not link to or package `libGLESv2.so`, must not contain GLES imports, and must not select an OpenGL/GLES backend at runtime. The 84-symbol inventory in `EngineAdapter/Gd22081GlesImportManifest.h` is retained only as an audit checklist for proving that the legacy GLES dependency has not leaked into Falkana. It is not an implementation target.
+- Preserve the original library's required ABI/API surface and command semantics wherever necessary for binary compatibility.
+- Implement the corresponding engine/render services inside Falkana, backed by Axmol RHI/Vulkan.
+- Do not link to or call the Android `libGLESv2.so` driver; do not create a GLES renderer or runtime fallback.
+- Do not simply delete the 84 symbols from the original ELF while leaving unresolved call sites.
+- Replace the old engine implementation behind the compatible boundary, then verify the final dependency/import graph and runtime behavior.
 
-## Porting rules: preserve behavior, replace implementation
+The 84-symbol inventory in `EngineAdapter/Gd22081GlesImportManifest.h` is an ABI compatibility/audit inventory. It must be used to decide which original command entry points need a Vulkan-backed implementation or safe handling. It is not permission to load GLES, and it must not be discarded before all callers are accounted for.
 
-1. Preserve original gameplay semantics: update ordering, fixed/variable time behavior, player state transitions, gravity, jump, slopes, collision ordering, triggers, object activation, death/retry and callbacks.
-2. Reimplement rendering and resource ownership using Axmol RHI/Vulkan APIs. Do not emulate GLES state or expose GLES entry points.
-3. Keep CPU gameplay state authoritative. GPU auxiliary data (motion/depth/history) is optional and must never change collision or physics outcomes.
-4. Treat decompiled functions as research candidates, not verified source. For every ported routine, retain its original ELF address, size, disassembly/decompilation reference, assumptions, and regression tests.
-5. Port in small independently testable subsystems. Do not replace a subsystem until its behavior is compared against known original-game cases.
-6. Keep all Vulkan work on Axmol's owned device/queue and obey its frame, command-buffer, render-target, synchronization and surface lifecycle.
+## Compatibility work already recorded
 
-## Integration objective: replace the old engine library
+The following work is part of the project and must be carried forward:
 
-The intended deliverable is not a separate approximation of Geometry Dash and not a clean-room rewrite of all gameplay rules. Falkana's library is intended to **replace the old engine/game runtime library**. Existing original-game logic recovered from the 2.2081 research must be adapted to Falkana's types, ownership model, update pipeline, object model, resource interfaces and Vulkan renderer, then integrated into the library.
+- Original ARM64 ELF analysis: ELF64, AArch64, combined engine/game library, imported symbols and exported symbols catalogued.
+- Exact inventory of 84 GLES imports and the original library's dynamic symbol surface.
+- `CCObject` ABI work: verified reference-count field at `+0x14`, ARM64-compatible retain/release behavior and original vtable deletion behavior; tests were reported passing.
+- Existing ABI research for Cocos object ownership and the next compatibility surfaces: autorelease pool / `CCPoolManager`, `CCNode` layout and vtables, `CCDirector` and `CCScheduler` sequencing.
+- Extracted Geometry Dash gameplay research and Core modules for verified physics predicates, jump eligibility, slope velocity, collision helpers, trigger/portal behavior, update pipeline and level/object handling.
+- Rendering and CPU/RAM optimization work, including object transform/batch planning and GPU motion/depth history components. Some of this remains partial or not connected to the live game path.
 
-### Compatibility and integration layers
+These are not disposable experiments. The task is to connect and complete their compatibility/integration layers.
 
-- **Behavior compatibility:** retain original function semantics and state transitions wherever evidence supports them. Do not substitute guessed physics, collision boxes, timing or trigger rules.
-- **State compatibility:** map recovered original fields and predicates into typed Falkana state adapters. Keep offsets and source evidence beside each mapped field; never treat an adapter snapshot as the complete original class unless proven.
-- **Subsystem compatibility:** adapt player, object, collision, trigger, portal, level and update routines to Falkana interfaces. Connect the adapted routines to the actual runtime pipeline rather than leaving them as isolated research helpers or injected empty callbacks.
-- **Engine replacement:** replace old Cocos2d/GLES engine services with Falkana/Axmol Vulkan services: lifecycle, scheduling, node/object ownership, resource loading, sprite/texture handling, rendering, input and audio integration as required. The old engine binary is not loaded alongside Falkana.
-- **Library integration:** compile the compatible gameplay modules into Falkana's native library and expose the expected app/runtime entry points from that library. The final library—not a wrapper around the old one—owns the game loop and gameplay state.
+## Integration rules
 
-### Required compatibility milestones
+1. **Preserve original behavior:** original physics, collision order, object state transitions, triggers, portals, timewarp, update ordering, level semantics and gameplay callbacks remain authoritative unless a change is separately proven behavior-equivalent.
+2. **Preserve ABI/API:** match symbol names, ARM64 calling convention, argument/return types, object memory layout, vtable shape, reference counting, autorelease semantics and lifecycle expectations for each compatibility surface used by the original library.
+3. **Replace internals:** implement engine services behind those contracts with Falkana's scene/runtime, resource manager, scheduler, renderer and Vulkan backend.
+4. **Integrate, do not strand:** recovered Core routines and optimizations must be called by the real original command path. A standalone helper, test harness or injected callback alone is not full integration.
+5. **No guessed compatibility:** each ABI item must be supported by ELF/symbol/disassembly evidence or verified tests. Mark unknown fields and behavior explicitly.
+6. **Vulkan owns rendering:** all actual GPU work goes through the Vulkan device/queue and Axmol RHI lifecycle. No GLES driver calls and no GLES fallback.
+7. **Retain existing work:** do not remove prior modules or research artifacts unless proven obsolete and replaced by a tested implementation.
 
-1. Define Falkana-owned equivalents for the original engine interfaces and data structures used by each recovered subsystem.
-2. Adapt each recovered routine to those interfaces, preserving verified behavior and documenting unresolved semantics.
-3. Wire adapted routines into the real player/object/game-layer lifecycle and simulation phases; remove placeholder callback-only operation as integration progresses.
-4. Route resource and draw operations through the Vulkan-only renderer while keeping gameplay/physics results independent of rendering.
-5. Build the replacement shared library and inspect its ELF: no dependency on the original `libcocos2dcpp.so`, no GLES imports, and no GLES runtime dependency.
-6. Run differential tests for the adapted gameplay routines, then device tests for the replacement runtime.
+## ABI compatibility priority
 
-The current `Gd22AxmolRuntime` callback harness and individual `Core` routines are integration scaffolding and partial recovered behavior. They are not yet evidence that the original engine has been replaced. The replacement is complete only when the gameplay modules are connected to the runtime and the final Android library passes the compatibility and Vulkan-only acceptance gates.
+Work through the original engine contract in dependency order:
 
-## Research candidates
+1. `CCObject`: retain/release, reference count, destruction and vtable dispatch.
+2. Autorelease pool / `CCPoolManager`: pool creation, add/release ordering and frame boundaries.
+3. `CCNode`: object layout, parent/child ownership, transforms, visibility, lifecycle and virtual dispatch.
+4. `CCDirector` / `CCScheduler`: frame sequencing, scheduled updates, priorities, pause/resume and delta-time behavior.
+5. Renderer and resources: texture/sprite/cache interfaces, render commands, batching and Vulkan resource ownership.
+6. Geometry Dash-specific classes: adapt their original calls to Falkana's compatible object and engine services without rewriting their gameplay rules.
 
-Known ELF function-boundary candidates (addresses are offsets in the analyzed ARM64 image; they are not verified C++ source):
+The already verified `CCObject` work must not be restarted or replaced with a generic Cocos approximation. Continue from its tests and evidence.
+
+## Existing research candidates
+
+The following ARM64 ELF function boundaries were identified in the 2.2081 research dump. They are candidates for validation and compatibility integration, not proof that full implementations are complete.
 
 | Function | ELF offset | Size |
 |---|---:|---:|
@@ -92,31 +105,26 @@ Known ELF function-boundary candidates (addresses are offsets in the analyzed AR
 | `GJBaseGameLayer::checkCollisions` | `0x00894970` | 24 |
 | `GJBaseGameLayer::updatePlayerCollisionBlocks` | `0x00860d40` | 156 |
 
-These are prioritization hints only. Large routines such as `updateCollide` and `hitGround` must be decomposed and validated before any production implementation is claimed.
+## Current implementation status — do not overstate
 
-## Known blockers
+- The repository contains a Falkana/Axmol Android scaffold and a growing Core library.
+- Android CMake currently forces `AX_ENABLE_VK=ON`, `AX_ENABLE_GL=OFF`, `AX_RENDER_API=vk`.
+- The current `Gd22AxmolRuntime` is still a callback-driven integration harness; it is not yet the original library's complete compatible runtime.
+- The Core collision and physics helpers are partial recovered/adapted behavior, not a complete replacement for original `PlayerObject` or `GJBaseGameLayer`.
+- `CCObject` compatibility was previously verified in tests; autorelease, node/vtable and director/scheduler compatibility remain to be completed.
+- The last recorded Android CI built the native engine/app library; APK packaging was still in progress at that checkpoint.
+- Vulkan device creation on the target phone remains a separate device-validation blocker.
 
-- Axmol's current Vulkan device initialization has previously failed on the target Galaxy M14. A successful CI build does not prove `vkCreateDevice` succeeds on the phone.
-- The current Falkana Android app is an engine/scaffold build; it is not yet the complete Geometry Dash 2.2081 runtime.
-- No complete original gameplay subsystem has been proven behavior-equivalent solely by decompilation.
-- Original game assets and licensing/distribution permissions must be handled separately from the runtime port.
+## Acceptance criteria
 
-## Acceptance gates
+- [ ] Original library command/ABI surface used by Geometry Dash is mapped and implemented in Falkana.
+- [ ] `CCObject` behavior remains passing and is integrated with the real runtime.
+- [ ] Autorelease pool, `CCNode`, director and scheduler contracts are implemented and tested.
+- [ ] Original Geometry Dash logic calls Falkana-compatible engine services without gameplay rewrite.
+- [ ] Existing physics, collision, update, level, rendering, CPU/RAM and GPU motion/depth work is integrated rather than dropped.
+- [ ] Render/resource commands are executed through Vulkan; no GLES driver dependency or fallback ships.
+- [ ] Final ELF preserves required original-facing ABI entry points while its internal rendering implementation is Vulkan-backed.
+- [ ] Differential tests cover original physics/collision/update behavior.
+- [ ] Target-device tests confirm Vulkan device/swapchain creation and stable gameplay on Galaxy M14 (Snapdragon 680 / Adreno 610).
 
-- [ ] Android build config proves Vulkan enabled and GL disabled.
-- [ ] Final APK and native ELF have no GLES imports or GLES runtime dependency.
-- [ ] No GLES compatibility shim, GLES fallback, or GLES driver call exists in shipped code.
-- [ ] Vulkan instance/device/swapchain creation succeeds on Galaxy M14 (Snapdragon 680 / Adreno 610) and Galaxy A05 where supported.
-- [ ] Native gameplay loop and lifecycle are implemented.
-- [ ] Physics, collision, update ordering, triggers, player state transitions and retry/death behavior pass differential regression tests against Geometry Dash 2.2081.
-- [ ] Level loading and required resources work without the original Cocos/GLES runtime.
-- [ ] Render output and frame pacing are validated on target devices.
-- [ ] Startup, pause/resume, resize, background/foreground and teardown pass on device.
-
-## Status snapshot
-
-Verified in CI for the current scaffold: Axmol Vulkan configuration, native engine/app-library compilation, and Android APK packaging when the corresponding workflow completes.
-
-Not yet established: a complete Geometry Dash runtime port, gameplay parity, successful Vulkan device creation on the target phone, or a release APK that has been inspected and proven free of GLES imports.
-
-The filename of this document is retained for continuity; its content supersedes the former GLES-to-Vulkan shim proposal.
+The deliverable is the original Geometry Dash library/runtime contract served by Falkana's optimized Vulkan engine implementation—not a new game, not a disconnected engine demo, and not a rewrite that discards the original commands.

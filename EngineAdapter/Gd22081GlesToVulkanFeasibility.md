@@ -28,14 +28,14 @@ Vulkan is the only graphics backend.
 | Group | Imports | Feasibility | Vulkan implementation strategy |
 |---|---:|---|---|
 | Buffers | 5 | High | GL-name to VkBuffer allocation table; staging/device-local memory; preserve ARRAY/ELEMENT binding and BufferData/SubData semantics. |
-| Textures | 10 | High, with format caveats | GL-name to VkImage/VkImageView/sampler; upload staging; format mapping; mip generation via Vulkan blit or compute. Compressed formats must be checked against device features. |
-| Shader/program | 13 | Medium-high, major subsystem | Capture GLSL ES source; translate/compile to SPIR-V (including GLES precision, varying, built-ins and coordinate conventions); emulate attach/compile/link/status/log/source queries; build VkShaderModule and VkPipeline. |
+| Textures | 9 | High, with format caveats | GL-name to VkImage/VkImageView/sampler; upload staging; format mapping; mip generation via Vulkan blit or compute. Compressed formats must be checked against device features. |
+| Shader/program | 14 | Medium-high, major subsystem | Capture GLSL ES source; translate/compile to SPIR-V (including GLES precision, varying, built-ins and coordinate conventions); emulate attach/compile/link/status/log/source queries; build VkShaderModule and VkPipeline. |
 | Vertex input | 4 | High | Track enabled attributes, pointer/stride/type/normalization and buffer offsets; construct Vulkan vertex bindings/attributes and account for GLES default values. |
 | Draw | 2 | High | Translate draw arrays/elements into Vulkan draw commands; preserve index type, offsets, primitive topology and ordering. |
-| Framebuffers | 8 | Medium-high | GL FBO/RBO names map to VkImage attachments and VkFramebuffer/render-pass compatibility; implement completeness checks and attachment lifetime. |
-| Raster state | 15 | Medium | Store GLES state and bake it into Vulkan pipeline variants/dynamic state. Scissor, viewport, blend, depth, stencil and clear are mappable; line width and some exact legacy behavior depend on device features. |
+| Framebuffers | 10 | Medium-high | GL FBO/RBO names map to VkImage attachments and VkFramebuffer/render-pass compatibility; implement completeness checks and attachment lifetime. |
+| Raster state | 16 | Medium | Store GLES state and bake it into Vulkan pipeline variants/dynamic state. Scissor, viewport, blend, depth, stencil and clear are mappable; line width and some exact legacy behavior depend on device features. |
 | Uniforms | 17 | High | Map GL program/location to descriptor-backed uniform storage or push constants; preserve location lookup, current-program rules, matrix transpose rules and update ordering. |
-| Query/readback | 10 | Medium | Emulate state/error/string queries; read pixels through image-to-buffer copy plus staging/readback and required synchronization. This is correct but can be expensive and must preserve pack/alignment rules. |
+| Query/readback | 7 | Medium | Emulate state/error/string queries; read pixels through image-to-buffer copy plus staging/readback and required synchronization. This is correct but can be expensive and must preserve pack/alignment rules. |
 
 Counts above total 84 imports. They are counted from the checked-in manifest.
 

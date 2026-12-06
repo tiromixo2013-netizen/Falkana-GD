@@ -17,7 +17,8 @@ ax::rhi::GraphicsDevice* Gd22081VulkanResourceStore::activeVulkanDevice() {
 bool Gd22081VulkanResourceStore::createBuffer(
     std::uint32_t name, std::size_t size, ax::rhi::BufferType type,
     ax::rhi::BufferUsage usage, const void* initialData) {
-    if (name == 0 || size == 0)
+    if (name == 0 || size == 0 ||
+        (type != ax::rhi::BufferType::VERTEX && type != ax::rhi::BufferType::INDEX))
         return false;
     auto* device = activeVulkanDevice();
     if (!device)
@@ -30,15 +31,11 @@ bool Gd22081VulkanResourceStore::createBuffer(
     ax::rhi::Buffer* previous = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        auto it = buffers_.find(name);
-        if (it != buffers_.end()) {
-            previous = it->second;
-            it->second = created;
-        } else {
-            buffers_.emplace(name, created);
-        }
-        bufferTypes_[name] = type;
-        bufferUsages_[name] = usage;
+        auto& views = buffers_[name];
+        auto*& destination = type == ax::rhi::BufferType::VERTEX
+            ? views.vertex : views.index;
+        previous = destination;
+        destination = created;
     }
     if (previous)
         previous->release();
@@ -56,28 +53,39 @@ bool Gd22081VulkanResourceStore::replaceBufferData(
         const auto it = buffers_.find(name);
         if (it == buffers_.end())
             return false;
-        // Buffer metadata is tracked from creation by the RHI object. The
-        // replacement preserves the original binding class and usage below.
-        type = bufferTypes_.at(name);
-        usage = bufferUsages_.at(name);
+        if (it->second.vertex) {
+            type = ax::rhi::BufferType::VERTEX;
+            usage = it->second.vertex->getUsage();
+        } else if (it->second.index) {
+            type = ax::rhi::BufferType::INDEX;
+            usage = it->second.index->getUsage();
+        } else {
+            return false;
+        }
     }
     return createBuffer(name, size, type, usage, data);
 }
 
 bool Gd22081VulkanResourceStore::updateBufferSubData(
-    std::uint32_t name, std::size_t offset, std::size_t size, const void* data) {
+    std::uint32_t name, ax::rhi::BufferType type, std::size_t offset,
+    std::size_t size, const void* data) {
     if (name == 0 || size == 0 || !data)
         return false;
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = buffers_.find(name);
-    if (it == buffers_.end() || offset > it->second->getSize() ||
-        size > it->second->getSize() - offset)
+    if (it == buffers_.end())
         return false;
-    it->second->updateSubData(data, offset, size);
+    auto* resource = type == ax::rhi::BufferType::VERTEX
+        ? it->second.vertex : it->second.index;
+    if (!resource || offset > resource->getSize() ||
+        size > resource->getSize() - offset)
+        return false;
+    resource->updateSubData(data, offset, size);
     return true;
 }
 
-bool Gd22081VulkanResourceStore::deleteBuffer(std::uint32_t name) {
+bool Gd22081VulkanResourceStore::deleteBuffer(
+    std::uint32_t name, ax::rhi::BufferType type) {
     if (name == 0)
         return true;
     ax::rhi::Buffer* resource = nullptr;
@@ -86,19 +94,51 @@ bool Gd22081VulkanResourceStore::deleteBuffer(std::uint32_t name) {
         const auto it = buffers_.find(name);
         if (it == buffers_.end())
             return true;
-        resource = it->second;
-        buffers_.erase(it);
-        bufferTypes_.erase(name);
-        bufferUsages_.erase(name);
+        auto*& slot = type == ax::rhi::BufferType::VERTEX
+            ? it->second.vertex : it->second.index;
+        resource = slot;
+        slot = nullptr;
+        if (!it->second.vertex && !it->second.index)
+            buffers_.erase(it);
     }
-    resource->release();
+    if (resource)
+        resource->release();
     return true;
+}
+
+bool Gd22081VulkanResourceStore::deleteBuffer(std::uint32_t name) {
+    if (name == 0)
+        return true;
+    BufferViews views{};
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = buffers_.find(name);
+        if (it == buffers_.end())
+            return true;
+        views = it->second;
+        buffers_.erase(it);
+    }
+    if (views.vertex) views.vertex->release();
+    if (views.index) views.index->release();
+    return true;
+}
+
+ax::rhi::Buffer* Gd22081VulkanResourceStore::findBuffer(
+    std::uint32_t name, ax::rhi::BufferType type) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = buffers_.find(name);
+    if (it == buffers_.end())
+        return nullptr;
+    return type == ax::rhi::BufferType::VERTEX
+        ? it->second.vertex : it->second.index;
 }
 
 ax::rhi::Buffer* Gd22081VulkanResourceStore::findBuffer(std::uint32_t name) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = buffers_.find(name);
-    return it == buffers_.end() ? nullptr : it->second;
+    if (it == buffers_.end())
+        return nullptr;
+    return it->second.vertex ? it->second.vertex : it->second.index;
 }
 
 bool Gd22081VulkanResourceStore::createTexture(
@@ -205,8 +245,8 @@ bool Gd22081VulkanResourceStore::runSmokeTest() {
                            ax::rhi::BufferType::VERTEX,
                            ax::rhi::BufferUsage::DYNAMIC, initialBuffer);
     if (ok)
-        ok = updateBufferSubData(bufferName, sizeof(std::uint32_t),
-                                 sizeof(updatedBuffer), &updatedBuffer);
+        ok = updateBufferSubData(bufferName, ax::rhi::BufferType::VERTEX,
+                                 sizeof(std::uint32_t), sizeof(updatedBuffer), &updatedBuffer);
 
     ax::rhi::TextureDesc desc{};
     desc.width = 2;
@@ -229,17 +269,17 @@ bool Gd22081VulkanResourceStore::runSmokeTest() {
 }
 
 void Gd22081VulkanResourceStore::clear() {
-    std::unordered_map<std::uint32_t, ax::rhi::Buffer*> buffers;
+    std::unordered_map<std::uint32_t, BufferViews> buffers;
     std::unordered_map<std::uint32_t, ax::rhi::Texture*> textures;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         buffers.swap(buffers_);
         textures.swap(textures_);
-        bufferTypes_.clear();
-        bufferUsages_.clear();
     }
-    for (auto& [name, resource] : buffers)
-        if (resource) resource->release();
+    for (auto& [name, views] : buffers) {
+        if (views.vertex) views.vertex->release();
+        if (views.index) views.index->release();
+    }
     for (auto& [name, resource] : textures)
         if (resource) resource->release();
 }

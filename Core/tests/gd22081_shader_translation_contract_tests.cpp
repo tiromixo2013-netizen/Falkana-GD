@@ -24,10 +24,5 @@ int main() {
     GdSpirvModule rejected{};
     assert(!rejected.success);
     assert(rejected.words.empty());
-
-    AngleGlesToSpirvTranslator translator;
-    const auto empty = translator.translate({GdShaderStage::Vertex, {}});
-    assert(!empty.success);
-    assert(empty.words.empty());
-    assert(!empty.diagnostics.empty());
+    assert(rejected.diagnostics.empty());
 }

@@ -10,7 +10,7 @@ on:
       - axmol-cocos-compat-vulkan11
     paths:
       - "tools/inspect_android_elf_abi.py"
-      - "tools/tests/test_inspect_android_elf_abi.py"
+      - "tools/tests/test_inspect_android_elf_abi.py"\n      - "tools/audit_gles_shader_sources.py"\n      - "tools/tests/test_audit_gles_shader_sources.py"
       - ".github/workflows/test-elf-abi-inspector.yml"
   pull_request:
     paths:

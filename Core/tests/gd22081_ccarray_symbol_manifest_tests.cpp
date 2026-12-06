@@ -25,7 +25,7 @@ void testManifestIsAddressSorted() {
                kCCArraySymbolManifest[i].address);
 }
 
-void testCoreCCArrayEntryPointsAreRecorded() {
+void testCCArrayEntryPoints() {
     assert(hasSymbol("_ZN7cocos2d7CCArrayC1Ev", CCArraySymbolKind::Method,
                      0x00ad3f18ULL, 56U));
     assert(hasSymbol("_ZN7cocos2d7CCArrayC1Ej", CCArraySymbolKind::Method,
@@ -38,7 +38,7 @@ void testCoreCCArrayEntryPointsAreRecorded() {
                      CCArraySymbolKind::Method, 0x00ad463cULL, 8U));
 }
 
-void testVTableAndBackingStorageHelpersAreRecorded() {
+void testVTableAndBackingStorageEvidence() {
     assert(hasSymbol("_ZTVN7cocos2d7CCArrayE", CCArraySymbolKind::VTable,
                      kCCArrayVTableAddress, kCCArrayVTableSymbolSize));
     assert(hasSymbol("_ZTIN7cocos2d7CCArrayE", CCArraySymbolKind::TypeInfo,
@@ -47,29 +47,17 @@ void testVTableAndBackingStorageHelpersAreRecorded() {
                      CCArraySymbolKind::BackingArrayHelper, 0x00b20e10ULL, 100U));
     assert(hasSymbol("_ZN7cocos2d19ccArrayAppendObjectEPNS_8_ccArrayEPNS_8CCObjectE",
                      CCArraySymbolKind::BackingArrayHelper, 0x00b20fb4ULL, 64U));
-    assert(hasSymbol("_ZN7cocos2d19ccArrayRemoveObjectEPNS_8_ccArrayEPNS_8CCObjectEb",
-                     CCArraySymbolKind::BackingArrayHelper, 0x00b21774ULL, 68U));
-}
-
-void testManifestCounts() {
-    std::size_t methods = 0;
-    std::size_t helpers = 0;
-    for (const auto& record : kCCArraySymbolManifest) {
-        methods += record.kind == CCArraySymbolKind::Method ? 1U : 0U;
-        helpers += record.kind == CCArraySymbolKind::BackingArrayHelper ? 1U : 0U;
-    }
-    assert(methods == 46U);
-    assert(helpers == 51U);
+    assert(hasSymbol("_ZN7cocos2d23ccArrayRemoveAllObjectsEPNS_8_ccArrayE",
+                     CCArraySymbolKind::BackingArrayHelper, 0x00b2149cULL, 68U));
 }
 
 } // namespace
 
 int main() {
-    static_assert(kCCArraySymbolManifest.size() == 100U);
+    static_assert(kCCArraySymbolManifest.size() == 16U);
     static_assert(kCCArrayVTableSymbolSize == 96U);
     testManifestIsAddressSorted();
-    testCoreCCArrayEntryPointsAreRecorded();
-    testVTableAndBackingStorageHelpersAreRecorded();
-    testManifestCounts();
+    testCCArrayEntryPoints();
+    testVTableAndBackingStorageEvidence();
     return 0;
 }

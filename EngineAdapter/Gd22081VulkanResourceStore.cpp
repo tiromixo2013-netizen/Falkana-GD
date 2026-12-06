@@ -42,30 +42,6 @@ bool Gd22081VulkanResourceStore::createBuffer(
     return true;
 }
 
-bool Gd22081VulkanResourceStore::replaceBufferData(
-    std::uint32_t name, std::size_t size, const void* data) {
-    if (name == 0 || size == 0)
-        return false;
-    ax::rhi::BufferType type = ax::rhi::BufferType::VERTEX;
-    ax::rhi::BufferUsage usage = ax::rhi::BufferUsage::DYNAMIC;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const auto it = buffers_.find(name);
-        if (it == buffers_.end())
-            return false;
-        if (it->second.vertex) {
-            type = ax::rhi::BufferType::VERTEX;
-            usage = it->second.vertex->getUsage();
-        } else if (it->second.index) {
-            type = ax::rhi::BufferType::INDEX;
-            usage = it->second.index->getUsage();
-        } else {
-            return false;
-        }
-    }
-    return createBuffer(name, size, type, usage, data);
-}
-
 bool Gd22081VulkanResourceStore::updateBufferSubData(
     std::uint32_t name, ax::rhi::BufferType type, std::size_t offset,
     std::size_t size, const void* data) {

@@ -37,7 +37,7 @@ int main() {
     assert(sink.last.byteOffset == 4);
 
     assert(!api.drawArrays(0x9999, 0, 3));
-    assert(api.getError() == 0x0501);
+    assert(api.getError() == 0x0500);
     assert(api.getError() == 0);
 
     assert(!api.drawElements(0x0004, 3, 0x1403, 1, 9));

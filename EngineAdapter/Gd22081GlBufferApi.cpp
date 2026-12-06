@@ -67,17 +67,20 @@ void Gd22081GlBufferApi::deleteBuffers(GlInt count, const GlUInt* input) {
 
         const auto it = buffers_.find(name);
         if (it != buffers_.end()) {
-            if (it->second.hasStorage) {
-                GraphicsCommand command{};
-                command.type = GraphicsCommandType::DeleteBuffer;
-                command.object = name;
-                (void)bridge_.submit(std::move(command));
-            }
+            GraphicsCommand command{};
+            command.type = GraphicsCommandType::DeleteBuffer;
+            command.object = name;
+            (void)bridge_.submit(std::move(command));
             if (arrayBinding_ == name)
                 arrayBinding_ = 0;
             if (elementBinding_ == name)
                 elementBinding_ = 0;
             buffers_.erase(it);
+        } else {
+            GraphicsCommand command{};
+            command.type = GraphicsCommandType::DeleteBuffer;
+            command.object = name;
+            (void)bridge_.submit(std::move(command));
         }
         names_.erase(GlObjectNamespace::Buffer, name);
     }
@@ -195,6 +198,13 @@ void Gd22081GlBufferApi::bufferData(
             command.type = GraphicsCommandType::DeleteBuffer;
             command.object = name;
             (void)bridge_.submit(std::move(command));
+            // Deleting only the backing store must not change GL's binding.
+            GraphicsCommand rebind{};
+            rebind.type = target == GL_ARRAY_BUFFER_VALUE
+                ? GraphicsCommandType::BindArrayBuffer
+                : GraphicsCommandType::BindElementBuffer;
+            rebind.object = name;
+            (void)bridge_.submit(std::move(rebind));
         }
         it->second.hasStorage = false;
         return;

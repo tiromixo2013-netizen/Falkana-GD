@@ -24,13 +24,15 @@ jobs:
     name: Build host translator and compile GLES2 smoke shaders
     runs-on: ubuntu-24.04
     steps:
-      - name: Configure repository Git object format
-        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
+        env:
+          # checkout@v4 temporarily overrides HOME; inject the object format
+          # through Git's config environment so its internal git init sees it.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultObjectFormat
+          GIT_CONFIG_VALUE_0: sha256
         with:
           ref: ${{ github.head_ref || github.ref }}
-      - name: Restore default Git object format
-        run: git config --global --unset init.defaultObjectFormat
       - name: Install ANGLE depot_tools
         run: |
           git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git "$HOME/depot_tools"

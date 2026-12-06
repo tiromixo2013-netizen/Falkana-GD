@@ -46,7 +46,7 @@ angle_executable("falkana_angle_adapter_compile_check") {
     "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp",
   ]
   include_dirs = [ "$GITHUB_WORKSPACE/EngineAdapter" ]
-  deps = [ ":translator" ]
+  deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
   defines = [ "ANGLE_ENABLE_VULKAN" ]
 }
 EOF
@@ -101,7 +101,7 @@ angle_executable("falkana_angle_adapter_compile_check") {
     "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp",
   ]
   include_dirs = [ "$GITHUB_WORKSPACE/EngineAdapter" ]
-  deps = [ ":translator" ]
+  deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
   defines = [ "ANGLE_ENABLE_VULKAN" ]
 }
 EOF

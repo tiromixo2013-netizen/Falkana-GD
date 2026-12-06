@@ -8,7 +8,7 @@ translator library is built with the GN target translator; the command-line
 sample is angle_shader_translator.
 
 The reproducible build experiment pins ANGLE revision
-0d3537c224c7df5b90a2cf77678eb0987b6b7a30.
+9ef044235faf9a3c6c595258ef5d57999f28a0ae.
 
 ## Build experiment
 

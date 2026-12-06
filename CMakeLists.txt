@@ -80,6 +80,7 @@ if(ANDROID)
         EngineAdapter/AxmolGdSandboxScene.cpp
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
+        EngineAdapter/Gd22081VulkanResourceStore.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

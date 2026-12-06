@@ -12,7 +12,7 @@ std::atomic<Gd22081GlBufferApi*> g_bufferApi{nullptr};
 
 bool Gd22081GlVertexInputApi::validType(GlVertexEnum type) const noexcept {
     return type == 0x1400 || type == 0x1401 || type == 0x1402 ||
-           type == 0x1403 || type == 0x1406 || type == 0x140C;
+           type == 0x1403 || type == 0x1406;
 }
 
 void Gd22081GlVertexInputApi::setError(GlVertexEnum error) noexcept {

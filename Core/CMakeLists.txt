@@ -262,3 +262,11 @@ target_include_directories(gd22081_ccarray_symbol_manifest_tests PRIVATE
 target_link_libraries(gd22081_ccarray_symbol_manifest_tests PRIVATE falkana_core)
 add_test(NAME gd22081_ccarray_symbol_manifest_tests
     COMMAND gd22081_ccarray_symbol_manifest_tests)
+
+add_executable(gd22081_ccarray_abi_tests
+    tests/gd22081_ccarray_abi_tests.cpp)
+target_include_directories(gd22081_ccarray_abi_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_ccarray_abi_tests PRIVATE falkana_core)
+add_test(NAME gd22081_ccarray_abi_tests
+    COMMAND gd22081_ccarray_abi_tests)

@@ -5,6 +5,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <cstdint>
+#include <climits>
+
+namespace falkana::gd22081 { class Gd22081GlBufferApi; }
 
 namespace falkana::gd22081 {
 
@@ -82,6 +86,21 @@ public:
         return true;
     }
 
+    bool drawElementsPointer(GlDrawEnum mode, GlDrawSize count, GlDrawEnum indexType,
+                             const void* indices, GlDrawUInt elementBuffer) {
+        const auto offset = reinterpret_cast<std::uintptr_t>(indices);
+        if (elementBuffer == 0) {
+            setError(GL_INVALID_OPERATION);
+            return false;
+        }
+        if (offset > static_cast<std::uintptr_t>(INTPTR_MAX)) {
+            setError(GL_INVALID_VALUE);
+            return false;
+        }
+        return drawElements(mode, count, indexType,
+                            static_cast<GlDrawSizePtr>(offset), elementBuffer);
+    }
+
     GlDrawEnum getError() {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto result = error_;
@@ -124,4 +143,26 @@ private:
     GlDrawEnum error_{GL_NO_ERROR_VALUE};
 };
 
+void installGd22081GlDrawApi(Gd22081GlDrawApi* api, Gd22081GlBufferApi* buffers) noexcept;
+void uninstallGd22081GlDrawApi(Gd22081GlDrawApi* api) noexcept;
+GlDrawEnum takeGd22081GlDrawError() noexcept;
+
 } // namespace falkana::gd22081
+
+#if defined(__GNUC__)
+#define FALKANA_GLES_DRAW_EXPORT __attribute__((visibility("default")))
+#else
+#define FALKANA_GLES_DRAW_EXPORT
+#endif
+
+extern "C" {
+FALKANA_GLES_DRAW_EXPORT void glDrawArrays(falkana::gd22081::GlDrawEnum mode,
+                                            falkana::gd22081::GlDrawInt first,
+                                            falkana::gd22081::GlDrawSize count);
+FALKANA_GLES_DRAW_EXPORT void glDrawElements(falkana::gd22081::GlDrawEnum mode,
+                                              falkana::gd22081::GlDrawSize count,
+                                              falkana::gd22081::GlDrawEnum type,
+                                              const void* indices);
+}
+
+#undef FALKANA_GLES_DRAW_EXPORT

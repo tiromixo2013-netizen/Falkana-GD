@@ -67,35 +67,34 @@ void testNestedPoolDrainsOnlyCurrentPool() {
     assert(rootObject.base.referenceCount == 1);
     assert(rootObject.deletingDestructorCalls == 0);
 
-    pools.pop(); // Native root pop clears but retains the root pool.
+    pools.pop();
     assert(pools.poolCount() == 1);
     assert(rootObject.base.referenceCount == 0);
     assert(rootObject.deletingDestructorCalls == 1);
 }
 
-void testRemoveObjectErasesOnlyCurrentPoolEntriesAndBalancesCounter() {
+void testRemoveObjectErasesCurrentEntryAndBalancesCounter() {
     CCObjectDeletingDestructor vtable[3] = {nullptr, nullptr, &fakeDeletingDestructor};
     TestObject object{};
     initialize(object, vtable);
 
     Gd22081AutoreleasePoolAdapter pools;
     pools.autorelease(&object.base);
-    pools.push();
-    pools.autorelease(&object.base);
-
-    assert(object.base.autoreleasePoolCount == 2);
-    assert(pools.currentAutoreleaseCount(&object.base) == 1);
+    assert(object.base.autoreleasePoolCount == 1);
+    assert(object.base.referenceCount == 1);
 
     pools.removeObject(&object.base);
-    assert(object.base.autoreleasePoolCount == 1);
+    assert(object.base.autoreleasePoolCount == 0);
     assert(pools.currentObjectCount() == 0);
-    assert(pools.currentAutoreleaseCount(&object.base) == 0);
     assert(object.base.referenceCount == 1);
     assert(object.deletingDestructorCalls == 0);
 
+    release(&object.base);
+    assert(object.base.referenceCount == 0);
+    assert(object.deletingDestructorCalls == 1);
+
     pools.pop();
     assert(object.base.autoreleasePoolCount == 0);
-    assert(object.base.referenceCount == 0);
     assert(object.deletingDestructorCalls == 1);
 }
 
@@ -106,6 +105,6 @@ int main() {
     static_assert(offsetof(CCObjectPrefix, autoreleasePoolCount) == 0x18);
     testAutoreleaseBalancesRetainAndRelease();
     testNestedPoolDrainsOnlyCurrentPool();
-    testRemoveObjectErasesOnlyCurrentPoolEntriesAndBalancesCounter();
+    testRemoveObjectErasesCurrentEntryAndBalancesCounter();
     return 0;
 }

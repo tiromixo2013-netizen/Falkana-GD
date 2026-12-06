@@ -159,6 +159,7 @@ bool Gd22081GlBufferApi::submitStorage(
         command.type = GraphicsCommandType::UploadBuffer;
         command.args[0] = 1;
         command.args[1] = record.shadow.size();
+        command.args[2] = record.usage;
     }
     return bridge_.submit(std::move(command));
 }

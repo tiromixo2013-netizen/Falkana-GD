@@ -88,7 +88,7 @@ public:
 
 private:
     ccarray::Storage* storage() const noexcept {
-        return array_ ? reinterpret_cast<Storage*>(array_->arrayStorage) : nullptr;
+        return array_ ? reinterpret_cast<ccarray::Storage*>(array_->arrayStorage) : nullptr;
     }
 
     CCArrayAbi* array_{};

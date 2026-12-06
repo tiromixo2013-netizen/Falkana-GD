@@ -1,75 +1,46 @@
-# ANGLE + glslang shader translation integration
+# ANGLE translator build and integration status
 
-## Decision
+## Selected implementation
 
-Use ANGLE as the GLSL ES frontend and glslang as the Vulkan GLSL-to-SPIR-V
-compiler. Do not describe ANGLE's standalone translator output as SPIR-V.
+ANGLE's public shader translator supports GLES2 input and a Vulkan SPIR-V
+output mode (SH_GLES2_SPEC and SH_SPIRV_VULKAN_OUTPUT). Its documented
+translator library is built with the GN target translator; the command-line
+sample is angle_shader_translator.
 
-ANGLE's documented Vulkan shader path is staged:
-1. GLSL ES is translated to Vulkan-compatible GLSL with ANGLE-specific
-   emulation/workarounds.
-2. Program link resolves stage interfaces, resource bindings and locations.
-3. At draw/pipeline creation time, the completed Vulkan GLSL is passed through
-   glslang to produce SPIR-V and Vulkan shader modules.
+The reproducible build experiment pins ANGLE revision
+9ef044235faf9a3c6c595258ef5d57999f28a0ae.
 
-References:
-- ANGLE translator/build documentation:
-  https://android.googlesource.com/platform/external/angle/+/refs/heads/main/doc/DevSetup.md
-- ANGLE Vulkan shader-module compilation:
-  https://chromium.googlesource.com/angle/angle/+/main/src/libANGLE/renderer/vulkan/doc/ShaderModuleCompilation.md
-- ANGLE Android build notes (Chromium/depot_tools toolchain):
-  https://github.com/komastudios/angle-translator/blob/stable/doc/DevSetupAndroid.md
+## Build experiment
 
-## Android integration constraint
+The dedicated workflow builds:
+- a Linux host translator and runs actual GLES2 vertex/fragment smoke inputs
+  through its Vulkan SPIR-V output mode;
+- the Android ARM64 translator target and static translator archive, with
+  Vulkan translation enabled.
 
-ANGLE Android builds are GN/Ninja-based and depend on the Chromium toolchain.
-Do not add a casual FetchContent CMake clone and assume it will build as a
-small standalone library. First build/pin the translator and required
-dependencies in a dedicated Android ARM64 job, then import its produced static
-libraries and generated headers into Falkana's CMake target.
+This is deliberately separate from Falkana's Android app build. It prevents
+ANGLE's Chromium GN/depot_tools dependency graph from being hidden inside
+Falkana's CMake FetchContent configuration.
 
-The translator-only library target and Vulkan backend target are distinct
-concerns. The exact ANGLE revision, GN args, exported symbols, static library
-set, and transitive dependencies must be pinned from a reproducible successful
-build before enabling the dependency in the app.
+## Integration design correction
 
-## Legacy GLSL ES 1.00 compatibility gate
+For this translator revision, the direct translator output mode is SPIR-V.
+Do not force an intermediate Vulkan-GLSL + glslang path if the selected
+translator configuration can emit SPIR-V directly. Program linking still
+requires a separate compatibility layer for cross-stage interfaces,
+attribute/uniform reflection, resource binding assignment and GLES-visible
+link status/log semantics.
 
-The embedded Geometry Dash candidate corpus contains legacy constructs such
-as `attribute`, `varying`, `gl_FragColor`, and `texture2D`. Every shader
-must be tested as both its actual stage and its actual source; do not silently
-upgrade language versions or rewrite source with regexes.
+## Remaining acceptance gates
 
-For each source:
-- record original source bytes and stage;
-- preserve compile diagnostics;
-- preserve compile/link status and logs;
-- resolve attribute/uniform reflection and cross-stage varying interfaces;
-- perform link-time Vulkan binding/location assignment;
-- compile final Vulkan GLSL to SPIR-V with Vulkan target environment;
-- run SPIRV-Tools validation;
-- create VkShaderModule and pipeline only after all preceding steps pass.
+1. Successful pinned host translator build and smoke shader compilation.
+2. Successful Android ARM64 translator archive build and ELF/archive inspection.
+3. Compile all recovered Geometry Dash shader candidates, with stage assignment
+   checked against runtime glShaderSource captures rather than heuristic
+   ELF string classification alone.
+4. Verify SPIR-V modules with SPIRV-Tools and the Vulkan 1.1 target environment.
+5. Implement and test program link/reflection and GLES ABI behavior.
+6. Integrate the translator into the original library import path and verify
+   actual Vulkan pipeline creation on the target devices.
 
-## Runtime ABI requirements
-
-The original GLES-visible shader/program object names, delete-pending behavior,
-attached shader lifetimes, relink invalidation, compile/link status/logs,
-attribute and uniform locations, and current-program semantics remain part of
-the compatibility layer. A translation cache key must include source bytes,
-stage, translator revision/options, target Vulkan/SPIR-V environment, and
-relevant link interface state.
-
-## Failure policy
-
-Unsupported syntax, extensions, precision behavior, built-ins, or reflection
-must fail with a GLES-compatible error/status. Never return a successful
-compile/link status for a placeholder, empty module, or no-op pipeline.
-Keep the original GLES dependency until all required imports are implemented
-and the original library load path is verified.
-
-## Current scope of this branch
-
-This branch adds only the explicit two-stage backend contract and this design
-record. It does not vendor/build ANGLE, invoke glslang, emit SPIR-V, or connect
-to the game's original glShaderSource/glCompileShader/glLinkProgram imports.
-Those remain follow-up implementation/build gates.
+No app runtime or original game rendering is claimed by this build experiment.

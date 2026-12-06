@@ -20,8 +20,10 @@ int main() {
     static_assert(kCCNodeCtorComponentContainerOffset + sizeof(std::uintptr_t)
                   <= sizeof(CCNodeAbi));
     static_assert(kCCNodeVTableAddressPoint - kCCNodeVTableSymbolAddress == 0x10);
-    static_assert(kCCNodeVTableSlotCount * sizeof(std::uintptr_t) ==
+    static_assert(kCCNodeVTableEntryCountIncludingHeader * sizeof(std::uintptr_t) ==
                   kCCNodeVTableSymbolSize);
+    static_assert(kCCNodeVTableSlotCount + 2 ==
+                  kCCNodeVTableEntryCountIncludingHeader);
     CCNodeAbi node{};
     assert(reinterpret_cast<std::uintptr_t>(&node) % alignof(CCNodeAbi) == 0);
     return 0;

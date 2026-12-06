@@ -39,6 +39,9 @@ public:
     bool deleteTexture(std::uint32_t name);
     ax::rhi::Texture* findTexture(std::uint32_t name) const;
 
+    // Exercises real Axmol Vulkan buffer/texture allocation, upload and release.
+    bool runSmokeTest();
+
     void clear();
     std::size_t bufferCount() const;
     std::size_t textureCount() const;

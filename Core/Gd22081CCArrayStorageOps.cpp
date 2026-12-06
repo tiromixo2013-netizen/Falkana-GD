@@ -48,18 +48,15 @@ Storage* create(std::uint32_t requestedCapacity) noexcept {
     const std::uint32_t capacity = requestedCapacity == 0 ? 1 : requestedCapacity;
     if (!allocationFits(capacity))
         return nullptr;
-
     auto* storage = static_cast<Storage*>(std::malloc(sizeof(Storage)));
     if (!storage)
         return nullptr;
-
     auto** objects = static_cast<Object**>(
         std::calloc(static_cast<std::size_t>(capacity), sizeof(Object*)));
     if (!objects) {
         std::free(storage);
         return nullptr;
     }
-
     storage->count = 0;
     storage->capacity = capacity;
     storage->childIndex = -1;
@@ -72,11 +69,9 @@ bool ensureExtraCapacity(Storage* storage, std::uint32_t extra) noexcept {
     if (!storage ||
         extra > std::numeric_limits<std::uint32_t>::max() - storage->count)
         return false;
-
     const std::uint32_t required = storage->count + extra;
     if (required <= storage->capacity)
         return true;
-
     std::uint32_t capacity = storage->capacity ? storage->capacity : 1;
     while (capacity < required) {
         if (capacity > std::numeric_limits<std::uint32_t>::max() / 2) {
@@ -87,14 +82,12 @@ bool ensureExtraCapacity(Storage* storage, std::uint32_t extra) noexcept {
     }
     if (!allocationFits(capacity))
         return false;
-
     const std::uint32_t oldCapacity = storage->capacity;
     auto** resized = static_cast<Object**>(
         std::realloc(objectArray(storage),
                      static_cast<std::size_t>(capacity) * sizeof(Object*)));
     if (!resized)
         return false;
-
     std::memset(resized + oldCapacity, 0,
                 static_cast<std::size_t>(capacity - oldCapacity) *
                     sizeof(Object*));
@@ -117,7 +110,6 @@ bool insertObjectAtIndex(Storage* storage, Object* object,
     if (!storage || !object || index > storage->count ||
         !ensureExtraCapacity(storage, 1))
         return false;
-
     auto** objects = objectArray(storage);
     if (index < storage->count) {
         std::memmove(objects + index + 1, objects + index,
@@ -134,12 +126,10 @@ bool removeObjectAtIndex(Storage* storage, std::uint32_t index,
                          bool releaseObject) noexcept {
     if (!storage || index >= storage->count)
         return false;
-
     auto** objects = objectArray(storage);
     Object* removed = objects[index];
     if (releaseObject)
         releaseIfPresent(removed);
-
     --storage->count;
     if (index < storage->count) {
         std::memmove(objects + index, objects + index + 1,
@@ -153,11 +143,9 @@ bool fastRemoveObjectAtIndex(Storage* storage,
                              std::uint32_t index) noexcept {
     if (!storage || index >= storage->count)
         return false;
-
     auto** objects = objectArray(storage);
     Object* removed = objects[index];
     releaseIfPresent(removed);
-
     --storage->count;
     objects[index] = objects[storage->count];
     return true;
@@ -190,7 +178,6 @@ void updateChildIndexes(Storage* storage) noexcept {
         storage->childIndex = -1;
         return;
     }
-
     const std::uint32_t oldCount =
         static_cast<std::uint32_t>(storage->childIndex);
     auto** objects = objectArray(storage);
@@ -262,10 +249,18 @@ bool fastRemoveObjectAtIndexChild(Storage* storage,
     const std::uint32_t newCount = storage->count - 1;
     Object* removed = objects[index];
     Object* moved = objects[newCount];
-    setObjectChildIndex(moved, static_cast<std::int32_t>(index));
-    releaseIfPresent(removed);
+
+    // The last-element case has no replacement object. Do not write the
+    // removed pointer back into its own slot or restore a child index just
+    // before releasing it.
+    setObjectChildIndex(removed, -1);
+    if (index != newCount) {
+        setObjectChildIndex(moved, static_cast<std::int32_t>(index));
+        objects[index] = moved;
+    }
+    objects[newCount] = nullptr;
     storage->count = newCount;
-    objects[index] = moved;
+    releaseIfPresent(removed);
     return true;
 }
 

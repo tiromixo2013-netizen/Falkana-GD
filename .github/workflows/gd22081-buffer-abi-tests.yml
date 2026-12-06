@@ -21,7 +21,7 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: \${{ github.head_ref || github.ref }}
+          ref: ${{ github.head_ref || github.ref }}
       - name: Configure focused Core tests
         run: cmake -S Core -B build/core -DCMAKE_BUILD_TYPE=Release
       - name: Build buffer and command bridge tests

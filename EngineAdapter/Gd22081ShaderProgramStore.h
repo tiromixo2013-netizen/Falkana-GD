@@ -31,14 +31,14 @@ struct ProgramObject {
 class Gd22081ShaderProgramStore final {
 public:
     bool createShader(std::uint32_t name, ShaderStage stage) {
-        if (name == 0 || shaders_.contains(name))
+        if (name == 0 || shaders_.find(name) != shaders_.end())
             return false;
         shaders_.emplace(name, ShaderObject{stage});
         return true;
     }
 
     bool createProgram(std::uint32_t name) {
-        if (name == 0 || programs_.contains(name))
+        if (name == 0 || programs_.find(name) != programs_.end())
             return false;
         programs_.emplace(name, ProgramObject{});
         return true;

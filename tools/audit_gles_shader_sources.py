@@ -58,7 +58,7 @@ def analyze_source(source: str, origin: str, offset: int | None = None) -> dict[
         "stage_guess": stage,
         "version_directive": version,
         "dialect_guess": dialect,
-         "precision_qualifiers": sorted(set(re.findall(r"\bprecision\s+(?:lowp|mediump|highp)\s+\w+\s*;", normalized))),
+        "precision_qualifiers": sorted(set(re.findall(r"\bprecision\s+(?:lowp|mediump|highp)\s+\w+\s*;", normalized))),
         "extension_directives": EXTENSION_RE.findall(normalized),
         "markers": markers,
         "source": normalized[:65536],

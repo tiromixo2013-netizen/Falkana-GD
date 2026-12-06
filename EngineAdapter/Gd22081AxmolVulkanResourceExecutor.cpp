@@ -55,22 +55,24 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         const void* initial = command.payload.empty() ? nullptr : command.payload.data();
         const bool created = store_.createBuffer(command.object, static_cast<std::size_t>(command.args[0]),
                                                  type, usage, initial);
-        if (created && boundArrayBuffer_ == command.object)
-            context.setVertexBuffer(store_.findBuffer(command.object));
-        if (created && boundElementBuffer_ == command.object)
-            context.setIndexBuffer(store_.findBuffer(command.object));
+        if (created && type == ax::rhi::BufferType::VERTEX &&
+            boundArrayBuffer_ == command.object)
+            context.setVertexBuffer(store_.findBuffer(command.object, type));
+        if (created && type == ax::rhi::BufferType::INDEX &&
+            boundElementBuffer_ == command.object)
+            context.setIndexBuffer(store_.findBuffer(command.object, type));
         return created;
     }
-    case GraphicsCommandType::DeleteBuffer:
-        if (boundArrayBuffer_ == command.object) {
+    case GraphicsCommandType::DeleteBuffer: {
+        ax::rhi::BufferType type{};
+        if (!decodeBufferType(command.target, type))
+            return false;
+        if (type == ax::rhi::BufferType::VERTEX && boundArrayBuffer_ == command.object)
             context.setVertexBuffer(nullptr);
-            boundArrayBuffer_ = 0;
-        }
-        if (boundElementBuffer_ == command.object) {
+        if (type == ax::rhi::BufferType::INDEX && boundElementBuffer_ == command.object)
             context.setIndexBuffer(nullptr);
-            boundElementBuffer_ = 0;
-        }
-        return store_.deleteBuffer(command.object);
+        return store_.deleteBuffer(command.object, type);
+    }
 
     case GraphicsCommandType::UploadBuffer: {
         const bool replace = command.args[0] != 0;
@@ -93,12 +95,17 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
                 command.payload.empty() ? nullptr : command.payload.data());
             // Replacing storage creates a new RHI object; refresh any current
             // Axmol binding so the context cannot retain the released object.
-            if (ok && boundArrayBuffer_ == command.object)
-                context.setVertexBuffer(store_.findBuffer(command.object));
-            if (ok && boundElementBuffer_ == command.object)
-                context.setIndexBuffer(store_.findBuffer(command.object));
+            if (ok && type == ax::rhi::BufferType::VERTEX &&
+                boundArrayBuffer_ == command.object)
+                context.setVertexBuffer(store_.findBuffer(command.object, type));
+            if (ok && type == ax::rhi::BufferType::INDEX &&
+                boundElementBuffer_ == command.object)
+                context.setIndexBuffer(store_.findBuffer(command.object, type));
         } else {
-            ok = store_.updateBufferSubData(command.object, command.byteOffset,
+            ax::rhi::BufferType type{};
+            if (!decodeBufferType(command.target, type))
+                return false;
+            ok = store_.updateBufferSubData(command.object, type, command.byteOffset,
                                             command.payload.size(), command.payload.data());
         }
         return ok;
@@ -107,12 +114,12 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
     case GraphicsCommandType::BindArrayBuffer:
         // GL permits binding a generated buffer name before it has storage.
         // Axmol receives a null RHI binding until the first glBufferData.
-        context.setVertexBuffer(store_.findBuffer(command.object));
+        context.setVertexBuffer(store_.findBuffer(command.object, ax::rhi::BufferType::VERTEX));
         boundArrayBuffer_ = command.object;
         return true;
 
     case GraphicsCommandType::BindElementBuffer:
-        context.setIndexBuffer(store_.findBuffer(command.object));
+        context.setIndexBuffer(store_.findBuffer(command.object, ax::rhi::BufferType::INDEX));
         boundElementBuffer_ = command.object;
         return true;
 

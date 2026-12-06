@@ -1,5 +1,7 @@
 #include "Gd22081ShaderTranslationBackend.h"
 
+#include <spirv-tools/libspirv.hpp>
+
 #include <cassert>
 #include <string_view>
 
@@ -19,4 +21,8 @@ int main() {
     assert(fs.success);
     assert(vs.words.size() >= 5 && vs.words[0] == 0x07230203u);
     assert(fs.words.size() >= 5 && fs.words[0] == 0x07230203u);
+
+    spvtools::SpirvTools validator(SPV_ENV_VULKAN_1_1);
+    assert(validator.Validate(vs.words.data(), vs.words.size()));
+    assert(validator.Validate(fs.words.data(), fs.words.size()));
 }

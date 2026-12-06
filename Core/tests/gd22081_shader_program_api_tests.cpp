@@ -12,6 +12,10 @@ public:
         ShaderStage, const std::vector<std::string>& fragments) override {
         if (fragments.empty())
             return {false, {}, "no source"};
+        for (const auto& fragment : fragments) {
+            if (fragment.find("compile_fail") != std::string::npos)
+                return {false, {}, "mock compile failure"};
+        }
         return {true, {0x07230203u, 1u, 2u, 3u, 4u}, "mock compile ok"};
     }
 };
@@ -86,6 +90,23 @@ int main() {
     assert(!api.programLinkStatus(9));
     assert(api.uniformLocation(9, "u_color") == -1);
     assert(api.compileShader(1));
+    assert(api.linkProgram(9));
+
+    // Compiler and linker failures remain visible and never report a linked program.
+    const char* badFragment[] = {"compile_fail"};
+    assert(api.shaderSource(2, 1, badFragment));
+    assert(!api.compileShader(2));
+    assert(!api.shaderCompileStatus(2));
+    assert(api.shaderInfoLog(2) == "mock compile failure");
+    assert(!api.programLinkStatus(9));
+    assert(!api.linkProgram(9));
+    assert(api.programInfoLog(9) == "An attached shader has no successful compiled module");
+
+    const char* goodFragment[] = {
+        "precision mediump float; void main(){gl_FragColor=vec4(1.0);}"
+    };
+    assert(api.shaderSource(2, 1, goodFragment));
+    assert(api.compileShader(2));
     assert(api.linkProgram(9));
 
     // Delete the current program: it remains alive until it is unbound.

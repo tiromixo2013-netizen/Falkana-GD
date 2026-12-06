@@ -1,7 +1,7 @@
 name: Android ELF ABI Inspector (Falkana)
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: \${{ github.workflow }}-\${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -10,27 +10,29 @@ on:
       - axmol-cocos-compat-vulkan11
     paths:
       - "tools/inspect_android_elf_abi.py"
-      - "tools/tests/test_inspect_android_elf_abi.py"\n      - "tools/audit_gles_shader_sources.py"\n      - "tools/tests/test_audit_gles_shader_sources.py"
+      - "tools/tests/test_inspect_android_elf_abi.py"
+      - "tools/audit_gles_shader_sources.py"
+      - "tools/tests/test_audit_gles_shader_sources.py"
       - ".github/workflows/test-elf-abi-inspector.yml"
   pull_request:
     paths:
       - "tools/inspect_android_elf_abi.py"
       - "tools/tests/test_inspect_android_elf_abi.py"
+      - "tools/audit_gles_shader_sources.py"
+      - "tools/tests/test_audit_gles_shader_sources.py"
       - ".github/workflows/test-elf-abi-inspector.yml"
 
 jobs:
   parser-tests:
     runs-on: ubuntu-latest
     steps:
-      # This repository uses Git's SHA-256 object format. Configure before
-      # checkout and use the source ref rather than the synthetic PR merge ref.
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref || github.ref }}
+          ref: \${{ github.head_ref || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test ELF ABI parser
-        run: python -m unittest discover -s tools/tests -p "test_inspect_android_elf_abi.py" -v
+      - name: Test ELF ABI and shader source auditors
+        run: python -m unittest discover -s tools/tests -v

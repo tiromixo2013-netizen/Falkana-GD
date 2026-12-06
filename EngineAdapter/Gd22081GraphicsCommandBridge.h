@@ -1,4 +1,6 @@
 #pragma once
+
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -7,21 +9,46 @@
 #include <vector>
 
 namespace falkana::gd22081 {
+
+// Falkana-owned semantic command vocabulary. These are not exported GL
+// symbols; ABI thunks must validate/translate original arguments before
+// submitting commands here.
 enum class GraphicsCommandType : std::uint8_t {
     CreateBuffer, DeleteBuffer, UploadBuffer, BindArrayBuffer,
-    BindElementBuffer, DrawArrays, DrawElements
+    BindElementBuffer,
+    CreateTexture, DeleteTexture, UploadTexture, BindTexture,
+    SetTextureParameter, GenerateMipmaps,
+    CreateShader, DeleteShader, SetShaderSource, CompileShader,
+    CreateProgram, DeleteProgram, AttachShader, BindAttributeLocation,
+    LinkProgram, UseProgram, SetUniform,
+    SetVertexAttribute, EnableVertexAttribute, DisableVertexAttribute,
+    CreateFramebuffer, DeleteFramebuffer, BindFramebuffer,
+    AttachFramebufferTexture, AttachFramebufferRenderbuffer,
+    CreateRenderbuffer, DeleteRenderbuffer, AllocateRenderbuffer,
+    SetRasterState, SetViewport, SetScissor, Clear,
+    DrawArrays, DrawElements,
+    QueryState, ReadPixels
 };
+
 struct GraphicsCommand {
     GraphicsCommandType type{};
+    // Common object/target/format/count fields keep frequent buffer/draw
+    // commands compact and explicit.
     std::uint32_t object{}, target{}, format{}, count{}, first{}, indexType{};
     std::size_t byteOffset{};
+    // Operation-specific scalar arguments (GL enums/flags/locations/dimensions
+    // represented as integer bit patterns); payload stores copied input bytes
+    // such as buffer/texture data, shader source, uniform arrays or readback.
+    std::array<std::uint64_t, 8> args{};
     std::vector<std::byte> payload;
 };
+
 class VulkanCommandSink {
 public:
     virtual ~VulkanCommandSink() = default;
     virtual bool executeVulkan(const GraphicsCommand& command) = 0;
 };
+
 class GraphicsCommandBridge final {
 public:
     bool submit(GraphicsCommand command) {
@@ -29,9 +56,13 @@ public:
         queue_.emplace_back(std::move(command));
         return true;
     }
+
     bool flush(VulkanCommandSink& sink) {
         std::deque<GraphicsCommand> batch;
-        { std::lock_guard<std::mutex> lock(mutex_); batch.swap(queue_); }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            batch.swap(queue_);
+        }
         for (std::size_t i = 0; i < batch.size(); ++i) {
             if (!sink.executeVulkan(batch[i])) {
                 std::lock_guard<std::mutex> lock(mutex_);
@@ -42,12 +73,15 @@ public:
         }
         return true;
     }
+
     std::size_t pending() const {
         std::lock_guard<std::mutex> lock(mutex_);
         return queue_.size();
     }
+
 private:
     mutable std::mutex mutex_;
     std::deque<GraphicsCommand> queue_;
 };
+
 } // namespace falkana::gd22081

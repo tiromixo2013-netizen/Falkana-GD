@@ -13,6 +13,8 @@ on:
       - "tools/tests/test_inspect_android_elf_abi.py"
       - "tools/audit_gles_shader_sources.py"
       - "tools/tests/test_audit_gles_shader_sources.py"
+      - "tools/tests/test_gles_import_manifest_audit.py"
+      - "tools/tests/test_gles_import_manifest_audit.py"
       - ".github/workflows/test-elf-abi-inspector.yml"
   pull_request:
     paths:
@@ -20,6 +22,7 @@ on:
       - "tools/tests/test_inspect_android_elf_abi.py"
       - "tools/audit_gles_shader_sources.py"
       - "tools/tests/test_audit_gles_shader_sources.py"
+      - "tools/tests/test_gles_import_manifest_audit.py"
       - ".github/workflows/test-elf-abi-inspector.yml"
 
 jobs:

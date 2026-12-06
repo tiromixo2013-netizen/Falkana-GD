@@ -65,6 +65,9 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Apply Falkana ordered RHI callback hook
+        run: python3 tools/patch_axmol_rhi_callback.py --axmol-root "$AX_ROOT"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:

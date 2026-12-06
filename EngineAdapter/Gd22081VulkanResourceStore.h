@@ -24,10 +24,11 @@ public:
 
     bool createBuffer(std::uint32_t name, std::size_t size, ax::rhi::BufferType type,
                       ax::rhi::BufferUsage usage, const void* initialData = nullptr);
-    bool replaceBufferData(std::uint32_t name, std::size_t size, const void* data);
-    bool updateBufferSubData(std::uint32_t name, std::size_t offset,
-                             std::size_t size, const void* data);
+    bool updateBufferSubData(std::uint32_t name, ax::rhi::BufferType type,
+                             std::size_t offset, std::size_t size, const void* data);
+    bool deleteBuffer(std::uint32_t name, ax::rhi::BufferType type);
     bool deleteBuffer(std::uint32_t name);
+    ax::rhi::Buffer* findBuffer(std::uint32_t name, ax::rhi::BufferType type) const;
     ax::rhi::Buffer* findBuffer(std::uint32_t name) const;
 
     bool createTexture(std::uint32_t name, const ax::rhi::TextureDesc& desc);
@@ -49,10 +50,13 @@ public:
 private:
     static ax::rhi::GraphicsDevice* activeVulkanDevice();
 
+    struct BufferViews {
+        ax::rhi::Buffer* vertex{nullptr};
+        ax::rhi::Buffer* index{nullptr};
+    };
+
     mutable std::mutex mutex_;
-    std::unordered_map<std::uint32_t, ax::rhi::Buffer*> buffers_;
-    std::unordered_map<std::uint32_t, ax::rhi::BufferType> bufferTypes_;
-    std::unordered_map<std::uint32_t, ax::rhi::BufferUsage> bufferUsages_;
+    std::unordered_map<std::uint32_t, BufferViews> buffers_;
     std::unordered_map<std::uint32_t, ax::rhi::Texture*> textures_;
 };
 

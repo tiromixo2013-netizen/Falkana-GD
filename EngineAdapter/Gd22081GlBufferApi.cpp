@@ -71,25 +71,19 @@ void Gd22081GlBufferApi::deleteBuffers(GlInt count, const GlUInt* input) {
         if (name == 0 || !names_.contains(GlObjectNamespace::Buffer, name))
             continue;
 
-        const auto it = buffers_.find(name);
-        if (it != buffers_.end()) {
+        for (const GlEnum target : {GL_ARRAY_BUFFER_VALUE, GL_ELEMENT_ARRAY_BUFFER_VALUE}) {
             GraphicsCommand command{};
             command.type = GraphicsCommandType::DeleteBuffer;
             command.object = name;
-            if (!bridge_.submit(std::move(command)))
-                setError(GL_OUT_OF_MEMORY_VALUE);
-            if (arrayBinding_ == name)
-                arrayBinding_ = 0;
-            if (elementBinding_ == name)
-                elementBinding_ = 0;
-            buffers_.erase(it);
-        } else {
-            GraphicsCommand command{};
-            command.type = GraphicsCommandType::DeleteBuffer;
-            command.object = name;
+            command.target = target;
             if (!bridge_.submit(std::move(command)))
                 setError(GL_OUT_OF_MEMORY_VALUE);
         }
+        if (arrayBinding_ == name)
+            arrayBinding_ = 0;
+        if (elementBinding_ == name)
+            elementBinding_ = 0;
+        buffers_.erase(name);
         names_.erase(GlObjectNamespace::Buffer, name);
     }
 }
@@ -119,17 +113,18 @@ void Gd22081GlBufferApi::bindBuffer(GlEnum target, GlUInt name) {
     auto it = buffers_.find(name);
     if (it == buffers_.end()) {
         try {
-            BufferRecord record{};
-            record.target = target;
-            buffers_.emplace(name, std::move(record));
+            it = buffers_.emplace(name, BufferRecord{}).first;
         } catch (const std::bad_alloc&) {
             setError(GL_OUT_OF_MEMORY_VALUE);
             return;
         }
-    } else if (it->second.target != target) {
-        setError(GL_INVALID_OPERATION_VALUE);
-        return;
     }
+    const bool newlyUsedTarget = target == GL_ARRAY_BUFFER_VALUE
+        ? !it->second.arrayTargetUsed : !it->second.elementTargetUsed;
+    if (target == GL_ARRAY_BUFFER_VALUE)
+        it->second.arrayTargetUsed = true;
+    else
+        it->second.elementTargetUsed = true;
     bindingFor(target) = name;
 
     GraphicsCommand command{};
@@ -137,31 +132,46 @@ void Gd22081GlBufferApi::bindBuffer(GlEnum target, GlUInt name) {
         ? GraphicsCommandType::BindArrayBuffer
         : GraphicsCommandType::BindElementBuffer;
     command.object = name;
-    if (!bridge_.submit(std::move(command)))
+    if (!bridge_.submit(std::move(command))) {
+        setError(GL_OUT_OF_MEMORY_VALUE);
+        return;
+    }
+    // A GL buffer may be bound to both targets. Materialize the newly-needed
+    // RHI view from the canonical shadow without changing the logical GL store.
+    if (newlyUsedTarget && it->second.hasStorage &&
+        !submitStorage(name, it->second, false))
         setError(GL_OUT_OF_MEMORY_VALUE);
 }
 
 bool Gd22081GlBufferApi::submitStorage(
     GlUInt name, BufferRecord& record, bool firstAllocation) {
-    GraphicsCommand command{};
-    command.object = name;
-    command.target = record.target;
-    try {
-        command.payload = record.shadow;
-    } catch (const std::bad_alloc&) {
+    const auto submitTarget = [&](GlEnum target) {
+        GraphicsCommand command{};
+        command.object = name;
+        command.target = target;
+        try {
+            command.payload = record.shadow;
+        } catch (const std::bad_alloc&) {
+            return false;
+        }
+        if (firstAllocation) {
+            command.type = GraphicsCommandType::CreateBuffer;
+            command.args[0] = record.shadow.size();
+            command.args[1] = record.usage;
+        } else {
+            command.type = GraphicsCommandType::UploadBuffer;
+            command.args[0] = 1;
+            command.args[1] = record.shadow.size();
+            command.args[2] = record.usage;
+        }
+        return bridge_.submit(std::move(command));
+    };
+
+    if (record.arrayTargetUsed && !submitTarget(GL_ARRAY_BUFFER_VALUE))
         return false;
-    }
-    if (firstAllocation) {
-        command.type = GraphicsCommandType::CreateBuffer;
-        command.args[0] = record.shadow.size();
-        command.args[1] = record.usage;
-    } else {
-        command.type = GraphicsCommandType::UploadBuffer;
-        command.args[0] = 1;
-        command.args[1] = record.shadow.size();
-        command.args[2] = record.usage;
-    }
-    return bridge_.submit(std::move(command));
+    if (record.elementTargetUsed && !submitTarget(GL_ELEMENT_ARRAY_BUFFER_VALUE))
+        return false;
+    return record.arrayTargetUsed || record.elementTargetUsed;
 }
 
 void Gd22081GlBufferApi::bufferData(
@@ -209,20 +219,28 @@ void Gd22081GlBufferApi::bufferData(
     it->second.usage = usage;
     if (size == 0) {
         if (it->second.hasStorage) {
-            GraphicsCommand command{};
-            command.type = GraphicsCommandType::DeleteBuffer;
-            command.object = name;
-            if (!bridge_.submit(std::move(command))) {
-                setError(GL_OUT_OF_MEMORY_VALUE);
-                return;
-            }
-            // Deleting only the backing store must not change GL's binding.
-            GraphicsCommand rebind{};
-            rebind.type = target == GL_ARRAY_BUFFER_VALUE
-                ? GraphicsCommandType::BindArrayBuffer
-                : GraphicsCommandType::BindElementBuffer;
-            rebind.object = name;
-            if (!bridge_.submit(std::move(rebind))) {
+            const auto clearTarget = [&](GlEnum clearTarget) {
+                GraphicsCommand command{};
+                command.type = GraphicsCommandType::DeleteBuffer;
+                command.object = name;
+                command.target = clearTarget;
+                if (!bridge_.submit(std::move(command)))
+                    return false;
+                // Orphaning storage preserves every current GL binding.
+                const bool stillBound = bindingFor(clearTarget) == name;
+                if (stillBound) {
+                    GraphicsCommand rebind{};
+                    rebind.type = clearTarget == GL_ARRAY_BUFFER_VALUE
+                        ? GraphicsCommandType::BindArrayBuffer
+                        : GraphicsCommandType::BindElementBuffer;
+                    rebind.object = name;
+                    if (!bridge_.submit(std::move(rebind)))
+                        return false;
+                }
+                return true;
+            };
+            if ((it->second.arrayTargetUsed && !clearTarget(GL_ARRAY_BUFFER_VALUE)) ||
+                (it->second.elementTargetUsed && !clearTarget(GL_ELEMENT_ARRAY_BUFFER_VALUE))) {
                 setError(GL_OUT_OF_MEMORY_VALUE);
                 return;
             }

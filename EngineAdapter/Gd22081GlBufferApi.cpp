@@ -9,6 +9,7 @@
 
 namespace falkana::gd22081 {
 std::uint32_t takeGd22081GlDrawError() noexcept;
+std::uint32_t takeGd22081GlVertexInputError() noexcept;
 namespace {
 std::atomic<Gd22081GlBufferApi*> g_currentApi{nullptr};
 }
@@ -313,7 +314,8 @@ GlEnum Gd22081GlBufferApi::getError() {
     error_ = GL_NO_ERROR_VALUE;
     if (result != GL_NO_ERROR_VALUE)
         return result;
-    return takeGd22081GlDrawError();
+    const auto drawError = takeGd22081GlDrawError();
+    return drawError != GL_NO_ERROR_VALUE ? drawError : takeGd22081GlVertexInputError();
 }
 
 std::size_t Gd22081GlBufferApi::bufferObjectCount() const {

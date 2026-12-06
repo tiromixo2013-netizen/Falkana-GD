@@ -31,5 +31,7 @@ void main() {
 FRAG
 
 # Exercise ANGLE's GLES2 parser and Vulkan SPIR-V output mode.
-"$TRANSLATOR" -s=e2 -b=v -o "$TMP/legacy.vert"
-"$TRANSLATOR" -s=e2 -b=v -o "$TMP/legacy.frag"
+"$TRANSLATOR" -s=e2 -b=v -o "$TMP/legacy.vert" > "$TMP/vertex.spvasm"
+"$TRANSLATOR" -s=e2 -b=v -o "$TMP/legacy.frag" > "$TMP/fragment.spvasm"
+grep -q "OpEntryPoint" "$TMP/vertex.spvasm"
+grep -q "OpEntryPoint" "$TMP/fragment.spvasm"

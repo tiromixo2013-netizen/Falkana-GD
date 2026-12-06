@@ -81,9 +81,11 @@ jobs:
             targets: "gd_render_object_transform_tests gd22_update_callsite_manifest_tests gd22081_cocos_object_abi_tests"
             tests: "gd_render_object_transform_tests|gd22_update_callsite_manifest_tests|gd22081_cocos_object_abi_tests"
     steps:
-      - name: Configure Git SHA-256 object format
-        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultObjectFormat
+          GIT_CONFIG_VALUE_0: sha256
         with:
           ref: ${{ github.head_ref || github.ref }}
       - name: Configure isolated Core build

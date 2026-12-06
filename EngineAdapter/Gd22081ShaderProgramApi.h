@@ -74,9 +74,12 @@ public:
                       const char* const* strings, const int* lengths = nullptr) {
         if (store_.shader(shader) == nullptr)
             return false;
+        if (!sourceCapture_.capture(shader, count, strings, lengths))
+            return false;
         compileResults_.erase(shader);
         shaderLogs_.erase(shader);
-        return sourceCapture_.capture(shader, count, strings, lengths);
+        store_.setCompiled(shader, false);
+        return true;
     }
 
     bool compileShader(std::uint32_t shader) {

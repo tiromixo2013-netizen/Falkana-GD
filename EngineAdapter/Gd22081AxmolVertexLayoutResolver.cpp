@@ -1,6 +1,7 @@
 #include "Gd22081AxmolVertexLayoutResolver.h"
 
 #include <limits>
+#include <vector>
 
 namespace falkana::engine {
 namespace {
@@ -105,7 +106,7 @@ bool Gd22081AxmolVertexLayoutResolver::resolve(
         const std::uint64_t effectiveStride =
             attribute.stride == 0 ? elementBytes : attribute.stride;
         if (effectiveStride == 0 ||
-            effectiveStride > std::numeric_limits<std::uint32_t>::max() ||
+            effectiveStride > static_cast<std::uint64_t>(std::numeric_limits<int>::max()) ||
             attribute.byteOffset > std::numeric_limits<unsigned int>::max())
             return fail(outError, "vertex stride or offset exceeds Axmol layout limits");
 

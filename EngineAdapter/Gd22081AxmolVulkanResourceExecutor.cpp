@@ -140,14 +140,10 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             static_cast<std::size_t>(command.args[2]));
 
     case GraphicsCommandType::EnableVertexAttribute:
-        if (command.object > std::numeric_limits<std::uint32_t>::max())
-            return false;
-        return vertexInputState_.setEnabled(static_cast<std::uint32_t>(command.object), true);
+        return vertexInputState_.setEnabled(command.object, true);
 
     case GraphicsCommandType::DisableVertexAttribute:
-        if (command.object > std::numeric_limits<std::uint32_t>::max())
-            return false;
-        return vertexInputState_.setEnabled(static_cast<std::uint32_t>(command.object), false);
+        return vertexInputState_.setEnabled(command.object, false);
 
     case GraphicsCommandType::CreateTexture: {
         if (command.args[0] == 0 || command.args[1] == 0 ||

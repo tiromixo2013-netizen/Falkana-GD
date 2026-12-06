@@ -36,9 +36,15 @@ struct GraphicsCommand {
     // commands compact and explicit.
     std::uint32_t object{}, target{}, format{}, count{}, first{}, indexType{};
     std::size_t byteOffset{};
-    // Operation-specific scalar arguments (GL enums/flags/locations/dimensions
-    // represented as integer bit patterns); payload stores copied input bytes
-    // such as buffer/texture data, shader source, uniform arrays or readback.
+    // Operation-specific scalar arguments (ABI thunks normalize GL enums to
+    // engine values before submission). Current resource executor contracts:
+    // CreateBuffer: args[0]=size, args[1]=GL usage enum; target=GL buffer target.
+    // UploadBuffer: args[0]=1 for glBufferData, args[1]=store size;
+    //               otherwise glBufferSubData uses byteOffset + payload.size().
+    // CreateTexture: args[0..4]=width,height,depth,mips,arraySize;
+    //                args[5..7]=Axmol PixelFormat, TextureUsage, TextureType.
+    // UploadTexture: args[0..4]=width,height,level,layer,compressed(0/1).
+    // payload stores copied data bytes; empty glBufferData payload means null.
     std::array<std::uint64_t, 8> args{};
     std::vector<std::byte> payload;
 };

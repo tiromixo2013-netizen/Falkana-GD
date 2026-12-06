@@ -32,7 +32,5 @@ int main() {
     assert(store.markProgramDelete(9));
     assert(store.program(9) != nullptr); // fragment still attached
     assert(store.detach(9, 2));
-    // Program deletion is pending; no attached shaders remain. This model
-    // leaves final program destruction to the explicit delete/finalize layer.
-    assert(store.program(9) != nullptr);
+    assert(store.program(9) == nullptr);
 }

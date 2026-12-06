@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  ANGLE_REVISION: 0d3537c224c7df5b90a2cf77678eb0987b6b7a30
+  ANGLE_REVISION: 9ef044235faf9a3c6c595258ef5d57999f28a0ae
 
 jobs:
   host-translator-smoke:
@@ -34,13 +34,26 @@ jobs:
           gclient sync --nohooks --revision "src@${ANGLE_REVISION}"
           test "$(git -C src rev-parse HEAD)" = "$ANGLE_REVISION"
       - name: Install Linux build dependencies
-        run: sudo ./angle_checkout/src/build/install-build-deps.sh --no-prompt
+        run: sudo ./angle_checkout/src/build/install-build-deps.sh
       - name: Generate and build ANGLE Vulkan translator
         working-directory: angle_checkout/src
         run: |
           gn gen out/Host --args='target_os="linux" target_cpu="x64" is_component_build=false is_debug=false angle_enable_vulkan=true'
-          autoninja -C out/Host angle_shader_translator
+          cat >> BUILD.gn <<EOF
+angle_executable("falkana_angle_adapter_compile_check") {
+  sources = [
+    "$GITHUB_WORKSPACE/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
+    "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp",
+  ]
+  include_dirs = [ "$GITHUB_WORKSPACE/EngineAdapter" ]
+  deps = [ ":translator" ]
+  defines = [ "ANGLE_ENABLE_VULKAN" ]
+}
+EOF
+          autoninja -C out/Host angle_shader_translator falkana_angle_adapter_compile_check
           test -x out/Host/angle_shader_translator
+          test -x out/Host/falkana_angle_adapter_compile_check
+          out/Host/falkana_angle_adapter_compile_check
       - name: Compile legacy GLES2 vertex and fragment shaders to SPIR-V
         run: tools/angle-translator-smoke.sh "$GITHUB_WORKSPACE/angle_checkout/src/out/Host/angle_shader_translator"
       - uses: actions/upload-artifact@v4
@@ -73,7 +86,7 @@ jobs:
           gclient sync --nohooks --revision "src@${ANGLE_REVISION}"
           test "$(git -C src rev-parse HEAD)" = "$ANGLE_REVISION"
       - name: Install Linux build dependencies
-        run: sudo ./angle_checkout/src/build/install-build-deps.sh --no-prompt
+        run: sudo ./angle_checkout/src/build/install-build-deps.sh
       - name: Generate and build Android ARM64 translator targets
         working-directory: angle_checkout/src
         env:
@@ -81,13 +94,24 @@ jobs:
           ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/27.2.12479018
         run: |
           gn gen out/Android --args='target_os="android" target_cpu="arm64" is_component_build=false is_debug=false angle_enable_vulkan=true android_sdk_root="/usr/local/lib/android/sdk" android_ndk_root="/usr/local/lib/android/sdk/ndk/27.2.12479018"'
-          autoninja -C out/Android angle_shader_translator translator
+          cat >> BUILD.gn <<EOF
+angle_executable("falkana_angle_adapter_compile_check") {
+  sources = [
+    "$GITHUB_WORKSPACE/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
+    "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp",
+  ]
+  include_dirs = [ "$GITHUB_WORKSPACE/EngineAdapter" ]
+  deps = [ ":translator" ]
+  defines = [ "ANGLE_ENABLE_VULKAN" ]
+}
+EOF
+          autoninja -C out/Android angle_shader_translator translator falkana_angle_adapter_compile_check
           mkdir -p "$GITHUB_WORKSPACE/angle-android-artifacts"
           gn desc out/Android //:translator outputs | tee "$GITHUB_WORKSPACE/angle-android-artifacts/translator-outputs.txt"
           ARCHIVE="$(grep -E '\.a$' "$GITHUB_WORKSPACE/angle-android-artifacts/translator-outputs.txt" | head -n 1)"
           test -n "$ARCHIVE"
           cp "$ARCHIVE" "$GITHUB_WORKSPACE/angle-android-artifacts/"
-          find out/Android -maxdepth 2 -type f -name 'angle_shader_translator' -exec cp {} "$GITHUB_WORKSPACE/angle-android-artifacts/" \;
+          find out/Android -maxdepth 2 -type f \( -name 'angle_shader_translator' -o -name 'falkana_angle_adapter_compile_check' \) -exec cp {} "$GITHUB_WORKSPACE/angle-android-artifacts/" \;
           file "$GITHUB_WORKSPACE/angle-android-artifacts/"*
       - uses: actions/upload-artifact@v4
         with:

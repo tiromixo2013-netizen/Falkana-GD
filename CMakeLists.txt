@@ -85,6 +85,7 @@ if(ANDROID)
         EngineAdapter/Gd22081GlBufferApi.cpp
         EngineAdapter/Gd22081GlDrawApi.cpp
         EngineAdapter/Gd22081GlVertexInputApi.cpp
+        EngineAdapter/Gd22081GlVertexInputState.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

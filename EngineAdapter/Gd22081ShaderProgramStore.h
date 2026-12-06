@@ -68,6 +68,8 @@ public:
         eraseOne(s->second.attachedPrograms, program);
         invalidate(p->second);
         collectShader(shader);
+        if (p->second.deletePending && p->second.attachedShaders.empty())
+            programs_.erase(p);
         return true;
     }
 

@@ -64,6 +64,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         return created;
     }
     case GraphicsCommandType::DeleteBuffer: {
+        vertexInputState_.detachBuffer(command.object);
         ax::rhi::BufferType type{};
         if (!decodeBufferType(command.target, type))
             return false;
@@ -126,6 +127,27 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         context.setIndexBuffer(store_.findBuffer(command.object, ax::rhi::BufferType::INDEX));
         boundElementBuffer_ = command.object;
         return true;
+
+    case GraphicsCommandType::SetVertexAttribute:
+        if (command.args[0] > 1 ||
+            command.args[1] > std::numeric_limits<std::uint32_t>::max() ||
+            command.args[2] > std::numeric_limits<std::size_t>::max())
+            return false;
+        return vertexInputState_.setPointer(
+            command.first, command.object, command.count, command.format,
+            command.args[0] != 0,
+            static_cast<std::uint32_t>(command.args[1]),
+            static_cast<std::size_t>(command.args[2]));
+
+    case GraphicsCommandType::EnableVertexAttribute:
+        if (command.object > std::numeric_limits<std::uint32_t>::max())
+            return false;
+        return vertexInputState_.setEnabled(static_cast<std::uint32_t>(command.object), true);
+
+    case GraphicsCommandType::DisableVertexAttribute:
+        if (command.object > std::numeric_limits<std::uint32_t>::max())
+            return false;
+        return vertexInputState_.setEnabled(static_cast<std::uint32_t>(command.object), false);
 
     case GraphicsCommandType::CreateTexture: {
         if (command.args[0] == 0 || command.args[1] == 0 ||

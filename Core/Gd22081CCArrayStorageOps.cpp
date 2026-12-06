@@ -1,12 +1,16 @@
 #include "Gd22081CCArrayAbi.h"
 #include "Gd22081CCArrayStorageOps.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
 
 namespace falkana::gd22081::cocos_abi::ccarray {
 namespace {
+
+constexpr std::size_t kObjectChildIndexOffset = 0x24;
 
 Object** objectArray(Storage* storage) noexcept {
     return storage ? reinterpret_cast<Object**>(storage->objects) : nullptr;
@@ -26,11 +30,23 @@ void releaseIfPresent(Object* object) noexcept {
         release(object);
 }
 
+void setObjectChildIndex(Object* object, std::int32_t index) noexcept {
+    if (object)
+        std::memcpy(reinterpret_cast<std::byte*>(object) + kObjectChildIndexOffset,
+                    &index, sizeof(index));
+}
+
+bool allocationFits(std::uint32_t count) noexcept {
+    const auto bytes = static_cast<std::uint64_t>(count) * sizeof(Object*);
+    return bytes <= static_cast<std::uint64_t>(
+                        std::numeric_limits<std::size_t>::max());
+}
+
 } // namespace
 
 Storage* create(std::uint32_t requestedCapacity) noexcept {
     const std::uint32_t capacity = requestedCapacity == 0 ? 1 : requestedCapacity;
-    if (capacity > std::numeric_limits<std::size_t>::max() / sizeof(Object*))
+    if (!allocationFits(capacity))
         return nullptr;
 
     auto* storage = static_cast<Storage*>(std::malloc(sizeof(Storage)));
@@ -53,9 +69,8 @@ Storage* create(std::uint32_t requestedCapacity) noexcept {
 }
 
 bool ensureExtraCapacity(Storage* storage, std::uint32_t extra) noexcept {
-    if (!storage)
-        return false;
-    if (extra > std::numeric_limits<std::uint32_t>::max() - storage->count)
+    if (!storage ||
+        extra > std::numeric_limits<std::uint32_t>::max() - storage->count)
         return false;
 
     const std::uint32_t required = storage->count + extra;
@@ -70,17 +85,18 @@ bool ensureExtraCapacity(Storage* storage, std::uint32_t extra) noexcept {
         }
         capacity *= 2;
     }
-    if (capacity > std::numeric_limits<std::size_t>::max() / sizeof(Object*))
+    if (!allocationFits(capacity))
         return false;
 
+    const std::uint32_t oldCapacity = storage->capacity;
     auto** resized = static_cast<Object**>(
         std::realloc(objectArray(storage),
                      static_cast<std::size_t>(capacity) * sizeof(Object*)));
     if (!resized)
         return false;
 
-    std::memset(resized + storage->capacity, 0,
-                static_cast<std::size_t>(capacity - storage->capacity) *
+    std::memset(resized + oldCapacity, 0,
+                static_cast<std::size_t>(capacity - oldCapacity) *
                     sizeof(Object*));
     storage->objects = reinterpret_cast<std::uintptr_t>(resized);
     storage->capacity = capacity;
@@ -130,7 +146,6 @@ bool removeObjectAtIndex(Storage* storage, std::uint32_t index,
                      static_cast<std::size_t>(storage->count - index) *
                          sizeof(Object*));
     }
-    objects[storage->count] = nullptr;
     return true;
 }
 
@@ -145,7 +160,6 @@ bool fastRemoveObjectAtIndex(Storage* storage,
 
     --storage->count;
     objects[index] = objects[storage->count];
-    objects[storage->count] = nullptr;
     return true;
 }
 
@@ -169,15 +183,100 @@ bool removeObject(Storage* storage, Object* object,
                                releaseObject);
 }
 
-void removeAllObjects(Storage* storage) noexcept {
+void updateChildIndexes(Storage* storage) noexcept {
+    if (!storage || storage->childIndex == -1)
+        return;
+    if (storage->childIndex <= 0) {
+        storage->childIndex = -1;
+        return;
+    }
+
+    const std::uint32_t oldCount =
+        static_cast<std::uint32_t>(storage->childIndex);
+    auto** objects = objectArray(storage);
+    std::uint32_t compactIndex = 0;
+    for (std::uint32_t i = 0; i < oldCount; ++i) {
+        Object* object = objects[i];
+        if (!object)
+            continue;
+        if (compactIndex != i)
+            objects[compactIndex] = object;
+        setObjectChildIndex(object, static_cast<std::int32_t>(compactIndex));
+        ++compactIndex;
+    }
+    storage->childIndex = -1;
+}
+
+void recreateChildIndexes(Storage* storage) noexcept {
     if (!storage)
         return;
     auto** objects = objectArray(storage);
+    for (std::uint32_t i = 0; i < storage->count; ++i)
+        setObjectChildIndex(objects[i], static_cast<std::int32_t>(i));
+}
+
+std::int32_t objectChildIndex(const Object* object) noexcept {
+    if (!object)
+        return -1;
+    std::int32_t index = -1;
+    std::memcpy(&index,
+                reinterpret_cast<const std::byte*>(object) +
+                    kObjectChildIndexOffset,
+                sizeof(index));
+    return index;
+}
+
+bool appendObjectChild(Storage* storage, Object* object) noexcept {
+    if (!storage || !object || !ensureExtraCapacity(storage, 1))
+        return false;
+    updateChildIndexes(storage);
+    const std::uint32_t index = storage->count;
+    retainIfPresent(object);
+    objectArray(storage)[index] = object;
+    setObjectChildIndex(object, static_cast<std::int32_t>(index));
+    ++storage->count;
+    return true;
+}
+
+bool removeObjectAtIndexChild(Storage* storage, std::uint32_t index,
+                              bool releaseObject) noexcept {
+    if (!storage || index >= storage->count)
+        return false;
+    auto** objects = objectArray(storage);
+    Object* removed = objects[index];
+    setObjectChildIndex(removed, -1);
+    if (releaseObject)
+        releaseIfPresent(removed);
+    if (storage->childIndex == -1)
+        storage->childIndex = static_cast<std::int32_t>(storage->count);
+    --storage->count;
+    objects[index] = nullptr;
+    return true;
+}
+
+bool fastRemoveObjectAtIndexChild(Storage* storage,
+                                  std::uint32_t index) noexcept {
+    if (!storage || index >= storage->count)
+        return false;
+    auto** objects = objectArray(storage);
+    const std::uint32_t newCount = storage->count - 1;
+    Object* removed = objects[index];
+    Object* moved = objects[newCount];
+    setObjectChildIndex(moved, static_cast<std::int32_t>(index));
+    releaseIfPresent(removed);
+    storage->count = newCount;
+    objects[index] = moved;
+    return true;
+}
+
+void removeAllObjects(Storage* storage) noexcept {
+    if (!storage)
+        return;
+    updateChildIndexes(storage);
+    auto** objects = objectArray(storage);
     while (storage->count != 0) {
         --storage->count;
-        Object* object = objects[storage->count];
-        objects[storage->count] = nullptr;
-        releaseIfPresent(object);
+        releaseIfPresent(objects[storage->count]);
     }
 }
 

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "Gd22081GraphicsBridgeRenderHook.h"
+#include "Gd22081VulkanResourceStore.h"
+
+namespace falkana::engine {
+
+// First concrete bridge executor. It owns only resource lifecycle and RHI
+// buffer binding. Shader/pipeline, framebuffer, raster-state, draw and
+// synchronous query commands remain deliberately unsupported until their
+// full GLES semantics are translated.
+class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
+public:
+    explicit Gd22081AxmolVulkanResourceExecutor(Gd22081VulkanResourceStore& store)
+        : store_(store) {}
+
+    bool encodeVulkan(ax::rhi::GraphicsContext& context,
+                      ax::rhi::RenderTarget* target,
+                      const falkana::gd22081::GraphicsCommand& command) override;
+
+private:
+    static bool decodeBufferType(std::uint32_t target, ax::rhi::BufferType& out);
+    static bool decodeBufferUsage(std::uint64_t usage, ax::rhi::BufferUsage& out);
+
+    Gd22081VulkanResourceStore& store_;
+};
+
+} // namespace falkana::engine

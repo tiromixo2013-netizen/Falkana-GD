@@ -158,7 +158,8 @@ bool Gd22081VulkanResourceStore::updateCompressedTexture(
     if (it == textures_.end())
         return false;
     if (width > it->second->getWidth() || height > it->second->getHeight() ||
-        level >= it->second->getMipLevels() || layer >= it->second->getArraySize())
+        (it->second->getMipLevels() > 0 && level >= it->second->getMipLevels()) ||
+        layer >= it->second->getArraySize())
         return false;
     it->second->updateCompressedData(data, width, height, dataSize, level, layer);
     return true;

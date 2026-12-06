@@ -1,6 +1,5 @@
 #include "AppDelegate.h"
 #include "Gd22081VulkanBindingCapture.h"
-#include "Gd22081RenderQueue.h"
 #include "axmol/2d/Menu.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "AxmolVulkanCapabilityProbe.h"

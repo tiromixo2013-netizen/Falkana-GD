@@ -43,9 +43,10 @@ public:
 
 private:
     struct BufferRecord {
-        GlEnum target{0};
         GlEnum usage{GL_STATIC_DRAW_VALUE};
         std::vector<std::byte> shadow;
+        bool arrayTargetUsed{false};
+        bool elementTargetUsed{false};
         bool hasStorage{false};
     };
 

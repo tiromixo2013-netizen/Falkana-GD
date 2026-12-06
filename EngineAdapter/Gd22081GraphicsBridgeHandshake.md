@@ -30,3 +30,12 @@ The render hook and executor are scaffolding until a concrete executor is
 implemented and tested against the Axmol Vulkan RHI. Call `scheduleFrame`
 again on later frames while bridge commands remain pending after a failed
 encode; the bridge preserves the failed command and its unexecuted tail.
+
+The command vocabulary in `Gd22081GraphicsCommandBridge.h` now includes
+semantic operations for buffers, textures, shader/program lifecycle, uniforms,
+vertex input, framebuffer/renderbuffer attachments, raster state, draws, state
+queries and pixel readback. Per-command scalar slots and copied payload bytes
+provide a transport format for ABI thunks. This is a command schema only: it
+does not mean that the 84 imported symbols have been mapped, exported or
+implemented. Synchronous query/readback behavior still requires dedicated
+shadow-state and synchronization semantics before ABI entry points can use it.

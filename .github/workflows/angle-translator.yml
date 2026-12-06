@@ -6,7 +6,8 @@ on:
       - '.github/workflows/angle-translator.yml'
       - 'tools/angle-translator-smoke.sh'
       - 'docs/ANGLE_GLSL_ES_VULKAN_TRANSLATION.md'
-      - 'EngineAdapter/Gd22081ShaderTranslationBackend.h'
+      - 'EngineAdapter/**'
+      - 'tools/**'
   workflow_dispatch:
 
 permissions:
@@ -19,6 +20,8 @@ jobs:
   host-translator-smoke:
     name: Build host translator and compile GLES2 smoke shaders
     runs-on: ubuntu-24.04
+    env:
+      FALKANA_ROOT: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Install ANGLE depot_tools
@@ -39,13 +42,14 @@ jobs:
         working-directory: angle_checkout/src
         run: |
           gn gen out/Host --args='target_os="linux" target_cpu="x64" is_component_build=false is_debug=false angle_enable_vulkan=true'
-          cat >> BUILD.gn <<EOF
+          cat >> BUILD.gn <<'EOF'
+FALKANA_ROOT = getenv("FALKANA_ROOT")
 angle_executable("falkana_angle_adapter_compile_check") {
   sources = [
-    "$GITHUB_WORKSPACE/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
-    "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp",
+    "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
+    "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
   ]
-  include_dirs = [ "$GITHUB_WORKSPACE/EngineAdapter" ]
+  include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
   deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
   defines = [ "ANGLE_ENABLE_VULKAN" ]
 }
@@ -94,13 +98,14 @@ EOF
           ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/27.2.12479018
         run: |
           gn gen out/Android --args='target_os="android" target_cpu="arm64" is_component_build=false is_debug=false angle_enable_vulkan=true android_sdk_root="/usr/local/lib/android/sdk" android_ndk_root="/usr/local/lib/android/sdk/ndk/27.2.12479018"'
-          cat >> BUILD.gn <<EOF
+          cat >> BUILD.gn <<'EOF'
+FALKANA_ROOT = getenv("FALKANA_ROOT")
 angle_executable("falkana_angle_adapter_compile_check") {
   sources = [
-    "$GITHUB_WORKSPACE/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
-    "$GITHUB_WORKSPACE/tools/angle_adapter_compile_check.cpp",
+    "$FALKANA_ROOT/EngineAdapter/AngleGlesToSpirvTranslator.cpp",
+    "$FALKANA_ROOT/tools/angle_adapter_compile_check.cpp",
   ]
-  include_dirs = [ "$GITHUB_WORKSPACE/EngineAdapter" ]
+  include_dirs = [ "$FALKANA_ROOT/EngineAdapter" ]
   deps = [ ":translator", "${angle_spirv_tools_dir}:spvtools_val" ]
   defines = [ "ANGLE_ENABLE_VULKAN" ]
 }

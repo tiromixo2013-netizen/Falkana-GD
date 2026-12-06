@@ -35,7 +35,10 @@ imported function used by the exact binary and passes relocation/load tests.
 
 The source of truth is `EngineAdapter/Gd22081GlesImportManifest.h`, generated
 from the undefined dynamic symbols of the verified Geometry Dash 2.2081
-ARM64 `libcocos2dcpp.so`. It records exactly 84 unique imports:
+ARM64 `libcocos2dcpp.so`. It records exactly 84 unique imports. The companion
+`Gd22081GlesAbi.h` includes Khronos Android NDK GLES2 declarations and
+compile-time checks the exact function-pointer prototype for every import
+against its `PFNGL...PROC` type and the manifest count.
 
 | Group | Translation responsibility |
 |---|---|
@@ -49,42 +52,49 @@ ARM64 `libcocos2dcpp.so`. It records exactly 84 unique imports:
 | Draw | arrays/elements -> VkCmdDraw / VkCmdDrawIndexed after state validation |
 | Query/readback | GL state queries/errors/strings and glReadPixels -> bridge-maintained state; readback only through explicit staging copies |
 
-The exact function-name manifest is the ABI coverage checklist. It is not a
-claim that the implementation already exists.
+The exact function-name manifest is the ABI coverage checklist. Prototype
+checks prove declaration compatibility only; they do not mean the Vulkan
+wrapper functions have been exported or implemented.
 
-## Axmol Vulkan integration findings
+## Axmol Vulkan integration
 
-The pinned Axmol revision already provides `ax::rhi::VulkanInterop`. Axmol
-publishes its engine-owned `VkInstance`, `VkPhysicalDevice`, `VkDevice`,
-graphics queue and queue-family index through `setVulkanBinding()`. Falkana
-now registers `Gd22081VulkanBindingCapture` before graphics initialization
-and captures those handles. This is the correct shared-device starting point;
-the bridge must not create a duplicate Vulkan device.
+The pinned Axmol revision provides `ax::rhi::VulkanInterop`. Axmol publishes
+its engine-owned `VkInstance`, `VkPhysicalDevice`, `VkDevice`, graphics queue
+and queue-family index through `setVulkanBinding()`. Falkana registers
+`Gd22081VulkanBindingCapture` before graphics initialization and captures
+those handles. The bridge must use this shared device; it must not create a
+duplicate Vulkan device.
 
-Important limitation: the current interop callback exposes device/queue
-handles, but it does not expose Axmol's active frame command buffer or a
-render-order insertion point. Submitting a second command buffer to the same
-queue without coordinating queue external-synchronization and exact draw order
-is not sufficient. The next Axmol integration patch must provide a controlled
-recording hook or command-dispatch interface at the point where the original
-Cocos renderer's commands are consumed. This is required to preserve ordering
-relative to scene rendering and presentation.
+Axmol's normal `Renderer` already provides an ordered `CallbackCommand`.
+The renderer flushes earlier queued draw commands before invoking it, so it
+is a suitable insertion point for a batch of original-game draw operations.
+However, the stock callback exposes no RHI context. Falkana now carries
+`tools/patch_axmol_rhi_callback.py`, applied during Android CMake configure,
+which adds `Renderer::addRhiCallbackCommand()`. That callback receives
+Axmol's active `GraphicsContext` and current `RenderTarget` at the ordered
+callback point. It can therefore record through the existing frame context
+rather than opening a second device/context or submitting an unsynchronized
+queue.
+
+`EngineAdapter/Gd22081RenderQueue.h` is the queue seam: wrappers enqueue
+translated operations in call order; the engine schedules one Axmol RHI
+callback to drain them in that order. The original game renderer still needs
+to be wired to schedule this queue at its render boundary. Individual GLES
+operations still need real Vulkan/RHI implementations.
 
 ## Required implementation layers
 
-1. **ABI exports:** use Khronos GLES 2.0/3.0 headers for exact C signatures,
-   calling convention, integer widths, pointer constness and return types.
-   Export every manifest symbol with default visibility. Do not invent
-   signatures from names.
+1. **ABI exports:** implement all exact Khronos GLES signatures from the NDK
+   headers and export every manifest symbol with default visibility. The
+   compile-time prototype checks are in place; actual exports are not.
 2. **Per-context state:** maintain GL object-name tables, current bindings,
    active texture unit, vertex attribute declarations, program/uniform state,
    framebuffer attachments, pixel-store state, enable bits and sticky GL error
    state. GL names are not Vulkan handles.
-3. **Vulkan command integration:** consume the captured Axmol device binding
-   and add a safe command-recording hook that preserves command order and
-   queue synchronization. Do not issue unsynchronized queue submissions from
-   arbitrary GL wrapper calls.
-4. **Shader path:** compile the original GLSL ES source to SPIR-V (including
+3. **Ordered dispatch:** route wrapper calls into `Gd22081RenderQueue` and
+   schedule the drain at the original game's render boundary. Keep all calls
+   from a frame in original enqueue order.
+4. **Shader path:** compile original GLSL ES source to SPIR-V (including
    precision qualifiers, built-ins, varyings, uniform reflection and link
    validation). Cache shader modules, descriptor layouts and pipeline variants.
    A shader compile success must preserve the original program's observable
@@ -128,17 +138,20 @@ relative to scene rendering and presentation.
 ## Acceptance gates
 
 - [ ] Manifest matches exactly 84 undefined GLES imports in the immutable ELF.
-- [ ] ABI prototype test for all exported functions passes on Android ARM64.
-- [ ] Axmol command-recording hook preserves command order and synchronization.
-- [ ] ELF rewrite resolves all imports to `libFalkanaVkCompat.so`; no
-      `libGLESv2.so` remains in `DT_NEEDED`.
+- [ ] Khronos NDK prototype checks compile for all 84 imports on Android ARM64.
+- [ ] Axmol RHI callback patch applies idempotently to the pinned commit and
+      compiles; callback ordering and current-target lifetime tests pass.
+- [ ] Original renderer schedules the translated-command queue at the correct
+      render boundary.
+- [ ] All 84 ABI symbols are exported and resolve after ELF dependency rewrite;
+      no `libGLESv2.so` remains in `DT_NEEDED`.
 - [ ] Bridge tests cover state transitions, shader compile/link, buffers,
       textures, FBO completeness, blending, stencil, indexed/non-indexed draws,
       and readback.
 - [ ] Vulkan validation layers report no lifetime, synchronization, layout or
       descriptor errors.
-- [ ] Render captures match the original GLES output for representative
-      Geometry Dash scenes within a documented tolerance.
+- [ ] Render captures match original GLES output for representative Geometry
+      Dash scenes within a documented tolerance.
 - [ ] Startup, pause/resume, resize, retry/death and teardown pass on the
       Galaxy M14 (Snapdragon 680 / Adreno 610).
 - [ ] Only after those gates may the original GLES dependency be removed from
@@ -148,17 +161,19 @@ relative to scene rendering and presentation.
 
 Added:
 - Exact 84-symbol import manifest.
-- Vulkan-only bridge architecture and acceptance gates.
-- Axmol VulkanInterop binding capture, registered before graphics
-  initialization; startup now checks that Axmol actually published a valid
-  device and graphics queue.
+- NDK/Khronos ABI prototype checks tied to the import manifest.
+- Shared Axmol Vulkan device/queue capture.
+- Reproducible Axmol ordered RHI callback patch, applied from both CMake and
+  Android CI.
+- Thread-safe ordered command queue that receives the active RHI context and
+  render target.
 
 Not yet implemented:
-- The 84 exported ABI functions and their Vulkan translations.
-- Axmol ordered command-recording hook.
+- The 84 exported ABI functions and their Vulkan/RHI translations.
+- Wiring the original game's render boundary to schedule the queue.
 - ELF `DT_NEEDED` rewrite and packaged bridge.
 - Original-vs-Vulkan render parity or target-device validation.
 
-The current Android build and parser CI runs must pass before treating the
-binding-capture code as build-verified. The target-device Vulkan device-creation
-failure remains a separate release blocker.
+The Android build must pass with the Axmol patch and NDK ABI header before the
+prototype/callback seam is considered build-verified. The target-device Vulkan
+device-creation failure remains a separate release blocker.

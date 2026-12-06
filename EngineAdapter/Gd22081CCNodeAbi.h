@@ -35,6 +35,21 @@ inline constexpr std::size_t kCCNodeCtorPointerBlockOffset = 0xc0;
 inline constexpr std::size_t kCCNodeCtorComponentContainerOffset = 0x130;
 inline constexpr std::size_t kCCNodeCtorFinalByteOffset = 0x139;
 
+// Directly observed child-tree offsets from CCNode::addChild/insertChild/
+// detachChild/visit/destructor disassembly. These are offsets, not a complete
+// semantic field declaration.
+inline constexpr std::size_t kCCNodeChildrenArrayOffset = 0xd0;
+inline constexpr std::size_t kCCNodeParentOffset = 0xd8;
+inline constexpr std::size_t kCCNodeComponentContainerOffset = 0x130;
+inline constexpr std::size_t kCCNodeGridOffset = 0xc8;
+inline constexpr std::size_t kCCNodeChildIndexOffset = 0x24;
+inline constexpr std::size_t kCCNodeChildZOrderOffset = 0x2c;
+inline constexpr std::size_t kCCNodeChildTagOffset = 0x10;
+inline constexpr std::size_t kCCNodeChildRunningStateOffset = 0x34;
+inline constexpr std::size_t kCCNodeRunningFlagOffset = 0x110;
+inline constexpr std::size_t kCCNodeReorderChildrenFlagOffset = 0x120;
+inline constexpr std::size_t kCCNodeChildIndexingEnabledFlagOffset = 0x138;
+
 // ELF _ZTV symbol begins at 0x01200120. Under the Itanium ABI the vtable
 // address point is two pointer-width entries after the symbol start.
 inline constexpr std::uintptr_t kCCNodeVTableSymbolAddress = 0x01200120;

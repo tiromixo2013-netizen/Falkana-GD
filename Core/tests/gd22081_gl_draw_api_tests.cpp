@@ -1,4 +1,5 @@
 #include "Gd22081GlDrawApi.h"
+#include "Gd22081GlBufferApi.h"
 
 #include <cassert>
 
@@ -44,5 +45,25 @@ int main() {
     assert(api.getError() == 0x0502);
     assert(!api.drawElements(0x0004, 3, 0x1403, 0, 0));
     assert(api.getError() == 0x0502);
+
+    // Exercise the exact exported GLES ABI used by the original ELF imports.
+    Gd22081GlBufferApi buffers(bridge);
+    installGd22081GlBufferApi(&buffers);
+    installGd22081GlDrawApi(&api, &buffers);
+    GlUInt elementName = 0;
+    buffers.genBuffers(1, &elementName);
+    buffers.bindBuffer(GL_ELEMENT_ARRAY_BUFFER_VALUE, elementName);
+    glDrawArrays(0x0004, 1, 3);
+    assert(bridge.flush(sink));
+    assert(sink.last.type == GraphicsCommandType::DrawArrays);
+    glDrawElements(0x0004, 3, 0x1403, reinterpret_cast<const void*>(2));
+    assert(bridge.flush(sink));
+    assert(sink.last.type == GraphicsCommandType::DrawElements);
+    assert(sink.last.object == elementName);
+    assert(sink.last.byteOffset == 2);
+    glDrawElements(0x0004, 3, 0x1403, reinterpret_cast<const void*>(1));
+    assert(glGetError() == 0x0502);
+    uninstallGd22081GlDrawApi(&api);
+    uninstallGd22081GlBufferApi(&buffers);
     return 0;
 }

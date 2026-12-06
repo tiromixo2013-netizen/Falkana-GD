@@ -26,9 +26,11 @@ if(ANDROID)
         set(_AX_ANDROID_PROJECT_DIR "${CMAKE_BINARY_DIR}")
     endif()
     set(AXSLCC_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/proj.android/app/build/runtime/axslc" CACHE PATH "Falkana Android compiled shader output" FORCE)
-    if(NOT DEFINED AX_RENDER_API OR AX_RENDER_API STREQUAL "auto")
-        set(AX_RENDER_API "vk" CACHE STRING "" FORCE)
-    endif()
+    # Falkana Android is Vulkan-only: force the Axmol backend selection instead
+    # of relying on Gradle flavor arguments or Axmol defaults.
+    set(AX_ENABLE_VK ON CACHE BOOL "Require Axmol Vulkan backend" FORCE)
+    set(AX_ENABLE_GL OFF CACHE BOOL "Disable Axmol OpenGL/GLES backends" FORCE)
+    set(AX_RENDER_API "vk" CACHE STRING "Falkana Android renderer" FORCE)
 endif()
 
 FetchContent_Declare(
@@ -39,6 +41,20 @@ FetchContent_Declare(
     GIT_SUBMODULES_RECURSE TRUE
 )
 FetchContent_MakeAvailable(axmol)
+
+if(ANDROID)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    execute_process(
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_axmol_rhi_callback.py
+            --axmol-root ${axmol_SOURCE_DIR}
+        RESULT_VARIABLE FALKANA_AXMOL_RHI_PATCH_RESULT
+    )
+    if(NOT FALKANA_AXMOL_RHI_PATCH_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to apply Falkana's ordered Axmol RHI callback patch")
+    endif()
+endif()
+
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
 
 if(ANDROID AND NOT AX_ENABLE_VK)
@@ -46,6 +62,9 @@ if(ANDROID AND NOT AX_ENABLE_VK)
 endif()
 if(ANDROID AND AX_ENABLE_GL)
     message(FATAL_ERROR "Falkana Android build must remain Vulkan-only (AX_ENABLE_GL=0)")
+endif()
+if(ANDROID AND NOT AX_RENDER_API STREQUAL "vk")
+    message(FATAL_ERROR "Falkana Android requires AX_RENDER_API=vk; OpenGL/GLES renderer selection is forbidden")
 endif()
 
 add_subdirectory(Core)
@@ -61,6 +80,8 @@ if(ANDROID)
         EngineAdapter/AxmolGdSandboxScene.cpp
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
+        EngineAdapter/Gd22081VulkanResourceStore.cpp
+        EngineAdapter/Gd22081AxmolVulkanResourceExecutor.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

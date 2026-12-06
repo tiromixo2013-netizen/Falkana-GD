@@ -24,7 +24,7 @@ When importing upstream files, retain required OpenGD/Axmol license notices and 
 - All scene graph, renderer, texture, audio, and platform lifecycle calls go through Axmol.
 - Falkana gameplay/simulation code must not depend directly on renderer-specific APIs.
 - Keep the renderer selection layer as a capability gate for Axmol's Android backends; it is not a second renderer implementation.
-- Android target: ARM64 first; GLES 3.x required. Vulkan 1.1+ is enabled only after compile-time backend support and runtime API-version checks pass.
+- Android target: ARM64 first; Vulkan 1.1+ is mandatory. OpenGL/GLES backends are disabled at CMake configuration and are never a runtime fallback.
 - Do not claim that an Android APK works until an actual NDK/Gradle build and device launch have succeeded.
 
 ## Migration of upstream OpenGD code
@@ -42,8 +42,8 @@ The migration is a **Falkana product refactor on top of Axmol**, not a Cocos2d-t
 
 - [ ] No Cocos2d-x dependency in Falkana CMake, Gradle, or native link configuration.
 - [ ] Axmol commit is pinned and fetched reproducibly.
-- [ ] Android ARM64 GLES build succeeds.
-- [ ] Android Vulkan build succeeds where the selected Axmol revision supports it.
+- [ ] Android ARM64 Vulkan-only build succeeds with `AX_ENABLE_VK=ON`, `AX_ENABLE_GL=OFF`, and `AX_RENDER_API=vk`.
+- [ ] Runtime rejects physical devices exposing less than Vulkan 1.1.
 - [ ] Runtime backend probes correctly reject unsupported devices.
 - [ ] Fixed-step gameplay tests pass independently of render FPS.
 - [ ] A minimal Android APK launches on a physical device.
@@ -59,32 +59,32 @@ Falkana now includes `Core/MotionDepthProvider.h/.cpp`, a renderer-independent p
 - `depthView`: positive linear view-space depth for the current sample, supplied by the active camera transform (not the nonlinear hardware depth-buffer value).
 - `hasPrevious`: false on first observation or after a missing frame, so temporal consumers can reject invalid history.
 
-The API is registered in `falkana_core` and has a dedicated CTest. It is deliberately a data contract, not a claim that the Axmol scaffold already emits GPU motion-vector or depth textures. The next renderer integration step is an Axmol scene/camera adapter that submits visible object positions and linear depth during the frame, followed by an optional GLES 3.x render-target depth pass if a true per-pixel depth texture is needed. Temporal upscalers can consume the per-object feed after that adapter is connected.
+The API is registered in `falkana_core` and has a dedicated CTest. It is deliberately a data contract, not a claim that the Axmol scaffold already emits GPU motion-vector or depth textures. The next renderer integration step is an Axmol scene/camera adapter that submits visible object positions and linear depth during the frame, followed by an Axmol Vulkan render pass if a true per-pixel depth texture is needed. Temporal upscalers can consume the per-object feed after that adapter is connected.
 
 
 ### Axmol camera adapter
 
 `App/Android/AxmolMotionDepthCapture.h/.cpp` now bridges Axmol's `SceneRenderState` into `MotionDepthProvider`. It transforms each node's local anchor point through its world transform and the active camera view-projection matrix, divides by clip W to produce NDC coordinates, and obtains camera-space depth from Axmol's render state. The caller must invoke `beginFrame(frameId)` once per rendered frame and `capture(stableObjectId, node, renderState)` for each visible object to track.
 
-This is object-level motion/depth metadata, not yet a full-screen per-pixel G-buffer. The next step for pixel-level temporal algorithms is an Axmol render pass that writes motion and linear depth into dedicated GLES 3.x render targets; the current adapter does not claim that pass is already installed.
+This is object-level motion/depth metadata, not yet a full-screen per-pixel G-buffer. The next step for pixel-level temporal algorithms is an Axmol Vulkan render pass that writes motion and linear depth into dedicated Vulkan render targets; the current adapter does not claim that pass is already installed.
 
 
 ### Dual-backend temporal data contract
 
-The motion/depth data model is backend-neutral. The same NDC motion vectors, positive linear view depth, and previous-frame validity are consumed regardless of whether Axmol is built with GLES 3.x or Vulkan 1.1+. The scene/camera capture adapter runs above the graphics API. For GPU-resident per-pixel outputs, use Axmol's render-target/RHI layer so GLES maps to framebuffer/texture resources and Vulkan maps to image/render-pass resources; do not duplicate the gameplay motion calculation or temporal history logic per backend. Runtime selection must still verify that the selected backend is compiled and supported by the device.
+The motion/depth data model remains independent of the graphics API, but Falkana Android has one supported backend: Vulkan 1.1+. The scene/camera capture adapter stays above Axmol's RHI. GPU-resident per-pixel outputs use Vulkan images and render passes through Axmol; do not duplicate gameplay motion calculation or temporal history logic in renderer-specific code.
 
 
 ### Compact GPU auxiliary targets
 
-`EngineAdapter/TemporalAuxiliaryTarget.h/.cpp` now allocates two Axmol render targets using `RGBA8`, the portable color-renderable format for the GLES 3.x baseline and Vulkan:
+`EngineAdapter/TemporalAuxiliaryTarget.h/.cpp` now allocates two Axmol render targets using `RGBA8`, the Vulkan color-attachment format selected for the auxiliary targets:
 
 - Motion target: two 16-bit signed NDC components packed into RGBA8 (R/G = X, B/A = Y).
 - Depth target: 24-bit normalized linear view depth in RGB and validity in A, with a D24S8 attachment for nearest-fragment visibility.
-- Both targets are created through Axmol `RenderTexture` and `RenderTexturePass`, so the selected backend owns the native GLES framebuffer or Vulkan image/render-pass resources.
+- Both targets are created through Axmol `RenderTexture` and `RenderTexturePass`, so Axmol's Vulkan backend owns the native image and render-pass resources.
 
 **Current limitation:** the targets can be allocated, cleared, and bracketed by render passes, but no scene geometry is yet drawn with the required override material. Therefore they are GPU-ready storage, not yet populated per-pixel motion/depth maps. The next implementation task is the Axmol override material/vertex path that writes the packed channel contract. The current object-level motion/depth feed remains available independently.
 
-The byte layout is implemented and unit-tested in `Core/TemporalAuxiliaryEncoding.h/.cpp`: motion X/Y each use a 16-bit UNORM pair mapped symmetrically over the configured NDC range (default ±2); linear depth uses big-endian 24-bit RGB normalized over the camera near/far interval, and alpha=255 marks a valid sample (alpha=0 rejects it). The GLES/Vulkan material shader must use this exact channel order and mapping.
+The byte layout is implemented and unit-tested in `Core/TemporalAuxiliaryEncoding.h/.cpp`: motion X/Y each use a 16-bit UNORM pair mapped symmetrically over the configured NDC range (default ±2); linear depth uses big-endian 24-bit RGB normalized over the camera near/far interval, and alpha=255 marks a valid sample (alpha=0 rejects it). The Vulkan material shader must use this exact channel order and mapping.
 
 
 ### Temporal capture shader and Android asset build

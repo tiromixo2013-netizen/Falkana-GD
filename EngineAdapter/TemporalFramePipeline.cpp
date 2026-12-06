@@ -1,14 +1,32 @@
 #include "TemporalFramePipeline.h"
+#include "TemporalGpuBudget.h"
 
 namespace falkana::engine {
 
-bool TemporalFramePipeline::initialize(int width, int height) {
-    if (_capturing || width <= 0 || height <= 0)
+bool TemporalFramePipeline::initialize(int width, int height, std::size_t maxGpuBytes) {
+    if (_capturing || width <= 0 || height <= 0 ||
+        maxGpuBytes < kNominalBytesPerPixel)
         return false;
 
-    if (!_colorHistory.initialize(width, height) ||
-        !_auxiliaryTarget.initialize(width, height))
+    _ready = false;
+    invalidate();
+
+    // Four RGBA8 targets: two color-history slots, one motion target and one
+    // linear-depth target. Fit their shared extent before any Vulkan allocation.
+    renderdata::TemporalGpuExtent extent{};
+    if (!renderdata::TemporalGpuBudget::fit(
+            width, height, 4, maxGpuBytes, extent))
         return false;
+    const int allocationWidth = extent.width;
+    const int allocationHeight = extent.height;
+
+    if (!_colorHistory.initialize(allocationWidth, allocationHeight))
+        return false;
+    if (!_auxiliaryTarget.initialize(allocationWidth, allocationHeight)) {
+        _colorHistory.invalidate();
+        return false;
+    }
+
     _ready = true;
     invalidate();
     return true;

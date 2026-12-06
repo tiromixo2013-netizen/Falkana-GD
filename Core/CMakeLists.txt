@@ -3,7 +3,7 @@ project(FalkanaCore LANGUAGES CXX)
 
 find_package(ZLIB REQUIRED)
 
-add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
+add_library(falkana_core STATIC Gd22081CCArrayStorageOps.cpp Gd22081AutoreleasePoolAdapter.cpp ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
 target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -16,6 +16,26 @@ enable_testing()
 add_executable(falkana_core_tests tests/core_tests.cpp)
 target_link_libraries(falkana_core_tests PRIVATE falkana_core)
 add_test(NAME falkana_core_tests COMMAND falkana_core_tests)
+
+add_executable(gd22081_original_binary_contract_tests tests/gd22081_original_binary_contract_tests.cpp)
+
+add_executable(gd22081_motion_depth_storage_policy_tests tests/gd22081_motion_depth_storage_policy_tests.cpp)
+target_include_directories(gd22081_motion_depth_storage_policy_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_motion_depth_storage_policy_tests COMMAND gd22081_motion_depth_storage_policy_tests)
+
+add_executable(gd22081_gl_object_name_registry_tests tests/gd22081_gl_object_name_registry_tests.cpp)
+target_include_directories(gd22081_gl_object_name_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gl_object_name_registry_tests COMMAND gd22081_gl_object_name_registry_tests)
+
+add_executable(gd22081_graphics_command_bridge_tests tests/gd22081_graphics_command_bridge_tests.cpp)
+target_include_directories(gd22081_graphics_command_bridge_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_graphics_command_bridge_tests COMMAND gd22081_graphics_command_bridge_tests)
+target_include_directories(gd22081_original_binary_contract_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_original_binary_contract_tests COMMAND gd22081_original_binary_contract_tests)
+
+add_executable(gd22081_ccnode_abi_tests tests/gd22081_ccnode_abi_tests.cpp)
+target_include_directories(gd22081_ccnode_abi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_ccnode_abi_tests COMMAND gd22081_ccnode_abi_tests)
 
 add_executable(gd22_step_plan_tests tests/gd22_step_plan_tests.cpp)
 target_link_libraries(gd22_step_plan_tests PRIVATE falkana_core)
@@ -234,3 +254,55 @@ add_test(NAME gd22_live_player_state_adapter_tests
 add_executable(gd22_sandbox_simulation_tests tests/gd22_sandbox_simulation_tests.cpp)
 target_link_libraries(gd22_sandbox_simulation_tests PRIVATE falkana_core)
 add_test(NAME gd22_sandbox_simulation_tests COMMAND gd22_sandbox_simulation_tests)
+
+add_executable(temporal_gpu_budget_tests tests/temporal_gpu_budget_tests.cpp)
+target_link_libraries(temporal_gpu_budget_tests PRIVATE falkana_core)
+add_test(NAME temporal_gpu_budget_tests COMMAND temporal_gpu_budget_tests)
+
+add_executable(gd22081_cocos_object_abi_tests
+    tests/gd22081_cocos_object_abi_tests.cpp)
+target_include_directories(gd22081_cocos_object_abi_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_cocos_object_abi_tests PRIVATE falkana_core)
+add_test(NAME gd22081_cocos_object_abi_tests
+    COMMAND gd22081_cocos_object_abi_tests)
+
+add_executable(gd22081_autorelease_pool_tests
+    tests/gd22081_autorelease_pool_tests.cpp)
+target_include_directories(gd22081_autorelease_pool_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_autorelease_pool_tests PRIVATE falkana_core)
+add_test(NAME gd22081_autorelease_pool_tests
+    COMMAND gd22081_autorelease_pool_tests)
+
+add_executable(gd22081_ccarray_symbol_manifest_tests
+    tests/gd22081_ccarray_symbol_manifest_tests.cpp)
+target_include_directories(gd22081_ccarray_symbol_manifest_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_ccarray_symbol_manifest_tests PRIVATE falkana_core)
+add_test(NAME gd22081_ccarray_symbol_manifest_tests
+    COMMAND gd22081_ccarray_symbol_manifest_tests)
+
+add_executable(gd22081_ccarray_abi_tests
+    tests/gd22081_ccarray_abi_tests.cpp)
+target_include_directories(gd22081_ccarray_abi_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_ccarray_abi_tests PRIVATE falkana_core)
+add_test(NAME gd22081_ccarray_abi_tests
+    COMMAND gd22081_ccarray_abi_tests)
+
+add_executable(gd22081_ccarray_storage_ops_tests
+    tests/gd22081_ccarray_storage_ops_tests.cpp)
+target_include_directories(gd22081_ccarray_storage_ops_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_ccarray_storage_ops_tests PRIVATE falkana_core)
+add_test(NAME gd22081_ccarray_storage_ops_tests
+    COMMAND gd22081_ccarray_storage_ops_tests)
+
+add_executable(gd22081_ccarray_abi_view_tests
+    tests/gd22081_ccarray_abi_view_tests.cpp)
+target_include_directories(gd22081_ccarray_abi_view_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_ccarray_abi_view_tests PRIVATE falkana_core)
+add_test(NAME gd22081_ccarray_abi_view_tests
+    COMMAND gd22081_ccarray_abi_view_tests)

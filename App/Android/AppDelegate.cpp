@@ -1,4 +1,6 @@
 #include "AppDelegate.h"
+#include "Gd22081VulkanBindingCapture.h"
+#include "Gd22081VulkanResourceStore.h"
 #include "axmol/2d/Menu.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "AxmolVulkanCapabilityProbe.h"
@@ -56,6 +58,9 @@ public:
 
 void FalkanaAppDelegate::applicationWillLaunch()
 {
+    // Register before GraphicsCore initializes so Axmol publishes its
+    // engine-owned Vulkan device/queue handles to the compatibility layer.
+    ax::GraphicsCore::setVulkanInterop(&falkana::engine::Gd22081VulkanBindingCapture::instance());
     ax::GraphicsCore::setVulkanMinAndroidApiLevel(24);
 }
 
@@ -71,7 +76,26 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
         director->setRenderView(renderView);
     }
 
+    ax::rhi::VulkanBinding binding{};
+    if (falkana::engine::Gd22081VulkanBindingCapture::instance().getBinding(binding))
+    {
+        AXLOGI("Falkana Vulkan interop: shared device and graphics queue captured");
+    }
+    else
+    {
+        AXLOGE("Falkana Vulkan interop: Axmol Vulkan binding was not published");
+        return false;
+    }
+
     falkana::engine::AxmolVulkanCapabilityProbe::logActiveDevice();
+
+    // Real RHI smoke test: allocate/update/release a Vulkan buffer and image.
+    // This validates the engine-owned resource path, not original GD loading.
+    falkana::engine::Gd22081VulkanResourceStore resourceSmokeTest;
+    if (resourceSmokeTest.runSmokeTest())
+        AXLOGI("Falkana Vulkan resources: buffer + texture allocation/upload/release PASS");
+    else
+        AXLOGE("Falkana Vulkan resources: buffer/texture smoke test FAILED");
     director->setAnimationInterval(1.0 / 60.0);
     renderView->setDesignResolutionSize(480, 320, ax::ResolutionPolicy::SHOW_ALL);
 

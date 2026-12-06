@@ -1,4 +1,5 @@
 #include "Gd22AxmolRuntime.h"
+#include "Cocos2dSourceCompat.h"
 #include "Gd22RuntimeReadiness.h"
 
 #include <cmath>

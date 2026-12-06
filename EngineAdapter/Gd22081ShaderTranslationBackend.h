@@ -11,30 +11,21 @@ enum class GdShaderStage : std::uint8_t { Vertex, Fragment };
 
 struct GdShaderCompileInput {
     GdShaderStage stage{};
-    std::string_view source;
-    std::string entryPoint{"main"};
+    std::vector<std::string_view> sourceFragments;
 };
 
-struct GdShaderTranslation {
-    bool success{false};
-    std::string vulkanGlsl;
-    std::string diagnostics;
-};
-
-// Implement with ANGLE's GLSL ES frontend configured for Vulkan output.
-// This interface intentionally does not claim that ANGLE's first output is
-// SPIR-V: ANGLE's Vulkan path performs link-time patching and then invokes
-// glslang for SPIR-V generation.
-class IGlesToVulkanGlslTranslator {
-public:
-    virtual ~IGlesToVulkanGlslTranslator() = default;
-    virtual GdShaderTranslation translate(const GdShaderCompileInput& input) = 0;
-};
-
-struct GdSpirvCompileInput {
-    GdShaderStage stage{};
-    std::string_view vulkanGlsl;
-    std::string entryPoint{"main"};
+struct GdGles2ResourceLimits {
+    int maxVertexAttribs{8};
+    int maxVertexUniformVectors{128};
+    int maxVaryingVectors{8};
+    int maxVertexTextureImageUnits{0};
+    int maxCombinedTextureImageUnits{8};
+    int maxTextureImageUnits{8};
+    int maxFragmentUniformVectors{16};
+    int maxDrawBuffers{1};
+    int maxDualSourceDrawBuffers{1};
+    bool oesStandardDerivatives{false};
+    bool oesEglImageExternal{false};
 };
 
 struct GdSpirvModule {
@@ -43,12 +34,19 @@ struct GdSpirvModule {
     std::string diagnostics;
 };
 
-// Implement with glslang's Vulkan SPIR-V frontend. The implementation must
-// validate the module and preserve stage/entry-point identity.
-class IVulkanGlslToSpirvCompiler {
+class IGlesToVulkanSpirvTranslator {
 public:
-    virtual ~IVulkanGlslToSpirvCompiler() = default;
-    virtual GdSpirvModule compile(const GdSpirvCompileInput& input) = 0;
+    virtual ~IGlesToVulkanSpirvTranslator() = default;
+    virtual GdSpirvModule translate(const GdShaderCompileInput& input) = 0;
+};
+
+class AngleGlesToSpirvTranslator final : public IGlesToVulkanSpirvTranslator {
+public:
+    explicit AngleGlesToSpirvTranslator(GdGles2ResourceLimits limits = {});
+    GdSpirvModule translate(const GdShaderCompileInput& input) override;
+
+private:
+    GdGles2ResourceLimits limits_;
 };
 
 } // namespace falkana::gd22081

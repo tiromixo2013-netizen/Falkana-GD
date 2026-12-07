@@ -23,7 +23,7 @@ Observed lifecycle/native names include:
 
 - Activity: `onCreate`, `onStart`, `onResume`, `onPause`, `onStop`
 - GLSurfaceView: `setEGLConfigChooser`, `setEGLContextClientVersion`, `setPreserveEGLContextOnPause`, `setRenderer`
-- Renderer: `onSurfaceCreated`, `onSurfaceChanged), `nativeInit`, `nativeRender`
+- Renderer: `onSurfaceCreated`, `onSurfaceChanged`, `nativeInit`, `nativeRender`
 - Native lifecycle: `nativeOnPause`, `nativeOnResume`
 - Input dispatch: `nativeTouchesBegin`, `nativeTouchesMove`, `nativeTouchesEnd`, `nativeTouchesCancel`, `nativeKeyDown`
 - FMOD classes and audio pause/resume symbols are present.

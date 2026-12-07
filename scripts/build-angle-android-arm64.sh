@@ -18,6 +18,9 @@ if [[ ! -d "$DEPOT_TOOLS_DIR/.git" ]]; then
   git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS_DIR"
 fi
 export PATH="$DEPOT_TOOLS_DIR:$PATH"
+# Bootstrap depot_tools before disabling self-update. Without this, newer
+# GN/Ninja wrappers fail because python3_bin_reldir.txt has not been created.
+"$DEPOT_TOOLS_DIR/ensure_bootstrap"
 export DEPOT_TOOLS_UPDATE=0
 export DEPOT_TOOLS_WIN_TOOLCHAIN=0
 

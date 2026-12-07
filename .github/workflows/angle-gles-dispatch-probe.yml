@@ -1,0 +1,76 @@
+name: Retail GD ANGLE GLES dispatch probe
+
+on:
+  push:
+    branches: [retail-gd-angle-host-spike]
+    paths:
+      - 'tests/angle-host-probe/**'
+      - '.github/workflows/angle-gles-dispatch-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-dispatch-probe:
+    name: Build probe with the exact successful A05 ANGLE artifact
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Restore default Git object format for dependencies
+        run: git config --global --unset init.defaultObjectFormat
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - name: Download the already-tested ANGLE binaries (no ANGLE rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+          repository: ${{ github.repository }}
+          run-id: 47935843957
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify the exact successful ANGLE binary set
+        working-directory: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+        run: |
+          set -euo pipefail
+          echo "2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a  libEGL_angle.so" > SHA256SUMS.lock
+          echo "75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc  libGLESv2_angle.so" >> SHA256SUMS.lock
+          echo "9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so" >> SHA256SUMS.lock
+          echo "b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so" >> SHA256SUMS.lock
+          sha256sum --check SHA256SUMS.lock
+      - name: Build dispatch probe APK
+        working-directory: tests/angle-host-probe
+        run: gradle --no-daemon assembleDebug
+      - name: Audit packaged dispatch test linkage
+        working-directory: tests/angle-host-probe
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          mkdir -p audit
+          unzip -p "$APK" lib/arm64-v8a/libgles_dispatch_probe.so > audit/libgles_dispatch_probe.so
+          unzip -p "$APK" lib/arm64-v8a/libangle_host_probe.so > audit/libangle_host_probe.so
+          TOOL="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          "$TOOL" -d audit/libgles_dispatch_probe.so | tee audit/dispatch-dynamic.txt
+          grep -F 'libGLESv2.so' audit/dispatch-dynamic.txt
+          ! grep -F 'libGLESv2_angle.so' audit/dispatch-dynamic.txt
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libGLESv2_angle.so'
+          sha256sum "$APK" | tee audit/apk-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retail-gd-angle-gles-dispatch-probe
+          path: |
+            tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
+            tests/angle-host-probe/audit/
+          if-no-files-found: error
+          retention-days: 14

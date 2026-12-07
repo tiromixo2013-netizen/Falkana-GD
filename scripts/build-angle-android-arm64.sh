@@ -56,13 +56,20 @@ if [[ -z "$VULKAN_RENDERER_SOURCE" ]]; then
   echo "ANGLE Vulkan renderer source was not found; cannot verify Vulkan 1.1." >&2
   exit 4
 fi
-grep -Fq 'kMinimumVulkanAPIVersion = VK_API_VERSION_1_1' "$VULKAN_RENDERER_SOURCE" || {
-  echo "ANGLE Vulkan minimum API is not explicitly Vulkan 1.1; refusing build." >&2
+# Upstream keeps the minimum device/instance API requirement in the shared
+# Vulkan ICD header, while the preferred core API level lives in the renderer.
+VULKAN_ICD_HEADER="$ANGLE_DIR/src/common/vulkan/vulkan_icd.h"
+if [[ ! -f "$VULKAN_ICD_HEADER" ]]; then
+  echo "ANGLE Vulkan ICD header was not found; cannot verify Vulkan 1.1 minimum." >&2
   exit 5
+fi
+grep -Fq 'kMinimumVulkanAPIVersion = VK_API_VERSION_1_1' "$VULKAN_ICD_HEADER" || {
+  echo "ANGLE Vulkan minimum API is not explicitly Vulkan 1.1 in vulkan_icd.h; refusing build." >&2
+  exit 6
 }
 grep -Fq 'kPreferredVulkanAPIVersion = VK_API_VERSION_1_1' "$VULKAN_RENDERER_SOURCE" || {
   echo "ANGLE Vulkan preferred/core API is not explicitly Vulkan 1.1; refusing build." >&2
-  exit 6
+  exit 7
 }
 
 if ! command -v gn >/dev/null 2>&1 && [[ ! -x "$DEPOT_TOOLS_DIR/gn" && ! -x "$ANGLE_DIR/buildtools/linux64/gn" ]]; then

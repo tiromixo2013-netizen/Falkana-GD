@@ -506,6 +506,9 @@ static bool createSurfaceAndSwapchain(ANativeWindow* window) {
                             vkDestroySwapchainKHR(device, swapchain, nullptr);
                         }
                     }
+                }
+            }
+        }
         vkDestroyDevice(device, nullptr);
         if (success) break;
     }

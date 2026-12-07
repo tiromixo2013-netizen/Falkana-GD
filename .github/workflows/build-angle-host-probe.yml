@@ -1,0 +1,50 @@
+name: Build ANGLE host probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tests/angle-host-probe/**'
+      - '.github/workflows/build-angle-host-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build debuggable ARM64 APK
+        working-directory: tests/angle-host-probe
+        run: gradle --no-daemon assembleDebug
+      - name: Audit native linkage and APK
+        working-directory: tests/angle-host-probe
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libangle_host_probe.so'
+          mkdir -p audit
+          unzip -p "$APK" lib/arm64-v8a/libangle_host_probe.so > audit/libangle_host_probe.so
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d audit/libangle_host_probe.so | tee audit/native-dynamic.txt
+          grep -F 'libGLESv2.so' audit/native-dynamic.txt
+          ! grep -F 'libEGL.so' audit/native-dynamic.txt
+          sha256sum "$APK" | tee audit/apk-sha256.txt
+          aapt dump badging "$APK" | head -n 4 | tee audit/apk-badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: falkana-angle-host-probe-debug
+          path: |
+            tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
+            tests/angle-host-probe/audit/
+          if-no-files-found: error
+          retention-days: 14

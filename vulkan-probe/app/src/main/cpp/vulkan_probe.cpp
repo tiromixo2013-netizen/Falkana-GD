@@ -97,15 +97,14 @@ static void logPhysicalDevices(VkInstance instance) {
              static_cast<unsigned long long>(props.limits.maxStorageBufferRange),
              props.limits.maxVertexInputAttributes, props.limits.maxColorAttachments);
 
-        if (props.apiVersion >= VK_API_VERSION_1_1) {
-            VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-            vkGetPhysicalDeviceFeatures2(devices[i], &features2);
-            LOGI("GPU[%u] features: geometryShader=%u tessellationShader=%u samplerAnisotropy=%u",
-                 i, features2.features.geometryShader, features2.features.tessellationShader,
-                 features2.features.samplerAnisotropy);
-        } else {
-            LOGW("GPU[%u] reports Vulkan < 1.1; Features2 core query skipped", i);
-        }
+        // Use the Vulkan 1.0 feature query for broad Android loader compatibility.
+        // Features2 is Vulkan 1.1 / extension entry-point territory and must not
+        // be linked as a direct symbol on API 26 devices.
+        VkPhysicalDeviceFeatures features{};
+        vkGetPhysicalDeviceFeatures(devices[i], &features);
+        LOGI("GPU[%u] features: geometryShader=%u tessellationShader=%u samplerAnisotropy=%u",
+             i, features.geometryShader, features.tessellationShader,
+             features.samplerAnisotropy);
 
         uint32_t qCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &qCount, nullptr);

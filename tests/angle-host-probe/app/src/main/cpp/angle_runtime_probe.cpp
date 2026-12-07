@@ -25,6 +25,8 @@ constexpr EGLint EGL_PLATFORM_ANGLE_TYPE_VULKAN_ANGLE_VALUE = 0x3450;
 struct AngleRuntime {
     void* eglLib = nullptr;
     void* glesLib = nullptr;
+    void* dispatchProbeLib = nullptr;
+    std::string libraryDir;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLContext context = EGL_NO_CONTEXT;
     EGLSurface surface = EGL_NO_SURFACE;
@@ -63,6 +65,7 @@ template <typename T> bool loadSymbol(void* handle, const char* name, T* out) {
 }
 
 bool loadRuntime(const char* directory) {
+    g.libraryDir = directory;
     const std::string eglPath = std::string(directory) + "/libEGL_angle.so";
     const std::string glPath = std::string(directory) + "/libGLESv2_angle.so";
     // Load GLES first because libEGL_angle may declare it as a DT_NEEDED dependency.
@@ -167,6 +170,20 @@ void renderLoop() {
     LOGI("ANGLE_GL_VERSION=%s", g.glGetString(GL_VERSION));
     LOGI("ANGLE_VULKAN_CONTEXT_READY=1");
 
+    // Verify that a separate DSO with DT_NEEDED=libGLESv2.so binds its GLES
+    // import to the already-global ANGLE implementation, not the system driver.
+    const std::string dispatchPath = g.libraryDir + "/libgles_dispatch_probe.so";
+    g.dispatchProbeLib = dlopen(dispatchPath.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!g.dispatchProbeLib) {
+        LOGE("GLES_IMPORT_PROBE_LOAD_FAILED=%s", dlerror());
+    } else {
+        using DispatchProbe = int (*)();
+        auto runProbe = reinterpret_cast<DispatchProbe>(
+            dlsym(g.dispatchProbeLib, "run_gles_dispatch_probe"));
+        const int passed = runProbe ? runProbe() : 0;
+        LOGI("ANGLE_GLES_IMPORT_INTERPOSITION=%s", passed == 1 ? "PASS" : "FAIL");
+    }
+
     while (g.running.load()) {
         const int w = g.width.load(), h = g.height.load();
         g.glViewport(0, 0, w > 0 ? w : 1, h > 0 ? h : 1);
@@ -213,6 +230,7 @@ Java_org_falkana_angleprobe_ProbeActivity_nativeStopAngle(JNIEnv*, jclass) {
     g.running = false;
     if (g.thread.joinable()) g.thread.join();
     if (g.window) { ANativeWindow_release(g.window); g.window = nullptr; }
+    if (g.dispatchProbeLib) { dlclose(g.dispatchProbeLib); g.dispatchProbeLib = nullptr; }
     if (g.glesLib) { dlclose(g.glesLib); g.glesLib = nullptr; }
     if (g.eglLib) { dlclose(g.eglLib); g.eglLib = nullptr; }
 }

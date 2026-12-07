@@ -35,6 +35,7 @@ on:
 
 jobs:
   android-engine:
+    if: github.ref == 'refs/heads/falkana-core'
     name: Falkana Android ARM64 (Vulkan 1.1+)
     runs-on: ubuntu-24.04
     strategy:

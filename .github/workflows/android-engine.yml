@@ -215,6 +215,11 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - name: Download ANGLE ARM64 Vulkan libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
       - name: Build debuggable ARM64 probe
         working-directory: tests/angle-host-probe
         run: gradle --no-daemon assembleDebug
@@ -224,10 +229,12 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           unzip -l "$APK" | grep 'lib/arm64-v8a/libangle_host_probe.so'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libEGL_angle.so'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libGLESv2_angle.so'
           mkdir -p audit
           unzip -p "$APK" lib/arm64-v8a/libangle_host_probe.so > audit/libangle_host_probe.so
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d audit/libangle_host_probe.so | tee audit/native-dynamic.txt
-          grep -F 'libGLESv2.so' audit/native-dynamic.txt
+          ! grep -F 'libGLESv2.so' audit/native-dynamic.txt
           ! grep -F 'libEGL.so' audit/native-dynamic.txt
           sha256sum "$APK" | tee audit/apk-sha256.txt
           aapt dump badging "$APK" | head -n 4 | tee audit/apk-badging.txt

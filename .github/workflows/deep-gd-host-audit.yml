@@ -38,8 +38,8 @@ jobs:
           unzip -p Geometry_Dash_2.2081.apk lib/arm64-v8a/libcocos2dcpp.so > original-libcocos2dcpp.so
           echo "dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7  original-libcocos2dcpp.so" | sha256sum --check
           readelf -n original-libcocos2dcpp.so | grep -q 'ca621323d54c1d94f5f13a2778ce9c8baa31b9a8'
-          readelf -d original-libcocos2dcpp.so | grep -q 'Library soname: \\[libcocos2dcpp.so\\]'
-          ! readelf -d original-libcocos2dcpp.so | grep -q 'Shared library: \\[libEGL.so\\]'
+          readelf -d original-libcocos2dcpp.so | grep -Fq 'Library soname: [libcocos2dcpp.so]'
+          ! readelf -d original-libcocos2dcpp.so | grep -Fq 'Shared library: [libEGL.so]'
           gl_count=$(readelf -Ws original-libcocos2dcpp.so | awk '$7=="UND" && $8 ~ /^gl/ {n++} END {print n+0}')
           egl_count=$(readelf -Ws original-libcocos2dcpp.so | awk '$7=="UND" && $8 ~ /^egl/ {n++} END {print n+0}')
           test "$gl_count" -eq 84
@@ -113,10 +113,11 @@ jobs:
           name: gd2081-method-level-host-audit
           path: |
             method-level-host-audit.md
+            native-elf-linkage-audit.md
             selected-smali/
             selected-java/
           if-no-files-found: error
           retention-days: 14
       - name: Remove original APK and decoded tree
         if: always()
-        run: rm -rf Geometry_Dash_2.2081.apk decoded decompiled jadx.zip jadx
+        run: rm -rf Geometry_Dash_2.2081.apk original-libcocos2dcpp.so decoded decompiled jadx.zip jadx

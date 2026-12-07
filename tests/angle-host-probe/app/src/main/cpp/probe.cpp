@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <GLES2/gl2.h>
 #include <android/log.h>
+#include <cstdio>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "FalkanaAngleProbe", __VA_ARGS__)
 
@@ -13,7 +14,7 @@ Java_org_falkana_angleprobe_ProbeActivity_nativeGlInfo(JNIEnv* env, jclass) {
     LOGI("NATIVE_GL_RENDERER=%s", renderer ? renderer : "(null)");
     LOGI("NATIVE_GL_VERSION=%s", version ? version : "(null)");
     char info[1024];
-    snprintf(info, sizeof(info), "vendor=%s; renderer=%s; version=%s",
+    std::snprintf(info, sizeof(info), "vendor=%s; renderer=%s; version=%s",
              vendor ? vendor : "(null)", renderer ? renderer : "(null)",
              version ? version : "(null)");
     return env->NewStringUTF(info);

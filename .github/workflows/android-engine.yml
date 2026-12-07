@@ -29,7 +29,6 @@ on:
       - 'EngineAdapter/**'
       - 'Mods/API/**'
       - 'proj.android/**'
-      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:

@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [falkana-core, retail-gd-angle-host-spike]
+    branches: [falkana-core]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'
@@ -17,9 +17,8 @@ on:
       - 'EngineAdapter/**'
       - 'Mods/API/**'
       - 'proj.android/**'
-      - 'tests/angle-host-probe/**'
-      - '.github/workflows/**'
   pull_request:
+    branches: [falkana-core]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'

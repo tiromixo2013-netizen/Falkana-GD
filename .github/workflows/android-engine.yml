@@ -158,8 +158,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/angle-src"
           cd "$RUNNER_TEMP/angle-src"
           fetch --nohooks angle
-          cd src
-          printf "\\ntarget_os = ['android']\\n" >> ../.gclient
+          # .gclient lives at the checkout root (angle-src), not inside src/.
+          printf "\\ntarget_os = ['android']\\n" >> .gclient
           gclient sync --no-history
       - name: Configure ANGLE ARM64 Vulkan release
         working-directory: ${{ runner.temp }}/angle-src/src

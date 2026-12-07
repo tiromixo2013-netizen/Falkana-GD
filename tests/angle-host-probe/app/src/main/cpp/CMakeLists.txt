@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(angle_host_probe LANGUAGES CXX)
+add_library(angle_host_probe SHARED probe.cpp)
+find_library(GLESV2_LIB GLESv2 REQUIRED)
+find_library(LOG_LIB log REQUIRED)
+target_link_libraries(angle_host_probe PRIVATE ${GLESV2_LIB} ${LOG_LIB})

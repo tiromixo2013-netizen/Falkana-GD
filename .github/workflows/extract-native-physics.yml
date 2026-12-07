@@ -474,35 +474,43 @@ jobs:
           mkdir jadx
           unzip -q jadx.zip -d jadx
           chmod +x jadx/bin/jadx
+      - name: Install APK smali fallback tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y apktool
       - name: Decompile and export exact Cocos Java lifecycle
         run: |
           set -euo pipefail
-          mkdir -p decompiled selected output
+          mkdir -p decompiled selected output smali
           set +e
-          jadx/bin/jadx --show-bad-code --no-res --threads-count 2 -d decompiled Geometry_Dash_2.2081.apk 2>&1 | tee jadx.log
-          JADX_STATUS=${PIPESTATUS[0]}
+          jadx/bin/jadx --show-bad-code --no-res --threads-count 1 -d decompiled Geometry_Dash_2.2081.apk > jadx.log 2>&1
+          JADX_STATUS=$?
           set -e
-          echo "JADX exit status: $JADX_STATUS"
-          find decompiled -type f -name '*.java' -print | head -100 > decompiled-java-index.txt
-          find decompiled -type f -name '*.java' | grep -E '/(GeometryJump|Cocos2dxGLSurfaceView|Cocos2dxRenderer|Cocos2dxActivity|Cocos2dxHelper)\\.java$' | while read -r f; do
+          echo "JADX exit status: $JADX_STATUS" | tee output/jadx-status.txt
+          cp jadx.log output/
+          find decompiled -type f -name '*.java' -print > decompiled-java-index.txt
+          find decompiled -type f -name '*.java' | grep -E '/(GeometryJump|Cocos2dxGLSurfaceView|Cocos2dxRenderer|Cocos2dxActivity|Cocos2dxHelper)\.java$' | while read -r f; do
             cp "$f" "selected/$(basename "$f")"
           done
-          if [ ! -s selected/GeometryJump.java ] || [ ! -s selected/Cocos2dxGLSurfaceView.java ]; then
-            echo "Expected class filenames not emitted; preserving full decompiler index and log for diagnosis."
-          fi
+          # JADX fails on two DEX units in this APK; apktool smali is the lossless fallback.
+          apktool d -f -s -r -o smali Geometry_Dash_2.2081.apk
+          find smali -type f -name '*.smali' | grep -Ei '(GeometryJump|Cocos2dxGLSurfaceView|Cocos2dxRenderer|Cocos2dxActivity|Cocos2dxHelper)' > output/smali-class-index.txt || true
+          grep -RniE 'GLSurfaceView|EGLContext|EGLConfig|EGLDisplay|EGLSurface|setEGL|onSurfaceCreated|onSurfaceChanged|onDrawFrame|nativeRender|nativeOnPause|nativeOnResume|loadLibrary|System;->load' smali --include='*.smali' > output/java-egl-smali-hits.txt || true
+          cp decompiled-java-index.txt output/
+          cp -r selected output/java-source 2>/dev/null || true
           {
             echo "# Geometry Dash 2.2081 Java/EGL lifecycle audit"
             echo
             echo "APK SHA-256: 51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
+            echo "JADX exit: $JADX_STATUS (smali fallback always runs)"
             echo
-            echo "## EGL/GLES/lifecycle methods"
-            grep -RniE 'GLSurfaceView|EGLContext|EGLConfig|EGLDisplay|EGLSurface|setEGL|onSurfaceCreated|onSurfaceChanged|onDrawFrame|nativeRender|nativeOnPause|nativeOnResume|loadLibrary|System\\.load' selected || true
+            echo "## Candidate Cocos/Activity classes"
+            cat output/smali-class-index.txt
             echo
-            echo "## Selected files"
-            find selected -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
+            echo "## EGL/GLES lifecycle references"
+            cat output/java-egl-smali-hits.txt
           } > output/java-egl-lifecycle-report.md
-          cp selected/*.java output/ 2>/dev/null || true
-          cp jadx.log decompiled-java-index.txt output/
       - name: Upload Java EGL lifecycle audit
         uses: actions/upload-artifact@v4
         with:

@@ -17,6 +17,15 @@ android {
         }
     }
 
+    // ANGLE is loaded with dlopen from ApplicationInfo.nativeLibraryDir.
+    // Force extraction of JNI libraries so both ANGLE DSOs and their sibling dependencies
+    // are present as real files in that directory on Android 15.
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
     buildTypes {
         debug { debuggable true; jniDebuggable true }
         release { debuggable false }

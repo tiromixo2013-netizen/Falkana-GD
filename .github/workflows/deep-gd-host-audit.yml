@@ -5,6 +5,10 @@ on:
     branches: [retail-gd-angle-host-spike]
     paths:
       - ".github/workflows/deep-gd-host-audit.yml"
+  pull_request:
+    branches: [falkana-core]
+    paths:
+      - ".github/workflows/deep-gd-host-audit.yml"
   workflow_dispatch:
 
 permissions:

@@ -41,6 +41,30 @@ EOF
   gclient runhooks
 )
 
+# Fail closed if upstream changes its Vulkan API contract. ANGLE's Vulkan
+# renderer must both require and request Vulkan 1.1 core functionality.
+VULKAN_RENDERER_SOURCE=""
+for candidate in \
+  "$ANGLE_DIR/src/libANGLE/renderer/vulkan/vk_renderer.cpp" \
+  "$ANGLE_DIR/src/libANGLE/renderer/vulkan/RendererVk.cpp"; do
+  if [[ -f "$candidate" ]]; then
+    VULKAN_RENDERER_SOURCE="$candidate"
+    break
+  fi
+done
+if [[ -z "$VULKAN_RENDERER_SOURCE" ]]; then
+  echo "ANGLE Vulkan renderer source was not found; cannot verify Vulkan 1.1." >&2
+  exit 4
+fi
+grep -Fq 'kMinimumVulkanAPIVersion = VK_API_VERSION_1_1' "$VULKAN_RENDERER_SOURCE" || {
+  echo "ANGLE Vulkan minimum API is not explicitly Vulkan 1.1; refusing build." >&2
+  exit 5
+}
+grep -Fq 'kPreferredVulkanAPIVersion = VK_API_VERSION_1_1' "$VULKAN_RENDERER_SOURCE" || {
+  echo "ANGLE Vulkan preferred/core API is not explicitly Vulkan 1.1; refusing build." >&2
+  exit 6
+}
+
 if ! command -v gn >/dev/null 2>&1 && [[ ! -x "$DEPOT_TOOLS_DIR/gn" && ! -x "$ANGLE_DIR/buildtools/linux64/gn" ]]; then
   echo "GN was not found after gclient runhooks." >&2
   exit 2
@@ -90,6 +114,7 @@ Upstream: $ANGLE_URL
 Resolved revision: $RESOLVED_REVISION
 Target: Android ARM64 (arm64-v8a)
 Backend: Vulkan enabled; desktop GL backend disabled
+Vulkan API contract: minimum 1.1; preferred/core functionality 1.1
 Package: AngleLibraries.apk
 Libraries extracted from APK: lib/arm64-v8a/*.so
 Build target: angle_apks
@@ -103,5 +128,6 @@ cp "$ANGLE_DIR/LICENSE" "$PACKAGE_DIR/ANGLE-LICENSE" 2>/dev/null || true
 
 echo "ANGLE runtime build complete."
 echo "Resolved ANGLE revision: $RESOLVED_REVISION"
+echo "Verified Vulkan API contract: minimum/preferred 1.1"
 echo "APK: $PACKAGE_DIR/AngleLibraries.apk"
 echo "Runtime archive: $OUT_DIR/angle-runtime-arm64.zip"

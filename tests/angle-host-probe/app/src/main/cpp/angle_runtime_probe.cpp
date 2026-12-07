@@ -65,11 +65,16 @@ template <typename T> bool loadSymbol(void* handle, const char* name, T* out) {
 bool loadRuntime(const char* directory) {
     const std::string eglPath = std::string(directory) + "/libEGL_angle.so";
     const std::string glPath = std::string(directory) + "/libGLESv2_angle.so";
+    // Load GLES first because libEGL_angle may declare it as a DT_NEEDED dependency.
+    // useLegacyPackaging=true ensures both sibling DSOs exist in nativeLibraryDir.
+    g.glesLib = dlopen(glPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    const char* glesError = g.glesLib ? nullptr : dlerror();
     g.eglLib = dlopen(eglPath.c_str(), RTLD_NOW | RTLD_LOCAL);
-    g.glesLib = dlopen(glPath.c_str(), RTLD_NOW | RTLD_LOCAL);
+    const char* eglError = g.eglLib ? nullptr : dlerror();
     if (!g.eglLib || !g.glesLib) {
-        LOGE("ANGLE libraries unavailable: EGL=%s GLES=%s", g.eglLib ? "loaded" : dlerror(),
-             g.glesLib ? "loaded" : dlerror());
+        LOGE("ANGLE libraries unavailable: EGL=%s GLES=%s",
+             g.eglLib ? "loaded" : (eglError ? eglError : "unknown dlopen error"),
+             g.glesLib ? "loaded" : (glesError ? glesError : "unknown dlopen error"));
         return false;
     }
 #define LOAD_EGL(member, symbol) if (!loadSymbol(g.eglLib, symbol, &g.member)) return false

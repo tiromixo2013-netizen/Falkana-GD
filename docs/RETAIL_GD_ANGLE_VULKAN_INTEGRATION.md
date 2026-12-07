@@ -1,43 +1,52 @@
-# Retail Geometry Dash 2.2081 — ANGLE/Vulkan integration plan
+# Retail Geometry Dash 2.2081 — ANGLE/Vulkan integration
 
-Status: implementation spike; no retail ANGLE APK is claimed yet.
+Status: ANGLE runtime bridge prototype added; retail Geometry Dash is not yet wired to it.
 
-## Target
+## Target architecture
 
-Keep the original Geometry Dash 2.2081 Cocos2d-x engine and game logic. ANGLE is the graphics translation layer: GLES 2.0 calls from the original renderer must execute through ANGLE's Vulkan backend and present to the original game's Android surface.
+Keep the original Geometry Dash 2.2081 Cocos2d-x engine and game logic. ANGLE is the GLES-to-Vulkan translation layer. The target path is:
+
+`Geometry Dash GLES calls -> packaged ANGLE GLES dispatch -> ANGLE EGL Vulkan backend -> Android Vulkan driver/GPU`
 
 The original ARM64 `libcocos2dcpp.so` remains the immutable reference:
 - SHA-256: `dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7`
 - Build ID: `ca621323d54c1d94f5f13a2778ce9c8baa31b9a8`
 - DT_NEEDED contains `libGLESv2.so`; 84 undefined GLES imports; no EGL imports.
 
-## Android ANGLE deployment finding
+## Work committed on this branch
 
-The official ANGLE Android instructions state that platform ANGLE driver selection is available only to debuggable apps or rooted devices, and ANGLE is discovered from an installed ANGLE package by Android's Java runtime. This is a diagnostic path, not a shippable self-contained route for a normal non-root release APK.
+- `tests/angle-host-probe/app/src/main/cpp/angle_runtime_probe.cpp`: dynamically loads packaged `libEGL_angle.so` and `libGLESv2_angle.so`, explicitly requests `EGL_PLATFORM_ANGLE_TYPE_VULKAN_ANGLE`, creates an EGL context and ANativeWindow surface, clears and swaps frames, and logs EGL/GLES vendor, renderer and version.
+- `ProbeActivity.java`: uses a SurfaceView and native surface lifecycle rather than Android GLSurfaceView, so the test owns the ANGLE EGL objects consistently.
+- CMake does not link system EGL/GLES; entrypoints are resolved from the packaged ANGLE libraries.
+- CI builds the ARM64 ANGLE Android library APK, extracts its `*_angle.so` libraries, bundles them in the probe APK, and checks the resulting ELF dependencies.
 
-References:
-- https://github.com/google/angle/blob/main/doc/DevSetupAndroid.md
-- https://github.com/google/angle/blob/main/doc/DevSetup.md
+This probe is a native ANGLE/Vulkan runtime test. It is still not the Geometry Dash app and does not yet call the game's `nativeInit`/`nativeRender`.
 
-## Required in-app route
+## Retail host integration still required
 
-A self-contained APK needs one coherent ANGLE-owned EGL + GLES path. The existing retail host uses framework GLSurfaceView, which creates the EGL objects, while the original native library imports GLESv2 symbols. A simple copy/rename of `libEGL_angle.so` and `libGLESv2_angle.so` cannot guarantee that both sides resolve to the same implementation.
+The original game currently uses Android GLSurfaceView to create its EGL context and invokes Cocos renderer JNI callbacks. The original native library imports GLESv2 directly. The retail integration must:
+1. Replace only the EGL/surface host boundary with the same ANGLE-owned native EGL runtime proven by the probe.
+2. Keep the original `Cocos2dxRenderer.nativeInit/nativeRender` callbacks on the ANGLE context-owning render thread.
+3. Ensure all 84 GLES imports in the original library resolve to the matching `libGLESv2_angle.so` implementation (a controlled DT_NEEDED rewrite or equivalent explicit dispatch is required; copying libraries is not enough).
+4. Preserve ANativeWindow lifetime, pause/resume, context recreation, input, FMOD, assets, saves, physics, collisions and game update order.
+5. Verify actual retail game frames reach ANGLE's Vulkan queue and present path on device.
 
-The next implementation experiment must therefore establish, on Android 15:
-1. A supported way to create and own the game's EGL display/config/context/window surface through the packaged ANGLE Vulkan backend.
-2. A matching GLES symbol dispatch for all 84 original native imports.
-3. Correct ANativeWindow/surface lifetime and Cocos renderer-thread ownership across pause/resume/recreation.
-4. No mixed system-EGL and ANGLE-EGL objects.
-5. ANGLE Vulkan device selection and real queue submit/present evidence.
+No Axmol engine is used in the retail integration. Do not replace Cocos2d-x or game logic.
 
-If this requires a custom native surface/renderer bridge, preserve the original Cocos2d-x game engine, JNI game entry points, physics, collision, update order, input, FMOD, assets and saves. Do not replace the engine with Axmol.
+## Android driver-selection caveat
 
-## Probe status
+Android's platform ANGLE driver selection is documented for debuggable apps or rooted devices. That platform setting is not the intended shipping path for the user's non-root retail APK. The current prototype loads packaged ANGLE shared libraries directly.
 
-The current `tests/angle-host-probe` is only a platform-driver diagnostic. It links the system `libGLESv2.so` SONAME and does not bundle ANGLE. It must not be described as an embedded ANGLE build.
+Official references:
+- https://chromium.googlesource.com/angle/angle/+/main/doc/DevSetupAndroid.md
+- https://chromium.googlesource.com/angle/angle/+/main/include/EGL/eglext_angle.h
+- https://chromium.googlesource.com/angle/angle/+/main/doc/DevSetup.md
 
-The probe's previous CI compile failure was a missing `<cstdio>` include for `std::snprintf`; this was fixed in commit `476bd9c4aa0db71eb9516ad8416a8f5fea9de96bd57c09a1668c766531bea16e`. A new CI run for that commit has not yet been observed.
+## Acceptance criteria
 
-## Acceptance
-
-Do not mark integration complete until the actual retail Geometry Dash process reports ANGLE EGL/GLES vendor and renderer, ANGLE's Vulkan backend and physical device, and verified game-frame Vulkan queue submissions/presents. Preserve a hash/build-ID comparison for the original game library and test gameplay/audio/save/lifecycle behavior on-device.
+Do not mark retail integration complete until:
+- The probe logs ANGLE EGL vendor/version and ANGLE GLES renderer/version, and swaps frames through the requested Vulkan backend.
+- The retail Geometry Dash process logs the same ANGLE identity.
+- The original game library's GLES imports resolve to ANGLE, not the system GLES driver.
+- ANGLE Vulkan queue submission/presentation is independently verified.
+- Gameplay, audio, saves, pause/resume, orientation and surface recreation pass on-device.

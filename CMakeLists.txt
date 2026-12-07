@@ -57,6 +57,18 @@ endif()
 
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
 
+if(ANDROID)
+    execute_process(
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/verify_vulkan11_axmol_patch.py
+            --axmol-root ${axmol_SOURCE_DIR}
+        RESULT_VARIABLE FALKANA_VK11_AUDIT_RESULT
+    )
+    if(NOT FALKANA_VK11_AUDIT_RESULT EQUAL 0)
+        message(FATAL_ERROR "Falkana Vulkan 1.1 Axmol safety audit failed; refusing to configure")
+    endif()
+endif()
+
 if(ANDROID AND NOT AX_ENABLE_VK)
     message(FATAL_ERROR "Falkana requires Axmol Vulkan backend (AX_ENABLE_VK=1); refusing a non-Vulkan build")
 endif()

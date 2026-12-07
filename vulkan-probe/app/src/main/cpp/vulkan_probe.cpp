@@ -152,6 +152,186 @@ static void logPhysicalDevices(VkInstance instance) {
     }
 }
 
+
+static bool renderAndPresentClearFrame(VkPhysicalDevice gpu, VkDevice device,
+                                       VkSurfaceKHR surface, VkSwapchainKHR swapchain,
+                                       VkFormat format, VkExtent2D extent,
+                                       uint32_t graphicsFamily, uint32_t presentFamily) {
+    VkResult r = VK_SUCCESS;
+    VkQueue graphicsQueue = VK_NULL_HANDLE, presentQueue = VK_NULL_HANDLE;
+    vkGetDeviceQueue(device, graphicsFamily, 0, &graphicsQueue);
+    vkGetDeviceQueue(device, presentFamily, 0, &presentQueue);
+
+    uint32_t imageCount = 0;
+    r = vkGetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr);
+    logResult("vkGetSwapchainImagesKHR(render count)", r);
+    if (r != VK_SUCCESS || imageCount == 0) return false;
+    std::vector<VkImage> images(imageCount);
+    r = vkGetSwapchainImagesKHR(device, swapchain, &imageCount, images.data());
+    logResult("vkGetSwapchainImagesKHR(render list)", r);
+    if (r != VK_SUCCESS) return false;
+    images.resize(imageCount);
+
+    std::vector<VkImageView> views(imageCount, VK_NULL_HANDLE);
+    std::vector<VkFramebuffer> framebuffers(imageCount, VK_NULL_HANDLE);
+    VkRenderPass renderPass = VK_NULL_HANDLE;
+    VkCommandPool commandPool = VK_NULL_HANDLE;
+    VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+    VkSemaphore acquired = VK_NULL_HANDLE, rendered = VK_NULL_HANDLE;
+    VkFence fence = VK_NULL_HANDLE;
+    bool success = false;
+
+    auto cleanup = [&]() {
+        vkDeviceWaitIdle(device);
+        if (fence) vkDestroyFence(device, fence, nullptr);
+        if (rendered) vkDestroySemaphore(device, rendered, nullptr);
+        if (acquired) vkDestroySemaphore(device, acquired, nullptr);
+        if (commandPool) vkDestroyCommandPool(device, commandPool, nullptr);
+        for (auto fb : framebuffers) if (fb) vkDestroyFramebuffer(device, fb, nullptr);
+        if (renderPass) vkDestroyRenderPass(device, renderPass, nullptr);
+        for (auto view : views) if (view) vkDestroyImageView(device, view, nullptr);
+    };
+
+    for (uint32_t i = 0; i < imageCount; ++i) {
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image = images[i];
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = format;
+        vi.components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                         VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY};
+        vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        vi.subresourceRange.baseMipLevel = 0;
+        vi.subresourceRange.levelCount = 1;
+        vi.subresourceRange.baseArrayLayer = 0;
+        vi.subresourceRange.layerCount = 1;
+        r = vkCreateImageView(device, &vi, nullptr, &views[i]);
+        logResult("vkCreateImageView", r);
+        if (r != VK_SUCCESS) { cleanup(); return false; }
+    }
+
+    VkAttachmentDescription attachment{};
+    attachment.format = format;
+    attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    attachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    VkAttachmentReference colorRef{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &colorRef;
+    VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
+    rp.attachmentCount = 1;
+    rp.pAttachments = &attachment;
+    rp.subpassCount = 1;
+    rp.pSubpasses = &subpass;
+    r = vkCreateRenderPass(device, &rp, nullptr, &renderPass);
+    logResult("vkCreateRenderPass(clear)", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+
+    for (uint32_t i = 0; i < imageCount; ++i) {
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = renderPass;
+        fi.attachmentCount = 1;
+        fi.pAttachments = &views[i];
+        fi.width = extent.width;
+        fi.height = extent.height;
+        fi.layers = 1;
+        r = vkCreateFramebuffer(device, &fi, nullptr, &framebuffers[i]);
+        logResult("vkCreateFramebuffer", r);
+        if (r != VK_SUCCESS) { cleanup(); return false; }
+    }
+
+    VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    pi.queueFamilyIndex = graphicsFamily;
+    pi.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    r = vkCreateCommandPool(device, &pi, nullptr, &commandPool);
+    logResult("vkCreateCommandPool", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+
+    VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    ai.commandPool = commandPool;
+    ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    ai.commandBufferCount = 1;
+    r = vkAllocateCommandBuffers(device, &ai, &commandBuffer);
+    logResult("vkAllocateCommandBuffers", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+
+    VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    r = vkCreateSemaphore(device, &si, nullptr, &acquired);
+    logResult("vkCreateSemaphore(acquired)", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+    r = vkCreateSemaphore(device, &si, nullptr, &rendered);
+    logResult("vkCreateSemaphore(rendered)", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+    VkFenceCreateInfo fenceInfo{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    r = vkCreateFence(device, &fenceInfo, nullptr, &fence);
+    logResult("vkCreateFence", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+
+    uint32_t imageIndex = 0;
+    r = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &imageIndex);
+    logResult("vkAcquireNextImageKHR", r);
+    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) { cleanup(); return false; }
+
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    r = vkBeginCommandBuffer(commandBuffer, &bi);
+    logResult("vkBeginCommandBuffer", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+
+    VkClearValue clear{};
+    clear.color.float32[0] = 0.035f;
+    clear.color.float32[1] = 0.12f;
+    clear.color.float32[2] = 0.22f;
+    clear.color.float32[3] = 1.0f;
+    VkRenderPassBeginInfo rbi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    rbi.renderPass = renderPass;
+    rbi.framebuffer = framebuffers[imageIndex];
+    rbi.renderArea.offset = {0, 0};
+    rbi.renderArea.extent = extent;
+    rbi.clearValueCount = 1;
+    rbi.pClearValues = &clear;
+    vkCmdBeginRenderPass(commandBuffer, &rbi, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdEndRenderPass(commandBuffer);
+    r = vkEndCommandBuffer(commandBuffer);
+    logResult("vkEndCommandBuffer(clear frame)", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+
+    const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.waitSemaphoreCount = 1;
+    submit.pWaitSemaphores = &acquired;
+    submit.pWaitDstStageMask = &waitStage;
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &commandBuffer;
+    submit.signalSemaphoreCount = 1;
+    submit.pSignalSemaphores = &rendered;
+    r = vkQueueSubmit(graphicsQueue, 1, &submit, fence);
+    logResult("vkQueueSubmit(clear frame)", r);
+    if (r != VK_SUCCESS) { cleanup(); return false; }
+
+    VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+    present.waitSemaphoreCount = 1;
+    present.pWaitSemaphores = &rendered;
+    present.swapchainCount = 1;
+    present.pSwapchains = &swapchain;
+    present.pImageIndices = &imageIndex;
+    r = vkQueuePresentKHR(presentQueue, &present);
+    logResult("vkQueuePresentKHR(clear frame)", r);
+    const bool presentOk = (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR);
+    VkResult waitResult = vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX);
+    logResult("vkWaitForFences(frame)", waitResult);
+    vkDeviceWaitIdle(device);
+    success = presentOk && waitResult == VK_SUCCESS;
+    LOGI("Actual clear-frame submit/present: %s", success ? "PASS" : "FAIL");
+    cleanup();
+    return success;
+}
+
 static bool createSurfaceAndSwapchain(ANativeWindow* window) {
     const auto available = instanceExtensions();
     if (!hasName(available, VK_KHR_SURFACE_EXTENSION_NAME) ||
@@ -297,36 +477,35 @@ static bool createSurfaceAndSwapchain(ANativeWindow* window) {
                             if (caps.supportedCompositeAlpha & bit) { alpha = static_cast<VkCompositeAlphaFlagBitsKHR>(bit); break; }
                         }
                     }
-                    VkSwapchainCreateInfoKHR sw{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
-                    sw.surface = surface;
-                    sw.minImageCount = imageCount;
-                    sw.imageFormat = chosen.format;
-                    sw.imageColorSpace = chosen.colorSpace;
-                    sw.imageExtent = extent;
-                    sw.imageArrayLayers = 1;
-                    sw.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-                    sw.imageSharingMode = graphics == present ? VK_SHARING_MODE_EXCLUSIVE : VK_SHARING_MODE_CONCURRENT;
-                    sw.queueFamilyIndexCount = graphics == present ? 0 : 2;
-                    sw.pQueueFamilyIndices = graphics == present ? nullptr : uniqueFamilies;
-                    sw.preTransform = caps.currentTransform;
-                    sw.compositeAlpha = alpha;
-                    sw.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-                    sw.clipped = VK_TRUE;
-                    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-                    r = vkCreateSwapchainKHR(device, &sw, nullptr, &swapchain);
-                    logResult("vkCreateSwapchainKHR", r);
-                    if (r == VK_SUCCESS) {
-                        uint32_t imageTotal = 0;
-                        r = vkGetSwapchainImagesKHR(device, swapchain, &imageTotal, nullptr);
-                        logResult("vkGetSwapchainImagesKHR(count)", r);
-                        LOGI("Swapchain ready: %s extent=%ux%u images=%u graphicsQ=%u presentQ=%u",
-                             props.deviceName, extent.width, extent.height, imageTotal, graphics, present);
-                        vkDestroySwapchainKHR(device, swapchain, nullptr);
-                        success = (r == VK_SUCCESS && imageTotal > 0);
+                    if (!(caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) {
+                        LOGW("Surface does not support COLOR_ATTACHMENT swapchain usage");
+                    } else if (extent.width > 0 && extent.height > 0) {
+                        VkSwapchainCreateInfoKHR sw{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
+                        sw.surface = surface;
+                        sw.minImageCount = imageCount;
+                        sw.imageFormat = chosen.format;
+                        sw.imageColorSpace = chosen.colorSpace;
+                        sw.imageExtent = extent;
+                        sw.imageArrayLayers = 1;
+                        sw.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+                        sw.imageSharingMode = graphics == present ? VK_SHARING_MODE_EXCLUSIVE : VK_SHARING_MODE_CONCURRENT;
+                        sw.queueFamilyIndexCount = graphics == present ? 0 : 2;
+                        sw.pQueueFamilyIndices = graphics == present ? nullptr : uniqueFamilies;
+                        sw.preTransform = caps.currentTransform;
+                        sw.compositeAlpha = alpha;
+                        sw.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+                        sw.clipped = VK_TRUE;
+                        VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+                        r = vkCreateSwapchainKHR(device, &sw, nullptr, &swapchain);
+                        logResult("vkCreateSwapchainKHR", r);
+                        if (r == VK_SUCCESS) {
+                            LOGI("Swapchain created: %s extent=%ux%u graphicsQ=%u presentQ=%u",
+                                 props.deviceName, extent.width, extent.height, graphics, present);
+                            success = renderAndPresentClearFrame(gpu, device, surface, swapchain,
+                                                                 chosen.format, extent, graphics, present);
+                            vkDestroySwapchainKHR(device, swapchain, nullptr);
+                        }
                     }
-                }
-            }
-        }
         vkDestroyDevice(device, nullptr);
         if (success) break;
     }

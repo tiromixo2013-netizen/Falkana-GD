@@ -7,6 +7,12 @@ on:
       - 'scripts/build-angle-android-arm64.sh'
       - '.github/workflows/angle-android-arm64.yml'
       - '.gitignore'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/build-angle-android-arm64.sh'
+      - '.github/workflows/angle-android-arm64.yml'
+      - '.gitignore'
   workflow_dispatch:
     inputs:
       angle_revision:

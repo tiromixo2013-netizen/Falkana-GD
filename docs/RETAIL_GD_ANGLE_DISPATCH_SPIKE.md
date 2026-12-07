@@ -30,3 +30,10 @@ This experiment isolates the exact linker question that determines whether the o
 - Do not mix system EGL objects with ANGLE EGL objects.
 - Do not patch or rewrite `libcocos2dcpp.so` unless a separate explicit decision is made; the current acceptance target keeps its original SHA-256 and Build ID.
 - Do not claim retail Geometry Dash is integrated until the game itself renders through ANGLE/Vulkan on device.
+
+## CI build result
+
+- Dispatch probe workflow run: [47946260751](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/47946260751) — success.
+- The job downloaded ANGLE artifact from run `47935843957`, verified the four SHA-256 hashes, compiled the helper DSO, and verified that its ELF still declares `DT_NEEDED: libGLESv2.so`.
+- APK SHA-256: `6dc408b0401ffdb88d8fa6b3525fa40ce9eae70a531d2c8b03846bcdfbf8615e`.
+- This is a build/ELF validation result only. The runtime symbol-owner result is emitted when the APK is launched on the A05; it has not yet been observed in this CI run.

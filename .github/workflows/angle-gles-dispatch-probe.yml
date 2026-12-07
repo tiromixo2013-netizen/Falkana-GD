@@ -17,9 +17,13 @@ jobs:
     name: Build probe with the exact successful A05 ANGLE artifact
     runs-on: ubuntu-24.04
     steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+      - name: Restore default Git object format for dependencies
+        run: git config --global --unset init.defaultObjectFormat
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -56,7 +60,7 @@ jobs:
           mkdir -p audit
           unzip -p "$APK" lib/arm64-v8a/libgles_dispatch_probe.so > audit/libgles_dispatch_probe.so
           unzip -p "$APK" lib/arm64-v8a/libangle_host_probe.so > audit/libangle_host_probe.so
-          TOOL="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          TOOL="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$TOOL" -d audit/libgles_dispatch_probe.so | tee audit/dispatch-dynamic.txt
           grep -F 'libGLESv2.so' audit/dispatch-dynamic.txt
           ! grep -F 'libGLESv2_angle.so' audit/dispatch-dynamic.txt

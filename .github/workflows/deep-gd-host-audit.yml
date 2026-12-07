@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y apktool unzip zip
+          sudo apt-get install -y apktool unzip zip binutils
       - name: Download and verify immutable original APK
         run: |
           set -euo pipefail
@@ -32,6 +32,29 @@ jobs:
             -o Geometry_Dash_2.2081.apk
           echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  Geometry_Dash_2.2081.apk" | sha256sum --check
           unzip -tq Geometry_Dash_2.2081.apk
+      - name: Audit original native ELF linkage
+        run: |
+          set -euo pipefail
+          unzip -p Geometry_Dash_2.2081.apk lib/arm64-v8a/libcocos2dcpp.so > original-libcocos2dcpp.so
+          echo "dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7  original-libcocos2dcpp.so" | sha256sum --check
+          readelf -n original-libcocos2dcpp.so | grep -q 'ca621323d54c1d94f5f13a2778ce9c8baa31b9a8'
+          readelf -d original-libcocos2dcpp.so | grep -q 'Library soname: \\[libcocos2dcpp.so\\]'
+          ! readelf -d original-libcocos2dcpp.so | grep -q 'Shared library: \\[libEGL.so\\]'
+          gl_count=$(readelf -Ws original-libcocos2dcpp.so | awk '$7=="UND" && $8 ~ /^gl/ {n++} END {print n+0}')
+          egl_count=$(readelf -Ws original-libcocos2dcpp.so | awk '$7=="UND" && $8 ~ /^egl/ {n++} END {print n+0}')
+          test "$gl_count" -eq 84
+          test "$egl_count" -eq 0
+          {
+            echo "# Original native ELF linkage check"
+            echo "- SHA-256: dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7"
+            echo "- Build ID: ca621323d54c1d94f5f13a2778ce9c8baa31b9a8"
+            echo "- SONAME: libcocos2dcpp.so"
+            echo "- DT_NEEDED: "
+            readelf -d original-libcocos2dcpp.so | grep NEEDED | sed 's/^/- /'
+            echo "- Undefined GLES imports: $gl_count"
+            echo "- Undefined EGL imports: $egl_count"
+          } > native-elf-linkage-audit.md
+          rm -f original-libcocos2dcpp.so
       - name: Decode APK to Smali
         run: |
           set -euo pipefail

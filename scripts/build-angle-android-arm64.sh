@@ -41,7 +41,7 @@ EOF
   gclient runhooks
 )
 
-if [[ ! -x "$DEPOT_TOOLS_DIR/gn" && ! -x "$ANGLE_DIR/buildtools/linux64/gn" ]]; then
+if ! command -v gn >/dev/null 2>&1 && [[ ! -x "$DEPOT_TOOLS_DIR/gn" && ! -x "$ANGLE_DIR/buildtools/linux64/gn" ]]; then
   echo "GN was not found after gclient runhooks." >&2
   exit 2
 fi

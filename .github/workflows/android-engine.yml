@@ -138,7 +138,66 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  build-angle-arm64:
+    name: Build ANGLE ARM64 Vulkan libraries
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+      - name: Fetch ANGLE source and dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/angle-src"
+          cd "$RUNNER_TEMP/angle-src"
+          fetch --nohooks angle
+          cd src
+          gclient sync --no-history
+      - name: Configure ANGLE ARM64 Vulkan release
+        working-directory: ${{ runner.temp }}/angle-src/src
+        run: |
+          gn gen out/Android --args='target_os="android"
+            target_cpu="arm64"
+            is_component_build=false
+            is_debug=false
+            angle_enable_vulkan=true
+            angle_enable_vulkan_validation_layers=false
+            angle_libs_suffix="_angle"
+            build_angle_deqp_tests=false
+            symbol_level=1'
+      - name: Build ANGLE Android libraries APK
+        working-directory: ${{ runner.temp }}/angle-src/src
+        run: autoninja -C out/Android angle_apks
+      - name: Verify and extract packaged ANGLE shared libraries
+        working-directory: ${{ runner.temp }}/angle-src/src
+        run: |
+          APK=out/Android/apks/AngleLibraries.apk
+          test -s "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/angle-libs/arm64-v8a"
+          python3 - "$APK" "$GITHUB_WORKSPACE/angle-libs/arm64-v8a" <<'PY'
+          import pathlib, sys, zipfile
+          apk, out = sys.argv[1], pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(apk) as z:
+              names = [n for n in z.namelist()
+                       if n.startswith("lib/arm64-v8a/") and n.endswith(".so")
+                       and pathlib.PurePosixPath(n).name.endswith("_angle.so")]
+              if not any(n.endswith("/libEGL_angle.so") for n in names):
+                  raise SystemExit("libEGL_angle.so missing from AngleLibraries.apk")
+              if not any(n.endswith("/libGLESv2_angle.so") for n in names):
+                  raise SystemExit("libGLESv2_angle.so missing from AngleLibraries.apk")
+              for name in names:
+                  (out / pathlib.PurePosixPath(name).name).write_bytes(z.read(name))
+          PY
+          ls -lh "$GITHUB_WORKSPACE/angle-libs/arm64-v8a"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: angle-libs/arm64-v8a/*.so
+          if-no-files-found: error
+          retention-days: 7
+
   angle-host-probe:
+    needs: build-angle-arm64
     name: Build isolated Android ANGLE host probe
     runs-on: ubuntu-24.04
     steps:

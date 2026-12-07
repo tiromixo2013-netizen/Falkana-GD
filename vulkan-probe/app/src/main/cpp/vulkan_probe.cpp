@@ -1,6 +1,7 @@
 #include <android/log.h>
 #include <android/native_activity.h>
 #include <android/native_window.h>
+#define VK_USE_PLATFORM_ANDROID_KHR
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -96,11 +97,15 @@ static void logPhysicalDevices(VkInstance instance) {
              static_cast<unsigned long long>(props.limits.maxStorageBufferRange),
              props.limits.maxVertexInputAttributes, props.limits.maxColorAttachments);
 
-        VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-        vkGetPhysicalDeviceFeatures2(devices[i], &features2);
-        LOGI("GPU[%u] features: geometryShader=%u tessellationShader=%u samplerAnisotropy=%u",
-             i, features2.features.geometryShader, features2.features.tessellationShader,
-             features2.features.samplerAnisotropy);
+        if (props.apiVersion >= VK_API_VERSION_1_1) {
+            VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+            vkGetPhysicalDeviceFeatures2(devices[i], &features2);
+            LOGI("GPU[%u] features: geometryShader=%u tessellationShader=%u samplerAnisotropy=%u",
+                 i, features2.features.geometryShader, features2.features.tessellationShader,
+                 features2.features.samplerAnisotropy);
+        } else {
+            LOGW("GPU[%u] reports Vulkan < 1.1; Features2 core query skipped", i);
+        }
 
         uint32_t qCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &qCount, nullptr);

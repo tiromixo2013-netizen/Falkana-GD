@@ -35,7 +35,7 @@ jobs:
       - name: Decode APK to Smali
         run: |
           set -euo pipefail
-          apktool d -f -s Geometry_Dash_2.2081.apk -o decoded
+          apktool d -f Geometry_Dash_2.2081.apk -o decoded
           mkdir -p selected-smali selected-java
           find decoded -type f -name '*.smali' | while IFS= read -r f; do
             case "$f" in

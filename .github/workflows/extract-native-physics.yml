@@ -478,12 +478,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p decompiled selected output
-          jadx/bin/jadx --show-bad-code --no-res --threads-count 2 -d decompiled Geometry_Dash_2.2081.apk
+          set +e
+          jadx/bin/jadx --show-bad-code --no-res --threads-count 2 -d decompiled Geometry_Dash_2.2081.apk 2>&1 | tee jadx.log
+          JADX_STATUS=${PIPESTATUS[0]}
+          set -e
+          echo "JADX exit status: $JADX_STATUS"
+          find decompiled -type f -name '*.java' -print | head -100 > decompiled-java-index.txt
           find decompiled -type f -name '*.java' | grep -E '/(GeometryJump|Cocos2dxGLSurfaceView|Cocos2dxRenderer|Cocos2dxActivity|Cocos2dxHelper)\\.java$' | while read -r f; do
             cp "$f" "selected/$(basename "$f")"
           done
-          test -s selected/GeometryJump.java
-          test -s selected/Cocos2dxGLSurfaceView.java
+          if [ ! -s selected/GeometryJump.java ] || [ ! -s selected/Cocos2dxGLSurfaceView.java ]; then
+            echo "Expected class filenames not emitted; preserving full decompiler index and log for diagnosis."
+          fi
           {
             echo "# Geometry Dash 2.2081 Java/EGL lifecycle audit"
             echo
@@ -495,7 +501,8 @@ jobs:
             echo "## Selected files"
             find selected -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
           } > output/java-egl-lifecycle-report.md
-          cp selected/*.java output/
+          cp selected/*.java output/ 2>/dev/null || true
+          cp jadx.log decompiled-java-index.txt output/
       - name: Upload Java EGL lifecycle audit
         uses: actions/upload-artifact@v4
         with:

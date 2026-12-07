@@ -42,6 +42,14 @@ jobs:
               if "lib/arm64-v8a/libcocos2dcpp.so" not in libs:
                   raise SystemExit("Missing ARM64 gameplay library")
           PY
+      - name: Upload verified original APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gd2081-original-apk
+          path: ${{ runner.temp }}/Geometry_Dash_2.2081.apk
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Extract ARM64 native libraries
         run: |
           mkdir -p native

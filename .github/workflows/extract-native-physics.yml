@@ -448,3 +448,58 @@ jobs:
           path: output/
           if-no-files-found: warn
           retention-days: 14
+
+  decompile-java-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Download and verify original APK
+        run: |
+          set -euo pipefail
+          curl --location --retry 4 --retry-all-errors --fail --silent --show-error \
+            'https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1' \
+            -o Geometry_Dash_2.2081.apk
+          echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  Geometry_Dash_2.2081.apk" | sha256sum --check
+          unzip -tq Geometry_Dash_2.2081.apk
+      - name: Download JADX
+        run: |
+          set -euo pipefail
+          curl --location --retry 3 --fail --silent --show-error \
+            https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip -o jadx.zip
+          mkdir jadx
+          unzip -q jadx.zip -d jadx
+          chmod +x jadx/bin/jadx
+      - name: Decompile and export exact Cocos Java lifecycle
+        run: |
+          set -euo pipefail
+          mkdir -p decompiled selected output
+          jadx/bin/jadx --show-bad-code --no-res --threads-count 2 -d decompiled Geometry_Dash_2.2081.apk
+          find decompiled -type f -name '*.java' | grep -E '/(GeometryJump|Cocos2dxGLSurfaceView|Cocos2dxRenderer|Cocos2dxActivity|Cocos2dxHelper)\\.java$' | while read -r f; do
+            cp "$f" "selected/$(basename "$f")"
+          done
+          test -s selected/GeometryJump.java
+          test -s selected/Cocos2dxGLSurfaceView.java
+          {
+            echo "# Geometry Dash 2.2081 Java/EGL lifecycle audit"
+            echo
+            echo "APK SHA-256: 51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
+            echo
+            echo "## EGL/GLES/lifecycle methods"
+            grep -RniE 'GLSurfaceView|EGLContext|EGLConfig|EGLDisplay|EGLSurface|setEGL|onSurfaceCreated|onSurfaceChanged|onDrawFrame|nativeRender|nativeOnPause|nativeOnResume|loadLibrary|System\\.load' selected || true
+            echo
+            echo "## Selected files"
+            find selected -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
+          } > output/java-egl-lifecycle-report.md
+          cp selected/*.java output/
+      - name: Upload Java EGL lifecycle audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: gd2081-java-egl-lifecycle-audit
+          path: output/
+          if-no-files-found: error
+          retention-days: 14

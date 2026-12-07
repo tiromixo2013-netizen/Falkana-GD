@@ -197,6 +197,13 @@ jobs:
                   (out / pathlib.PurePosixPath(name).name).write_bytes(z.read(name))
           PY
           ls -lh "$GITHUB_WORKSPACE/angle-libs/arm64-v8a"
+          cat > "$GITHUB_WORKSPACE/angle-libs/arm64-v8a/SHA256SUMS.lock" <<'EOF'
+          2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a  libEGL_angle.so
+          75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc  libGLESv2_angle.so
+          9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so
+          b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so
+          EOF
+          (cd "$GITHUB_WORKSPACE/angle-libs/arm64-v8a" && sha256sum --check SHA256SUMS.lock)
       - uses: actions/upload-artifact@v4
         with:
           name: angle-android-arm64-vulkan-libs

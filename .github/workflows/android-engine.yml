@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [falkana-core]
+    branches: [falkana-core, retail-gd-angle-host-spike]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'
@@ -17,6 +17,7 @@ on:
       - 'EngineAdapter/**'
       - 'Mods/API/**'
       - 'proj.android/**'
+      - 'tests/angle-host-probe/**'
       - '.github/workflows/**'
   pull_request:
     paths:
@@ -133,5 +134,44 @@ jobs:
         with:
           name: falkana-${{ matrix.renderer }}-arm64-debug
           path: proj.android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  angle-host-probe:
+    name: Build isolated Android ANGLE host probe
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - name: Build debuggable ARM64 probe
+        working-directory: tests/angle-host-probe
+        run: gradle --no-daemon assembleDebug
+      - name: Verify APK and native GLES SONAME
+        working-directory: tests/angle-host-probe
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libangle_host_probe.so'
+          mkdir -p audit
+          unzip -p "$APK" lib/arm64-v8a/libangle_host_probe.so > audit/libangle_host_probe.so
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d audit/libangle_host_probe.so | tee audit/native-dynamic.txt
+          grep -F 'libGLESv2.so' audit/native-dynamic.txt
+          ! grep -F 'libEGL.so' audit/native-dynamic.txt
+          sha256sum "$APK" | tee audit/apk-sha256.txt
+          aapt dump badging "$APK" | head -n 4 | tee audit/apk-badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: falkana-angle-host-probe-debug
+          path: |
+            tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
+            tests/angle-host-probe/audit/
           if-no-files-found: error
           retention-days: 14

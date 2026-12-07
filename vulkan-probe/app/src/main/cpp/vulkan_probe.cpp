@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,14 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+
+static FILE* gReport = nullptr;
+
+static void reportLine(const char* label, const char* value, int code) {
+    if (!gReport) return;
+    std::fprintf(gReport, "%s: %s (%d)\\n", label, value, code);
+    std::fflush(gReport);
+}
 
 static const char* resultName(VkResult r) {
     switch (r) {
@@ -34,6 +43,7 @@ static const char* resultName(VkResult r) {
 }
 
 static void logResult(const char* label, VkResult r) {
+    reportLine(label, resultName(r), static_cast<int>(r));
     if (r == VK_SUCCESS) LOGI("%s: %s (%d)", label, resultName(r), r);
     else LOGE("%s: %s (%d)", label, resultName(r), r);
 }
@@ -327,6 +337,7 @@ static bool renderAndPresentClearFrame(VkPhysicalDevice gpu, VkDevice device,
     logResult("vkWaitForFences(frame)", waitResult);
     vkDeviceWaitIdle(device);
     success = presentOk && waitResult == VK_SUCCESS;
+    reportLine("Actual clear-frame submit/present", success ? "PASS" : "FAIL", success ? 0 : -1);
     LOGI("Actual clear-frame submit/present: %s", success ? "PASS" : "FAIL");
     cleanup();
     return success;
@@ -549,6 +560,7 @@ static void runProbe(ANativeWindow* window) {
         vkDestroyInstance(instance, nullptr);
     }
     const bool surfaceOk = window && createSurfaceAndSwapchain(window);
+    reportLine("Surface/swapchain probe", surfaceOk ? "PASS" : "FAIL_OR_UNAVAILABLE", surfaceOk ? 0 : -1);
     LOGI("Surface/swapchain probe: %s", surfaceOk ? "PASS" : "FAIL_OR_UNAVAILABLE");
     LOGI("========== Falkana Vulkan probe end ==========");
 }
@@ -562,7 +574,24 @@ static void onWindowDestroyed(ANativeActivity*, ANativeWindow*) {
 }
 
 extern "C" void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
+    if (activity->externalDataPath) {
+        const std::string path = std::string(activity->externalDataPath) + "/falkana-vulkan-report.txt";
+        gReport = std::fopen(path.c_str(), "w");
+        if (gReport) {
+            std::fprintf(gReport, "Falkana Vulkan Probe diagnostic report\\n");
+            std::fflush(gReport);
+            LOGI("Diagnostic report file: %s", path.c_str());
+        } else {
+            LOGE("Could not open diagnostic report at: %s", path.c_str());
+        }
+    } else {
+        LOGW("App externalDataPath unavailable; report file disabled");
+    }
     activity->callbacks->onNativeWindowCreated = onWindowCreated;
     activity->callbacks->onNativeWindowDestroyed = onWindowDestroyed;
     LOGI("Activity created; waiting for native window");
+    if (gReport) {
+        std::fprintf(gReport, "Activity created; waiting for native window\\n");
+        std::fflush(gReport);
+    }
 }

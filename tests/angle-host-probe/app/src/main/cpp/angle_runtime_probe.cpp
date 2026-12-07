@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <GLES2/gl2.h>
 #include <dlfcn.h>
 #include <algorithm>
 #include <atomic>
@@ -34,19 +35,18 @@ struct AngleRuntime {
     std::atomic<int> height{1};
     std::mutex lock;
 
-    PFNEGLGETDISPLAYPROC getDisplay = nullptr;
-    PFNEGLINITIALIZEPROC initialize = nullptr;
-    PFNEGLCHOOSECONFIGPROC chooseConfig = nullptr;
-    PFNEGLCREATECONTEXTPROC createContext = nullptr;
-    PFNEGLCREATEWINDOWSURFACEPROC createWindowSurface = nullptr;
-    PFNEGLMAKECURRENTPROC makeCurrent = nullptr;
-    PFNEGLSWAPBUFFERSPROC swapBuffers = nullptr;
-    PFNEGLDESTROYCONTEXTPROC destroyContext = nullptr;
-    PFNEGLDESTROYSURFACEPROC destroySurface = nullptr;
-    PFNEGLTERMINATEPROC terminate = nullptr;
-    PFNEGLGETERRORPROC getError = nullptr;
-    PFNEGLQUERYSTRINGPROC queryString = nullptr;
-    PFNEGLGETPROCADDRESSPROC getProcAddress = nullptr;
+    decltype(&eglInitialize) initialize = nullptr;
+    decltype(&eglChooseConfig) chooseConfig = nullptr;
+    decltype(&eglCreateContext) createContext = nullptr;
+    decltype(&eglCreateWindowSurface) createWindowSurface = nullptr;
+    decltype(&eglMakeCurrent) makeCurrent = nullptr;
+    decltype(&eglSwapBuffers) swapBuffers = nullptr;
+    decltype(&eglDestroyContext) destroyContext = nullptr;
+    decltype(&eglDestroySurface) destroySurface = nullptr;
+    decltype(&eglTerminate) terminate = nullptr;
+    decltype(&eglGetError) getError = nullptr;
+    decltype(&eglQueryString) queryString = nullptr;
+    decltype(&eglGetProcAddress) getProcAddress = nullptr;
     PFNEGLGETPLATFORMDISPLAYEXTPROC getPlatformDisplay = nullptr;
 
     const GLubyte* (*glGetString)(GLenum) = nullptr;

@@ -1,0 +1,78 @@
+name: Build complete ANGLE Android ARM64 runtime
+
+on:
+  push:
+    branches: [angle-vulkan-ktx2-integration]
+    paths:
+      - 'scripts/build-angle-android-arm64.sh'
+      - '.github/workflows/angle-android-arm64.yml'
+      - '.gitignore'
+  pull_request:
+    branches: [axmol-cocos-compat-vulkan11]
+    paths:
+      - 'scripts/build-angle-android-arm64.sh'
+      - '.github/workflows/angle-android-arm64.yml'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      angle_revision:
+        description: 'ANGLE branch, tag, or commit (default: main)'
+        required: false
+        default: 'main'
+      build_jobs:
+        description: 'Parallel build jobs (keep 2 on GitHub-hosted runners)'
+        required: false
+        default: '2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: angle-android-arm64-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-angle-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ANGLE_REVISION: ${{ github.event.inputs.angle_revision || 'main' }}
+      ANGLE_JOBS: ${{ github.event.inputs.build_jobs || '2' }}
+      DEPOT_TOOLS_UPDATE: '0'
+      DEPOT_TOOLS_WIN_TOOLCHAIN: '0'
+    steps:
+      - name: Configure repository Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Checkout Falkana
+        uses: actions/checkout@v4
+      - name: Restore default Git object format
+        run: git config --global --unset init.defaultObjectFormat
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang lld ninja-build python3 \
+            pkg-config zip unzip curl wget git ca-certificates \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+      - name: Fetch and build full ANGLE Android ARM64 runtime
+        run: bash scripts/build-angle-android-arm64.sh
+      - name: Verify package contents
+        run: |
+          test -s angle-artifacts/angle-runtime-arm64/AngleLibraries.apk
+          test -s angle-artifacts/angle-runtime-arm64/BUILD-MANIFEST.txt
+          find angle-artifacts/angle-runtime-arm64/lib/arm64-v8a -maxdepth 1 -type f -name '*.so' -print
+          test "$(find angle-artifacts/angle-runtime-arm64/lib/arm64-v8a -maxdepth 1 -type f -name '*.so' | wc -l)" -ge 2
+      - name: Upload complete ANGLE runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-runtime
+          path: angle-artifacts/angle-runtime-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload ANGLE APK separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: angle-libraries-android-apk
+          path: angle-artifacts/angle-runtime-arm64/AngleLibraries.apk
+          if-no-files-found: error
+          retention-days: 14

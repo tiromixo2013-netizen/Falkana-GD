@@ -141,9 +141,13 @@ jobs:
     name: Build isolated Android ANGLE host probe
     runs-on: ubuntu-24.04
     steps:
+      - name: Configure Falkana Git object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+      - name: Prepare Android probe checkout environment
+        run: git config --global --unset init.defaultObjectFormat
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

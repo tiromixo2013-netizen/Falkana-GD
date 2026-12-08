@@ -29,6 +29,7 @@ struct AngleRuntime {
     void* glesLib = nullptr;
     void* dispatchProbeLib = nullptr;
     void* proxyLib = nullptr;
+    void* cocosLib = nullptr;
     std::string libraryDir;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLContext context = EGL_NO_CONTEXT;
@@ -210,6 +211,52 @@ void renderLoop() {
         return;
     }
     report("ANGLE_GLES_PROXY_INIT", "PASS");
+
+    // Load the exact, unmodified retail Cocos DSO only after ANGLE is current
+    // and the process-global GLES proxy has all 84 forwarding targets.
+    const std::string cocosPath = g.libraryDir + "/libcocos2dcpp.so";
+    g.cocosLib = dlopen(cocosPath.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!g.cocosLib) {
+        const char* error = dlerror();
+        report("COCOS_DLOPEN_STATUS", "FAIL");
+        report("COCOS_DLOPEN_ERROR", error ? error : "unknown");
+    } else {
+        report("COCOS_DLOPEN_STATUS", "PASS");
+        using ProxyCount = int (*)();
+        using ProxyName = const char* (*)(unsigned);
+        auto countFn = reinterpret_cast<ProxyCount>(dlsym(g.proxyLib, "angle_proxy_symbol_count"));
+        auto nameFn = reinterpret_cast<ProxyName>(dlsym(g.proxyLib, "angle_proxy_symbol_name"));
+        const int cocosExpected = countFn ? countFn() : -1;
+        int cocosResolved = 0;
+        int cocosProxyOwned = 0;
+        char firstBadSymbol[160] = "none";
+        char firstBadOwner[512] = "none";
+        for (int i = 0; i < cocosExpected && nameFn; ++i) {
+            const char* symbol = nameFn(static_cast<unsigned>(i));
+            void* address = symbol ? dlsym(g.cocosLib, symbol) : nullptr;
+            Dl_info info{};
+            const bool hasOwner = address && dladdr(address, &info) != 0;
+            const char* owner = hasOwner && info.dli_fname ? info.dli_fname : "unresolved";
+            if (address) ++cocosResolved;
+            if (address && std::strstr(owner, "libGLESv2.so") &&
+                !std::strstr(owner, "libGLESv2_angle.so")) {
+                ++cocosProxyOwned;
+            } else if (std::strcmp(firstBadSymbol, "none") == 0) {
+                std::snprintf(firstBadSymbol, sizeof(firstBadSymbol), "%s", symbol ? symbol : "(null)");
+                std::snprintf(firstBadOwner, sizeof(firstBadOwner), "%s", owner);
+            }
+        }
+        reportInt("COCOS_GLES_EXPECTED_SYMBOLS", cocosExpected);
+        reportInt("COCOS_GLES_RESOLVED_SYMBOLS", cocosResolved);
+        reportInt("COCOS_GLES_PROXY_OWNED_SYMBOLS", cocosProxyOwned);
+        report("COCOS_GLES_FIRST_BAD_SYMBOL", firstBadSymbol);
+        report("COCOS_GLES_FIRST_BAD_OWNER", firstBadOwner);
+        if (cocosExpected == 84 && cocosResolved == 84 && cocosProxyOwned == 84) {
+            report("COCOS_GLES_RELOCATION_OWNER", "PASS");
+        } else {
+            report("COCOS_GLES_RELOCATION_OWNER", "FAIL");
+        }
+    }
 
     const std::string dispatchPath = g.libraryDir + "/libgles_dispatch_probe.so";
     g.dispatchProbeLib = dlopen(dispatchPath.c_str(), RTLD_NOW | RTLD_LOCAL);

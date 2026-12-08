@@ -44,8 +44,8 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(axmol)
 
-// Optional, pinned Basis Universal KTX2 transcoder for Falkana-owned texture assets.
-// Keep it out of original Geometry Dash/Cocos asset loading until parity is proven.
+# Optional, pinned Basis Universal KTX2 transcoder for Falkana-owned texture assets.
+# Keep it out of original Geometry Dash/Cocos asset loading until parity is proven.
 option(FALKANA_ENABLE_KTX2_BASIS "Build the pinned Basis Universal KTX2 transcoder" ON)
 if(ANDROID AND FALKANA_ENABLE_KTX2_BASIS)
     set(BASISU_EXAMPLES OFF CACHE BOOL "" FORCE)

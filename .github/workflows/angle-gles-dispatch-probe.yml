@@ -186,22 +186,7 @@ jobs:
           sha256sum app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk | tee audit/retail-integrated-apk-sha256.txt
           echo "RETAIL_INTEGRATED_LIFECYCLE_APK=PASS"
       - uses: actions/upload-artifact@v4
-        with:
-          name: retail-gd-angle-gles-dispatch-probe
-          path: |
-            tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
-            tests/angle-host-probe/app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk
-            tests/angle-host-probe/audit/
-          if-no-files-found: error
-          retention-days: 14
-); do
-            if unzip -p app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk "$dex" | strings | grep -q 'Lorg/falkana/angleprobe/FalkanaAngleBridge;'; then DEX_OK=1; fi
-          done
-          test "$DEX_OK" -eq 1
-          echo "RETAIL_ANGLE_BRIDGE_DEX=PASS"
-          echo "RETAIL_INTEGRATED_LIFECYCLE_APK=PASS"
-      - uses: actions/upload-artifact@v4
-        with:
+        with
           name: retail-gd-angle-gles-dispatch-probe
           path: |
             tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk

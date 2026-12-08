@@ -91,6 +91,46 @@ jobs:
           test "$(wc -l < tests/angle-host-probe/app/src/main/cpp/gles_proxy_symbols.txt)" -eq 84
           echo "RETAIL_COCOS_GLES_IMPORTS=84"
           echo "RETAIL_COCOS_DSO_PACKAGED=PASS"
+      - name: Audit retail Java lifecycle and Cocos JNI entry points
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y apktool
+          mkdir -p /tmp/gd-lifecycle-audit tests/angle-host-probe/audit
+          apktool d -f /tmp/geometry-dash.apk -o /tmp/gd-lifecycle-audit/decoded >/dev/null
+          find /tmp/gd-lifecycle-audit/decoded -type f -name '*.smali' | while IFS= read -r f; do
+            case "$f" in
+              */com/robtopx/geometryjump/GeometryJump.smali|*/org/cocos2dx/lib/Cocos2dxActivity.smali|*/org/cocos2dx/lib/Cocos2dxGLSurfaceView.smali|*/org/cocos2dx/lib/Cocos2dxRenderer.smali|*/org/cocos2dx/lib/Cocos2dxHelper.smali|*/org/fmod/FMOD.smali)
+                cp "$f" "/tmp/gd-lifecycle-audit/$(basename "$f")" ;;
+            esac
+          done
+          test -s /tmp/gd-lifecycle-audit/GeometryJump.smali
+          test -s /tmp/gd-lifecycle-audit/Cocos2dxRenderer.smali
+          TOOL="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          "$TOOL" --dyn-syms --wide /tmp/gd-audit/libcocos2dcpp.so > /tmp/gd-lifecycle-audit/cocos-dynsym.txt
+          "$TOOL" -d /tmp/gd-audit/libcocos2dcpp.so > /tmp/gd-lifecycle-audit/cocos-dynamic.txt
+          {
+            echo "# Geometry Dash 2.2081 lifecycle preflight"
+            echo "- Original APK SHA-256: 51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
+            echo "- Original Cocos ELF Build ID: ca621323d54c1d94f5f13a2778ce9c8baa31b9a8"
+            echo
+            echo "## Java native method declarations and call sites"
+            grep -n -E 'nativeInit|nativeRender|nativeOnPause|nativeOnResume|onSurfaceCreated|onDrawFrame|loadLibrary|setRenderer|setEGLContextClientVersion|setPreserveEGLContextOnPause' /tmp/gd-lifecycle-audit/*.smali || true
+            echo
+            echo "## Native JNI exports / registration hooks"
+            grep -E 'JNI_OnLoad|Java_org_cocos2dx_lib_Cocos2dxRenderer|nativeInit|nativeRender|nativeOnPause|nativeOnResume' /tmp/gd-lifecycle-audit/cocos-dynsym.txt || true
+            echo
+            echo "## Cocos DT_NEEDED"
+            grep 'NEEDED' /tmp/gd-lifecycle-audit/cocos-dynamic.txt || true
+            echo
+            echo "## Lifecycle files"
+            ls -l /tmp/gd-lifecycle-audit/*.smali
+            echo
+            echo "## Safety gate"
+            echo "This build audits lifecycle bytecode and native entry-point exports only. It does not invoke nativeInit/nativeRender or claim a retail game frame."
+          } > tests/angle-host-probe/audit/lifecycle-preflight.md
+          cp /tmp/gd-lifecycle-audit/cocos-dynsym.txt tests/angle-host-probe/audit/cocos-dynsym.txt
+          cp /tmp/gd-lifecycle-audit/cocos-dynamic.txt tests/angle-host-probe/audit/cocos-dynamic.txt
       - name: Build dispatch probe APK
         working-directory: tests/angle-host-probe
         run: gradle --no-daemon assembleDebug

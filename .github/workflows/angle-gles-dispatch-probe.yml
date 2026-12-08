@@ -94,7 +94,14 @@ jobs:
       - name: Audit retail Java lifecycle and Cocos JNI entry points
         run: |
           set -euo pipefail
-          sudo apt-get install -y apktool
+          if ! sudo apt-get install -y apktool; then
+            curl -L --fail --retry 3 -o /tmp/apktool_3.0.3.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+            sudo tee /usr/local/bin/apktool >/dev/null <<'SH'
+          #!/usr/bin/env bash
+          exec java -jar /tmp/apktool_3.0.3.jar "$@"
+          SH
+            sudo chmod +x /usr/local/bin/apktool
+          fi
           mkdir -p /tmp/gd-lifecycle-audit tests/angle-host-probe/audit
           apktool d -f /tmp/geometry-dash.apk -o /tmp/gd-lifecycle-audit/decoded >/dev/null
           find /tmp/gd-lifecycle-audit/decoded -type f -name '*.smali' | while IFS= read -r f; do

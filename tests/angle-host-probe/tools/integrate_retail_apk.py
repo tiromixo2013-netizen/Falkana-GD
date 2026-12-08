@@ -121,7 +121,12 @@ def main():
     aapt2 = pathlib.Path(os.environ["ANDROID_HOME"]) / "build-tools" / "35.0.0" / "aapt2"
     if not aapt2.is_file():
         raise SystemExit(f"Android SDK aapt2 not found: {aapt2}")
-    subprocess.run(["apktool", "b", "--use-aapt2", "-a", str(aapt2), "-f", str(decoded), "-o", str(unsigned)], check=True)
+    version = subprocess.run(["apktool", "--version"], check=True, capture_output=True, text=True).stdout.strip()
+    if version.startswith("3."):
+        build_command = ["apktool", "b", str(decoded), "-f", "-o", str(unsigned)]
+    else:
+        build_command = ["apktool", "b", str(decoded), "--use-aapt2", "-a", str(aapt2), "-f", "-o", str(unsigned)]
+    subprocess.run(build_command, check=True)
     with zipfile.ZipFile(unsigned, "r") as source:
         numbers = []
         for name in source.namelist():

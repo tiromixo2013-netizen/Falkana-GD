@@ -107,7 +107,16 @@ def main():
     lib_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(host_apk, "r") as host:
         names = host.namelist()
-        dex = host.read("classes.dex")
+        host_dex_names = sorted(
+            [name for name in names if re.fullmatch(r"classes(\\d*)\\.dex", name)],
+            key=lambda name: int(re.fullmatch(r"classes(\\d*)\\.dex", name).group(1) or "1")
+        )
+        host_dex_payloads = [(name, host.read(name)) for name in host_dex_names]
+        if not host_dex_payloads:
+            raise SystemExit("Host APK contains no DEX files")
+        combined_dex = b"".join(payload for _, payload in host_dex_payloads)
+        if b"Lorg/falkana/angleprobe/FalkanaAngleBridge;" not in combined_dex or b"Lorg/falkana/angleprobe/FalkanaAngleSurfaceView;" not in combined_dex:
+            raise SystemExit("Host DEX is missing the retail ANGLE bridge classes")
         so_names = [name for name in names if name.startswith("lib/arm64-v8a/") and name.endswith(".so")]
         for name in so_names:
             (lib_dir / pathlib.Path(name).name).write_bytes(host.read(name))
@@ -133,12 +142,22 @@ def main():
             match = re.fullmatch(r"classes(\d*)\.dex", name)
             if match:
                 numbers.append(int(match.group(1) or "1"))
-        dex_name = f"classes{max(numbers or [1]) + 1}.dex"
+        next_number = max(numbers or [1]) + 1
+        added_dex_names = []
         with zipfile.ZipFile(output, "w") as target:
             for info in source.infolist():
                 target.writestr(info, source.read(info.filename))
-            target.writestr(dex_name, dex, compress_type=zipfile.ZIP_STORED)
-    print(f"RETAIL_APK_REBUILT=PASS added={dex_name} native_libs={len(so_names)}")
+            for host_name, payload in host_dex_payloads:
+                dex_name = f"classes{next_number}.dex"
+                target.writestr(dex_name, payload, compress_type=zipfile.ZIP_STORED)
+                added_dex_names.append(dex_name)
+                next_number += 1
+    with zipfile.ZipFile(output, "r") as final_apk:
+        final_dex = b"".join(final_apk.read(name) for name in final_apk.namelist()
+                             if re.fullmatch(r"classes\\d*\\.dex", name))
+    if b"Lorg/falkana/angleprobe/FalkanaAngleBridge;" not in final_dex or b"Lorg/falkana/angleprobe/FalkanaAngleSurfaceView;" not in final_dex:
+        raise SystemExit("Integrated APK is missing the ANGLE bridge DEX classes")
+    print(f"RETAIL_APK_REBUILT=PASS added={','.join(added_dex_names)} native_libs={len(so_names)}")
     print(f"RETAIL_APK_UNSIGNED_WITH_BRIDGE={output}")
 
 if __name__ == "__main__":

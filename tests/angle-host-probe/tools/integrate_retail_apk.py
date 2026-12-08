@@ -108,8 +108,8 @@ def main():
     with zipfile.ZipFile(host_apk, "r") as host:
         names = host.namelist()
         host_dex_names = sorted(
-            [name for name in names if re.fullmatch(r"classes(\\d*)\\.dex", name)],
-            key=lambda name: int(re.fullmatch(r"classes(\\d*)\\.dex", name).group(1) or "1")
+            [name for name in names if re.fullmatch(r"classes(\d*)\.dex", name)],
+            key=lambda name: int(re.fullmatch(r"classes(\d*)\.dex", name).group(1) or "1")
         )
         host_dex_payloads = [(name, host.read(name)) for name in host_dex_names]
         if not host_dex_payloads:
@@ -154,7 +154,7 @@ def main():
                 next_number += 1
     with zipfile.ZipFile(output, "r") as final_apk:
         final_dex = b"".join(final_apk.read(name) for name in final_apk.namelist()
-                             if re.fullmatch(r"classes\\d*\\.dex", name))
+                             if re.fullmatch(r"classes\d*\.dex", name))
     if b"Lorg/falkana/angleprobe/FalkanaAngleBridge;" not in final_dex or b"Lorg/falkana/angleprobe/FalkanaAngleSurfaceView;" not in final_dex:
         raise SystemExit("Integrated APK is missing the ANGLE bridge DEX classes")
     print(f"RETAIL_APK_REBUILT=PASS added={','.join(added_dex_names)} native_libs={len(so_names)}")

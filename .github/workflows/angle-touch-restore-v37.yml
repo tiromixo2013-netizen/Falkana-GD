@@ -84,8 +84,8 @@ jobs:
           import pathlib, re, sys, zipfile
           apk = pathlib.Path(sys.argv[1])
           with zipfile.ZipFile(apk) as z:
-              dexes = [n for n in z.namelist() if re.fullmatch(r"classes(\\d*)\\.dex", n)]
-              dexes.sort(key=lambda n: int(re.fullmatch(r"classes(\\d*)\\.dex", n).group(1) or "1"))
+              dexes = [n for n in z.namelist() if re.fullmatch(r"classes(\d*)\.dex", n)]
+              dexes.sort(key=lambda n: int(re.fullmatch(r"classes(\d*)\.dex", n).group(1) or "1"))
               selected = None
               for name in dexes:
                   data = z.read(name)

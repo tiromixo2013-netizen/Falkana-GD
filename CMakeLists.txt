@@ -44,6 +44,37 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(axmol)
 
+# Optional, pinned Basis Universal KTX2 transcoder for Falkana-owned texture assets.
+# Keep it out of original Geometry Dash/Cocos asset loading until parity is proven.
+option(FALKANA_ENABLE_KTX2_BASIS "Build the pinned Basis Universal KTX2 transcoder" ON)
+if(ANDROID AND FALKANA_ENABLE_KTX2_BASIS)
+    set(BASISU_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BASISU_BUILD_PYTHON OFF CACHE BOOL "" FORCE)
+    set(BASISU_BUILD_X64 ON CACHE BOOL "" FORCE)
+    set(BASISU_SSE OFF CACHE BOOL "" FORCE)
+    set(BASISU_OPENCL OFF CACHE BOOL "" FORCE)
+    set(BASISU_ZSTD ON CACHE BOOL "" FORCE)
+    set(BASISU_DISABLE_ANDROID_ASTC_DECOMP ON CACHE BOOL "" FORCE)
+    set(BASISU_SUPPORT_ASTCENC OFF CACHE BOOL "" FORCE)
+    set(BASISU_USE_WUFFS_LDR_LOADER OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        basis_universal
+        GIT_REPOSITORY https://github.com/BinomialLLC/basis_universal.git
+        GIT_TAG c9891ef68870d5e9e46b4ba73a9d7be960e2a019
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(basis_universal)
+    if(NOT TARGET basisu_encoder)
+        message(FATAL_ERROR "Pinned Basis Universal did not provide basisu_encoder")
+    endif()
+    add_library(falkana_basisu_ktx2 STATIC EngineAdapter/Ktx2BasisTranscoder.cpp)
+    target_include_directories(falkana_basisu_ktx2 PUBLIC EngineAdapter
+        PRIVATE ${basis_universal_SOURCE_DIR}/transcoder)
+    target_link_libraries(falkana_basisu_ktx2 PRIVATE basisu_encoder)
+    target_compile_features(falkana_basisu_ktx2 PUBLIC cxx_std_20)
+    target_compile_options(falkana_basisu_ktx2 PRIVATE -fno-strict-aliasing)
+endif()
+
 # Correct ETC2 capability reporting in the pinned Axmol Vulkan backend.
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
 
@@ -84,6 +115,10 @@ if(ANDROID)
         FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING=$<BOOL:${FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING}>
     )
     target_link_libraries(Falkana PRIVATE axmol)
+    if(TARGET falkana_basisu_ktx2)
+        target_link_libraries(Falkana PRIVATE falkana_basisu_ktx2)
+        target_compile_definitions(Falkana PRIVATE FALKANA_ENABLE_KTX2_BASIS=1)
+    endif()
 
     # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).
     # With Axmol embedded through FetchContent, _AX_ROOT can resolve relative to a

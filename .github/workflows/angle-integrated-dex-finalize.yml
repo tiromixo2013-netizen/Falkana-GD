@@ -1,0 +1,62 @@
+name: Finalize retail GD integrated lifecycle APK
+
+on:
+  push:
+    branches: [angle-full-gles-proxy-spike]
+    paths:
+      - 'tests/angle-host-probe/tools/finalize_integrated_dex.py'
+      - '.github/workflows/angle-integrated-dex-finalize.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  finalize-retail-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: build-tools;35.0.0
+      - name: Download the verified retail base APK and host DEX
+        uses: actions/download-artifact@v4
+        with:
+          name: retail-gd-angle-gles-dispatch-probe
+          path: /tmp/base-artifact
+          repository: ${{ github.repository }}
+          run-id: 48120321582
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Inject every required host DEX and verify bridge classes
+        run: |
+          set -euo pipefail
+          python3 tests/angle-host-probe/tools/finalize_integrated_dex.py \
+            --base-apk /tmp/base-artifact/app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk \
+            --host-apk /tmp/base-artifact/app/build/outputs/apk/debug/app-debug.apk \
+            --output /tmp/falkana-retail-with-bridge-dex.apk
+      - name: Align and sign the final retail APK
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -f -P 16 4 /tmp/falkana-retail-with-bridge-dex.apk /tmp/falkana-retail-aligned.apk
+          keytool -genkeypair -noprompt -keystore /tmp/falkana-debug.keystore -storepass android -keypass android -alias falkana -dname "CN=Falkana-GD Test" -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p /tmp/final-output audit
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/falkana-debug.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out /tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk /tmp/falkana-retail-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose /tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk
+          "$BUILD_TOOLS/zipalign" -c -P 16 4 /tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk
+          sha256sum /tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk | tee audit/retail-integrated-apk-sha256.txt
+          echo "RETAIL_INTEGRATED_LIFECYCLE_APK=PASS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-GD-Integrated-Lifecycle-v37-FINAL
+          path: |
+            /tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk
+            audit/retail-integrated-apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14

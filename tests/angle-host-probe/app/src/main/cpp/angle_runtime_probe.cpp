@@ -85,7 +85,23 @@ bool loadRuntime(const char* directory) {
     g.libraryDir = directory;
     const std::string eglPath = std::string(directory) + "/libEGL_angle.so";
     const std::string glPath = std::string(directory) + "/libGLESv2_angle.so";
-    // Load GLES first because libEGL_angle may declare it as a DT_NEEDED dependency.
+    // Load the APK-local libGLESv2.so proxy FIRST and make it global.
+    // The dispatch test DSO has DT_NEEDED=libGLESv2.so; Android's linker
+    // resolves that dependency from the already-loaded global group.
+    // Loading ANGLE GLES globally first would shadow the proxy and invalidate
+    // the interposition test.
+    const std::string proxyPath = std::string(directory) + "/libGLESv2.so";
+    g.proxyLib = dlopen(proxyPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (!g.proxyLib) {
+        const char* error = dlerror();
+        report("ANGLE_GLES_PROXY_LOAD", error ? error : "FAILED");
+        LOGE("ANGLE_GLES_PROXY_LOAD=FAIL reason=%s", error ? error : "unknown");
+        return false;
+    }
+    report("ANGLE_GLES_PROXY_LOAD", "PASS");
+    LOGI("ANGLE_GLES_PROXY_LOAD=PASS");
+
+    // Load ANGLE GLES after the proxy. EGL may declare it as a DT_NEEDED dependency.
     // useLegacyPackaging=true ensures both sibling DSOs exist in nativeLibraryDir.
     g.glesLib = dlopen(glPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
     const char* glesError = g.glesLib ? nullptr : dlerror();
@@ -200,14 +216,9 @@ void renderLoop() {
     LOGI("ANGLE_GL_VERSION=%s", g.glGetString(GL_VERSION));
     LOGI("ANGLE_VULKAN_CONTEXT_READY=1");
 
-    // Verify that a separate DSO with DT_NEEDED=libGLESv2.so binds its GLES
-    // import to the already-global ANGLE implementation, not the system driver.
-    const std::string proxyPath = g.libraryDir + "/libGLESv2.so";
-    g.proxyLib = dlopen(proxyPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
-    if (!g.proxyLib) {
-        report("ANGLE_GLES_PROXY_LOAD", dlerror() ? dlerror() : "FAILED");
-        LOGE("ANGLE_GLES_PROXY_LOAD=FAIL reason=%s", dlerror());
-    } else {
+    // Complete proxy initialization only after ANGLE's target function exists.
+    // The proxy itself was loaded globally before ANGLE GLES in loadRuntime().
+    if (g.proxyLib) {
         using SetGetString = void (*)(void*);
         auto setGetString = reinterpret_cast<SetGetString>(
             dlsym(g.proxyLib, "angle_proxy_set_gl_get_string"));
@@ -217,8 +228,8 @@ void renderLoop() {
             LOGE("ANGLE_GLES_PROXY_INIT=FAIL setter=%p target=%p", setGetString, angleGetString);
         } else {
             setGetString(angleGetString);
-            report("ANGLE_GLES_PROXY_LOAD", "PASS");
-            LOGI("ANGLE_GLES_PROXY_LOAD=PASS");
+            report("ANGLE_GLES_PROXY_INIT", "PASS");
+            LOGI("ANGLE_GLES_PROXY_INIT=PASS");
         }
     }
 

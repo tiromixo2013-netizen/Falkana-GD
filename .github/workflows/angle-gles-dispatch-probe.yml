@@ -186,7 +186,7 @@ jobs:
           sha256sum app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk | tee audit/retail-integrated-apk-sha256.txt
           echo "RETAIL_INTEGRATED_LIFECYCLE_APK=PASS"
       - uses: actions/upload-artifact@v4
-        with
+        with:
           name: retail-gd-angle-gles-dispatch-probe
           path: |
             tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk

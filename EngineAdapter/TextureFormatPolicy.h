@@ -13,6 +13,8 @@ enum class TextureFormat : std::uint8_t {
 struct TextureCompressionCapabilities {
     bool astcLdr{false};
     bool etc2{false};
+    bool astcLdrSrgb{false};
+    bool etc2Srgb{false};
 };
 
 struct TextureFormatDecision {

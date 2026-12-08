@@ -57,6 +57,7 @@ jobs:
         working-directory: tests/angle-host-probe
         run: |
           set -euo pipefail
+          echo "Dispatch probe source revision: $GITHUB_SHA"
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           mkdir -p audit

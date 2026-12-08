@@ -18,6 +18,11 @@ void angle_proxy_set_gl_get_string(void* fn) {
 }
 
 extern "C" __attribute__((visibility("default")))
+void* angle_proxy_get_gl_get_string_target() {
+    return reinterpret_cast<void*>(gGetString.load(std::memory_order_acquire));
+}
+
+extern "C" __attribute__((visibility("default")))
 const GLubyte* glGetString(GLenum name) {
     auto fn = gGetString.load(std::memory_order_acquire);
     if (!fn) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import os
 import pathlib
 import re
 import subprocess
@@ -117,7 +118,10 @@ def main():
         raise SystemExit("Missing native libraries: " + ", ".join(missing))
 
     unsigned = output.with_name(output.stem + "-apktool-unsigned.apk")
-    subprocess.run(["apktool", "b", str(decoded), "-o", str(unsigned)], check=True)
+    aapt2 = pathlib.Path(os.environ["ANDROID_HOME"]) / "build-tools" / "35.0.0" / "aapt2"
+    if not aapt2.is_file():
+        raise SystemExit(f"Android SDK aapt2 not found: {aapt2}")
+    subprocess.run(["apktool", "b", "--use-aapt2", "-a", str(aapt2), "-f", str(decoded), "-o", str(unsigned)], check=True)
     with zipfile.ZipFile(unsigned, "r") as source:
         numbers = []
         for name in source.namelist():

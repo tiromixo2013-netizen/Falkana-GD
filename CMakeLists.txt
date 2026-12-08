@@ -117,6 +117,7 @@ if(ANDROID)
     target_link_libraries(Falkana PRIVATE axmol)
     if(TARGET falkana_basisu_ktx2)
         target_link_libraries(Falkana PRIVATE falkana_basisu_ktx2)
+        target_compile_definitions(Falkana PRIVATE FALKANA_ENABLE_KTX2_BASIS=1)
     endif()
 
     # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).

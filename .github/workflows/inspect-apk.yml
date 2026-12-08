@@ -1,11 +1,12 @@
-name: Inspect Geometry Dash APK
+name: Inspect Geometry Dash APK from Dropbox
 
 on:
   workflow_dispatch:
     inputs:
-      download_url:
-        description: "MediaFire file page or direct download URL"
-        required: true
+      dropbox_path:
+        description: "Dropbox path of the original APK"
+        required: false
+        default: "/GeometryDash/Geometry_Dash_2.2081.apk"
         type: string
       expected_sha256:
         description: "Optional expected SHA-256 (leave blank to calculate only)"
@@ -26,66 +27,42 @@ jobs:
           sudo apt-get install -y binutils unzip
           python -m pip install --upgrade requests
 
-      - name: Resolve MediaFire page and download APK privately
+      - name: Download original APK from private Dropbox
         env:
-          DOWNLOAD_URL: ${{ inputs.download_url || 'https://www.mediafire.com/file/o9rk5i69nmu0nci/Geometry_Dash_2.2081.apk/file?dkey=ktyaglshjci&r=1757' }}
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+          DROPBOX_PATH: ${{ inputs.dropbox_path || '/GeometryDash/Geometry_Dash_2.2081.apk' }}
         run: |
           python - <<'PY'
-          import os, re
-          from urllib.parse import urlparse
-          import requests
-
-          url = os.environ['DOWNLOAD_URL'].strip()
-          parsed = urlparse(url)
-          if parsed.scheme != 'https' or not parsed.hostname or not parsed.hostname.endswith('mediafire.com'):
-              raise SystemExit('Expected an HTTPS MediaFire page or direct-download URL.')
-
-          session = requests.Session()
-          session.headers.update({
-              'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36',
-              'Referer': 'https://www.mediafire.com/'
-          })
-
-          # Accept either a MediaFire file page or its direct download URL.
-          page = session.get(url, allow_redirects=True, timeout=(30, 90))
-          page.raise_for_status()
-          final = urlparse(page.url)
-          direct_url = page.url if final.hostname and final.hostname.endswith('mediafire.com') and final.hostname.startswith('download') else None
-
-          if not direct_url:
-              html = page.text
-              match = re.search(r'id="downloadButton"[^>]*href="([^"]+)', html, re.I)
-              if not match:
-                  match = re.search(r'href="([^"]+)"[^>]*id="downloadButton"', html, re.I)
-              if not match:
-                  raise SystemExit('Could not resolve MediaFire download button from the supplied file page.')
-              from html import unescape
-              direct_url = unescape(match.group(1)).replace('&amp;', '&')
-
-          target = urlparse(direct_url)
-          if target.scheme != 'https' or not target.hostname or not target.hostname.endswith('mediafire.com'):
-              raise SystemExit('Resolved download URL is not a trusted HTTPS MediaFire URL.')
-
-          response = session.get(direct_url, stream=True, allow_redirects=True, timeout=(30, 300))
-          response.raise_for_status()
-          ctype = response.headers.get('Content-Type', '').lower()
-          disposition = response.headers.get('Content-Disposition', '')
+          import os, requests
+          token = os.environ.get("DROPBOX_ACCESS_TOKEN", "").strip()
+          path = os.environ.get("DROPBOX_PATH", "").strip()
+          if not token:
+              raise SystemExit("Missing GitHub Actions secret: DROPBOX_ACCESS_TOKEN")
+          if not path.startswith("/") or "\n" in path:
+              raise SystemExit("DROPBOX_PATH must be an absolute Dropbox path.")
+          response = requests.post(
+              "https://content.dropboxapi.com/2/files/download",
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Dropbox-API-Arg": __import__("json").dumps({"path": path}),
+              },
+              stream=True,
+              timeout=(30, 300),
+          )
+          if not response.ok:
+              raise SystemExit(f"Dropbox download failed ({response.status_code}): {response.text[:400]}")
           total = 0
-          with open('/tmp/game.apk', 'wb') as out:
+          with open("/tmp/game.apk", "wb") as out:
               for chunk in response.iter_content(1024 * 1024):
                   if chunk:
                       out.write(chunk)
                       total += len(chunk)
-          final_host = urlparse(response.url).hostname
           response.close()
-          if total < 1024:
-              raise SystemExit(f'Download response too small: {total} bytes.')
-          with open('/tmp/game.apk', 'rb') as f:
+          with open("/tmp/game.apk", "rb") as f:
               signature = f.read(8)
-          if signature[:2] != b'PK':
-              os.remove('/tmp/game.apk')
-              raise SystemExit(f'MediaFire did not return an APK/ZIP. content-type={ctype}; content-disposition={disposition[:180]}; final-host={final_host}')
-          print(f'Downloaded APK privately from MediaFire ({total} bytes; content-type={ctype}).')
+          if total < 1024 or signature[:2] != b"PK":
+              raise SystemExit(f"Dropbox object is not a valid APK/ZIP (bytes={total}).")
+          print(f"Downloaded original APK from Dropbox ({total} bytes).")
           PY
       - name: Verify and inspect APK
         env:

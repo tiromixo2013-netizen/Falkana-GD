@@ -1,0 +1,123 @@
+name: Deep Geometry Dash 2.2081 host and EGL source audit
+
+on:
+  push:
+    branches: [retail-gd-angle-host-spike]
+    paths:
+      - ".github/workflows/deep-gd-host-audit.yml"
+  pull_request:
+    branches: [falkana-core]
+    paths:
+      - ".github/workflows/deep-gd-host-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deep-host-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Install APK and DEX tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y apktool unzip zip binutils
+      - name: Download and verify immutable original APK
+        run: |
+          set -euo pipefail
+          curl --location --retry 4 --retry-all-errors --fail --silent --show-error \
+            'https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1' \
+            -o Geometry_Dash_2.2081.apk
+          echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  Geometry_Dash_2.2081.apk" | sha256sum --check
+          unzip -tq Geometry_Dash_2.2081.apk
+      - name: Audit original native ELF linkage
+        run: |
+          set -euo pipefail
+          unzip -p Geometry_Dash_2.2081.apk lib/arm64-v8a/libcocos2dcpp.so > original-libcocos2dcpp.so
+          echo "dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7  original-libcocos2dcpp.so" | sha256sum --check
+          readelf -n original-libcocos2dcpp.so | grep -q 'ca621323d54c1d94f5f13a2778ce9c8baa31b9a8'
+          readelf -d original-libcocos2dcpp.so | grep -Fq 'Library soname: [libcocos2dcpp.so]'
+          ! readelf -d original-libcocos2dcpp.so | grep -Fq 'Shared library: [libEGL.so]'
+          gl_count=$(readelf -Ws original-libcocos2dcpp.so | awk '$7=="UND" && $8 ~ /^gl/ {n++} END {print n+0}')
+          egl_count=$(readelf -Ws original-libcocos2dcpp.so | awk '$7=="UND" && $8 ~ /^egl/ {n++} END {print n+0}')
+          test "$gl_count" -eq 84
+          test "$egl_count" -eq 0
+          {
+            echo "# Original native ELF linkage check"
+            echo "- SHA-256: dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7"
+            echo "- Build ID: ca621323d54c1d94f5f13a2778ce9c8baa31b9a8"
+            echo "- SONAME: libcocos2dcpp.so"
+            echo "- DT_NEEDED: "
+            readelf -d original-libcocos2dcpp.so | grep NEEDED | sed 's/^/- /'
+            echo "- Undefined GLES imports: $gl_count"
+            echo "- Undefined EGL imports: $egl_count"
+          } > native-elf-linkage-audit.md
+          rm -f original-libcocos2dcpp.so
+      - name: Decode APK to Smali
+        run: |
+          set -euo pipefail
+          apktool d -f Geometry_Dash_2.2081.apk -o decoded
+          mkdir -p selected-smali selected-java
+          find decoded -type f -name '*.smali' | while IFS= read -r f; do
+            case "$f" in
+              *'/com/robtopx/geometryjump/GeometryJump.smali'|*'/org/cocos2dx/lib/Cocos2dxActivity.smali'|*'/org/cocos2dx/lib/Cocos2dxGLSurfaceView.smali'|*'/org/cocos2dx/lib/Cocos2dxRenderer.smali'|*'/org/cocos2dx/lib/Cocos2dxHelper.smali'|*'/org/fmod/FMOD.smali')
+                cp "$f" "selected-smali/$(basename "$f")"
+                ;;
+            esac
+          done
+          test -s selected-smali/GeometryJump.smali
+          test -s selected-smali/Cocos2dxGLSurfaceView.smali
+          test -s selected-smali/Cocos2dxRenderer.smali
+      - name: Decompile selected host classes with JADX
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          curl --location --retry 3 --fail --silent --show-error \
+            https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip -o jadx.zip
+          unzip -q jadx.zip -d jadx
+          chmod +x jadx/bin/jadx
+          jadx/bin/jadx --show-bad-code --no-res --threads-count 2 -d decompiled Geometry_Dash_2.2081.apk
+          find decompiled -type f -name '*.java' | while IFS= read -r f; do
+            case "$f" in
+              *'/GeometryJump.java'|*'/Cocos2dxActivity.java'|*'/Cocos2dxGLSurfaceView.java'|*'/Cocos2dxRenderer.java'|*'/Cocos2dxHelper.java')
+                cp "$f" "selected-java/$(basename "$f")"
+                ;;
+            esac
+          done
+      - name: Produce method-level EGL ownership report
+        run: |
+          set -euo pipefail
+          {
+            echo "# Geometry Dash 2.2081 method-level host audit"
+            echo
+            echo "- Original APK SHA-256: 51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
+            echo "- APK decode: successful (apktool)"
+            echo
+            echo "## Selected Smali files"
+            find selected-smali -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+            echo
+            echo "## EGL / GLSurfaceView / renderer references"
+            grep -RniE 'EGL|egl|setEGL|setRenderer|onSurfaceCreated|onSurfaceChanged|onDrawFrame|nativeInit|nativeRender|nativeOnPause|nativeOnResume|loadLibrary|System;->load' selected-smali || true
+            echo
+            echo "## Java decompilation outputs"
+            find selected-java -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+            echo
+            echo "## Important limitation"
+            echo "Smali is the authoritative method-level bytecode representation. JADX Java output is supplementary and may be incomplete."
+          } > method-level-host-audit.md
+      - name: Upload source audit artifacts (never the APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gd2081-method-level-host-audit
+          path: |
+            method-level-host-audit.md
+            native-elf-linkage-audit.md
+            selected-smali/
+            selected-java/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove original APK and decoded tree
+        if: always()
+        run: rm -rf Geometry_Dash_2.2081.apk original-libcocos2dcpp.so decoded decompiled jadx.zip jadx

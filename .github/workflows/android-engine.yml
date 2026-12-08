@@ -17,8 +17,8 @@ on:
       - 'EngineAdapter/**'
       - 'Mods/API/**'
       - 'proj.android/**'
-      - '.github/workflows/**'
   pull_request:
+    branches: [falkana-core]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'
@@ -29,11 +29,11 @@ on:
       - 'EngineAdapter/**'
       - 'Mods/API/**'
       - 'proj.android/**'
-      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:
   android-engine:
+    if: github.ref == 'refs/heads/falkana-core'
     name: Falkana Android ARM64 (Vulkan 1.1+)
     runs-on: ubuntu-24.04
     strategy:
@@ -133,5 +133,129 @@ jobs:
         with:
           name: falkana-${{ matrix.renderer }}-arm64-debug
           path: proj.android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  build-angle-arm64:
+    name: Build ANGLE ARM64 Vulkan libraries
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch ANGLE source and Android dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/angle-src"
+          cd "$RUNNER_TEMP/angle-src"
+          fetch --nohooks angle
+          # .gclient lives at the checkout root (angle-src), not inside src/.
+          printf "\\ntarget_os = ['android']\\n" >> .gclient
+          gclient sync --no-history
+      - name: Configure ANGLE ARM64 Vulkan release
+        working-directory: ${{ runner.temp }}/angle-src/src
+        run: |
+          gn gen out/Android --args='target_os="android"
+            target_cpu="arm64"
+            is_component_build=false
+            is_debug=false
+            angle_enable_vulkan=true
+            angle_enable_vulkan_validation_layers=false
+            angle_libs_suffix="_angle"
+            build_angle_deqp_tests=false
+            symbol_level=1'
+      - name: Build ANGLE Android libraries APK
+        working-directory: ${{ runner.temp }}/angle-src/src
+        run: autoninja -C out/Android angle_apks
+      - name: Verify and extract packaged ANGLE shared libraries
+        working-directory: ${{ runner.temp }}/angle-src/src
+        run: |
+          APK=out/Android/apks/AngleLibraries.apk
+          test -s "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/angle-libs/arm64-v8a"
+          python3 - "$APK" "$GITHUB_WORKSPACE/angle-libs/arm64-v8a" <<'PY'
+          import pathlib, sys, zipfile
+          apk, out = sys.argv[1], pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(apk) as z:
+              names = [n for n in z.namelist()
+                       if n.startswith("lib/arm64-v8a/") and n.endswith(".so")
+                       and pathlib.PurePosixPath(n).name.endswith("_angle.so")]
+              if not any(n.endswith("/libEGL_angle.so") for n in names):
+                  raise SystemExit("libEGL_angle.so missing from AngleLibraries.apk")
+              if not any(n.endswith("/libGLESv2_angle.so") for n in names):
+                  raise SystemExit("libGLESv2_angle.so missing from AngleLibraries.apk")
+              for name in names:
+                  (out / pathlib.PurePosixPath(name).name).write_bytes(z.read(name))
+          PY
+          ls -lh "$GITHUB_WORKSPACE/angle-libs/arm64-v8a"
+          cat > "$GITHUB_WORKSPACE/angle-libs/arm64-v8a/SHA256SUMS.lock" <<'EOF'
+          2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a  libEGL_angle.so
+          75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc  libGLESv2_angle.so
+          9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so
+          b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so
+          EOF
+          (cd "$GITHUB_WORKSPACE/angle-libs/arm64-v8a" && sha256sum --check SHA256SUMS.lock)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: angle-libs/arm64-v8a/*.so
+          if-no-files-found: error
+          retention-days: 7
+
+  angle-host-probe:
+    needs: build-angle-arm64
+    name: Build isolated Android ANGLE host probe
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Configure Falkana Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Prepare Android probe checkout environment
+        run: git config --global --unset init.defaultObjectFormat
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - name: Download ANGLE ARM64 Vulkan libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+      - name: Build debuggable ARM64 probe
+        working-directory: tests/angle-host-probe
+        run: gradle --no-daemon assembleDebug
+      - name: Verify APK and native GLES SONAME
+        working-directory: tests/angle-host-probe
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libangle_host_probe.so'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libEGL_angle.so'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libGLESv2_angle.so'
+          mkdir -p audit
+          unzip -p "$APK" lib/arm64-v8a/libangle_host_probe.so > audit/libangle_host_probe.so
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d audit/libangle_host_probe.so | tee audit/native-dynamic.txt
+          ! grep -F 'libGLESv2.so' audit/native-dynamic.txt
+          ! grep -F 'libEGL.so' audit/native-dynamic.txt
+          sha256sum "$APK" | tee audit/apk-sha256.txt
+          aapt dump badging "$APK" | head -n 4 | tee audit/apk-badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: falkana-angle-host-probe-debug
+          path: |
+            tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
+            tests/angle-host-probe/audit/
           if-no-files-found: error
           retention-days: 14

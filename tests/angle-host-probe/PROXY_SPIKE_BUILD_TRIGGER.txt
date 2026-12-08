@@ -1,0 +1,1 @@
+Trigger CI for the isolated APK-local GLES SONAME proxy experiment. Runtime behavior remains unverified until tested on Galaxy A05.

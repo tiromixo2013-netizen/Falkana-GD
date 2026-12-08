@@ -83,6 +83,7 @@ if(ANDROID)
         EngineAdapter/Gd22081VulkanResourceStore.cpp
         EngineAdapter/Gd22081AxmolVulkanResourceExecutor.cpp
         EngineAdapter/Gd22081GlesBufferTranslator.cpp
+        EngineAdapter/Gd22081GlesTextureTranslator.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

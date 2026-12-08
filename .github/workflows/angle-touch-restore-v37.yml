@@ -16,9 +16,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Configure SHA-256 Git object format for checkout
+        run: git config --global init.defaultObjectFormat sha256
+
       - uses: actions/checkout@v4
         with:
           ref: angle-full-gles-proxy-spike
+
+      - name: Restore default Git object format for dependencies
+        run: git config --global --unset init.defaultObjectFormat
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: build-tools;35.0.0
 
       - name: Download the exact v37 source artifact
         uses: actions/download-artifact@v4

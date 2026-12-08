@@ -194,15 +194,22 @@ void renderLoop() {
     report("ANGLE_GL_VERSION", reinterpret_cast<const char*>(g.glGetString(GL_VERSION)));
     report("ANGLE_VULKAN_CONTEXT_READY", "1");
 
-    using SetGetString = void (*)(void*);
-    auto setGetString = reinterpret_cast<SetGetString>(dlsym(g.proxyLib, "angle_proxy_set_gl_get_string"));
-    auto angleGetString = dlsym(g.glesLib, "glGetString");
-    if (!setGetString || !angleGetString) {
-        report("ANGLE_GLES_PROXY_INIT", "FAILED_MISSING_SYMBOL");
-    } else {
-        setGetString(angleGetString);
-        report("ANGLE_GLES_PROXY_INIT", "PASS");
+    using InitProxy = int (*)(void*, void*);
+    using ProxyCount = int (*)();
+    auto initProxy = reinterpret_cast<InitProxy>(dlsym(g.proxyLib, "angle_proxy_initialize"));
+    auto proxyCount = reinterpret_cast<ProxyCount>(dlsym(g.proxyLib, "angle_proxy_symbol_count"));
+    const int expectedProxySymbols = proxyCount ? proxyCount() : -1;
+    const int resolvedProxySymbols = initProxy
+        ? initProxy(g.glesLib, reinterpret_cast<void*>(g.getProcAddress)) : -1;
+    reportInt("ANGLE_GLES_PROXY_EXPECTED_SYMBOLS", expectedProxySymbols);
+    reportInt("ANGLE_GLES_PROXY_RESOLVED_SYMBOLS", resolvedProxySymbols);
+    if (!initProxy || resolvedProxySymbols != expectedProxySymbols || expectedProxySymbols != 84) {
+        report("ANGLE_GLES_PROXY_INIT", "FAIL_MISSING_OR_UNRESOLVED_SYMBOLS");
+        g.running = false;
+        destroyEgl();
+        return;
     }
+    report("ANGLE_GLES_PROXY_INIT", "PASS");
 
     const std::string dispatchPath = g.libraryDir + "/libgles_dispatch_probe.so";
     g.dispatchProbeLib = dlopen(dispatchPath.c_str(), RTLD_NOW | RTLD_LOCAL);

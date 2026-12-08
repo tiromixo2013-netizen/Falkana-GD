@@ -223,16 +223,46 @@ void renderLoop() {
         report("ANGLE_GLES_IMPORT_INTERPOSITION", passed == 1 ? "PASS" : "FAIL");
     }
 
+    report("RENDER_LOOP_STATUS", "STARTED");
+    report("EGL_SWAP_BUFFERS_STATUS", "PENDING");
+    unsigned long long frameCount = 0;
+    unsigned long long swapSuccessCount = 0;
+    const auto renderStart = std::chrono::steady_clock::now();
+    const char* exitReason = "STOP_REQUESTED";
     while (g.running.load()) {
         const int w = g.width.load(), h = g.height.load();
         g.glViewport(0, 0, w > 0 ? w : 1, h > 0 ? h : 1);
         g.glClearColor(0.07f, 0.15f, 0.27f, 1.0f);
         g.glClear(GL_COLOR_BUFFER_BIT);
+        ++frameCount;
         if (!g.swapBuffers(g.display, g.surface)) {
-            char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_SWAP_BUFFERS", err);
+            char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError());
+            report("EGL_SWAP_BUFFERS_ERROR", err);
+            report("EGL_SWAP_BUFFERS_STATUS", "FAIL");
+            exitReason = "EGL_SWAP_BUFFERS_FAILED";
             break;
         }
+        ++swapSuccessCount;
+        if (swapSuccessCount == 1) {
+            report("EGL_FIRST_SWAP_BUFFERS", "PASS");
+            report("RENDER_LOOP_FIRST_FRAME", "PASS");
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
+    }
+    const auto renderEnd = std::chrono::steady_clock::now();
+    const auto renderMs = std::chrono::duration_cast<std::chrono::milliseconds>(renderEnd - renderStart).count();
+    reportInt("RENDER_FRAME_COUNT", static_cast<int>(frameCount));
+    reportInt("EGL_SWAP_BUFFERS_SUCCESS_COUNT", static_cast<int>(swapSuccessCount));
+    reportInt("RENDER_DURATION_MS", static_cast<int>(renderMs));
+    report("RENDER_LOOP_EXIT_REASON", exitReason);
+    if (swapSuccessCount > 0 && swapSuccessCount == frameCount) {
+        report("EGL_SWAP_BUFFERS_STATUS", "PASS");
+        report("RENDER_LOOP_STATUS", "PASS");
+    } else {
+        if (swapSuccessCount == 0 && std::strcmp(exitReason, "STOP_REQUESTED") == 0) {
+            report("EGL_SWAP_BUFFERS_STATUS", "FAIL_NO_SUCCESSFUL_SWAP");
+        }
+        report("RENDER_LOOP_STATUS", "FAIL");
     }
     destroyEgl();
     g.running = false;

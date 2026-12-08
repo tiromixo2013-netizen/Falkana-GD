@@ -87,8 +87,9 @@ void Gd22081GlesBufferTranslator::bindBuffer(std::uint32_t target, Name buffer) 
         setError(InvalidEnum);
         return;
     }
-    if (buffer != 0 && !names_.contains(GlObjectNamespace::Buffer, buffer) &&
-        !names_.reserve(GlObjectNamespace::Buffer, buffer)) {
+    // GLES 2 requires non-zero names to originate from glGenBuffers.
+    // glGenBuffers reserves a name; the first bind creates its logical object.
+    if (buffer != 0 && !names_.contains(GlObjectNamespace::Buffer, buffer)) {
         setError(InvalidOperation);
         return;
     }

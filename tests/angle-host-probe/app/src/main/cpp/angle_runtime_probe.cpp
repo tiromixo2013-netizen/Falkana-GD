@@ -30,6 +30,8 @@ struct AngleRuntime {
     void* dispatchProbeLib = nullptr;
     void* proxyLib = nullptr;
     void* cocosLib = nullptr;
+    JavaVM* javaVm = nullptr;
+    jobject activity = nullptr;
     std::string libraryDir;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLContext context = EGL_NO_CONTEXT;
@@ -212,6 +214,49 @@ void renderLoop() {
     }
     report("ANGLE_GLES_PROXY_INIT", "PASS");
 
+    // Load via Java System.load so Android invokes JNI_OnLoad and Cocos stores
+    // the real JavaVM. This deliberately does NOT invoke nativeInit/nativeRender.
+    JNIEnv* callbackEnv = nullptr;
+    bool detachCallbackThread = false;
+    if (g.javaVm) {
+        jint envStatus = g.javaVm->GetEnv(reinterpret_cast<void**>(&callbackEnv), JNI_VERSION_1_6);
+        if (envStatus == JNI_EDETACHED &&
+            g.javaVm->AttachCurrentThread(&callbackEnv, nullptr) == JNI_OK) {
+            detachCallbackThread = true;
+        } else if (envStatus != JNI_OK) {
+            callbackEnv = nullptr;
+        }
+    }
+    if (callbackEnv && g.activity) {
+        jclass activityClass = callbackEnv->GetObjectClass(g.activity);
+        jmethodID loadMethod = activityClass ? callbackEnv->GetMethodID(
+            activityClass, "loadRetailCocosFromAngleThread", "(Ljava/lang/String;)V") : nullptr;
+        const std::string cocosAbsolutePath = g.libraryDir + "/libcocos2dcpp.so";
+        jstring javaPath = callbackEnv->NewStringUTF(cocosAbsolutePath.c_str());
+        if (loadMethod && javaPath) {
+            callbackEnv->CallVoidMethod(g.activity, loadMethod, javaPath);
+            if (!callbackEnv->ExceptionCheck()) {
+                report("COCOS_SYSTEM_LOAD_STATUS", "PASS");
+                report("COCOS_JNI_ONLOAD_STATUS", "PASS");
+            } else {
+                callbackEnv->ExceptionDescribe();
+                callbackEnv->ExceptionClear();
+                report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_JAVA_EXCEPTION");
+                report("COCOS_JNI_ONLOAD_STATUS", "NOT_CONFIRMED");
+            }
+        } else {
+            if (callbackEnv->ExceptionCheck()) callbackEnv->ExceptionClear();
+            report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_METHOD_LOOKUP");
+            report("COCOS_JNI_ONLOAD_STATUS", "NOT_CONFIRMED");
+        }
+        if (javaPath) callbackEnv->DeleteLocalRef(javaPath);
+        if (activityClass) callbackEnv->DeleteLocalRef(activityClass);
+    } else {
+        report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_NO_JNI_ENV_OR_ACTIVITY");
+        report("COCOS_JNI_ONLOAD_STATUS", "NOT_CONFIRMED");
+    }
+    if (detachCallbackThread) g.javaVm->DetachCurrentThread();
+
     // Load the exact, unmodified retail Cocos DSO only after ANGLE is current
     // and the process-global GLES proxy has all 84 forwarding targets.
     const std::string cocosPath = g.libraryDir + "/libcocos2dcpp.so";
@@ -325,13 +370,15 @@ void renderLoop() {
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_org_falkana_angleprobe_ProbeActivity_nativeStartAngle(JNIEnv* env, jclass,
+Java_org_falkana_angleprobe_ProbeActivity_nativeStartAngle(JNIEnv* env, jobject thiz,
                                                             jobject surface, jstring libDir, jstring reportPath) {
     const char* reportChars = env->GetStringUTFChars(reportPath, nullptr);
     gReportPath = reportChars ? reportChars : "";
     if (reportChars) env->ReleaseStringUTFChars(reportPath, reportChars);
     std::lock_guard<std::mutex> guard(g.lock);
     if (g.running.load()) return JNI_TRUE;
+    env->GetJavaVM(&g.javaVm);
+    g.activity = env->NewGlobalRef(thiz);
     report("REPORT_FILE", gReportPath.c_str());
     report("DEVICE_TEST", "STARTED");
     const char* dir = env->GetStringUTFChars(libDir, nullptr);
@@ -361,6 +408,7 @@ Java_org_falkana_angleprobe_ProbeActivity_nativeStopAngle(JNIEnv*, jclass) {
     g.running = false;
     if (g.thread.joinable()) g.thread.join();
     if (g.window) { ANativeWindow_release(g.window); g.window = nullptr; }
+    if (g.activity && g.javaVm) { JNIEnv* e = nullptr; if (g.javaVm->GetEnv(reinterpret_cast<void**>(&e), JNI_VERSION_1_6) == JNI_OK && e) e->DeleteGlobalRef(g.activity); g.activity = nullptr; }
     if (g.dispatchProbeLib) { dlclose(g.dispatchProbeLib); g.dispatchProbeLib = nullptr; }
     if (g.proxyLib) { dlclose(g.proxyLib); g.proxyLib = nullptr; }
     if (g.glesLib) { dlclose(g.glesLib); g.glesLib = nullptr; }

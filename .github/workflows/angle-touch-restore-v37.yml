@@ -80,11 +80,29 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/angle-touch-bridge
           HOST=tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
-          unzip -p "$HOST" classes.dex > /tmp/angle-touch-bridge/classes3.dex
-          unzip -p "$HOST" lib/arm64-v8a/libangle_host_probe.so > /tmp/angle-touch-bridge/libangle_host_probe.so
+          python3 - "$HOST" <<'PY'
+          import pathlib, re, sys, zipfile
+          apk = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(apk) as z:
+              dexes = [n for n in z.namelist() if re.fullmatch(r"classes(\\d*)\\.dex", n)]
+              dexes.sort(key=lambda n: int(re.fullmatch(r"classes(\\d*)\\.dex", n).group(1) or "1"))
+              selected = None
+              for name in dexes:
+                  data = z.read(name)
+                  if (b"Lorg/falkana/angleprobe/FalkanaAngleBridge;" in data
+                      and b"nativeQueueTouch" in data
+                      and b"FalkanaAngleSurfaceView" in data):
+                      selected = data
+                      print("BRIDGE_DEX_SOURCE=" + name)
+                      break
+              if selected is None:
+                  raise SystemExit("UPDATED_BRIDGE_DEX_NOT_FOUND: " + ",".join(dexes))
+              pathlib.Path("/tmp/angle-touch-bridge/classes3.dex").write_bytes(selected)
+              lib = z.read("lib/arm64-v8a/libangle_host_probe.so")
+              pathlib.Path("/tmp/angle-touch-bridge/libangle_host_probe.so").write_bytes(lib)
+          PY
           test -s /tmp/angle-touch-bridge/classes3.dex
           test -s /tmp/angle-touch-bridge/libangle_host_probe.so
-          strings /tmp/angle-touch-bridge/classes3.dex | grep -F nativeQueueTouch
           $ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf --dyn-syms --wide /tmp/angle-touch-bridge/libangle_host_probe.so | grep -F Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeQueueTouch
           echo "UPDATED_TOUCH_QUEUE_BRIDGE=PASS"
 

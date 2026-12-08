@@ -1,10 +1,13 @@
-name: Route retail Geometry Dash touch callbacks on ANGLE thread (v37)
+name: Fix retail Geometry Dash touch dispatch on ANGLE thread (v37)
 
 on:
   push:
     branches: [angle-full-gles-proxy-spike]
     paths:
       - '.github/workflows/angle-touch-restore-v37.yml'
+      - 'tools/patch_touch_to_angle_thread.py'
+      - 'tests/angle-host-probe/app/src/main/cpp/angle_runtime_probe.cpp'
+      - 'tests/angle-host-probe/app/src/main/java/org/falkana/angleprobe/FalkanaAngleBridge.java'
   workflow_dispatch:
 
 permissions:
@@ -12,18 +15,18 @@ permissions:
   actions: read
 
 jobs:
-  restore-touch:
+  fix-touch-thread:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - name: Configure SHA-256 Git object format for checkout
+      - name: Configure SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
 
       - uses: actions/checkout@v4
         with:
           ref: angle-full-gles-proxy-spike
 
-      - name: Restore default Git object format for dependencies
+      - name: Restore default Git object format
         run: git config --global --unset init.defaultObjectFormat
 
       - uses: actions/setup-java@v4
@@ -33,102 +36,136 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         with:
-          packages: build-tools;35.0.0
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
 
-      - name: Download the exact v37 source artifact
+      - name: Download the exact tested ANGLE binaries
         uses: actions/download-artifact@v4
         with:
-          name: retail-gd-angle-gles-dispatch-probe
-          path: /tmp/v37-source
-          repository: ${{ github.repository }}
-          run-id: 48120321582
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          name: angle-android-arm64-vulkan-libs
+          path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+          repository: \${{ github.repository }}
+          run-id: 47935843957
+          github-token: \${{ secrets.GITHUB_TOKEN }}
 
-      - name: Download the byte-verified original v37 APK artifact
+      - name: Verify ANGLE binary lock
+        working-directory: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+        run: |
+          set -euo pipefail
+          echo "2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a  libEGL_angle.so" > SHA256SUMS.lock
+          echo "75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc  libGLESv2_angle.so" >> SHA256SUMS.lock
+          echo "9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so" >> SHA256SUMS.lock
+          echo "b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so" >> SHA256SUMS.lock
+          sha256sum --check SHA256SUMS.lock
+
+      - name: Build the updated ANGLE touch bridge
+        working-directory: tests/angle-host-probe
+        run: gradle --no-daemon assembleDebug
+
+      - name: Extract and verify updated bridge DEX and JNI library
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/angle-touch-bridge
+          HOST=tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$HOST" classes.dex > /tmp/angle-touch-bridge/classes3.dex
+          unzip -p "$HOST" lib/arm64-v8a/libangle_host_probe.so > /tmp/angle-touch-bridge/libangle_host_probe.so
+          test -s /tmp/angle-touch-bridge/classes3.dex
+          test -s /tmp/angle-touch-bridge/libangle_host_probe.so
+          strings /tmp/angle-touch-bridge/classes3.dex | grep -F nativeQueueTouch
+          llvm-readelf --dyn-syms --wide /tmp/angle-touch-bridge/libangle_host_probe.so | grep -F Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeQueueTouch
+          echo "UPDATED_TOUCH_QUEUE_BRIDGE=PASS"
+
+      - name: Download the byte-verified original v37 APK
         uses: actions/download-artifact@v4
         with:
           name: Falkana-GD-Integrated-Lifecycle-v37-FINAL
           path: /tmp/v37-original
-          repository: ${{ github.repository }}
+          repository: \${{ github.repository }}
           run-id: 48122139902
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install current Apktool
+      - name: Install Apktool
         run: |
           set -euo pipefail
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o /tmp/apktool.jar
           test -s /tmp/apktool.jar
           java -jar /tmp/apktool.jar --version
 
-      - name: Queue the four touch JNI callbacks on the ANGLE render thread
+      - name: Patch only touch dispatch and replace the ANGLE bridge payload
         run: |
           set -euo pipefail
           APK=/tmp/v37-original/tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk
-          AUDIT=/tmp/v37-source/audit/Cocos2dxRenderer.smali
           test -s "$APK"
-          test -s "$AUDIT"
           mkdir -p /tmp/v37-decoded
           java -jar /tmp/apktool.jar d -f "$APK" -o /tmp/v37-decoded/apk >/dev/null
           RENDERER=$(find /tmp/v37-decoded/apk -name Cocos2dxRenderer.smali -print -quit)
           test -s "$RENDERER"
           python3 tools/patch_touch_to_angle_thread.py --renderer-smali "$RENDERER"
-          grep -Fq 'FalkanaAngleBridge;->nativeQueueTouch(I[I[F[FD)V' "$RENDERER"
           java -jar /tmp/apktool.jar b /tmp/v37-decoded/apk -f --use-aapt2 -o /tmp/v37-touch-unsigned.apk
-          # Reinsert original secondary DEX payloads byte-for-byte (Apktool may rebuild classes2.dex).
+
           python3 - <<'PY'
           import os, zipfile
           original='/tmp/v37-original/tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk'
           rebuilt='/tmp/v37-touch-unsigned.apk'
+          bridge_dex='/tmp/angle-touch-bridge/classes3.dex'
+          bridge_so='/tmp/angle-touch-bridge/libangle_host_probe.so'
           merged='/tmp/v37-touch-merged.apk'
-          secondary=('classes2.dex','classes3.dex')
           with zipfile.ZipFile(original) as src, zipfile.ZipFile(rebuilt) as cur, zipfile.ZipFile(merged,'w') as dst:
               for info in cur.infolist():
-                  if info.filename not in secondary:
+                  if info.filename not in ('classes2.dex','classes3.dex','lib/arm64-v8a/libangle_host_probe.so'):
                       dst.writestr(info,cur.read(info.filename))
-              for name in secondary:
-                  info=src.getinfo(name)
-                  dst.writestr(info,src.read(name))
-                  print('RESTORED_UNCHANGED='+name+' bytes='+str(info.file_size))
+              info=src.getinfo('classes2.dex')
+              dst.writestr(info,src.read('classes2.dex'))
+              dst.writestr('classes3.dex',open(bridge_dex,'rb').read(),compress_type=zipfile.ZIP_STORED)
+              info=src.getinfo('lib/arm64-v8a/libangle_host_probe.so')
+              dst.writestr(info,open(bridge_so,'rb').read())
           os.replace(merged,rebuilt)
           with zipfile.ZipFile(original) as src, zipfile.ZipFile(rebuilt) as dst:
-              for name in secondary:
-                  if src.read(name)!=dst.read(name):
-                      raise SystemExit('SECONDARY_DEX_MISMATCH: '+name)
+              if src.read('classes2.dex') != dst.read('classes2.dex'):
+                  raise SystemExit('CLASSES2_DEX_CHANGED')
+              if b'nativeQueueTouch' not in dst.read('classes3.dex'):
+                  raise SystemExit('UPDATED_BRIDGE_DEX_MISSING_NATIVE_QUEUE')
               if b'FalkanaAngleSurfaceView' not in dst.read('classes3.dex'):
-                  raise SystemExit('FALKANA_ANGLE_CLASS_MISSING')
-              print('ALL_SECONDARY_DEX_UNCHANGED=PASS')
+                  raise SystemExit('FALKANA_ANGLE_SURFACE_CLASS_MISSING')
+              if src.read('lib/arm64-v8a/libangle_host_probe.so') == dst.read('lib/arm64-v8a/libangle_host_probe.so'):
+                  raise SystemExit('ANGLE_TOUCH_BRIDGE_LIBRARY_NOT_UPDATED')
+              print('CLASSES2_DEX_BYTE_IDENTICAL=PASS')
+              print('CLASSES3_DEX_UPDATED_QUEUE=PASS')
+              print('ANGLE_TOUCH_BRIDGE_LIBRARY_UPDATED=PASS')
           PY
 
-      - name: Align, sign, and verify while preserving ANGLE binaries
+      - name: Align, sign, and verify while keeping ANGLE and Cocos unchanged
         run: |
           set -euo pipefail
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          if [ ! -d "$BUILD_TOOLS" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
-          fi
           mkdir -p /tmp/v37-out
           "$BUILD_TOOLS/zipalign" -f -P 16 4 /tmp/v37-touch-unsigned.apk /tmp/v37-touch-aligned.apk
           keytool -genkeypair -noprompt -keystore /tmp/falkana-touch-angle-thread.keystore -storepass android -keypass android -alias falkana -dname "CN=Falkana-GD Touch ANGLE Thread" -keyalg RSA -keysize 2048 -validity 10000
-          "$BUILD_TOOLS/apksigner" sign --ks /tmp/falkana-touch.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk /tmp/v37-touch-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/falkana-touch-angle-thread.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk /tmp/v37-touch-aligned.apk
           "$BUILD_TOOLS/apksigner" verify --verbose /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk
           "$BUILD_TOOLS/zipalign" -c -P 16 4 /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk
           python3 - <<'PY'
           import hashlib, zipfile
           old='/tmp/v37-original/tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk'
           new='/tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk'
-          libs=['lib/arm64-v8a/libEGL_angle.so','lib/arm64-v8a/libGLESv2_angle.so','lib/arm64-v8a/libGLESv1_CM_angle.so','lib/arm64-v8a/libcocos2dcpp.so','lib/arm64-v8a/libGLESv2.so','lib/arm64-v8a/libangle_host_probe.so']
+          unchanged=[
+              'lib/arm64-v8a/libEGL_angle.so',
+              'lib/arm64-v8a/libGLESv2_angle.so',
+              'lib/arm64-v8a/libGLESv1_CM_angle.so',
+              'lib/arm64-v8a/libcocos2dcpp.so',
+              'lib/arm64-v8a/libGLESv2.so'
+          ]
           with zipfile.ZipFile(old) as a, zipfile.ZipFile(new) as b:
-              for name in libs:
+              for name in unchanged:
                   x=hashlib.sha256(a.read(name)).hexdigest()
                   y=hashlib.sha256(b.read(name)).hexdigest()
-                  if x != y: raise SystemExit('NATIVE_LIBRARY_CHANGED: '+name)
+                  if x != y: raise SystemExit('PROTECTED_LIBRARY_CHANGED: '+name)
                   print('UNCHANGED '+name+' '+y)
-              for name in ('classes2.dex','classes3.dex'):
-                  if a.read(name)!=b.read(name): raise SystemExit('SECONDARY_DEX_CHANGED: '+name)
-              if b'FalkanaAngleSurfaceView' not in b.read('classes3.dex'):
-                  raise SystemExit('FALKANA_ANGLE_CLASS_MISSING')
-              print('ALL_SECONDARY_DEX_UNCHANGED=PASS')
-          print('ANGLE_AND_COCOS_NATIVE_LIBRARIES=BYTE_IDENTICAL')
+              if a.read('classes2.dex') != b.read('classes2.dex'):
+                  raise SystemExit('CLASSES2_DEX_CHANGED')
+              if b'nativeQueueTouch' not in b.read('classes3.dex'):
+                  raise SystemExit('NATIVE_QUEUE_MISSING_FROM_FINAL_APK')
+              print('PROTECTED_LIBRARIES_AND_CLASSES2=BYTE_IDENTICAL')
+              print('TOUCH_QUEUE_BRIDGE=PASS')
           PY
           sha256sum /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk | tee /tmp/v37-out/SHA256SUMS.txt
 

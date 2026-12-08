@@ -44,11 +44,12 @@ jobs:
           run-id: 48120321582
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install Apktool
+      - name: Install current Apktool
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y apktool
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o /tmp/apktool.jar
+          test -s /tmp/apktool.jar
+          java -jar /tmp/apktool.jar --version
 
       - name: Restore only the four original touch JNI callbacks
         run: |
@@ -58,9 +59,9 @@ jobs:
           test -s "$APK"
           test -s "$AUDIT"
           mkdir -p /tmp/v37-decoded
-          apktool d -f "$APK" -o /tmp/v37-decoded/apk >/dev/null
+          java -jar /tmp/apktool.jar d -f "$APK" -o /tmp/v37-decoded/apk >/dev/null
           python3 - "$AUDIT" /tmp/v37-decoded/apk <<'PY'
-          import pathlib, re, sys
+          import pathlib, sys
           audit = pathlib.Path(sys.argv[1]).read_text()
           root = pathlib.Path(sys.argv[2])
           target = next(root.rglob("Cocos2dxRenderer.smali"))
@@ -75,18 +76,18 @@ jobs:
               lines = source.splitlines()
               start = next(i for i,x in enumerate(lines) if x.startswith(".method ") and signature in x)
               end = next(i for i in range(start+1,len(lines)) if lines[i].strip()==".end method")
-              return "\n".join(lines[start:end+1])
+              return lines[start:end+1]
           for sig in signatures:
               original = method(audit, sig)
               lines = text.splitlines()
               start = next(i for i,x in enumerate(lines) if x.startswith(".method ") and sig in x)
               end = next(i for i in range(start+1,len(lines)) if lines[i].strip()==".end method")
-              lines[start:end+1] = original.splitlines()
+              lines[start:end+1] = original
               text = "\n".join(lines) + "\n"
           target.write_text(text)
           print("RESTORED_TOUCH_METHODS=" + ",".join(signatures))
           PY
-          apktool b /tmp/v37-decoded/apk -f -o /tmp/v37-touch-unsigned.apk
+          java -jar /tmp/apktool.jar b /tmp/v37-decoded/apk -f --use-aapt2 -o /tmp/v37-touch-unsigned.apk
 
       - name: Align, sign, and verify while preserving ANGLE binaries
         run: |

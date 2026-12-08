@@ -19,7 +19,9 @@ It is not enabled for original Geometry Dash/Cocos assets.
 - Basis lookup tables initialize once; each worker owns a local transcoder.
 - Complete all faces/layers for a mip before moving to the next mip (UASTC+Zstd).
 - Run on a bounded worker queue, never on the render thread.
-- Return per-mip/layer/face payloads to the resource-store upload stage.
+- Return per-mip/layer/face payloads from the worker transcoder.
+- On the render thread, the Axmol adapter uploads 2D single-layer mip chains with `Texture2D::initWithSpec` and `TextureDesc::colorSpace`.
+- Cubemaps and arrays currently fall back; add their upload path only after backend validation.
 - Caller must fall back to existing PVR/PNG loading on failure.
 
 ## Format policy

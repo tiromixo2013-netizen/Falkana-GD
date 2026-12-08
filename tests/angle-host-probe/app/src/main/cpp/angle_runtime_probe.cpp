@@ -340,7 +340,8 @@ void renderLoop() {
     if (g.rendererClass && !dispatchPass) { report("COCOS_NATIVE_INIT_STATUS", "BLOCKED_GLES_INTERPOSITION"); g.running = false; destroyEgl(); return; }
     JNIEnv* gameEnv = nullptr;
     bool detachGameThread = false;
-    jmethodID nativeInitMethod = nullptr, nativeRenderMethod = nullptr, nativePauseMethod = nullptr, nativeResumeMethod = nullptr;\n    jmethodID touchBegin = nullptr, touchMove = nullptr, touchEnd = nullptr, touchCancel = nullptr;
+    jmethodID nativeInitMethod = nullptr, nativeRenderMethod = nullptr, nativePauseMethod = nullptr, nativeResumeMethod = nullptr;
+    jmethodID touchBegin = nullptr, touchMove = nullptr, touchEnd = nullptr, touchCancel = nullptr;
     if (g.rendererClass) {
         if (!g.javaVm) { report("COCOS_NATIVE_INIT_STATUS", "FAIL_NO_JAVA_VM"); g.running = false; destroyEgl(); return; }
         jint status = g.javaVm->GetEnv(reinterpret_cast<void**>(&gameEnv), JNI_VERSION_1_6);

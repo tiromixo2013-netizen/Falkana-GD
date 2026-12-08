@@ -1,0 +1,109 @@
+name: Restore retail Geometry Dash touch callbacks (v37)
+
+on:
+  push:
+    branches: [angle-full-gles-proxy-spike]
+    paths:
+      - '.github/workflows/angle-touch-restore-v37.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore-touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-full-gles-proxy-spike
+
+      - name: Download the exact v37 source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: retail-gd-angle-gles-dispatch-probe
+          path: /tmp/v37-source
+          repository: ${{ github.repository }}
+          run-id: 48120321582
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Apktool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y apktool
+
+      - name: Restore only the four original touch JNI callbacks
+        run: |
+          set -euo pipefail
+          APK=/tmp/v37-source/app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk
+          AUDIT=/tmp/v37-source/audit/Cocos2dxRenderer.smali
+          test -s "$APK"
+          test -s "$AUDIT"
+          mkdir -p /tmp/v37-decoded
+          apktool d -f "$APK" -o /tmp/v37-decoded/apk >/dev/null
+          python3 - "$AUDIT" /tmp/v37-decoded/apk <<'PY'
+          import pathlib, re, sys
+          audit = pathlib.Path(sys.argv[1]).read_text()
+          root = pathlib.Path(sys.argv[2])
+          target = next(root.rglob("Cocos2dxRenderer.smali"))
+          text = target.read_text()
+          signatures = [
+              "handleActionCancel([I[F[FD)V",
+              "handleActionDown(IFFD)V",
+              "handleActionMove([I[F[FD)V",
+              "handleActionUp(IFFD)V",
+          ]
+          def method(source, signature):
+              lines = source.splitlines()
+              start = next(i for i,x in enumerate(lines) if x.startswith(".method ") and signature in x)
+              end = next(i for i in range(start+1,len(lines)) if lines[i].strip()==".end method")
+              return "\n".join(lines[start:end+1])
+          for sig in signatures:
+              original = method(audit, sig)
+              lines = text.splitlines()
+              start = next(i for i,x in enumerate(lines) if x.startswith(".method ") and sig in x)
+              end = next(i for i in range(start+1,len(lines)) if lines[i].strip()==".end method")
+              lines[start:end+1] = original.splitlines()
+              text = "\n".join(lines) + "\n"
+          target.write_text(text)
+          print("RESTORED_TOUCH_METHODS=" + ",".join(signatures))
+          PY
+          apktool b /tmp/v37-decoded/apk -f -o /tmp/v37-touch-unsigned.apk
+
+      - name: Align, sign, and verify while preserving ANGLE binaries
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -d "$BUILD_TOOLS" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          mkdir -p /tmp/v37-out
+          "$BUILD_TOOLS/zipalign" -f -P 16 4 /tmp/v37-touch-unsigned.apk /tmp/v37-touch-aligned.apk
+          keytool -genkeypair -noprompt -keystore /tmp/falkana-touch.keystore -storepass android -keypass android -alias falkana -dname "CN=Falkana-GD Touch Restore" -keyalg RSA -keysize 2048 -validity 10000
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/falkana-touch.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH.apk /tmp/v37-touch-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH.apk
+          "$BUILD_TOOLS/zipalign" -c -P 16 4 /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH.apk
+          python3 - <<'PY'
+          import hashlib, zipfile
+          old='/tmp/v37-source/app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk'
+          new='/tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH.apk'
+          libs=['lib/arm64-v8a/libEGL_angle.so','lib/arm64-v8a/libGLESv2_angle.so','lib/arm64-v8a/libGLESv1_CM_angle.so','lib/arm64-v8a/libcocos2dcpp.so','lib/arm64-v8a/libGLESv2.so','lib/arm64-v8a/libangle_host_probe.so']
+          with zipfile.ZipFile(old) as a, zipfile.ZipFile(new) as b:
+              for name in libs:
+                  x=hashlib.sha256(a.read(name)).hexdigest()
+                  y=hashlib.sha256(b.read(name)).hexdigest()
+                  if x != y: raise SystemExit('NATIVE_LIBRARY_CHANGED: '+name)
+                  print('UNCHANGED '+name+' '+y)
+          print('ANGLE_AND_COCOS_NATIVE_LIBRARIES=BYTE_IDENTICAL')
+          PY
+          sha256sum /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH.apk | tee /tmp/v37-out/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-GD-Integrated-Lifecycle-v37-TOUCH
+          path: /tmp/v37-out/
+          if-no-files-found: error
+          retention-days: 14

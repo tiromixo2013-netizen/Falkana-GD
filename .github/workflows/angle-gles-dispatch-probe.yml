@@ -7,7 +7,7 @@ on:
       - 'tests/angle-host-probe/**'
       - '.github/workflows/angle-gles-dispatch-probe.yml'
   push:
-    branches: [main, angle-gles-proxy-shim-spike]
+    branches: [angle-gles-proxy-shim-spike]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: angle-gles-proxy-shim-spike
       - name: Restore default Git object format for dependencies
         run: git config --global --unset init.defaultObjectFormat
       - uses: actions/setup-java@v4

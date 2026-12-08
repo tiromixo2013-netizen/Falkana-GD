@@ -17,7 +17,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
+      - name: Restore default Git object format for dependencies
+        run: git config --global --unset init.defaultObjectFormat
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

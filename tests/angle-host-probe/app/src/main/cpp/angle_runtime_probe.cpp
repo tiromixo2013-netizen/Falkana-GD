@@ -389,13 +389,14 @@ void renderLoop() {
             { std::lock_guard<std::mutex> guard(gTouchLock); pending.swap(gTouchQueue); }
             for (const auto& ev : pending) {
                 if (ev.ids.empty()) continue;
-                if (ev.action == 0 || ev.action == 5) {
-                    size_t k=ev.ids.size()-1; gameEnv->CallStaticVoidMethod(g.rendererClass,touchBegin,ev.ids[k],ev.xs[k],ev.ys[k]);
-                } else if (ev.action == 1 || ev.action == 6) {
-                    size_t k=ev.ids.size()-1; gameEnv->CallStaticVoidMethod(g.rendererClass,touchEnd,ev.ids[k],ev.xs[k],ev.ys[k]);
-                } else if (ev.action == 2 || ev.action == 3) {
+                const int action=ev.action & 0xff; const size_t k=std::min(static_cast<size_t>((ev.action >> 8) & 0xff),ev.ids.size()-1);
+                if (action == 0 || action == 5) {
+                    gameEnv->CallStaticVoidMethod(g.rendererClass,touchBegin,ev.ids[k],ev.xs[k],ev.ys[k]);
+                } else if (action == 1 || action == 6) {
+                    gameEnv->CallStaticVoidMethod(g.rendererClass,touchEnd,ev.ids[k],ev.xs[k],ev.ys[k]);
+                } else if (action == 2 || action == 3) {
                     jsize n=static_cast<jsize>(ev.ids.size()); jintArray ji=gameEnv->NewIntArray(n); jfloatArray jx=gameEnv->NewFloatArray(n), jy=gameEnv->NewFloatArray(n);
-                    if(ji&&jx&&jy){gameEnv->SetIntArrayRegion(ji,0,n,ev.ids.data());gameEnv->SetFloatArrayRegion(jx,0,n,ev.xs.data());gameEnv->SetFloatArrayRegion(jy,0,n,ev.ys.data());gameEnv->CallStaticVoidMethod(g.rendererClass,ev.action==3?touchCancel:touchMove,ji,jx,jy);}
+                    if(ji&&jx&&jy){gameEnv->SetIntArrayRegion(ji,0,n,ev.ids.data());gameEnv->SetFloatArrayRegion(jx,0,n,ev.xs.data());gameEnv->SetFloatArrayRegion(jy,0,n,ev.ys.data());gameEnv->CallStaticVoidMethod(g.rendererClass,action==3?touchCancel:touchMove,ji,jx,jy);}
                     if(ji)gameEnv->DeleteLocalRef(ji); if(jx)gameEnv->DeleteLocalRef(jx); if(jy)gameEnv->DeleteLocalRef(jy);
                 }
                 if(gameEnv->ExceptionCheck()){gameEnv->ExceptionDescribe();gameEnv->ExceptionClear();report("COCOS_TOUCH_DISPATCH_STATUS","FAIL");exitReason="COCOS_TOUCH_DISPATCH_FAILED";g.running=false;break;}

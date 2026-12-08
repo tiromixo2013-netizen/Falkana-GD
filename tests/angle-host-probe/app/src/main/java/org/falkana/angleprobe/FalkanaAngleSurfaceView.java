@@ -13,7 +13,7 @@ public final class FalkanaAngleSurfaceView extends SurfaceView implements Surfac
  @Override public boolean onTouchEvent(MotionEvent e){
   int n=e.getPointerCount(); int[] ids=new int[n]; float[] xs=new float[n],ys=new float[n];
   for(int i=0;i<n;i++){ids[i]=e.getPointerId(i);xs[i]=e.getX(i);ys[i]=getHeight()-e.getY(i);}
-  FalkanaAngleBridge.nativeQueueTouch(e.getActionMasked(),ids,xs,ys,e.getEventTime()/1000.0);
+  FalkanaAngleBridge.nativeQueueTouch(e.getAction(),ids,xs,ys,e.getEventTime()/1000.0);
   return true;
  }
  @Override public boolean performClick(){super.performClick();return true;}

@@ -57,6 +57,20 @@ jobs:
           echo "b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so" >> SHA256SUMS.lock
           sha256sum --check SHA256SUMS.lock
 
+      - name: Prepare bridge-only native build
+        run: |
+          set -euo pipefail
+          cat > tests/angle-host-probe/app/src/main/cpp/CMakeLists.txt <<'CMAKE'
+          cmake_minimum_required(VERSION 3.22.1)
+          project(angle_host_probe LANGUAGES CXX)
+          add_library(angle_host_probe SHARED angle_runtime_probe.cpp)
+          find_library(ANDROID_LIB android REQUIRED)
+          find_library(LOG_LIB log REQUIRED)
+          find_library(DL_LIB dl REQUIRED)
+          target_link_libraries(angle_host_probe PRIVATE ${ANDROID_LIB} ${LOG_LIB} ${DL_LIB})
+          target_compile_options(angle_host_probe PRIVATE -Wall -Wextra -Werror=return-type)
+          CMAKE
+
       - name: Build the updated ANGLE touch bridge
         working-directory: tests/angle-host-probe
         run: gradle --no-daemon assembleDebug
@@ -71,7 +85,7 @@ jobs:
           test -s /tmp/angle-touch-bridge/classes3.dex
           test -s /tmp/angle-touch-bridge/libangle_host_probe.so
           strings /tmp/angle-touch-bridge/classes3.dex | grep -F nativeQueueTouch
-          llvm-readelf --dyn-syms --wide /tmp/angle-touch-bridge/libangle_host_probe.so | grep -F Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeQueueTouch
+          $ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf --dyn-syms --wide /tmp/angle-touch-bridge/libangle_host_probe.so | grep -F Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeQueueTouch
           echo "UPDATED_TOUCH_QUEUE_BRIDGE=PASS"
 
       - name: Download the byte-verified original v37 APK

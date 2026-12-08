@@ -1,0 +1,100 @@
+name: Falkana GD v38 incremental touch patch
+on:
+  push:
+    branches: [angle-full-gles-proxy-spike]
+    paths:
+      - 'tests/angle-host-probe/app/src/main/**'
+      - 'tests/angle-host-probe/tools/patch_touch_incremental.py'
+      - '.github/workflows/angle-touch-incremental.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  incremental-touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Configure SHA256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-full-gles-proxy-spike
+      - name: Restore default Git object format
+        run: git config --global --unset init.defaultObjectFormat
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - name: Download the already-tested ANGLE binaries (no ANGLE rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+          repository: ${{ github.repository }}
+          run-id: 47935843957
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download original APK only to reuse its Cocos/native dependencies
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json,os,urllib.request
+          t=os.environ.get('DROPBOX_ACCESS_TOKEN','').strip()
+          if not t: raise SystemExit('Missing Dropbox token')
+          q=urllib.request.Request('https://content.dropboxapi.com/2/files/download',headers={'Authorization':'Bearer '+t,'Dropbox-API-Arg':json.dumps({'path':'/GeometryDash/Geometry_Dash_2.2081.apk'})})
+          with urllib.request.urlopen(q,timeout=300) as r,open('/tmp/gd.apk','wb') as f:
+           while True:
+            b=r.read(8*1024*1024)
+            if not b: break
+            f.write(b)
+          PY
+      - name: Reuse original native dependencies and generate proxy symbol list
+        run: |
+          set -euo pipefail
+          D=tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+          while IFS= read -r n; do
+            b="${n##*/}"
+            case "$b" in libGLESv2.so|libEGL.so|libEGL_angle.so|libGLESv2_angle.so|libGLESv1_CM_angle.so|libfeature_support_angle.so) continue;; esac
+            unzip -p /tmp/gd.apk "$n" > "$D/$b"
+          done < <(unzip -Z1 /tmp/gd.apk | grep '^lib/arm64-v8a/.*[.]so$')
+          TOOL="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          unzip -p /tmp/gd.apk lib/arm64-v8a/libcocos2dcpp.so > /tmp/cocos.so
+          python3 tests/angle-host-probe/tools/generate_gles_proxy.py --readelf "$TOOL" --elf /tmp/cocos.so --out-dir tests/angle-host-probe/app/src/main/cpp
+          test "$(wc -l < tests/angle-host-probe/app/src/main/cpp/gles_proxy_symbols.txt)" -eq 84
+      - name: Build only the small bridge host APK
+        working-directory: tests/angle-host-probe
+        run: gradle --no-daemon assembleDebug
+      - name: Download the successful v37 retail APK as the incremental base
+        uses: actions/download-artifact@v4
+        with:
+          name: Falkana-GD-Integrated-Lifecycle-v37-FINAL
+          path: /tmp/v37-artifact
+          repository: ${{ github.repository }}
+          run-id: 48122139902
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Patch only bridge DEX and native touch dispatcher
+        run: |
+          set -euo pipefail
+          BASE="$(find /tmp/v37-artifact -name 'Falkana-GD-Integrated-Lifecycle-v37.apk' -print -quit)"
+          test -s "$BASE"
+          python3 tests/angle-host-probe/tools/patch_touch_incremental.py --base-apk "$BASE" --host-apk tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk --output /tmp/Falkana-GD-v38-touch-unsigned.apk
+      - name: Align and sign patched APK
+        run: |
+          set -euo pipefail
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          "$B/zipalign" -f -P 16 4 /tmp/Falkana-GD-v38-touch-unsigned.apk /tmp/Falkana-GD-v38-touch-aligned.apk
+          keytool -genkeypair -noprompt -keystore /tmp/falkana-v38.keystore -storepass android -keypass android -alias falkana -dname "CN=Falkana-GD Test" -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p /tmp/final
+          "$B/apksigner" sign --ks /tmp/falkana-v38.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out /tmp/final/Falkana-GD-v38-Touch.apk /tmp/Falkana-GD-v38-touch-aligned.apk
+          "$B/apksigner" verify --verbose /tmp/final/Falkana-GD-v38-Touch.apk
+          "$B/zipalign" -c -P 16 4 /tmp/final/Falkana-GD-v38-Touch.apk
+          sha256sum /tmp/final/Falkana-GD-v38-Touch.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-GD-v38-Touch
+          path: /tmp/final/Falkana-GD-v38-Touch.apk
+          retention-days: 14

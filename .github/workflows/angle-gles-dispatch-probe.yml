@@ -7,7 +7,7 @@ on:
       - 'tests/angle-host-probe/**'
       - '.github/workflows/angle-gles-dispatch-probe.yml'
   push:
-    branches: [angle-gles-proxy-shim-spike]
+    branches: [main, angle-gles-proxy-shim-spike]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: \${{ github.ref }}
+          ref: ${{ github.ref }}
       - name: Restore default Git object format for dependencies
         run: git config --global --unset init.defaultObjectFormat
       - uses: actions/setup-java@v4
@@ -38,9 +38,9 @@ jobs:
         with:
           name: angle-android-arm64-vulkan-libs
           path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 47935843957
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Verify the exact successful ANGLE binary set
         working-directory: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
         run: |

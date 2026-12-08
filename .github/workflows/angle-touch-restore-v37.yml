@@ -88,22 +88,29 @@ jobs:
           print("RESTORED_TOUCH_METHODS=" + ",".join(signatures))
           PY
           java -jar /tmp/apktool.jar b /tmp/v37-decoded/apk -f --use-aapt2 -o /tmp/v37-touch-unsigned.apk
-          # Apktool emits only classes.dex; restore every secondary DEX byte-for-byte from the exact original.
+          # Reinsert original secondary DEX payloads byte-for-byte (Apktool may rebuild classes2.dex).
           python3 - <<'PY'
-          import zipfile
+          import os, zipfile
           original='/tmp/v37-source/app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk'
           rebuilt='/tmp/v37-touch-unsigned.apk'
-          with zipfile.ZipFile(original) as src, zipfile.ZipFile(rebuilt,'a',compression=zipfile.ZIP_DEFLATED) as dst:
-              for name in ('classes2.dex','classes3.dex'):
-                  data=src.read(name)
-                  if name in dst.namelist():
-                      raise SystemExit('SECONDARY_DEX_ALREADY_PRESENT: '+name)
-                  dst.writestr(name,data)
-                  print('RESTORED_UNCHANGED='+name+' bytes='+str(len(data)))
+          merged='/tmp/v37-touch-merged.apk'
+          secondary=('classes2.dex','classes3.dex')
+          with zipfile.ZipFile(original) as src, zipfile.ZipFile(rebuilt) as cur, zipfile.ZipFile(merged,'w') as dst:
+              for info in cur.infolist():
+                  if info.filename not in secondary:
+                      dst.writestr(info,cur.read(info.filename))
+              for name in secondary:
+                  info=src.getinfo(name)
+                  dst.writestr(info,src.read(name))
+                  print('RESTORED_UNCHANGED='+name+' bytes='+str(info.file_size))
+          os.replace(merged,rebuilt)
           with zipfile.ZipFile(original) as src, zipfile.ZipFile(rebuilt) as dst:
-              for name in ('classes2.dex','classes3.dex'):
+              for name in secondary:
                   if src.read(name)!=dst.read(name):
                       raise SystemExit('SECONDARY_DEX_MISMATCH: '+name)
+              if b'FalkanaAngleSurfaceView' not in dst.read('classes3.dex'):
+                  raise SystemExit('FALKANA_ANGLE_CLASS_MISSING')
+              print('ALL_SECONDARY_DEX_UNCHANGED=PASS')
           PY
 
       - name: Align, sign, and verify while preserving ANGLE binaries

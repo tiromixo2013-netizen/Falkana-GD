@@ -139,8 +139,10 @@ bool Ktx2BasisTranscoder::transcode(std::span<const std::uint8_t> source,
         const std::uint32_t byteCount =
             basist::basis_compute_transcoded_image_size_in_bytes(
                 basisFormat, mipWidth, mipHeight);
-        if (byteCount == 0 || byteCount > kMaxOutputBytes ||
-            totalOutput > kMaxOutputBytes - byteCount * static_cast<std::size_t>(layers) * faces) {
+        const std::uint64_t mipOutputBytes =
+            static_cast<std::uint64_t>(byteCount) * layers * faces;
+        if (byteCount == 0 || mipOutputBytes > kMaxOutputBytes ||
+            totalOutput > kMaxOutputBytes - static_cast<std::size_t>(mipOutputBytes)) {
             setError(error, "KTX2 transcoded output exceeds the mobile memory budget");
             return false;
         }

@@ -8,6 +8,8 @@ namespace falkana::gameplay {
 
 // X-axis spatial buckets inspired by OpenGD's BaseGameLayer sectioning.
 // Stores stable caller-provided indices; it does not own game objects.
+// Sections use a compact CSR layout: one offsets array plus one contiguous
+// object-index array, avoiding one vector object/allocation per section.
 class ObjectSectionIndex final {
 public:
     explicit ObjectSectionIndex(double sectionWidth = 100.0) noexcept;
@@ -23,9 +25,13 @@ public:
     std::size_t sectionCount() const noexcept;
     std::size_t objectCount() const noexcept;
 
+    // Exact retained vector-capacity bytes (not allocator metadata or process PSS).
+    std::size_t estimatedStorageBytes() const noexcept;
+
 private:
     double sectionWidth_;
-    std::vector<std::vector<std::size_t>> sections_;
+    std::vector<std::size_t> sectionOffsets_;
+    std::vector<std::size_t> objectIndices_;
     std::size_t objectCount_{0};
 };
 

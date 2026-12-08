@@ -106,7 +106,7 @@ jobs:
           ! grep -F 'NEEDED' audit/proxy-dynamic.txt | grep -F 'libGLESv2.so'
           while IFS= read -r symbol; do
             "$TOOL" --dyn-syms --wide audit/libGLESv2.so | grep -E "GLOBAL[[:space:]]+DEFAULT[[:space:]]+.* ${symbol}$" >/dev/null
-          done < tests/angle-host-probe/app/src/main/cpp/gles_proxy_symbols.txt
+          done < app/src/main/cpp/gles_proxy_symbols.txt
           echo "RETAIL_GLES_PROXY_EXPORTS=84/84"
           unzip -l "$APK" | grep 'lib/arm64-v8a/libGLESv2.so'
           sha256sum "$APK" | tee audit/apk-sha256.txt

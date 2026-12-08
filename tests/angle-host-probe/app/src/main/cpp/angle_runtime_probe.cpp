@@ -351,7 +351,7 @@ void renderLoop() {
         nativeInitMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeInit", "(II)V");
         nativeRenderMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeRender", "()V");
         nativePauseMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnPause", "()V");
-        nativeResumeMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnResume", "()V");\n        touchBegin = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesBegin", "(IFF)V");\n        touchMove = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesMove", "([I[F[F)V");\n        touchEnd = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesEnd", "(IFF)V");\n        touchCancel = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesCancel", "([I[F[F)V");
+        nativeResumeMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnResume", "()V");\n        touchBegin = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesBegin", "(IFFD)V");\n        touchMove = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesMove", "([I[F[FD)V");\n        touchEnd = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesEnd", "(IFFD)V");\n        touchCancel = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesCancel", "([I[F[FD)V");
         if (!nativeInitMethod || !nativeRenderMethod || !nativePauseMethod || !nativeResumeMethod || !touchBegin || !touchMove || !touchEnd || !touchCancel || gameEnv->ExceptionCheck()) {
             if (gameEnv->ExceptionCheck()) { gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear(); }
             report("COCOS_NATIVE_INIT_STATUS", "FAIL_JNI_METHOD_LOOKUP");
@@ -392,12 +392,12 @@ void renderLoop() {
                 if (ev.ids.empty()) continue;
                 const int action=ev.action & 0xff; const size_t k=std::min(static_cast<size_t>((ev.action >> 8) & 0xff),ev.ids.size()-1);
                 if (action == 0 || action == 5) {
-                    gameEnv->CallStaticVoidMethod(g.rendererClass,touchBegin,ev.ids[k],ev.xs[k],ev.ys[k]);
+                    gameEnv->CallStaticVoidMethod(g.rendererClass,touchBegin,ev.ids[k],ev.xs[k],ev.ys[k],ev.timestamp);
                 } else if (action == 1 || action == 6) {
-                    gameEnv->CallStaticVoidMethod(g.rendererClass,touchEnd,ev.ids[k],ev.xs[k],ev.ys[k]);
+                    gameEnv->CallStaticVoidMethod(g.rendererClass,touchEnd,ev.ids[k],ev.xs[k],ev.ys[k],ev.timestamp);
                 } else if (action == 2 || action == 3) {
                     jsize n=static_cast<jsize>(ev.ids.size()); jintArray ji=gameEnv->NewIntArray(n); jfloatArray jx=gameEnv->NewFloatArray(n), jy=gameEnv->NewFloatArray(n);
-                    if(ji&&jx&&jy){gameEnv->SetIntArrayRegion(ji,0,n,ev.ids.data());gameEnv->SetFloatArrayRegion(jx,0,n,ev.xs.data());gameEnv->SetFloatArrayRegion(jy,0,n,ev.ys.data());gameEnv->CallStaticVoidMethod(g.rendererClass,action==3?touchCancel:touchMove,ji,jx,jy);}
+                    if(ji&&jx&&jy){gameEnv->SetIntArrayRegion(ji,0,n,ev.ids.data());gameEnv->SetFloatArrayRegion(jx,0,n,ev.xs.data());gameEnv->SetFloatArrayRegion(jy,0,n,ev.ys.data());gameEnv->CallStaticVoidMethod(g.rendererClass,action==3?touchCancel:touchMove,ji,jx,jy,ev.timestamp);}
                     if(ji)gameEnv->DeleteLocalRef(ji); if(jx)gameEnv->DeleteLocalRef(jx); if(jy)gameEnv->DeleteLocalRef(jy);
                 }
                 if(gameEnv->ExceptionCheck()){gameEnv->ExceptionDescribe();gameEnv->ExceptionClear();report("COCOS_TOUCH_DISPATCH_STATUS","FAIL");exitReason="COCOS_TOUCH_DISPATCH_FAILED";g.running=false;break;}

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -58,6 +59,21 @@ struct AngleRuntime {
     void (*glClear)(GLbitfield) = nullptr;
 };
 AngleRuntime g;
+std::string gReportPath;
+std::mutex gReportLock;
+
+void report(const char* key, const char* value) {
+    std::lock_guard<std::mutex> guard(gReportLock);
+    if (gReportPath.empty()) return;
+    FILE* fp = std::fopen(gReportPath.c_str(), "a");
+    if (!fp) return;
+    std::fprintf(fp, "%s=%s\n", key, value ? value : "(null)");
+    std::fflush(fp);
+    std::fclose(fp);
+}
+void reportInt(const char* key, int value) {
+    char buffer[32]; std::snprintf(buffer, sizeof(buffer), "%d", value); report(key, buffer);
+}
 
 template <typename T> bool loadSymbol(void* handle, const char* name, T* out) {
     *out = reinterpret_cast<T>(dlsym(handle, name));
@@ -76,6 +92,8 @@ bool loadRuntime(const char* directory) {
     g.eglLib = dlopen(eglPath.c_str(), RTLD_NOW | RTLD_LOCAL);
     const char* eglError = g.eglLib ? nullptr : dlerror();
     if (!g.eglLib || !g.glesLib) {
+        report("ANGLE_EGL_LIBRARY", g.eglLib ? "LOADED" : (eglError ? eglError : "LOAD_FAILED"));
+        report("ANGLE_GLES_LIBRARY", g.glesLib ? "LOADED" : (glesError ? glesError : "LOAD_FAILED"));
         LOGE("ANGLE libraries unavailable: EGL=%s GLES=%s",
              g.eglLib ? "loaded" : (eglError ? eglError : "unknown dlopen error"),
              g.glesLib ? "loaded" : (glesError ? glesError : "unknown dlopen error"));
@@ -131,17 +149,22 @@ void renderLoop() {
     g.display = g.getPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE_VALUE,
                                     EGL_DEFAULT_DISPLAY, displayAttrs);
     if (g.display == EGL_NO_DISPLAY) {
+        char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_GET_PLATFORM_DISPLAY", err);
         LOGE("ANGLE Vulkan eglGetPlatformDisplayEXT failed: 0x%x", g.getError());
         g.running = false;
         return;
     }
     EGLint major = 0, minor = 0;
     if (!g.initialize(g.display, &major, &minor)) {
+        char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_INITIALIZE", err);
         LOGE("ANGLE eglInitialize failed: 0x%x", g.getError());
         g.running = false;
         return;
     }
     LOGI("ANGLE_EGL_VERSION=%d.%d", major, minor);
+    char eglVersion[32]; std::snprintf(eglVersion, sizeof(eglVersion), "%d.%d", major, minor); report("ANGLE_EGL_VERSION", eglVersion);
+    report("ANGLE_EGL_VENDOR", g.queryString(g.display, EGL_VENDOR));
+    report("ANGLE_EGL_EXTENSIONS", g.queryString(g.display, EGL_EXTENSIONS));
     LOGI("ANGLE_EGL_VENDOR=%s", g.queryString(g.display, EGL_VENDOR));
     LOGI("ANGLE_EGL_EXTENSIONS=%s", g.queryString(g.display, EGL_EXTENSIONS));
 
@@ -154,6 +177,7 @@ void renderLoop() {
     EGLConfig config = nullptr;
     EGLint count = 0;
     if (!g.chooseConfig(g.display, configAttrs, &config, 1, &count) || count < 1) {
+        char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_CHOOSE_CONFIG", err);
         LOGE("ANGLE eglChooseConfig failed: 0x%x", g.getError());
         destroyEgl(); g.running = false; return;
     }
@@ -163,9 +187,14 @@ void renderLoop() {
                                       reinterpret_cast<EGLNativeWindowType>(g.window), nullptr);
     if (g.context == EGL_NO_CONTEXT || g.surface == EGL_NO_SURFACE ||
         !g.makeCurrent(g.display, g.surface, g.surface, g.context)) {
+        char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_MAKE_CURRENT", err);
         LOGE("ANGLE context/surface/makeCurrent failed: 0x%x", g.getError());
         destroyEgl(); g.running = false; return;
     }
+    report("ANGLE_GL_VENDOR", reinterpret_cast<const char*>(g.glGetString(GL_VENDOR)));
+    report("ANGLE_GL_RENDERER", reinterpret_cast<const char*>(g.glGetString(GL_RENDERER)));
+    report("ANGLE_GL_VERSION", reinterpret_cast<const char*>(g.glGetString(GL_VERSION)));
+    report("ANGLE_VULKAN_CONTEXT_READY", "1");
     LOGI("ANGLE_GL_VENDOR=%s", g.glGetString(GL_VENDOR));
     LOGI("ANGLE_GL_RENDERER=%s", g.glGetString(GL_RENDERER));
     LOGI("ANGLE_GL_VERSION=%s", g.glGetString(GL_VERSION));
@@ -176,6 +205,7 @@ void renderLoop() {
     const std::string proxyPath = g.libraryDir + "/libGLESv2.so";
     g.proxyLib = dlopen(proxyPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
     if (!g.proxyLib) {
+        report("ANGLE_GLES_PROXY_LOAD", dlerror() ? dlerror() : "FAILED");
         LOGE("ANGLE_GLES_PROXY_LOAD=FAIL reason=%s", dlerror());
     } else {
         using SetGetString = void (*)(void*);
@@ -183,9 +213,11 @@ void renderLoop() {
             dlsym(g.proxyLib, "angle_proxy_set_gl_get_string"));
         auto angleGetString = dlsym(g.glesLib, "glGetString");
         if (!setGetString || !angleGetString) {
+            report("ANGLE_GLES_PROXY_INIT", "FAILED_MISSING_SYMBOL");
             LOGE("ANGLE_GLES_PROXY_INIT=FAIL setter=%p target=%p", setGetString, angleGetString);
         } else {
             setGetString(angleGetString);
+            report("ANGLE_GLES_PROXY_LOAD", "PASS");
             LOGI("ANGLE_GLES_PROXY_LOAD=PASS");
         }
     }
@@ -193,12 +225,14 @@ void renderLoop() {
     const std::string dispatchPath = g.libraryDir + "/libgles_dispatch_probe.so";
     g.dispatchProbeLib = dlopen(dispatchPath.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!g.dispatchProbeLib) {
+        report("GLES_IMPORT_PROBE_LOAD", dlerror() ? dlerror() : "FAILED");
         LOGE("GLES_IMPORT_PROBE_LOAD_FAILED=%s", dlerror());
     } else {
         using DispatchProbe = int (*)();
         auto runProbe = reinterpret_cast<DispatchProbe>(
             dlsym(g.dispatchProbeLib, "run_gles_dispatch_probe"));
         const int passed = runProbe ? runProbe() : 0;
+        report("ANGLE_GLES_IMPORT_INTERPOSITION", passed == 1 ? "PASS" : "FAIL");
         LOGI("ANGLE_GLES_IMPORT_INTERPOSITION=%s", passed == 1 ? "PASS" : "FAIL");
     }
 
@@ -208,6 +242,7 @@ void renderLoop() {
         g.glClearColor(0.07f, 0.15f, 0.27f, 1.0f);
         g.glClear(GL_COLOR_BUFFER_BIT);
         if (!g.swapBuffers(g.display, g.surface)) {
+            char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_SWAP_BUFFERS", err);
             LOGE("ANGLE eglSwapBuffers failed: 0x%x", g.getError());
             break;
         }
@@ -215,20 +250,28 @@ void renderLoop() {
     }
     destroyEgl();
     g.running = false;
+    report("RENDER_LOOP", "STOPPED");
 }
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_falkana_angleprobe_ProbeActivity_nativeStartAngle(JNIEnv* env, jclass,
-                                                            jobject surface, jstring libDir) {
+                                                            jobject surface, jstring libDir, jstring reportPath) {
+    const char* reportChars = env->GetStringUTFChars(reportPath, nullptr);
+    gReportPath = reportChars ? reportChars : "";
+    if (reportChars) env->ReleaseStringUTFChars(reportPath, reportChars);
     std::lock_guard<std::mutex> guard(g.lock);
     if (g.running.load()) return JNI_TRUE;
+    report("REPORT_FILE", gReportPath.c_str());
+    report("DEVICE_TEST", "STARTED");
     const char* dir = env->GetStringUTFChars(libDir, nullptr);
     const bool loaded = loadRuntime(dir);
     env->ReleaseStringUTFChars(libDir, dir);
-    if (!loaded) return JNI_FALSE;
+    if (!loaded) { report("NATIVE_START", "FAILED_LOADING_ANGLE_SYMBOLS"); return JNI_FALSE; }
+    report("NATIVE_START", "ANGLE_LIBRARIES_LOADED");
     g.window = ANativeWindow_fromSurface(env, surface);
-    if (!g.window) { LOGE("ANativeWindow_fromSurface failed"); return JNI_FALSE; }
+    if (!g.window) { report("ANATIVEWINDOW", "FAILED"); LOGE("ANativeWindow_fromSurface failed"); return JNI_FALSE; }
+    report("ANATIVEWINDOW", "OK");
     g.width = std::max(1, ANativeWindow_getWidth(g.window));
     g.height = std::max(1, ANativeWindow_getHeight(g.window));
     g.running = true;

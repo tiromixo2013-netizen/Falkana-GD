@@ -351,7 +351,11 @@ void renderLoop() {
         nativeInitMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeInit", "(II)V");
         nativeRenderMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeRender", "()V");
         nativePauseMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnPause", "()V");
-        nativeResumeMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnResume", "()V");\n        touchBegin = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesBegin", "(IFFD)V");\n        touchMove = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesMove", "([I[F[FD)V");\n        touchEnd = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesEnd", "(IFFD)V");\n        touchCancel = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesCancel", "([I[F[FD)V");
+        nativeResumeMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnResume", "()V");
+        touchBegin = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesBegin", "(IFFD)V");
+        touchMove = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesMove", "([I[F[FD)V");
+        touchEnd = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesEnd", "(IFFD)V");
+        touchCancel = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesCancel", "([I[F[FD)V");
         if (!nativeInitMethod || !nativeRenderMethod || !nativePauseMethod || !nativeResumeMethod || !touchBegin || !touchMove || !touchEnd || !touchCancel || gameEnv->ExceptionCheck()) {
             if (gameEnv->ExceptionCheck()) { gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear(); }
             report("COCOS_NATIVE_INIT_STATUS", "FAIL_JNI_METHOD_LOOKUP");

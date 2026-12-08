@@ -11,6 +11,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <deque>
+#include <vector>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -67,6 +69,8 @@ struct AngleRuntime {
 AngleRuntime g;
 std::string gReportPath;
 std::mutex gReportLock;
+struct TouchEvent { int action; std::vector<jint> ids; std::vector<jfloat> xs,ys; double timestamp; };
+std::mutex gTouchLock; std::deque<TouchEvent> gTouchQueue;
 
 void report(const char* key, const char* value) {
     std::lock_guard<std::mutex> guard(gReportLock);
@@ -336,7 +340,7 @@ void renderLoop() {
     if (g.rendererClass && !dispatchPass) { report("COCOS_NATIVE_INIT_STATUS", "BLOCKED_GLES_INTERPOSITION"); g.running = false; destroyEgl(); return; }
     JNIEnv* gameEnv = nullptr;
     bool detachGameThread = false;
-    jmethodID nativeInitMethod = nullptr, nativeRenderMethod = nullptr, nativePauseMethod = nullptr, nativeResumeMethod = nullptr;
+    jmethodID nativeInitMethod = nullptr, nativeRenderMethod = nullptr, nativePauseMethod = nullptr, nativeResumeMethod = nullptr;\n    jmethodID touchBegin = nullptr, touchMove = nullptr, touchEnd = nullptr, touchCancel = nullptr;
     if (g.rendererClass) {
         if (!g.javaVm) { report("COCOS_NATIVE_INIT_STATUS", "FAIL_NO_JAVA_VM"); g.running = false; destroyEgl(); return; }
         jint status = g.javaVm->GetEnv(reinterpret_cast<void**>(&gameEnv), JNI_VERSION_1_6);
@@ -346,8 +350,8 @@ void renderLoop() {
         nativeInitMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeInit", "(II)V");
         nativeRenderMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeRender", "()V");
         nativePauseMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnPause", "()V");
-        nativeResumeMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnResume", "()V");
-        if (!nativeInitMethod || !nativeRenderMethod || !nativePauseMethod || !nativeResumeMethod || gameEnv->ExceptionCheck()) {
+        nativeResumeMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnResume", "()V");\n        touchBegin = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesBegin", "(IFF)V");\n        touchMove = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesMove", "([I[F[F)V");\n        touchEnd = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesEnd", "(IFF)V");\n        touchCancel = gameEnv->GetStaticMethodID(g.rendererClass, "nativeTouchesCancel", "([I[F[F)V");
+        if (!nativeInitMethod || !nativeRenderMethod || !nativePauseMethod || !nativeResumeMethod || !touchBegin || !touchMove || !touchEnd || !touchCancel || gameEnv->ExceptionCheck()) {
             if (gameEnv->ExceptionCheck()) { gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear(); }
             report("COCOS_NATIVE_INIT_STATUS", "FAIL_JNI_METHOD_LOOKUP");
             if (detachGameThread) g.javaVm->DetachCurrentThread();
@@ -381,6 +385,22 @@ void renderLoop() {
                 gamePaused = false; report("COCOS_NATIVE_RESUME_STATUS", "PASS");
             }
             if (gamePaused) { std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+            std::deque<TouchEvent> pending;
+            { std::lock_guard<std::mutex> guard(gTouchLock); pending.swap(gTouchQueue); }
+            for (const auto& ev : pending) {
+                if (ev.ids.empty()) continue;
+                if (ev.action == 0 || ev.action == 5) {
+                    size_t k=ev.ids.size()-1; gameEnv->CallStaticVoidMethod(g.rendererClass,touchBegin,ev.ids[k],ev.xs[k],ev.ys[k]);
+                } else if (ev.action == 1 || ev.action == 6) {
+                    size_t k=ev.ids.size()-1; gameEnv->CallStaticVoidMethod(g.rendererClass,touchEnd,ev.ids[k],ev.xs[k],ev.ys[k]);
+                } else if (ev.action == 2 || ev.action == 3) {
+                    jsize n=static_cast<jsize>(ev.ids.size()); jintArray ji=gameEnv->NewIntArray(n); jfloatArray jx=gameEnv->NewFloatArray(n), jy=gameEnv->NewFloatArray(n);
+                    if(ji&&jx&&jy){gameEnv->SetIntArrayRegion(ji,0,n,ev.ids.data());gameEnv->SetFloatArrayRegion(jx,0,n,ev.xs.data());gameEnv->SetFloatArrayRegion(jy,0,n,ev.ys.data());gameEnv->CallStaticVoidMethod(g.rendererClass,ev.action==3?touchCancel:touchMove,ji,jx,jy);}
+                    if(ji)gameEnv->DeleteLocalRef(ji); if(jx)gameEnv->DeleteLocalRef(jx); if(jy)gameEnv->DeleteLocalRef(jy);
+                }
+                if(gameEnv->ExceptionCheck()){gameEnv->ExceptionDescribe();gameEnv->ExceptionClear();report("COCOS_TOUCH_DISPATCH_STATUS","FAIL");exitReason="COCOS_TOUCH_DISPATCH_FAILED";g.running=false;break;}
+            }
+            if(!g.running.load()) break;
             gameEnv->CallStaticVoidMethod(g.rendererClass, nativeRenderMethod);
             if (gameEnv->ExceptionCheck()) {
                 gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear();
@@ -494,6 +514,14 @@ extern "C" JNIEXPORT void JNICALL
 Java_org_falkana_angleprobe_ProbeActivity_nativeResizeAngle(JNIEnv*, jclass, jint w, jint h) {
     g.width = std::max(1, static_cast<int>(w)); g.height = std::max(1, static_cast<int>(h));
 }
+extern "C" JNIEXPORT void JNICALL
+Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeQueueTouch(JNIEnv* env,jclass,jint action,jintArray ids,jfloatArray xs,jfloatArray ys,jdouble timestamp){
+ if(!ids||!xs||!ys)return; jsize n=env->GetArrayLength(ids); if(n<=0||env->GetArrayLength(xs)!=n||env->GetArrayLength(ys)!=n)return;
+ TouchEvent ev;ev.action=action;ev.timestamp=timestamp;ev.ids.resize(n);ev.xs.resize(n);ev.ys.resize(n);
+ env->GetIntArrayRegion(ids,0,n,ev.ids.data());env->GetFloatArrayRegion(xs,0,n,ev.xs.data());env->GetFloatArrayRegion(ys,0,n,ev.ys.data());if(env->ExceptionCheck()){env->ExceptionClear();return;}
+ std::lock_guard<std::mutex> guard(gTouchLock);if(gTouchQueue.size()>=256)gTouchQueue.pop_front();gTouchQueue.push_back(std::move(ev));
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeResizeAngle(JNIEnv*, jclass, jint w, jint h) {
     g.width = std::max(1, static_cast<int>(w)); g.height = std::max(1, static_cast<int>(h));

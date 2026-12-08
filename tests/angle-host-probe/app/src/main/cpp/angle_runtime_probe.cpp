@@ -32,6 +32,7 @@ struct AngleRuntime {
     void* cocosLib = nullptr;
     JavaVM* javaVm = nullptr;
     jobject activity = nullptr;
+    jclass rendererClass = nullptr;
     std::string libraryDir;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLContext context = EGL_NO_CONTEXT;
@@ -39,6 +40,7 @@ struct AngleRuntime {
     ANativeWindow* window = nullptr;
     std::thread thread;
     std::atomic<bool> running{false};
+    std::atomic<int> lifecycle{0};
     std::atomic<int> width{1};
     std::atomic<int> height{1};
     std::mutex lock;
@@ -214,51 +216,56 @@ void renderLoop() {
     }
     report("ANGLE_GLES_PROXY_INIT", "PASS");
 
-    // Load via Java System.load so Android invokes JNI_OnLoad and Cocos stores
-    // the real JavaVM. This deliberately does NOT invoke nativeInit/nativeRender.
-    JNIEnv* callbackEnv = nullptr;
-    bool detachCallbackThread = false;
-    if (g.javaVm) {
-        jint envStatus = g.javaVm->GetEnv(reinterpret_cast<void**>(&callbackEnv), JNI_VERSION_1_6);
-        if (envStatus == JNI_EDETACHED &&
-            g.javaVm->AttachCurrentThread(&callbackEnv, nullptr) == JNI_OK) {
-            detachCallbackThread = true;
-        } else if (envStatus != JNI_OK) {
-            callbackEnv = nullptr;
+    if (!g.rendererClass) {
+        // Load via Java System.load so Android invokes JNI_OnLoad and Cocos stores
+        // the real JavaVM. This deliberately does NOT invoke nativeInit/nativeRender.
+        JNIEnv* callbackEnv = nullptr;
+        bool detachCallbackThread = false;
+        if (g.javaVm) {
+            jint envStatus = g.javaVm->GetEnv(reinterpret_cast<void**>(&callbackEnv), JNI_VERSION_1_6);
+            if (envStatus == JNI_EDETACHED &&
+                g.javaVm->AttachCurrentThread(&callbackEnv, nullptr) == JNI_OK) {
+                detachCallbackThread = true;
+            } else if (envStatus != JNI_OK) {
+                callbackEnv = nullptr;
+            }
         }
-    }
-    if (callbackEnv && g.activity) {
-        jclass activityClass = callbackEnv->GetObjectClass(g.activity);
-        jmethodID loadMethod = activityClass ? callbackEnv->GetMethodID(
-            activityClass, "loadRetailCocosFromAngleThread", "(Ljava/lang/String;)V") : nullptr;
-        const std::string cocosAbsolutePath = g.libraryDir + "/libcocos2dcpp.so";
-        jstring javaPath = callbackEnv->NewStringUTF(cocosAbsolutePath.c_str());
-        if (loadMethod && javaPath) {
-            callbackEnv->CallVoidMethod(g.activity, loadMethod, javaPath);
-            if (!callbackEnv->ExceptionCheck()) {
-                report("COCOS_SYSTEM_LOAD_STATUS", "PASS");
-                report("COCOS_JNI_ONLOAD_STATUS", "PASS");
+        if (callbackEnv && g.activity) {
+            jclass activityClass = callbackEnv->GetObjectClass(g.activity);
+            jmethodID loadMethod = activityClass ? callbackEnv->GetMethodID(
+                activityClass, "loadRetailCocosFromAngleThread", "(Ljava/lang/String;)V") : nullptr;
+            const std::string cocosAbsolutePath = g.libraryDir + "/libcocos2dcpp.so";
+            jstring javaPath = callbackEnv->NewStringUTF(cocosAbsolutePath.c_str());
+            if (loadMethod && javaPath) {
+                callbackEnv->CallVoidMethod(g.activity, loadMethod, javaPath);
+                if (!callbackEnv->ExceptionCheck()) {
+                    report("COCOS_SYSTEM_LOAD_STATUS", "PASS");
+                    report("COCOS_JNI_ONLOAD_STATUS", "PASS");
+                } else {
+                    callbackEnv->ExceptionDescribe();
+                    callbackEnv->ExceptionClear();
+                    report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_JAVA_EXCEPTION");
+                    report("COCOS_JNI_ONLOAD_STATUS", "NOT_CONFIRMED");
+                }
             } else {
-                callbackEnv->ExceptionDescribe();
-                callbackEnv->ExceptionClear();
-                report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_JAVA_EXCEPTION");
+                if (callbackEnv->ExceptionCheck()) callbackEnv->ExceptionClear();
+                report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_METHOD_LOOKUP");
                 report("COCOS_JNI_ONLOAD_STATUS", "NOT_CONFIRMED");
             }
+            if (javaPath) callbackEnv->DeleteLocalRef(javaPath);
+            if (activityClass) callbackEnv->DeleteLocalRef(activityClass);
         } else {
-            if (callbackEnv->ExceptionCheck()) callbackEnv->ExceptionClear();
-            report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_METHOD_LOOKUP");
+            report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_NO_JNI_ENV_OR_ACTIVITY");
             report("COCOS_JNI_ONLOAD_STATUS", "NOT_CONFIRMED");
         }
-        if (javaPath) callbackEnv->DeleteLocalRef(javaPath);
-        if (activityClass) callbackEnv->DeleteLocalRef(activityClass);
+        if (detachCallbackThread) g.javaVm->DetachCurrentThread();
     } else {
-        report("COCOS_SYSTEM_LOAD_STATUS", "FAIL_NO_JNI_ENV_OR_ACTIVITY");
-        report("COCOS_JNI_ONLOAD_STATUS", "NOT_CONFIRMED");
+        report("COCOS_SYSTEM_LOAD_STATUS", "PRELOADED_BY_GEOMETRYJUMP");
+        report("COCOS_JNI_ONLOAD_STATUS", "PASS");
     }
-    if (detachCallbackThread) g.javaVm->DetachCurrentThread();
 
-    // Load the exact, unmodified retail Cocos DSO only after ANGLE is current
-    // and the process-global GLES proxy has all 84 forwarding targets.
+    // Resolve the already-loaded retail Cocos DSO after ANGLE is current.
+    bool cocosRelocationPass = false;
     const std::string cocosPath = g.libraryDir + "/libcocos2dcpp.so";
     g.cocosLib = dlopen(cocosPath.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!g.cocosLib) {
@@ -298,11 +305,14 @@ void renderLoop() {
         report("COCOS_GLES_FIRST_BAD_OWNER", firstBadOwner);
         if (cocosExpected == 84 && cocosResolved == 84 && cocosProxyOwned == 84) {
             report("COCOS_GLES_RELOCATION_OWNER", "PASS");
+            cocosRelocationPass = true;
         } else {
             report("COCOS_GLES_RELOCATION_OWNER", "FAIL");
         }
     }
 
+    if (g.rendererClass && !cocosRelocationPass) { report("COCOS_NATIVE_INIT_STATUS", "BLOCKED_GLES_RELOCATION"); g.running = false; destroyEgl(); return; }
+    bool dispatchPass = false;
     const std::string dispatchPath = g.libraryDir + "/libgles_dispatch_probe.so";
     g.dispatchProbeLib = dlopen(dispatchPath.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!g.dispatchProbeLib) {
@@ -320,52 +330,113 @@ void renderLoop() {
         report("GLES_IMPORT_PROBE_PROXY_OWNER", std::strstr(importOwner, "libGLESv2.so") ? "PASS" : "FAIL");
         report("GLES_IMPORT_PROBE_ANGLE_TARGET", std::strstr(targetOwner, "libGLESv2_angle.so") ? "PASS" : "FAIL");
         report("ANGLE_GLES_IMPORT_INTERPOSITION", passed == 1 ? "PASS" : "FAIL");
+        dispatchPass = (passed == 1);
     }
 
+    if (g.rendererClass && !dispatchPass) { report("COCOS_NATIVE_INIT_STATUS", "BLOCKED_GLES_INTERPOSITION"); g.running = false; destroyEgl(); return; }
+    JNIEnv* gameEnv = nullptr;
+    bool detachGameThread = false;
+    jmethodID nativeInitMethod = nullptr, nativeRenderMethod = nullptr, nativePauseMethod = nullptr, nativeResumeMethod = nullptr;
+    if (g.rendererClass) {
+        if (!g.javaVm) { report("COCOS_NATIVE_INIT_STATUS", "FAIL_NO_JAVA_VM"); g.running = false; destroyEgl(); return; }
+        jint status = g.javaVm->GetEnv(reinterpret_cast<void**>(&gameEnv), JNI_VERSION_1_6);
+        if (status == JNI_EDETACHED && g.javaVm->AttachCurrentThread(&gameEnv, nullptr) == JNI_OK) detachGameThread = true;
+        else if (status != JNI_OK) gameEnv = nullptr;
+        if (!gameEnv) { report("COCOS_NATIVE_INIT_STATUS", "FAIL_ATTACH_RENDER_THREAD"); g.running = false; destroyEgl(); return; }
+        nativeInitMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeInit", "(II)V");
+        nativeRenderMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeRender", "()V");
+        nativePauseMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnPause", "()V");
+        nativeResumeMethod = gameEnv->GetStaticMethodID(g.rendererClass, "nativeOnResume", "()V");
+        if (!nativeInitMethod || !nativeRenderMethod || !nativePauseMethod || !nativeResumeMethod || gameEnv->ExceptionCheck()) {
+            if (gameEnv->ExceptionCheck()) { gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear(); }
+            report("COCOS_NATIVE_INIT_STATUS", "FAIL_JNI_METHOD_LOOKUP");
+            if (detachGameThread) g.javaVm->DetachCurrentThread();
+            g.running = false; destroyEgl(); return;
+        }
+        gameEnv->CallStaticVoidMethod(g.rendererClass, nativeInitMethod, g.width.load(), g.height.load());
+        if (gameEnv->ExceptionCheck()) {
+            gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear();
+            report("COCOS_NATIVE_INIT_STATUS", "FAIL_JAVA_EXCEPTION");
+            if (detachGameThread) g.javaVm->DetachCurrentThread();
+            g.running = false; destroyEgl(); return;
+        }
+        report("COCOS_NATIVE_INIT_STATUS", "PASS");
+    }
     report("RENDER_LOOP_STATUS", "STARTED");
     report("EGL_SWAP_BUFFERS_STATUS", "PENDING");
-    unsigned long long frameCount = 0;
-    unsigned long long swapSuccessCount = 0;
+    unsigned long long frameCount = 0, swapSuccessCount = 0, gameFrameCount = 0;
     const auto renderStart = std::chrono::steady_clock::now();
     const char* exitReason = "STOP_REQUESTED";
+    bool gamePaused = false;
     while (g.running.load()) {
-        const int w = g.width.load(), h = g.height.load();
-        g.glViewport(0, 0, w > 0 ? w : 1, h > 0 ? h : 1);
-        g.glClearColor(0.07f, 0.15f, 0.27f, 1.0f);
-        g.glClear(GL_COLOR_BUFFER_BIT);
+        if (g.rendererClass) {
+            const int life = g.lifecycle.load();
+            if (life == 1 && !gamePaused) {
+                gameEnv->CallStaticVoidMethod(g.rendererClass, nativePauseMethod);
+                if (gameEnv->ExceptionCheck()) { gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear(); exitReason = "COCOS_NATIVE_PAUSE_FAILED"; break; }
+                gamePaused = true; report("COCOS_NATIVE_PAUSE_STATUS", "PASS");
+            } else if (life == 2 && gamePaused) {
+                gameEnv->CallStaticVoidMethod(g.rendererClass, nativeResumeMethod);
+                if (gameEnv->ExceptionCheck()) { gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear(); exitReason = "COCOS_NATIVE_RESUME_FAILED"; break; }
+                gamePaused = false; report("COCOS_NATIVE_RESUME_STATUS", "PASS");
+            }
+            if (gamePaused) { std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+            gameEnv->CallStaticVoidMethod(g.rendererClass, nativeRenderMethod);
+            if (gameEnv->ExceptionCheck()) {
+                gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear();
+                report("COCOS_NATIVE_RENDER_STATUS", "FAIL_JAVA_EXCEPTION");
+                exitReason = "COCOS_NATIVE_RENDER_FAILED"; break;
+            }
+            ++gameFrameCount;
+            if (gameFrameCount == 1) report("COCOS_NATIVE_RENDER_STATUS", "PASS");
+        } else {
+            const int w = g.width.load(), h = g.height.load();
+            g.glViewport(0, 0, w > 0 ? w : 1, h > 0 ? h : 1);
+            g.glClearColor(0.07f, 0.15f, 0.27f, 1.0f);
+            g.glClear(GL_COLOR_BUFFER_BIT);
+        }
         ++frameCount;
         if (!g.swapBuffers(g.display, g.surface)) {
             char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError());
-            report("EGL_SWAP_BUFFERS_ERROR", err);
-            report("EGL_SWAP_BUFFERS_STATUS", "FAIL");
-            exitReason = "EGL_SWAP_BUFFERS_FAILED";
-            break;
+            report("EGL_SWAP_BUFFERS_ERROR", err); report("EGL_SWAP_BUFFERS_STATUS", "FAIL");
+            exitReason = "EGL_SWAP_BUFFERS_FAILED"; break;
         }
         ++swapSuccessCount;
-        if (swapSuccessCount == 1) {
-            report("EGL_FIRST_SWAP_BUFFERS", "PASS");
-            report("RENDER_LOOP_FIRST_FRAME", "PASS");
-        }
+        if (swapSuccessCount == 1) { report("EGL_FIRST_SWAP_BUFFERS", "PASS"); report("RENDER_LOOP_FIRST_FRAME", "PASS"); }
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
+    }
+    if (g.rendererClass && gameEnv) {
+        if (!gamePaused && nativePauseMethod) { gameEnv->CallStaticVoidMethod(g.rendererClass, nativePauseMethod); if (gameEnv->ExceptionCheck()) gameEnv->ExceptionClear(); }
+        if (detachGameThread) g.javaVm->DetachCurrentThread();
     }
     const auto renderEnd = std::chrono::steady_clock::now();
     const auto renderMs = std::chrono::duration_cast<std::chrono::milliseconds>(renderEnd - renderStart).count();
     reportInt("RENDER_FRAME_COUNT", static_cast<int>(frameCount));
     reportInt("EGL_SWAP_BUFFERS_SUCCESS_COUNT", static_cast<int>(swapSuccessCount));
+    reportInt("COCOS_GAME_FRAME_COUNT", static_cast<int>(gameFrameCount));
     reportInt("RENDER_DURATION_MS", static_cast<int>(renderMs));
     report("RENDER_LOOP_EXIT_REASON", exitReason);
     if (swapSuccessCount > 0 && swapSuccessCount == frameCount) {
-        report("EGL_SWAP_BUFFERS_STATUS", "PASS");
-        report("RENDER_LOOP_STATUS", "PASS");
+        report("EGL_SWAP_BUFFERS_STATUS", "PASS"); report("RENDER_LOOP_STATUS", "PASS");
     } else {
-        if (swapSuccessCount == 0 && std::strcmp(exitReason, "STOP_REQUESTED") == 0) {
-            report("EGL_SWAP_BUFFERS_STATUS", "FAIL_NO_SUCCESSFUL_SWAP");
-        }
+        if (swapSuccessCount == 0 && std::strcmp(exitReason, "STOP_REQUESTED") == 0) report("EGL_SWAP_BUFFERS_STATUS", "FAIL_NO_SUCCESSFUL_SWAP");
         report("RENDER_LOOP_STATUS", "FAIL");
     }
-    destroyEgl();
+    destroyEgl(); g.running = false; report("RENDER_LOOP", "STOPPED");
+}
+void stopRuntime(JNIEnv* env) {
+    std::lock_guard<std::mutex> guard(g.lock);
     g.running = false;
-    report("RENDER_LOOP", "STOPPED");
+    if (g.thread.joinable()) g.thread.join();
+    if (g.window) { ANativeWindow_release(g.window); g.window = nullptr; }
+    if (env && g.activity) { env->DeleteGlobalRef(g.activity); g.activity = nullptr; }
+    if (env && g.rendererClass) { env->DeleteGlobalRef(g.rendererClass); g.rendererClass = nullptr; }
+    if (g.dispatchProbeLib) { dlclose(g.dispatchProbeLib); g.dispatchProbeLib = nullptr; }
+    if (g.cocosLib) { dlclose(g.cocosLib); g.cocosLib = nullptr; }
+    if (g.proxyLib) { dlclose(g.proxyLib); g.proxyLib = nullptr; }
+    if (g.glesLib) { dlclose(g.glesLib); g.glesLib = nullptr; }
+    if (g.eglLib) { dlclose(g.eglLib); g.eglLib = nullptr; }
+    g.lifecycle = 0;
 }
 } // namespace
 
@@ -377,13 +448,12 @@ Java_org_falkana_angleprobe_ProbeActivity_nativeStartAngle(JNIEnv* env, jobject 
     if (reportChars) env->ReleaseStringUTFChars(reportPath, reportChars);
     std::lock_guard<std::mutex> guard(g.lock);
     if (g.running.load()) return JNI_TRUE;
+    if (g.thread.joinable()) g.thread.join();
     env->GetJavaVM(&g.javaVm);
     g.activity = env->NewGlobalRef(thiz);
-    report("REPORT_FILE", gReportPath.c_str());
-    report("DEVICE_TEST", "STARTED");
+    report("REPORT_FILE", gReportPath.c_str()); report("DEVICE_TEST", "STARTED");
     const char* dir = env->GetStringUTFChars(libDir, nullptr);
-    const bool loaded = loadRuntime(dir);
-    env->ReleaseStringUTFChars(libDir, dir);
+    const bool loaded = loadRuntime(dir); env->ReleaseStringUTFChars(libDir, dir);
     if (!loaded) { report("NATIVE_START", "FAILED_LOADING_ANGLE_SYMBOLS"); return JNI_FALSE; }
     report("NATIVE_START", "ANGLE_LIBRARIES_LOADED");
     g.window = ANativeWindow_fromSurface(env, surface);
@@ -391,26 +461,48 @@ Java_org_falkana_angleprobe_ProbeActivity_nativeStartAngle(JNIEnv* env, jobject 
     report("ANATIVEWINDOW", "OK");
     g.width = std::max(1, ANativeWindow_getWidth(g.window));
     g.height = std::max(1, ANativeWindow_getHeight(g.window));
-    g.running = true;
-    g.thread = std::thread(renderLoop);
+    g.lifecycle = 0; g.running = true; g.thread = std::thread(renderLoop);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeStartAngle(JNIEnv* env, jclass,
+    jobject surface, jclass rendererClass, jstring libDir, jstring reportPath) {
+    const char* reportChars = env->GetStringUTFChars(reportPath, nullptr);
+    gReportPath = reportChars ? reportChars : "";
+    if (reportChars) env->ReleaseStringUTFChars(reportPath, reportChars);
+    std::lock_guard<std::mutex> guard(g.lock);
+    if (g.running.load()) return JNI_TRUE;
+    if (g.thread.joinable()) g.thread.join();
+    env->GetJavaVM(&g.javaVm);
+    g.rendererClass = static_cast<jclass>(env->NewGlobalRef(rendererClass));
+    report("REPORT_FILE", gReportPath.c_str()); report("DEVICE_TEST", "RETAIL_GD_STARTED");
+    const char* dir = env->GetStringUTFChars(libDir, nullptr);
+    const bool loaded = loadRuntime(dir); env->ReleaseStringUTFChars(libDir, dir);
+    if (!loaded) { report("NATIVE_START", "FAILED_LOADING_ANGLE_SYMBOLS"); return JNI_FALSE; }
+    report("NATIVE_START", "ANGLE_LIBRARIES_LOADED");
+    g.window = ANativeWindow_fromSurface(env, surface);
+    if (!g.window) { report("ANATIVEWINDOW", "FAILED"); return JNI_FALSE; }
+    report("ANATIVEWINDOW", "OK");
+    g.width = std::max(1, ANativeWindow_getWidth(g.window));
+    g.height = std::max(1, ANativeWindow_getHeight(g.window));
+    g.lifecycle = 0; g.running = true; g.thread = std::thread(renderLoop);
     return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_falkana_angleprobe_ProbeActivity_nativeResizeAngle(JNIEnv*, jclass, jint w, jint h) {
-    g.width = std::max(1, static_cast<int>(w));
-    g.height = std::max(1, static_cast<int>(h));
+    g.width = std::max(1, static_cast<int>(w)); g.height = std::max(1, static_cast<int>(h));
 }
-
 extern "C" JNIEXPORT void JNICALL
-Java_org_falkana_angleprobe_ProbeActivity_nativeStopAngle(JNIEnv*, jclass) {
-    std::lock_guard<std::mutex> guard(g.lock);
-    g.running = false;
-    if (g.thread.joinable()) g.thread.join();
-    if (g.window) { ANativeWindow_release(g.window); g.window = nullptr; }
-    if (g.activity && g.javaVm) { JNIEnv* e = nullptr; if (g.javaVm->GetEnv(reinterpret_cast<void**>(&e), JNI_VERSION_1_6) == JNI_OK && e) e->DeleteGlobalRef(g.activity); g.activity = nullptr; }
-    if (g.dispatchProbeLib) { dlclose(g.dispatchProbeLib); g.dispatchProbeLib = nullptr; }
-    if (g.proxyLib) { dlclose(g.proxyLib); g.proxyLib = nullptr; }
-    if (g.glesLib) { dlclose(g.glesLib); g.glesLib = nullptr; }
-    if (g.eglLib) { dlclose(g.eglLib); g.eglLib = nullptr; }
+Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeResizeAngle(JNIEnv*, jclass, jint w, jint h) {
+    g.width = std::max(1, static_cast<int>(w)); g.height = std::max(1, static_cast<int>(h));
 }
+extern "C" JNIEXPORT void JNICALL
+Java_org_falkana_angleprobe_FalkanaAngleBridge_nativePauseAngle(JNIEnv*, jclass) { g.lifecycle = 1; }
+extern "C" JNIEXPORT void JNICALL
+Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeResumeAngle(JNIEnv*, jclass) { g.lifecycle = 2; }
+extern "C" JNIEXPORT void JNICALL
+Java_org_falkana_angleprobe_ProbeActivity_nativeStopAngle(JNIEnv* env, jclass) { stopRuntime(env); }
+extern "C" JNIEXPORT void JNICALL
+Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeStopAngle(JNIEnv* env, jclass) { stopRuntime(env); }

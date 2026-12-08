@@ -165,11 +165,26 @@ jobs:
           echo "RETAIL_GLES_PROXY_EXPORTS=84/84"
           unzip -l "$APK" | grep 'lib/arm64-v8a/libGLESv2.so'
           sha256sum "$APK" | tee audit/apk-sha256.txt
+      - name: Build integrated retail Geometry Dash lifecycle APK
+        working-directory: tests/angle-host-probe
+        run: |
+          set -euo pipefail
+          python3 tools/integrate_retail_apk.py --decoded /tmp/gd-lifecycle-audit/decoded --host-apk app/build/outputs/apk/debug/app-debug.apk --output /tmp/falkana-retail-with-dex.apk
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -f -p 4 /tmp/falkana-retail-with-dex.apk /tmp/falkana-retail-aligned.apk
+          keytool -genkeypair -noprompt -keystore /tmp/falkana-debug.keystore -storepass android -keypass android -alias falkana -dname "CN=Falkana-GD Test" -keyalg RSA -keysize 2048 -validity 10000
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/falkana-debug.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk /tmp/falkana-retail-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk
+          unzip -l app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk | grep 'lib/arm64-v8a/libGLESv2.so'
+          unzip -l app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk | grep 'lib/arm64-v8a/libcocos2dcpp.so'
+          sha256sum app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk | tee audit/retail-integrated-apk-sha256.txt
+          echo "RETAIL_INTEGRATED_LIFECYCLE_APK=PASS"
       - uses: actions/upload-artifact@v4
         with:
           name: retail-gd-angle-gles-dispatch-probe
           path: |
             tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk
+            tests/angle-host-probe/app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk
             tests/angle-host-probe/audit/
           if-no-files-found: error
           retention-days: 14

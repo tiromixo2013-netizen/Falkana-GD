@@ -7,7 +7,7 @@ on:
       - 'tests/angle-host-probe/**'
       - '.github/workflows/angle-gles-dispatch-probe.yml'
   push:
-    branches: [angle-gles-proxy-shim-spike]
+    branches: [angle-gles-proxy-shim-spike, angle-full-gles-proxy-spike]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: angle-gles-proxy-shim-spike
+          ref: ${{ github.ref }}
       - name: Restore default Git object format for dependencies
         run: git config --global --unset init.defaultObjectFormat
       - uses: actions/setup-java@v4
@@ -50,6 +50,34 @@ jobs:
           echo "9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so" >> SHA256SUMS.lock
           echo "b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so" >> SHA256SUMS.lock
           sha256sum --check SHA256SUMS.lock
+      - name: Download the exact retail Geometry Dash APK from Dropbox
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token = os.environ.get('DROPBOX_ACCESS_TOKEN', '').strip()
+          if not token: raise SystemExit('Missing DROPBOX_ACCESS_TOKEN secret')
+          req = urllib.request.Request('https://content.dropboxapi.com/2/files/download', headers={'Authorization': 'Bearer ' + token, 'Dropbox-API-Arg': json.dumps({'path': '/GeometryDash/Geometry_Dash_2.2081.apk'})})
+          with urllib.request.urlopen(req, timeout=300) as response, open('/tmp/geometry-dash.apk', 'wb') as out:
+              total = 0
+              while True:
+                  block = response.read(8 * 1024 * 1024)
+                  if not block: break
+                  out.write(block); total += len(block)
+          if total != 179868202: raise SystemExit(f'Unexpected APK size: {total}')
+          print('RETAIL_APK_DOWNLOAD=PASS bytes=' + str(total))
+          PY
+      - name: Generate complete proxy from the original Cocos GLES imports
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/gd-audit
+          unzip -p /tmp/geometry-dash.apk lib/arm64-v8a/libcocos2dcpp.so > /tmp/gd-audit/libcocos2dcpp.so
+          test -s /tmp/gd-audit/libcocos2dcpp.so
+          TOOL="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 tests/angle-host-probe/tools/generate_gles_proxy.py --readelf "$TOOL" --elf /tmp/gd-audit/libcocos2dcpp.so --out-dir tests/angle-host-probe/app/src/main/cpp
+          test "$(wc -l < tests/angle-host-probe/app/src/main/cpp/gles_proxy_symbols.txt)" -eq 84
+          echo "RETAIL_COCOS_GLES_IMPORTS=84"
       - name: Build dispatch probe APK
         working-directory: tests/angle-host-probe
         run: gradle --no-daemon assembleDebug
@@ -72,6 +100,14 @@ jobs:
           grep -F 'libGLESv2.so' audit/dispatch-dynamic.txt
           ! grep -F 'libGLESv2_angle.so' audit/dispatch-dynamic.txt
           unzip -l "$APK" | grep 'lib/arm64-v8a/libGLESv2_angle.so'
+          unzip -p "$APK" lib/arm64-v8a/libGLESv2.so > audit/libGLESv2.so
+          "$TOOL" -d audit/libGLESv2.so | tee audit/proxy-dynamic.txt
+          grep -F 'SONAME' audit/proxy-dynamic.txt | grep -F 'libGLESv2.so'
+          ! grep -F 'NEEDED' audit/proxy-dynamic.txt | grep -F 'libGLESv2.so'
+          while IFS= read -r symbol; do
+            "$TOOL" --dyn-syms --wide audit/libGLESv2.so | grep -E "GLOBAL[[:space:]]+DEFAULT[[:space:]]+.* ${symbol}$" >/dev/null
+          done < tests/angle-host-probe/app/src/main/cpp/gles_proxy_symbols.txt
+          echo "RETAIL_GLES_PROXY_EXPORTS=84/84"
           unzip -l "$APK" | grep 'lib/arm64-v8a/libGLESv2.so'
           sha256sum "$APK" | tee audit/apk-sha256.txt
       - uses: actions/upload-artifact@v4

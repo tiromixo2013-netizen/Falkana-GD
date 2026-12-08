@@ -22,7 +22,7 @@ public:
         const auto center = ax::Vec2(origin.x + visible.width * 0.5f,
                                      origin.y + visible.height * 0.5f);
 
-        auto title = ax::Label::createWithSystemFont("Falkana Engine", "sans-serif", 34.0f);
+        auto title = ax::Label::createWithSystemFont("Geometry Dash", "sans-serif", 34.0f);
         const auto level = falkana::engine::AxmolGdLevelLoader::loadBuiltIn(1);
         std::string statusText;
         if (level) {
@@ -64,7 +64,7 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
 
     if (!renderView)
     {
-        renderView = ax::RenderView::create("Falkana");
+        renderView = ax::RenderView::create("Geometry Dash");
         if (!renderView)
             return false;
         director->setRenderView(renderView);
@@ -76,7 +76,7 @@ bool FalkanaAppDelegate::applicationDidFinishLaunching()
     renderView->setDesignResolutionSize(480, 320, ax::ResolutionPolicy::SHOW_ALL);
 
     const auto textureStatus = falkana::engine::AxmolTextureCompressionProbe::query();
-    AXLOGI("Falkana texture format: {}",
+    AXLOGI("Geometry Dash texture format: {}",
            falkana::engine::AxmolTextureCompressionProbe::formatName(textureStatus.selected.format));
     director->runWithScene(falkana::engine::AxmolGdLevelScene::create());
     return true;

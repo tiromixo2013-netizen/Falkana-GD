@@ -26,6 +26,7 @@ struct AngleRuntime {
     void* eglLib = nullptr;
     void* glesLib = nullptr;
     void* dispatchProbeLib = nullptr;
+    void* proxyLib = nullptr;
     std::string libraryDir;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLContext context = EGL_NO_CONTEXT;
@@ -172,6 +173,23 @@ void renderLoop() {
 
     // Verify that a separate DSO with DT_NEEDED=libGLESv2.so binds its GLES
     // import to the already-global ANGLE implementation, not the system driver.
+    const std::string proxyPath = g.libraryDir + "/libGLESv2.so";
+    g.proxyLib = dlopen(proxyPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (!g.proxyLib) {
+        LOGE("ANGLE_GLES_PROXY_LOAD=FAIL reason=%s", dlerror());
+    } else {
+        using SetGetString = void (*)(void*);
+        auto setGetString = reinterpret_cast<SetGetString>(
+            dlsym(g.proxyLib, "angle_proxy_set_gl_get_string"));
+        auto angleGetString = dlsym(g.glesLib, "glGetString");
+        if (!setGetString || !angleGetString) {
+            LOGE("ANGLE_GLES_PROXY_INIT=FAIL setter=%p target=%p", setGetString, angleGetString);
+        } else {
+            setGetString(angleGetString);
+            LOGI("ANGLE_GLES_PROXY_LOAD=PASS");
+        }
+    }
+
     const std::string dispatchPath = g.libraryDir + "/libgles_dispatch_probe.so";
     g.dispatchProbeLib = dlopen(dispatchPath.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!g.dispatchProbeLib) {
@@ -231,6 +249,7 @@ Java_org_falkana_angleprobe_ProbeActivity_nativeStopAngle(JNIEnv*, jclass) {
     if (g.thread.joinable()) g.thread.join();
     if (g.window) { ANativeWindow_release(g.window); g.window = nullptr; }
     if (g.dispatchProbeLib) { dlclose(g.dispatchProbeLib); g.dispatchProbeLib = nullptr; }
+    if (g.proxyLib) { dlclose(g.proxyLib); g.proxyLib = nullptr; }
     if (g.glesLib) { dlclose(g.glesLib); g.glesLib = nullptr; }
     if (g.eglLib) { dlclose(g.eglLib); g.eglLib = nullptr; }
 }

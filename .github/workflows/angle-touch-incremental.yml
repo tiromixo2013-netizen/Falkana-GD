@@ -98,3 +98,4 @@ jobs:
           name: Falkana-GD-v38-Touch
           path: /tmp/final/Falkana-GD-v38-Touch.apk
           retention-days: 14
+

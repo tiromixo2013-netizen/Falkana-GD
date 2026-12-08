@@ -43,9 +43,9 @@ jobs:
         with:
           name: angle-android-arm64-vulkan-libs
           path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 47935843957
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify ANGLE binary lock
         working-directory: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
@@ -93,9 +93,9 @@ jobs:
         with:
           name: Falkana-GD-Integrated-Lifecycle-v37-FINAL
           path: /tmp/v37-original
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 48122139902
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Apktool
         run: |

@@ -1,4 +1,5 @@
 #include "Gd22081AxmolVulkanResourceExecutor.h"
+#include "Gd22081GlesTextureTranslator.h"
 
 #include <limits>
 
@@ -113,9 +114,12 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             command.args[2] > std::numeric_limits<std::uint16_t>::max() ||
             command.args[3] > std::numeric_limits<std::uint16_t>::max() ||
             command.args[4] > std::numeric_limits<std::uint16_t>::max() ||
-            command.args[5] >= static_cast<std::uint64_t>(ax::rhi::PixelFormat::COUNT) ||
-            command.args[6] > static_cast<std::uint64_t>(ax::rhi::TextureUsage::RENDER_TARGET) ||
-            command.args[7] > static_cast<std::uint64_t>(ax::rhi::TextureType::TEXTURE_3D))
+            (command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaRgba8 &&
+             command.args[5] >= static_cast<std::uint64_t>(ax::rhi::PixelFormat::COUNT)) ||
+            (command.args[6] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaReadOnly &&
+             command.args[6] > static_cast<std::uint64_t>(ax::rhi::TextureUsage::RENDER_TARGET)) ||
+            (command.args[7] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaTexture2D &&
+             command.args[7] > static_cast<std::uint64_t>(ax::rhi::TextureType::TEXTURE_3D)))
             return false;
         ax::rhi::TextureDesc desc{};
         desc.width = static_cast<std::uint16_t>(command.args[0]);
@@ -123,9 +127,15 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         desc.depth = static_cast<std::uint16_t>(command.args[2]);
         desc.mipLevels = static_cast<std::uint16_t>(command.args[3]);
         desc.arraySize = static_cast<std::uint16_t>(command.args[4]);
-        desc.pixelFormat = static_cast<ax::rhi::PixelFormat>(command.args[5]);
-        desc.textureUsage = static_cast<ax::rhi::TextureUsage>(command.args[6]);
-        desc.textureType = static_cast<ax::rhi::TextureType>(command.args[7]);
+        desc.pixelFormat = command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaRgba8
+            ? ax::rhi::PixelFormat::RGBA8
+            : static_cast<ax::rhi::PixelFormat>(command.args[5]);
+        desc.textureUsage = command.args[6] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaReadOnly
+            ? ax::rhi::TextureUsage::READ
+            : static_cast<ax::rhi::TextureUsage>(command.args[6]);
+        desc.textureType = command.args[7] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaTexture2D
+            ? ax::rhi::TextureType::TEXTURE_2D
+            : static_cast<ax::rhi::TextureType>(command.args[7]);
         return store_.createTexture(command.object, desc);
     }
 

@@ -72,12 +72,6 @@ void Gd22081GlesTextureTranslator::bindTexture(std::uint32_t target, Name textur
         textures_.try_emplace(texture);
     texture2D_ = texture;
 
-    GraphicsCommand command{};
-    command.type = GraphicsCommandType::BindTexture;
-    command.target = target;
-    command.object = texture;
-    if (!bridge_.submit(std::move(command)))
-        setError(OutOfMemory);
 }
 
 void Gd22081GlesTextureTranslator::texImage2D(
@@ -90,7 +84,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
         setError(InvalidEnum);
         return;
     }
-    if (level < 0 || width <= 0 || height <= 0 || border != 0 ||
+    if (level != 0 || width <= 0 || height <= 0 || border != 0 ||
         width > std::numeric_limits<std::uint16_t>::max() ||
         height > std::numeric_limits<std::uint16_t>::max()) {
         setError(InvalidValue);
@@ -108,11 +102,6 @@ void Gd22081GlesTextureTranslator::texImage2D(
     }
     const std::size_t byteCount = w * h * 4u;
     auto& state = textures_[texture2D_];
-    if (level != 0 && (!state.allocated || state.width != w || state.height != h)) {
-        setError(InvalidOperation);
-        return;
-    }
-
     GraphicsCommand create{};
     create.type = GraphicsCommandType::CreateTexture;
     create.object = texture2D_;
@@ -120,7 +109,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
     create.args[0] = w;
     create.args[1] = h;
     create.args[2] = 1;
-    create.args[3] = static_cast<std::uint64_t>(level) + 1u;
+    create.args[3] = 1;
     create.args[4] = 1;
     create.args[5] = FalkanaRgba8;
     create.args[6] = FalkanaReadOnly;

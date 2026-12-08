@@ -4,9 +4,12 @@
 #include "Gd22ActivateStreak.h"
 #include "Gd22UpdateSpecial.h"
 #include "Gd22VerifiedPhysics.h"
+#include "CollisionPass.h"
+#include "TriggerDispatcher.h"
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 namespace falkana::gameplay {
 
@@ -25,9 +28,9 @@ struct Gd22LivePlayerState {
     bool mode992{false};          // +0x992
     bool mode994{false};          // +0x994
     bool mode99c{false};          // +0x99c
-    bool flag99b{false};          // +0x99b
-    bool flagB40{false};          // +0xb40
-    bool flag549{false};          // +0x549
+    bool flag99b{false};           // +0x99b
+    bool flagB40{false};           // +0xb40
+    bool flag549{false};           // +0x549
 
     Gd22CollisionLogSlots collisionLog{};
     Gd22StopRotationState rotation{};
@@ -47,6 +50,22 @@ struct Gd22PlayerPredicateSnapshot {
 
 class Gd22LivePlayerStateAdapter final {
 public:
+    // Shared contact gate and stable dispatch order for the existing GD22
+    // touch-trigger collision path. The caller still owns native object lookup
+    // and invokes the returned trigger callbacks in order.
+    static bool touchTriggerContact(
+        const Rect& playerOuter, const Rect& triggerBounds,
+        bool isTrigger, bool touchTriggered) noexcept {
+        return CollisionPass::touchTriggerContact(
+            playerOuter, triggerBounds, isTrigger, touchTriggered);
+    }
+
+    static std::vector<TriggerDispatch> orderTouchTriggerBatch(
+        const std::vector<TriggerCandidate>& candidates,
+        const std::vector<ActivationRecord>& activations) {
+        return TriggerDispatcher::orderEligible(candidates, activations);
+    }
+
     static Gd22UpdateSpecialResult updateSpecial(
         Gd22LivePlayerState& state, float deltaTime,
         std::uint32_t rawPositionWord50) noexcept {

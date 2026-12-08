@@ -22,9 +22,16 @@ public final class ProbeActivity extends Activity implements SurfaceHolder.Callb
 
     static { System.loadLibrary("angle_host_probe"); }
 
-    private static native boolean nativeStartAngle(Surface surface, String nativeLibraryDir, String reportPath);
+    private native boolean nativeStartAngle(Surface surface, String nativeLibraryDir, String reportPath);
     private static native void nativeResizeAngle(int width, int height);
     private static native void nativeStopAngle();
+
+
+    // Called on the ANGLE render thread after EGL and the GLES proxy are ready.
+    // System.load triggers the original Cocos JNI_OnLoad without starting the game.
+    private void loadRetailCocosFromAngleThread(String absolutePath) {
+        System.load(absolutePath);
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);

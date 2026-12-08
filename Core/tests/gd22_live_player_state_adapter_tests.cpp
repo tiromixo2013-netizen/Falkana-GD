@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cassert>
+#include <vector>
 
 namespace {
 struct FakeDictionary {
@@ -12,6 +13,35 @@ struct FakeDictionary {
 
 int main() {
     using namespace falkana::gameplay;
+
+    // The existing collision contact predicate and stable dispatcher are now
+    // exposed through the same adapter entry point used by the player ports.
+    const Rect player{0, 0, 20, 20};
+    const Rect overlappingTrigger{10, 10, 12, 12};
+    assert(Gd22LivePlayerStateAdapter::touchTriggerContact(
+        player, overlappingTrigger, true, true));
+    assert(!Gd22LivePlayerStateAdapter::touchTriggerContact(
+        player, overlappingTrigger, true, false));
+    assert(!Gd22LivePlayerStateAdapter::touchTriggerContact(
+        player, overlappingTrigger, false, true));
+
+    const std::vector<TriggerCandidate> triggerBatch{
+        {30, 1, TriggerKind::Hazard, 0, false},
+        {31, 1, TriggerKind::TouchTrigger, 1, false},
+        {32, 1, TriggerKind::TouchTrigger, 2, true},
+        {33, 1, TriggerKind::Ring, 3, false},
+        {33, 1, TriggerKind::Ring, 4, false}
+    };
+    const std::vector<ActivationRecord> noActivations;
+    const auto touchDispatch =
+        Gd22LivePlayerStateAdapter::orderTouchTriggerBatch(
+            triggerBatch, noActivations);
+    assert(touchDispatch.size() == 3);
+    assert(touchDispatch[0].candidate.objectId == 32);
+    assert(touchDispatch[0].stage == CollisionStage::TouchTrigger);
+    assert(touchDispatch[1].candidate.objectId == 30);
+    assert(touchDispatch[2].candidate.objectId == 33);
+    assert(touchDispatch[2].stage == CollisionStage::GameplayInteraction);
 
     Gd22LivePlayerState state;
     state.referenceHeight = 100.0;

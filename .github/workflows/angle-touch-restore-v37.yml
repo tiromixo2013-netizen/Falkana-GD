@@ -88,6 +88,23 @@ jobs:
           print("RESTORED_TOUCH_METHODS=" + ",".join(signatures))
           PY
           java -jar /tmp/apktool.jar b /tmp/v37-decoded/apk -f --use-aapt2 -o /tmp/v37-touch-unsigned.apk
+          # Apktool emits only classes.dex; restore every secondary DEX byte-for-byte from the exact original.
+          python3 - <<'PY'
+          import zipfile
+          original='/tmp/v37-source/app/build/outputs/apk/debug/Falkana-GD-Integrated-Lifecycle-v37.apk'
+          rebuilt='/tmp/v37-touch-unsigned.apk'
+          with zipfile.ZipFile(original) as src, zipfile.ZipFile(rebuilt,'a',compression=zipfile.ZIP_DEFLATED) as dst:
+              for name in ('classes2.dex','classes3.dex'):
+                  data=src.read(name)
+                  if name in dst.namelist():
+                      raise SystemExit('SECONDARY_DEX_ALREADY_PRESENT: '+name)
+                  dst.writestr(name,data)
+                  print('RESTORED_UNCHANGED='+name+' bytes='+str(len(data)))
+          with zipfile.ZipFile(original) as src, zipfile.ZipFile(rebuilt) as dst:
+              for name in ('classes2.dex','classes3.dex'):
+                  if src.read(name)!=dst.read(name):
+                      raise SystemExit('SECONDARY_DEX_MISMATCH: '+name)
+          PY
 
       - name: Align, sign, and verify while preserving ANGLE binaries
         run: |
@@ -113,6 +130,11 @@ jobs:
                   y=hashlib.sha256(b.read(name)).hexdigest()
                   if x != y: raise SystemExit('NATIVE_LIBRARY_CHANGED: '+name)
                   print('UNCHANGED '+name+' '+y)
+              for name in ('classes2.dex','classes3.dex'):
+                  if a.read(name)!=b.read(name): raise SystemExit('SECONDARY_DEX_CHANGED: '+name)
+              if b'FalkanaAngleSurfaceView' not in b.read('classes3.dex'):
+                  raise SystemExit('FALKANA_ANGLE_CLASS_MISSING')
+              print('ALL_SECONDARY_DEX_UNCHANGED=PASS')
           print('ANGLE_AND_COCOS_NATIVE_LIBRARIES=BYTE_IDENTICAL')
           PY
           sha256sum /tmp/v37-out/Falkana-GD-Integrated-Lifecycle-v37-TOUCH.apk | tee /tmp/v37-out/SHA256SUMS.txt

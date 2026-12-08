@@ -60,7 +60,8 @@ public final class ProbeActivity extends Activity implements SurfaceHolder.Callb
 
     @Override public void surfaceCreated(SurfaceHolder holder) {
         boolean started = nativeStartAngle(holder.getSurface(), nativeLibraryDir, reportPath);
-        Log.i(TAG, "PACKAGED_ANGLE_VULKAN_STARTED=" + started);\n        if (!started) Log.e(TAG, "NATIVE_START_FAILED — see falkana-angle-report.txt");
+        Log.i(TAG, "PACKAGED_ANGLE_VULKAN_STARTED=" + started);
+        if (!started) Log.e(TAG, "NATIVE_START_FAILED — see falkana-angle-report.txt");
     }
     @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         nativeResizeAngle(width, height);

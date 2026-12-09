@@ -71,6 +71,14 @@ jobs:
                   out.write(block)
           PY
           test -s /tmp/gd-original.apk
+      - name: Generate the 84-symbol GLES proxy assembly from original Cocos
+        run: |
+          set -euo pipefail
+          unzip -p /tmp/gd-original.apk lib/arm64-v8a/libcocos2dcpp.so > /tmp/cocos-v37.so
+          TOOL="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 tests/angle-host-probe/tools/generate_gles_proxy.py --readelf "$TOOL" --elf /tmp/cocos-v37.so --out-dir tests/angle-host-probe/app/src/main/cpp
+          test "$(wc -l < tests/angle-host-probe/app/src/main/cpp/gles_proxy_symbols.txt)" -eq 84
+          test -s tests/angle-host-probe/app/src/main/cpp/gles_proxy_stubs.S
       - name: Build optimized ANGLE bridge
         working-directory: tests/angle-host-probe
         run: gradle --no-daemon assembleDebug

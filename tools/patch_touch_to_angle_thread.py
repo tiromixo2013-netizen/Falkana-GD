@@ -18,7 +18,7 @@ METHODS = {
     "handleActionDown(IFFD)V": f""".method public handleActionDown(IFFD)V
     .locals 6
 
-    const/4 v0, 0x0
+    const/4 v0, 0x1
     new-array v1, v0, [I
     new-array v2, v0, [F
     new-array v3, v0, [F
@@ -111,8 +111,11 @@ def main():
         return "\n".join(lines[start:end + 1])
     down = body("handleActionDown(IFFD)V")
     up = body("handleActionUp(IFFD)V")
-    if "const/4 v0, 0x0" not in down or "const/4 v0, 0x1" not in up:
-        raise SystemExit("TOUCH_ACTION_MAPPING_INVALID: DOWN must be 0 and UP must be 1")
+    if ("const/4 v0, 0x1\\n    new-array v1, v0, [I" not in down
+            or "const/4 v0, 0x1\\n    new-array v1, v0, [I" not in up
+            or "const/4 v0, 0x0" not in down
+            or "const/4 v0, 0x1" not in up):
+        raise SystemExit("TOUCH_ACTION_OR_ARRAY_MAPPING_INVALID: DOWN/UP action and one-pointer arrays must be valid")
     path.write_text(source, encoding="utf-8")
     print("TOUCH_CALLBACKS_QUEUED_TO_ANGLE_THREAD=PASS")
     print("PATCHED_METHODS=" + ",".join(METHODS))

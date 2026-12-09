@@ -111,8 +111,8 @@ def main():
         return "\n".join(lines[start:end + 1])
     down = body("handleActionDown(IFFD)V")
     up = body("handleActionUp(IFFD)V")
-    if ("const/4 v0, 0x1\\n    new-array v1, v0, [I" not in down
-            or "const/4 v0, 0x1\\n    new-array v1, v0, [I" not in up
+    if (not re.search(r"const/4 v0, 0x1\\s+new-array v1, v0, \\[I", down)
+            or not re.search(r"const/4 v0, 0x1\\s+new-array v1, v0, \\[I", up)
             or "const/4 v0, 0x0" not in down
             or "const/4 v0, 0x1" not in up):
         raise SystemExit("TOUCH_ACTION_OR_ARRAY_MAPPING_INVALID: DOWN/UP action and one-pointer arrays must be valid")

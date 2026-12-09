@@ -15,9 +15,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: angle-full-gles-proxy-spike
+      - name: Restore default Git object format for dependencies
+        run: git config --global --unset init.defaultObjectFormat
       - name: Download exact Dropbox original APK
         env:
           DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}

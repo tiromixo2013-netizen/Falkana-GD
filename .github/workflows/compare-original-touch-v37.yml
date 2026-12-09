@@ -1,0 +1,132 @@
+name: Compare original Dropbox touch pipeline with Falkana v37
+
+on:
+  push:
+    branches: [angle-full-gles-proxy-spike]
+    paths:
+      - '.github/workflows/compare-original-touch-v37.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare-touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-full-gles-proxy-spike
+
+      - name: Download exact original APK from Dropbox
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, requests
+          token=os.environ.get("DROPBOX_ACCESS_TOKEN","").strip()
+          if not token:
+              raise SystemExit("Missing DROPBOX_ACCESS_TOKEN")
+          r=requests.post("https://content.dropboxapi.com/2/files/download",
+            headers={"Authorization":f"Bearer {token}",
+                     "Dropbox-API-Arg":'{"path":"/GeometryDash/Geometry_Dash_2.2081.apk"}'},
+            stream=True,timeout=(30,300))
+          if not r.ok:
+              raise SystemExit(f"Dropbox download failed: {r.status_code} {r.text[:300]}")
+          n=0
+          with open("/tmp/original.apk","wb") as f:
+            for b in r.iter_content(1024*1024):
+              if b: f.write(b); n+=len(b)
+          r.close()
+          if n != 179868202:
+            raise SystemExit(f"Original APK size mismatch: {n}")
+          print("DROPBOX_ORIGINAL_BYTES=",n)
+          PY
+
+      - name: Download exact user-tested Falkana APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD
+          path: /tmp/current
+          repository: ${{ github.repository }}
+          run-id: 48327819565
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Decode both APKs and compare complete Android touch pipeline
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jre-headless
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o /tmp/apktool.jar
+          CURRENT="$(find /tmp/current -type f -name '*.apk' -print -quit)"
+          test -s "$CURRENT"
+          java -jar /tmp/apktool.jar d -f /tmp/original.apk -o /tmp/original-decoded >/dev/null
+          java -jar /tmp/apktool.jar d -f "$CURRENT" -o /tmp/current-decoded >/dev/null
+          python3 - <<'PY'
+          import hashlib, pathlib, re, zipfile, difflib
+          orig=pathlib.Path("/tmp/original-decoded")
+          cur=pathlib.Path("/tmp/current-decoded")
+          out=[]
+          def add(s): out.append(s)
+          add("# Original Dropbox APK vs tested Falkana v37 — touch pipeline audit")
+          for label,p in [("Original","/tmp/original.apk")]:
+            h=hashlib.sha256(open(p,"rb").read()).hexdigest()
+            add(f"- {label} APK SHA-256: {h}")
+          current=next(pathlib.Path("/tmp/current").rglob("*.apk"))
+          add(f"- Falkana APK SHA-256: {hashlib.sha256(current.read_bytes()).hexdigest()}")
+          def candidates(root): return sorted(root.rglob("*.smali"))
+          patterns=("Cocos2dxGLSurfaceView.smali","Cocos2dxRenderer.smali","Cocos2dxActivity.smali","FalkanaAngleSurfaceView.smali","FalkanaAngleBridge.smali")
+          for name in patterns:
+            a=list(orig.rglob(name)); b=list(cur.rglob(name))
+            add(f"\n## {name}")
+            add(f"- Original copies: {len(a)}; Falkana copies: {len(b)}")
+            if a: add("- Original path: "+str(a[0].relative_to(orig)))
+            if b: add("- Falkana path: "+str(b[0].relative_to(cur)))
+            if a and b:
+              aa=a[0].read_text(errors="replace").splitlines()
+              bb=b[0].read_text(errors="replace").splitlines()
+              diff=list(difflib.unified_diff(aa,bb,fromfile="original/"+name,tofile="falkana/"+name,n=4))
+              add("\`\`\`diff")
+              add("\n".join(diff[:1400]) if diff else "No textual differences.")
+              add("\`\`\`")
+            elif a: add("Falkana version missing.")
+            elif b: add("Original version missing.")
+          rx=re.compile(r"handleAction(?:Down|Up|Move|Cancel)|handleTouches(?:Begin|Move|End|Cancel)|nativeTouches(?:Begin|Move|End|Cancel)|nativeQueueTouch|onTouchEvent|queueEvent|dispatchTouchEvent|setOnTouchListener")
+          for label,root in [("ORIGINAL",orig),("FALKANA",cur)]:
+            add(f"\n## {label} touch symbol inventory")
+            hits=[]
+            for p in candidates(root):
+              try: lines=p.read_text(errors="replace").splitlines()
+              except Exception: continue
+              for i,line in enumerate(lines):
+                if rx.search(line): hits.append(f"{p.relative_to(root)}:{i+1}: {line.strip()}")
+            add("\`\`\`text")
+            add("\n".join(hits[:900]))
+            add("\`\`\`")
+          with zipfile.ZipFile("/tmp/original.apk") as a, zipfile.ZipFile(current) as b:
+            an={n for n in a.namelist() if n.startswith("lib/") and n.endswith(".so")}
+            bn={n for n in b.namelist() if n.startswith("lib/") and n.endswith(".so")}
+            add("\n## Native library integrity (read-only)")
+            add(f"- Original .so count: {len(an)}; Falkana .so count: {len(bn)}")
+            changed=[]
+            for n in sorted(an|bn):
+              if n not in an or n not in bn: changed.append((n,"missing from "+("original" if n not in an else "Falkana")))
+              elif hashlib.sha256(a.read(n)).digest()!=hashlib.sha256(b.read(n)).digest(): changed.append((n,"hash differs"))
+            add("- Differences: "+str(len(changed)))
+            add("\`\`\`text")
+            add("\n".join(f"{n}: {why}" for n,why in changed) if changed else "All native .so files are byte-identical.")
+            add("\`\`\`")
+          pathlib.Path("touch-comparison-report.md").write_text("\n".join(out)+"\n")
+          print("TOUCH_COMPARISON_REPORT_CREATED")
+          PY
+
+      - name: Publish comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-GD-v37-original-touch-comparison
+          path: touch-comparison-report.md
+          if-no-files-found: error
+          retention-days: 14

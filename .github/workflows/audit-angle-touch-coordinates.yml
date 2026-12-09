@@ -1,0 +1,106 @@
+name: Audit exact original vs ANGLE surface touch coordinates
+
+on:
+  push:
+    branches: [angle-full-gles-proxy-spike]
+    paths:
+      - '.github/workflows/audit-angle-touch-coordinates.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-full-gles-proxy-spike
+      - name: Download exact Dropbox original APK
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -X POST https://content.dropboxapi.com/2/files/download \
+            -H "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
+            -H 'Dropbox-API-Arg: {"path":"id:FkOObmxZX2QAAAAAAAAACA"}' \
+            -o /tmp/original.apk
+          sha256sum /tmp/original.apk
+      - name: Decode original and current app touch classes
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o /tmp/apktool.jar
+          java -jar /tmp/apktool.jar d -f /tmp/original.apk -o /tmp/original >/dev/null
+          mkdir -p /tmp/current
+          python3 - <<'PY'
+          import zipfile
+          z=zipfile.ZipFile('/tmp/current.apk') if __import__('os').path.exists('/tmp/current.apk') else None
+          PY
+      - name: Fetch tested Falkana artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD
+          path: /tmp/current-artifact
+          repository: ${{ github.repository }}
+          run-id: 48327819565
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Decode Falkana and emit touch implementation source
+        run: |
+          set -euo pipefail
+          CURRENT="$(find /tmp/current-artifact -type f -name '*.apk' -print -quit)"
+          test -s "$CURRENT"
+          java -jar /tmp/apktool.jar d -f "$CURRENT" -o /tmp/current >/dev/null
+          mkdir -p /tmp/report
+          python3 - <<'PY'
+          from pathlib import Path
+          import difflib, re
+          roots={'ORIGINAL':Path('/tmp/original'),'FALKANA':Path('/tmp/current')}
+          files=[
+            ('Cocos2dxGLSurfaceView.smali','Cocos2dxGLSurfaceView'),
+            ('Cocos2dxRenderer.smali','Cocos2dxRenderer'),
+            ('FalkanaAngleSurfaceView.smali','FalkanaAngleSurfaceView'),
+            ('Cocos2dxActivity.smali','Cocos2dxActivity'),
+          ]
+          out=['# Original vs Falkana touch coordinate and event audit']
+          for name,_ in files:
+            out.append('\\n## '+name)
+            for label,root in roots.items():
+              hits=list(root.rglob(name))
+              if hits:
+                text=hits[0].read_text(errors='replace')
+                out.append('\\n### '+label+' '+str(hits[0].relative_to(root)))
+                if name=='Cocos2dxGLSurfaceView.smali':
+                  lines=text.splitlines()
+                  for i,line in enumerate(lines):
+                    if '.method public onTouchEvent(' in line:
+                      j=next((j for j in range(i+1,len(lines)) if lines[j].strip()=='.end method'),len(lines)-1)
+                      out.extend(['```smali',*lines[i:j+1],'```'])
+                      break
+                elif name=='FalkanaAngleSurfaceView.smali':
+                  lines=text.splitlines()
+                  for i,line in enumerate(lines):
+                    if '.method public onTouchEvent(' in line:
+                      j=next((j for j in range(i+1,len(lines)) if lines[j].strip()=='.end method'),len(lines)-1)
+                      out.extend(['```smali',*lines[i:j+1],'```'])
+                      break
+                elif name=='Cocos2dxRenderer.smali':
+                  lines=text.splitlines()
+                  for sig in ['handleActionDown(IFFD)V','handleActionUp(IFFD)V','handleActionMove([I[F[FD)V','handleActionCancel([I[F[FD)V']:
+                    i=next((i for i,l in enumerate(lines) if l.startswith('.method ') and sig in l),None)
+                    if i is not None:
+                      j=next((j for j in range(i+1,len(lines)) if lines[j].strip()=='.end method'),len(lines)-1)
+                      out.extend(['```smali',*lines[i:j+1],'```'])
+                else:
+                  for needle in ['FalkanaAngleSurfaceView','mGLSurfaceView']:
+                    out.append(f'- contains {needle}: {needle in text}')
+              else: out.append('\\n### '+label+' MISSING')
+          Path('/tmp/report/touch-coordinate-audit.md').write_text('\\n'.join(out)+'\\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-GD-touch-coordinate-audit
+          path: /tmp/report/touch-coordinate-audit.md
+          if-no-files-found: error
+          retention-days: 14

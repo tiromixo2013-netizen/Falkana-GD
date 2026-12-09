@@ -53,6 +53,7 @@ struct AngleRuntime {
     decltype(&eglCreateWindowSurface) createWindowSurface = nullptr;
     decltype(&eglMakeCurrent) makeCurrent = nullptr;
     decltype(&eglSwapBuffers) swapBuffers = nullptr;
+    decltype(&eglSwapInterval) swapInterval = nullptr;
     decltype(&eglDestroyContext) destroyContext = nullptr;
     decltype(&eglDestroySurface) destroySurface = nullptr;
     decltype(&eglTerminate) terminate = nullptr;
@@ -125,6 +126,7 @@ bool loadRuntime(const char* directory) {
     LOAD_EGL(createWindowSurface, "eglCreateWindowSurface");
     LOAD_EGL(makeCurrent, "eglMakeCurrent");
     LOAD_EGL(swapBuffers, "eglSwapBuffers");
+    LOAD_EGL(swapInterval, "eglSwapInterval");
     LOAD_EGL(destroyContext, "eglDestroyContext");
     LOAD_EGL(destroySurface, "eglDestroySurface");
     LOAD_EGL(terminate, "eglTerminate");
@@ -198,6 +200,8 @@ void renderLoop() {
         destroyEgl(); g.running = false; return;
     }
 
+    const bool swapIntervalEnabled = g.swapInterval(g.display, 1) == EGL_TRUE;
+    report("EGL_SWAP_INTERVAL_1", swapIntervalEnabled ? "PASS" : "FAIL");
     report("ANGLE_GL_VENDOR", reinterpret_cast<const char*>(g.glGetString(GL_VENDOR)));
     report("ANGLE_GL_RENDERER", reinterpret_cast<const char*>(g.glGetString(GL_RENDERER)));
     report("ANGLE_GL_VERSION", reinterpret_cast<const char*>(g.glGetString(GL_VERSION)));
@@ -374,6 +378,8 @@ void renderLoop() {
     report("RENDER_LOOP_STATUS", "STARTED");
     report("EGL_SWAP_BUFFERS_STATUS", "PENDING");
     unsigned long long frameCount = 0, swapSuccessCount = 0, gameFrameCount = 0;
+    unsigned long long nativeRenderNs = 0, swapNs = 0, frameNs = 0;
+    unsigned int profileFrames = 0;
     const auto renderStart = std::chrono::steady_clock::now();
     const char* exitReason = "STOP_REQUESTED";
     bool gamePaused = false;
@@ -407,7 +413,11 @@ void renderLoop() {
                 if(gameEnv->ExceptionCheck()){gameEnv->ExceptionDescribe();gameEnv->ExceptionClear();report("COCOS_TOUCH_DISPATCH_STATUS","FAIL");exitReason="COCOS_TOUCH_DISPATCH_FAILED";g.running=false;break;}
             }
             if(!g.running.load()) break;
+            const auto nativeStart = std::chrono::steady_clock::now();
             gameEnv->CallStaticVoidMethod(g.rendererClass, nativeRenderMethod);
+            nativeRenderNs += static_cast<unsigned long long>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now() - nativeStart).count());
             if (gameEnv->ExceptionCheck()) {
                 gameEnv->ExceptionDescribe(); gameEnv->ExceptionClear();
                 report("COCOS_NATIVE_RENDER_STATUS", "FAIL_JAVA_EXCEPTION");
@@ -421,15 +431,38 @@ void renderLoop() {
             g.glClearColor(0.07f, 0.15f, 0.27f, 1.0f);
             g.glClear(GL_COLOR_BUFFER_BIT);
         }
+        const auto frameStart = std::chrono::steady_clock::now();
         ++frameCount;
+        const auto swapStart = std::chrono::steady_clock::now();
         if (!g.swapBuffers(g.display, g.surface)) {
             char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError());
             report("EGL_SWAP_BUFFERS_ERROR", err); report("EGL_SWAP_BUFFERS_STATUS", "FAIL");
             exitReason = "EGL_SWAP_BUFFERS_FAILED"; break;
         }
         ++swapSuccessCount;
+        swapNs += static_cast<unsigned long long>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - swapStart).count());
+        frameNs += static_cast<unsigned long long>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - frameStart).count());
+        ++profileFrames;
         if (swapSuccessCount == 1) { report("EGL_FIRST_SWAP_BUFFERS", "PASS"); report("RENDER_LOOP_FIRST_FRAME", "PASS"); }
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        if (profileFrames >= 120) {
+            char metric[64];
+            std::snprintf(metric, sizeof(metric), "%.2f",
+                static_cast<double>(nativeRenderNs) / profileFrames / 1000.0);
+            report("PROFILE_NATIVE_RENDER_AVG_US", metric);
+            std::snprintf(metric, sizeof(metric), "%.2f",
+                static_cast<double>(swapNs) / profileFrames / 1000.0);
+            report("PROFILE_EGL_SWAP_AVG_US", metric);
+            std::snprintf(metric, sizeof(metric), "%.2f",
+                static_cast<double>(frameNs) / profileFrames / 1000.0);
+            report("PROFILE_FRAME_AVG_US", metric);
+            nativeRenderNs = swapNs = frameNs = 0;
+            profileFrames = 0;
+        }
+        if (!swapIntervalEnabled) std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
     if (g.rendererClass && gameEnv) {
         if (!gamePaused && nativePauseMethod) { gameEnv->CallStaticVoidMethod(g.rendererClass, nativePauseMethod); if (gameEnv->ExceptionCheck()) gameEnv->ExceptionClear(); }

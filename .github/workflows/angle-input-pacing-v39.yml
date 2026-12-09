@@ -1,0 +1,140 @@
+name: Falkana GD v39 text input and ANGLE pacing
+
+on:
+  push:
+    branches: [angle-input-pacing-v39]
+    paths:
+      - 'tests/angle-host-probe/app/src/main/cpp/**'
+      - 'tests/angle-host-probe/tools/restore_stock_text_callbacks.py'
+      - '.github/workflows/angle-input-pacing-v39.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-v39:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-input-pacing-v39
+      - name: Restore default Git object format
+        run: git config --global --unset init.defaultObjectFormat
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - name: Download the exact ANGLE Vulkan binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: tests/angle-host-probe/app/src/main/jniLibs/arm64-v8a
+          repository: ${{ github.repository }}
+          run-id: 47935843957
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download tested v37 retail APK
+        uses: actions/download-artifact@v4
+        with:
+          name: Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD
+          path: /tmp/v37-artifact
+          repository: ${{ github.repository }}
+          run-id: 48337349268
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download original Geometry Dash APK for stock Java callbacks
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token = os.environ.get("DROPBOX_ACCESS_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("Missing Dropbox access token")
+          request = urllib.request.Request(
+              "https://content.dropboxapi.com/2/files/download",
+              headers={
+                  "Authorization": "Bearer " + token,
+                  "Dropbox-API-Arg": json.dumps({"path": "/GeometryDash/Geometry_Dash_2.2081.apk"})
+              })
+          with urllib.request.urlopen(request, timeout=300) as response, open("/tmp/gd-original.apk", "wb") as out:
+              while True:
+                  block = response.read(8 * 1024 * 1024)
+                  if not block:
+                      break
+                  out.write(block)
+          PY
+          test -s /tmp/gd-original.apk
+      - name: Build optimized ANGLE bridge
+        working-directory: tests/angle-host-probe
+        run: gradle --no-daemon assembleDebug
+      - name: Decode stock and v37 APKs, restore only text callbacks
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o /tmp/apktool.jar
+          V37="$(find /tmp/v37-artifact -type f -name '*.apk' -print -quit)"
+          test -s "$V37"
+          java -jar /tmp/apktool.jar d -f /tmp/gd-original.apk -o /tmp/gd-stock >/dev/null
+          java -jar /tmp/apktool.jar d -f "$V37" -o /tmp/gd-integrated >/dev/null
+          python3 tests/angle-host-probe/tools/restore_stock_text_callbacks.py \
+            --stock-decoded /tmp/gd-stock --integrated-decoded /tmp/gd-integrated
+          java -jar /tmp/apktool.jar b /tmp/gd-integrated -f --use-aapt2 -o /tmp/v39-rebuilt.apk
+      - name: Inject updated bridge DEX and native runtime, preserving game libraries
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, re, zipfile
+          host = pathlib.Path("tests/angle-host-probe/app/build/outputs/apk/debug/app-debug.apk")
+          base = pathlib.Path("/tmp/v39-rebuilt.apk")
+          out = pathlib.Path("/tmp/v39-merged.apk")
+          def dex_names(names):
+              return sorted((n for n in names if re.fullmatch(r"classes(\\d*)\\.dex", n)),
+                            key=lambda n: int(re.fullmatch(r"classes(\\d*)\\.dex", n).group(1) or "1"))
+          with zipfile.ZipFile(host) as h:
+              host_dex = next((h.read(n) for n in dex_names(h.namelist())
+                               if b"Lorg/falkana/angleprobe/FalkanaAngleBridge;" in h.read(n)
+                               and b"Lorg/falkana/angleprobe/FalkanaAngleSurfaceView;" in h.read(n)), None)
+              if host_dex is None:
+                  raise SystemExit("UPDATED_HOST_BRIDGE_DEX_NOT_FOUND")
+              bridge_so = h.read("lib/arm64-v8a/libangle_host_probe.so")
+          with zipfile.ZipFile(base) as b:
+              entries = {n: b.read(n) for n in b.namelist()}
+          dex = dex_names(entries)
+          target = next((n for n in dex if b"Lorg/falkana/angleprobe/FalkanaAngleBridge;" in entries[n]), None)
+          if target is None:
+              raise SystemExit("REBUILT_APK_BRIDGE_DEX_NOT_FOUND")
+          entries[target] = host_dex
+          entries["lib/arm64-v8a/libangle_host_probe.so"] = bridge_so
+          with zipfile.ZipFile(out, "w") as z:
+              for name, data in entries.items():
+                  z.writestr(name, data, compress_type=zipfile.ZIP_STORED if name.endswith(".dex") else zipfile.ZIP_DEFLATED)
+          with zipfile.ZipFile(out) as z:
+              all_dex = b"".join(z.read(n) for n in dex_names(z.namelist()))
+              assert b"nativeQueueTouch" in all_dex
+              assert b"FalkanaAngleSurfaceView" in all_dex
+              assert z.read("lib/arm64-v8a/libcocos2dcpp.so") == entries["lib/arm64-v8a/libcocos2dcpp.so"]
+          print("TEXT_CALLBACKS_RESTORED_AND_BRIDGE_UPDATED=PASS")
+          print("APK_SHA256=" + hashlib.sha256(out.read_bytes()).hexdigest())
+          PY
+      - name: Align, sign, and verify v39
+        run: |
+          set -euo pipefail
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          "$B/zipalign" -f -P 16 4 /tmp/v39-merged.apk /tmp/v39-aligned.apk
+          keytool -genkeypair -noprompt -keystore /tmp/falkana-v39.keystore -storepass android -keypass android -alias falkana -dname "CN=Falkana-GD v39" -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p /tmp/v39-out
+          "$B/apksigner" sign --ks /tmp/falkana-v39.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out /tmp/v39-out/Falkana-GD-v39-Text-Input-ANGLE-Pacing.apk /tmp/v39-aligned.apk
+          "$B/apksigner" verify --verbose /tmp/v39-out/Falkana-GD-v39-Text-Input-ANGLE-Pacing.apk
+          "$B/zipalign" -c -P 16 4 /tmp/v39-out/Falkana-GD-v39-Text-Input-ANGLE-Pacing.apk
+          sha256sum /tmp/v39-out/Falkana-GD-v39-Text-Input-ANGLE-Pacing.apk | tee /tmp/v39-out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-GD-v39-Text-Input-ANGLE-Pacing
+          path: /tmp/v39-out/
+          if-no-files-found: error
+          retention-days: 14

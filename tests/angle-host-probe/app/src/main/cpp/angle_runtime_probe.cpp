@@ -384,6 +384,7 @@ void renderLoop() {
     const char* exitReason = "STOP_REQUESTED";
     bool gamePaused = false;
     while (g.running.load()) {
+        const auto frameStart = std::chrono::steady_clock::now();
         if (g.rendererClass) {
             const int life = g.lifecycle.load();
             if (life == 1 && !gamePaused) {
@@ -431,7 +432,6 @@ void renderLoop() {
             g.glClearColor(0.07f, 0.15f, 0.27f, 1.0f);
             g.glClear(GL_COLOR_BUFFER_BIT);
         }
-        const auto frameStart = std::chrono::steady_clock::now();
         ++frameCount;
         const auto swapStart = std::chrono::steady_clock::now();
         if (!g.swapBuffers(g.display, g.surface)) {

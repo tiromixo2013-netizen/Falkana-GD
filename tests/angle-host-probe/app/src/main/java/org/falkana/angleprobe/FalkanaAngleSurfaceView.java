@@ -1,6 +1,7 @@
 package org.falkana.angleprobe;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
+import android.os.Build;
 import android.util.Log;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -12,8 +13,10 @@ public final class FalkanaAngleSurfaceView extends SurfaceView implements Surfac
  public FalkanaAngleSurfaceView(Context context){super(context);setZOrderMediaOverlay(true);setFocusable(false);setFocusableInTouchMode(false);setClickable(true);getHolder().addCallback(this);}
  @Override public boolean onTouchEvent(MotionEvent e){
   int n=e.getPointerCount(); int[] ids=new int[n]; float[] xs=new float[n],ys=new float[n];
-  for(int i=0;i<n;i++){ids[i]=e.getPointerId(i);xs[i]=e.getX(i);ys[i]=getHeight()-e.getY(i);}
-  FalkanaAngleBridge.nativeQueueTouch(e.getAction(),ids,xs,ys,e.getEventTime()/1000.0);
+  for(int i=0;i<n;i++){ids[i]=e.getPointerId(i);xs[i]=e.getX(i);ys[i]=e.getY(i);}
+  long eventTimeNanos = Build.VERSION.SDK_INT >= 34 ? e.getEventTimeNanos() : e.getEventTime() * 1000000L;
+  double timestamp = eventTimeNanos / 1000000000.0;
+  FalkanaAngleBridge.nativeQueueTouch(e.getAction(),ids,xs,ys,timestamp);
   return true;
  }
  @Override public boolean performClick(){super.performClick();return true;}

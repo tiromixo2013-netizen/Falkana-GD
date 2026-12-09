@@ -8,6 +8,7 @@ on:
       - 'tools/patch_touch_to_angle_thread.py'
       - 'tests/angle-host-probe/app/src/main/cpp/angle_runtime_probe.cpp'
       - 'tests/angle-host-probe/app/src/main/java/org/falkana/angleprobe/FalkanaAngleBridge.java'
+      - 'tests/angle-host-probe/app/src/main/java/org/falkana/angleprobe/FalkanaAngleSurfaceView.java'
   workflow_dispatch:
 
 permissions:

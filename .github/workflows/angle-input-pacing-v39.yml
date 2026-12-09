@@ -93,8 +93,8 @@ jobs:
           base = pathlib.Path("/tmp/v39-rebuilt.apk")
           out = pathlib.Path("/tmp/v39-merged.apk")
           def dex_names(names):
-              return sorted((n for n in names if re.fullmatch(r"classes(\\d*)\\.dex", n)),
-                            key=lambda n: int(re.fullmatch(r"classes(\\d*)\\.dex", n).group(1) or "1"))
+              return sorted((n for n in names if re.fullmatch(r"classes(\d*)\.dex", n)),
+                            key=lambda n: int(re.fullmatch(r"classes(\d*)\.dex", n).group(1) or "1"))
           with zipfile.ZipFile(host) as h:
               host_dex = next((h.read(n) for n in dex_names(h.namelist())
                                if b"Lorg/falkana/angleprobe/FalkanaAngleBridge;" in h.read(n)

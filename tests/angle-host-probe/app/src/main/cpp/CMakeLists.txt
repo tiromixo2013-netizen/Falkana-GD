@@ -23,6 +23,6 @@ target_link_libraries(gles_dispatch_probe PRIVATE ${GLESV2_LIB} ${LOG_LIB} ${DL_
 target_link_libraries(gles_proxy PRIVATE ${LOG_LIB} ${DL_LIB})
 target_link_options(gles_proxy PRIVATE "-Wl,-soname,libGLESv2.so")
 
-target_compile_options(angle_host_probe PRIVATE -Wall -Wextra -Werror=return-type)
+target_compile_options(angle_host_probe PRIVATE -O2 -Wall -Wextra -Werror=return-type)
 target_compile_options(gles_dispatch_probe PRIVATE -Wall -Wextra -Werror=return-type)
-target_compile_options(gles_proxy PRIVATE -Wall -Wextra -Werror=return-type)
+target_compile_options(gles_proxy PRIVATE -O2 -Wall -Wextra -Werror=return-type)

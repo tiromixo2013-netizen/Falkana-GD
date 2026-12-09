@@ -18,7 +18,7 @@ METHODS = {
     "handleActionDown(IFFD)V": f""".method public handleActionDown(IFFD)V
     .locals 6
 
-    const/4 v0, 0x1
+    const/4 v0, 0x0
     new-array v1, v0, [I
     new-array v2, v0, [F
     new-array v3, v0, [F
@@ -104,6 +104,15 @@ def main():
         source = replace_method(source, signature, replacement)
     if source.count("FalkanaAngleBridge;->nativeQueueTouch(I[I[F[FD)V") != 4:
         raise SystemExit("Expected exactly four queued ANGLE touch callbacks")
+    def body(sig):
+        lines = source.splitlines()
+        start = next(i for i, line in enumerate(lines) if line.startswith(".method ") and sig in line)
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == ".end method")
+        return "\n".join(lines[start:end + 1])
+    down = body("handleActionDown(IFFD)V")
+    up = body("handleActionUp(IFFD)V")
+    if "const/4 v0, 0x0" not in down or "const/4 v0, 0x1" not in up:
+        raise SystemExit("TOUCH_ACTION_MAPPING_INVALID: DOWN must be 0 and UP must be 1")
     path.write_text(source, encoding="utf-8")
     print("TOUCH_CALLBACKS_QUEUED_TO_ANGLE_THREAD=PASS")
     print("PATCHED_METHODS=" + ",".join(METHODS))

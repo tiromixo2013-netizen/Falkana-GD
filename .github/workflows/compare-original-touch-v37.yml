@@ -40,9 +40,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y openjdk-17-jre-headless
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o /tmp/apktool.jar
-          BASE_ZIP="$(find /tmp/base -type f -name '*.zip' -print -quit)"
-          test -s "$BASE_ZIP"
-          unzip -p "$BASE_ZIP" tmp/final-output/Falkana-GD-Integrated-Lifecycle-v37.apk > /tmp/base.apk
+          BASE_APK="$(find /tmp/base -type f -name '*.apk' -print -quit)"
+          test -s "$BASE_APK"
+          cp "$BASE_APK" /tmp/base.apk
           CURRENT="$(find /tmp/current -type f -name '*.apk' -print -quit)"
           test -s "$CURRENT"
           java -jar /tmp/apktool.jar d -f /tmp/base.apk -o /tmp/original-decoded >/dev/null

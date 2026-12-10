@@ -313,7 +313,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         static std::atomic<bool> reported{false};
         if (!reported.exchange(true) && Mod::get()->getSettingValue<bool>("diagnostic-report")) {
-            log::info("========== FALKANA ANGLE CONTEXT PROBE v0.5.0 ==========");
+            log::info("========== FALKANA ANGLE CONTEXT PROBE v0.5.1 ==========");
             log::info("FALKANA_PROBE first Cocos draw reached; read-only inspection on render thread");
             log::info("FALKANA_PROBE no game-context detours or renderer switch; optional ANGLE pbuffer runs separately");
             inspectLoadedGraphicsLibraries();
@@ -344,7 +344,7 @@ void startAngleVulkanProbe() {
 }
 
 $on_mod(Loaded) {
-    log::info("FALKANA_PROBE v0.5.0 loaded; read-only game diagnostics plus optional isolated ANGLE Vulkan test");
+    log::info("FALKANA_PROBE v0.5.1 loaded; read-only game diagnostics plus optional isolated ANGLE Vulkan test");
     if (Mod::get()->getSettingValue<bool>("angle-vulkan-probe")) {
         startAngleVulkanProbe();
     }

@@ -2,6 +2,9 @@
 #include <Geode/modify/CCDirector.hpp>
 #include <dlfcn.h>
 #include <link.h>
+#include <elf.h>
+#include <unordered_set>
+#include <vector>
 #include <cstring>
 #include <atomic>
 #include <cstdint>
@@ -113,6 +116,126 @@ void logBridgeSnapshot() {
         log::warn("FALKANA_BRIDGE original system GLES fallback is active");
 }
 
+
+struct CocosRelocAudit {
+    std::uintptr_t base = 0;
+    const char* path = nullptr;
+    const Elf64_Sym* symtab = nullptr;
+    const char* strtab = nullptr;
+    const Elf64_Rela* rela = nullptr;
+    std::size_t relaCount = 0;
+    const Elf64_Rel* rel = nullptr;
+    std::size_t relCount = 0;
+    const Elf64_Rela* jmprela = nullptr;
+    std::size_t jmprelaCount = 0;
+    const Elf64_Rel* jmprel = nullptr;
+    std::size_t jmprelCount = 0;
+};
+
+int findCocosRelocations(dl_phdr_info* info, size_t, void* opaque) {
+    auto* audit = static_cast<CocosRelocAudit*>(opaque);
+    const char* path = info->dlpi_name ? info->dlpi_name : "";
+    if (!std::strstr(path, "libcocos2dcpp.so")) return 0;
+    audit->base = static_cast<std::uintptr_t>(info->dlpi_addr);
+    audit->path = path;
+    const Elf64_Dyn* dyn = nullptr;
+    for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i) {
+        if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) {
+            dyn = reinterpret_cast<const Elf64_Dyn*>(audit->base + info->dlpi_phdr[i].p_vaddr);
+            break;
+        }
+    }
+    if (!dyn) return 1;
+    std::uintptr_t sym = 0, str = 0, rela = 0, rel = 0, jmp = 0;
+    std::size_t relasz = 0, relsz = 0, pltsz = 0, relaent = sizeof(Elf64_Rela), relent = sizeof(Elf64_Rel);
+    Elf64_Sxword pltrel = DT_RELA;
+    for (auto* d = dyn; d->d_tag != DT_NULL; ++d) {
+        switch (d->d_tag) {
+            case DT_SYMTAB: sym = d->d_un.d_ptr; break;
+            case DT_STRTAB: str = d->d_un.d_ptr; break;
+            case DT_RELA: rela = d->d_un.d_ptr; break;
+            case DT_RELASZ: relasz = d->d_un.d_val; break;
+            case DT_RELAENT: relaent = d->d_un.d_val; break;
+            case DT_REL: rel = d->d_un.d_ptr; break;
+            case DT_RELSZ: relsz = d->d_un.d_val; break;
+            case DT_RELENT: relent = d->d_un.d_val; break;
+            case DT_JMPREL: jmp = d->d_un.d_ptr; break;
+            case DT_PLTRELSZ: pltsz = d->d_un.d_val; break;
+            case DT_PLTREL: pltrel = d->d_un.d_val; break;
+            default: break;
+        }
+    }
+    audit->symtab = reinterpret_cast<const Elf64_Sym*>(audit->base + sym);
+    audit->strtab = reinterpret_cast<const char*>(audit->base + str);
+    if (rela && relasz && relaent == sizeof(Elf64_Rela)) {
+        audit->rela = reinterpret_cast<const Elf64_Rela*>(audit->base + rela);
+        audit->relaCount = relasz / sizeof(Elf64_Rela);
+    }
+    if (rel && relsz && relent == sizeof(Elf64_Rel)) {
+        audit->rel = reinterpret_cast<const Elf64_Rel*>(audit->base + rel);
+        audit->relCount = relsz / sizeof(Elf64_Rel);
+    }
+    if (jmp && pltsz) {
+        if (pltrel == DT_RELA) {
+            audit->jmprela = reinterpret_cast<const Elf64_Rela*>(audit->base + jmp);
+            audit->jmprelaCount = pltsz / sizeof(Elf64_Rela);
+        } else if (pltrel == DT_REL) {
+            audit->jmprel = reinterpret_cast<const Elf64_Rel*>(audit->base + jmp);
+            audit->jmprelCount = pltsz / sizeof(Elf64_Rel);
+        }
+    }
+    return 1;
+}
+
+bool isGlesImport(const char* name) {
+    return name && name[0] == 'g' && name[1] == 'l' &&
+        name[2] >= 'A' && name[2] <= 'Z';
+}
+
+void auditRelocationEntry(const CocosRelocAudit& a, std::uint64_t offset,
+                          std::uint64_t info, std::unordered_set<std::string>& seen,
+                          std::size_t& total, std::size_t& owned) {
+    const auto index = ELF64_R_SYM(info);
+    if (!a.symtab || !a.strtab || index == 0) return;
+    const char* name = a.strtab + a.symtab[index].st_name;
+    if (!isGlesImport(name) || !seen.insert(name).second) return;
+    ++total;
+    void** slot = reinterpret_cast<void**>(a.base + offset);
+    Dl_info owner{};
+    const bool resolved = slot && *slot && dladdr(*slot, &owner) && owner.dli_fname;
+    if (resolved) {
+        ++owned;
+        log::info("FALKANA_GLES_RELOC symbol={} provider={} address={}",
+            name, owner.dli_fname, *slot);
+    } else {
+        log::warn("FALKANA_GLES_RELOC symbol={} provider=UNRESOLVED", name);
+    }
+}
+
+void inspectCocosGlesRelocations() {
+    CocosRelocAudit a{};
+    dl_iterate_phdr(findCocosRelocations, &a);
+    if (!a.path) {
+        log::warn("FALKANA_GLES_RELOC Cocos DSO not found");
+        return;
+    }
+    std::unordered_set<std::string> seen;
+    std::size_t total = 0, owned = 0;
+    auto rela = [&](const Elf64_Rela* p, std::size_t n) {
+        for (std::size_t i = 0; p && i < n; ++i)
+            auditRelocationEntry(a, p[i].r_offset, p[i].r_info, seen, total, owned);
+    };
+    auto rel = [&](const Elf64_Rel* p, std::size_t n) {
+        for (std::size_t i = 0; p && i < n; ++i)
+            auditRelocationEntry(a, p[i].r_offset, p[i].r_info, seen, total, owned);
+    };
+    rela(a.rela, a.relaCount); rel(a.rel, a.relCount);
+    rela(a.jmprela, a.jmprelaCount); rel(a.jmprel, a.jmprelCount);
+    log::info("FALKANA_GLES_RELOC summary cocos={} unique_GLES_imports={} resolved={} unresolved={}",
+        a.path, total, owned, total - owned);
+    log::info("FALKANA_GLES_RELOC read_only=YES GOT_modified=NO EGL_context_modified=NO");
+}
+
 void inspectCurrentContext() {
     auto getDisplay = reinterpret_cast<GetCurrentDisplay>(
         dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay"));
@@ -169,6 +292,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             log::info("FALKANA_PROBE no game-context detours or renderer switch; optional ANGLE pbuffer runs separately");
             inspectLoadedGraphicsLibraries();
             inspectCurrentContext();
+            inspectCocosGlesRelocations();
             logBridgeSnapshot();
             log::info("=========================================================");
         }

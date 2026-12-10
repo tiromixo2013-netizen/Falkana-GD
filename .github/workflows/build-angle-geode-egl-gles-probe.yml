@@ -1,0 +1,36 @@
+name: Build Falkana ANGLE EGL-GLES probe (Android64)
+on:
+  push:
+    branches: [angle-geode-egl-gles-probe-v0.5]
+    paths:
+      - "Mods/Geode/angle-diagnostics/**"
+      - ".github/workflows/build-angle-geode-egl-gles-probe.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-android64:
+    name: Build original-GD EGL-GLES probe for Android ARM64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-geode-egl-gles-probe-v0.5
+      - name: Build Geode package
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          target: Android64
+          path: Mods/Geode/angle-diagnostics
+          sdk: given
+          build-config: Release
+          android-min-sdk: "23"
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-ANGLE-EGL-GLES-Probe-Android64-v0.5.0
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+          if-no-files-found: error
+          retention-days: 14

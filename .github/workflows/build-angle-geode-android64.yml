@@ -1,17 +1,14 @@
 name: Build Falkana ANGLE Geode mod (Android64)
-
 on:
   push:
     branches:
-      - angle-geode-diagnostics-v1
+      - angle-geode-runtime-detection-v1
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-angle-geode-android64.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build-android64:
     name: Build original-GD Geode mod for Android ARM64
@@ -19,12 +16,10 @@ jobs:
     steps:
       - name: Configure SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
-
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: angle-geode-diagnostics-v1
-
+          ref: angle-geode-runtime-detection-v1
       - name: Build Geode package
         id: build
         uses: geode-sdk/build-geode-mod@main
@@ -34,11 +29,10 @@ jobs:
           sdk: given
           build-config: Release
           android-min-sdk: "23"
-
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Falkana-ANGLE-Diagnostics-Android64
+          name: Falkana-ANGLE-Diagnostics-Android64-v0.3.0
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14

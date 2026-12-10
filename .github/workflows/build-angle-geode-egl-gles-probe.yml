@@ -34,3 +34,5 @@ jobs:
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild after the EGL current-display signature correction.

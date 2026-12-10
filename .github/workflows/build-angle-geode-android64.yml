@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - angle-geode-diagnostics-v1
+      - angle-geode-vulkan-experiment-v1
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-angle-geode-android64.yml"
@@ -23,7 +24,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: angle-geode-diagnostics-v1
+          ref: angle-geode-vulkan-experiment-v1
 
       - name: Build Geode package
         id: build

@@ -1,3 +1,3 @@
 #pragma once
 #include <string>
-std::string runFalkanaAngleVulkanProbe();
+std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory);

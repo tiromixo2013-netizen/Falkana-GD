@@ -19,3 +19,5 @@ The mod does not replace the game's EGL context or rewrite Cocos GLES imports. `
 
 ## Build target
 Geode 5.11.2, Geometry Dash Android 2.2081, Android64.
+
+Build workflow is isolated to this branch; v0.3.0 and the v37 reference build remain unchanged.

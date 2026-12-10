@@ -1,24 +1,26 @@
 {
-  "geode": "5.11.2",
-  "gd": { "android": "2.2081" },
-  "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Diagnostics",
-  "version": "v0.4.0",
-  "developer": "tiromixo2013-netizen",
-  "description": "Read-only ANGLE library-presence and render-thread EGL/GLES diagnostics for Geometry Dash Android.",
-  "settings": {
-    "enable-angle": {
-      "name": "Request ANGLE backend",
-      "description": "Startup preference only. Requires an early Android bridge; this Geode mod does not switch an active renderer.",
-      "type": "bool",
-      "default": false,
-      "requires-restart": true
+    "geode": "5.11.2",
+    "gd": {
+        "android": "2.2081"
     },
-    "diagnostic-report": {
-      "name": "Write startup diagnostic",
-      "description": "The render-thread context ownership snapshot is written once on the first Cocos draw.",
-      "type": "bool",
-      "default": true
+    "id": "falkana.angle-diagnostics",
+    "name": "Falkana ANGLE Vulkan Experiment",
+    "version": "v0.5.0",
+    "developer": "tiromixo2013-netizen",
+    "description": "Read-only game diagnostics plus an opt-in isolated ANGLE Vulkan pbuffer experiment. Does not replace the game's renderer.",
+    "settings": {
+        "angle-vulkan-probe": {
+            "name": "Run isolated ANGLE Vulkan test",
+            "description": "Loads ANGLE and tests a separate 16x16 Vulkan pbuffer on a worker thread. Does not switch Geometry Dash rendering.",
+            "type": "bool",
+            "default": false,
+            "requires-restart": false
+        },
+        "diagnostic-report": {
+            "name": "Write startup diagnostic",
+            "description": "The current EGL/GLES context snapshot is written once on the first Cocos draw.",
+            "type": "bool",
+            "default": true
+        }
     }
-  }
 }

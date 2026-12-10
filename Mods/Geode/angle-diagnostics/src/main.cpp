@@ -6,6 +6,9 @@
 #include <atomic>
 #include <cstdint>
 #include "angle_bridge_api.h"
+#include "angle_vulkan_probe.hpp"
+#include <thread>
+#include <string>
 
 using namespace geode::prelude;
 
@@ -173,33 +176,29 @@ class $modify(FalkanaProbeDirector, CCDirector) {
     }
 };
 
-void syncPreference() {
-    const bool enabled = Mod::get()->getSettingValue<bool>("enable-angle");
-    auto set = reinterpret_cast<FalkanaAngleSetStartupRequestV1Fn>(
-        dlsym(RTLD_DEFAULT, "falkana_angle_set_startup_request_v1"));
-    if (!set) {
-        log::warn("FALKANA_PREF ANGLE preference={} saved by Geode only; early bridge setter missing",
-            enabled ? "ON" : "OFF");
+std::atomic<bool> probeRunning{false};
+
+void startAngleVulkanProbe() {
+    bool expected = false;
+    if (!probeRunning.compare_exchange_strong(expected, true)) {
+        log::warn("FALKANA_ANGLE_PROBE already running; duplicate request ignored");
         return;
     }
-    const int ok = set(enabled ? 1u : 0u);
-    log::info("FALKANA_PREF next-startup request={} bridge_persist={}",
-        enabled ? "ON" : "OFF", ok == 1 ? "PASS" : "FAIL");
+    std::thread([] {
+        log::info("FALKANA_ANGLE_PROBE starting isolated Vulkan pbuffer test on worker thread");
+        const auto report = runFalkanaAngleVulkanProbe();
+        log::info("{}", report);
+        probeRunning.store(false);
+    }).detach();
+}
 }
 
 $on_mod(Loaded) {
-    log::info("FALKANA_PROBE v0.4.0 loaded; passive module and context diagnostics enabled");
-    syncPreference();
-    listenForSettingChanges<bool>("enable-angle", [](bool enabled) {
-        auto set = reinterpret_cast<FalkanaAngleSetStartupRequestV1Fn>(
-            dlsym(RTLD_DEFAULT, "falkana_angle_set_startup_request_v1"));
-        if (!set) {
-            log::warn("FALKANA_PREF changed to {}; bridge missing; no live renderer switch",
-                enabled ? "ON" : "OFF");
-            return;
-        }
-        const int ok = set(enabled ? 1u : 0u);
-        log::info("FALKANA_PREF next-startup request={} persist={}; full restart required",
-            enabled ? "ON" : "OFF", ok == 1 ? "PASS" : "FAIL");
+    log::info("FALKANA_PROBE v0.5.0 loaded; read-only game diagnostics plus optional isolated ANGLE Vulkan test");
+    if (Mod::get()->getSettingValue<bool>("angle-vulkan-probe")) {
+        startAngleVulkanProbe();
+    }
+    listenForSettingChanges<bool>("angle-vulkan-probe", [](bool enabled) {
+        if (enabled) startAngleVulkanProbe();
     });
 }

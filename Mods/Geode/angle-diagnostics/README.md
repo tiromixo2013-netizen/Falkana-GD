@@ -4,9 +4,9 @@ This is an in-process Geode mod for the original Geometry Dash Android 2.2081 in
 
 ## v0.5.0 experiment
 
-The optional **Run isolated ANGLE Vulkan test** setting starts a worker-thread probe that:
+The Android64 CI workflow downloads the exact four-library ARM64 ANGLE runtime used by the successful A05 Vulkan probe, verifies all SHA-256 hashes, and packages the binaries under the mod's resources. The optional **Run isolated ANGLE Vulkan test** setting starts a worker-thread probe that:
 
-1. Attempts to load `libEGL_angle.so` and `libGLESv2_angle.so` from the app process linker namespace.
+1. Loads the packaged `libEGL_angle.so`, `libGLESv2_angle.so`, `libGLESv1_CM_angle.so`, and `libfeature_support_angle.so` from the Geode mod resources directory.
 2. Requests an ANGLE display with the Vulkan backend.
 3. Creates a small offscreen EGL pbuffer and GLES 2 context.
 4. Executes a clear + `glFinish()`, records EGL/GL vendor, renderer and version, then destroys the test context.
@@ -29,4 +29,4 @@ The probe does not alter the current game EGL context. If ANGLE libraries are un
 
 ## Build
 
-Built as Android64 using the Geode SDK through `.github/workflows/build-angle-geode-android64.yml`.
+Built as Android64 using the Geode SDK through `.github/workflows/build-angle-geode-android64.yml`. The workflow fetches the pinned ANGLE artifact from run `47935843957`; that source artifact expires on 2026-12-14, so it must be preserved or replaced with a durable verified source before future rebuilds.

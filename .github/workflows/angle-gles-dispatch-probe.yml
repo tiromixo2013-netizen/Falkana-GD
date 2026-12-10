@@ -90,24 +90,29 @@ jobs:
           echo "9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so" >> SHA256SUMS.lock
           echo "b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so" >> SHA256SUMS.lock
           sha256sum --check SHA256SUMS.lock
-      - name: Download the exact retail Geometry Dash APK from Dropbox
-        env:
-          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+      - name: Download the confirmed v37 retail APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD
+          path: /tmp/v37-artifact
+          repository: ${{ github.repository }}
+          run-id: 48337349268
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download the original retail lifecycle audit files
+        uses: actions/download-artifact@v4
+        with:
+          name: retail-gd-angle-gles-dispatch-probe
+          path: /tmp/original-audit-artifact
+          repository: ${{ github.repository }}
+          run-id: 48120321582
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify and restore the confirmed v37 base APK
         run: |
-          python3 - <<'PY'
-          import json, os, urllib.request
-          token = os.environ.get('DROPBOX_ACCESS_TOKEN', '').strip()
-          if not token: raise SystemExit('Missing DROPBOX_ACCESS_TOKEN secret')
-          req = urllib.request.Request('https://content.dropboxapi.com/2/files/download', headers={'Authorization': 'Bearer ' + token, 'Dropbox-API-Arg': json.dumps({'path': '/GeometryDash/Geometry_Dash_2.2081.apk'})})
-          with urllib.request.urlopen(req, timeout=300) as response, open('/tmp/geometry-dash.apk', 'wb') as out:
-              total = 0
-              while True:
-                  block = response.read(8 * 1024 * 1024)
-                  if not block: break
-                  out.write(block); total += len(block)
-          if total != 179868202: raise SystemExit(f'Unexpected APK size: {total}')
-          print('RETAIL_APK_DOWNLOAD=PASS bytes=' + str(total))
-          PY
+          set -euo pipefail
+          cp /tmp/v37-artifact/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk /tmp/geometry-dash.apk
+          echo "457a9b2b301a02c049dcb53dae10a125c65d74d96109b0f71b072aa88582d8b  /tmp/geometry-dash.apk" | sha256sum --check
+          test "$(stat -c%s /tmp/geometry-dash.apk)" -gt 180000000
+          echo "CONFIRMED_V37_BASE_APK=PASS"
       - name: Generate complete proxy and package original Cocos
         run: |
           set -euo pipefail
@@ -144,6 +149,25 @@ jobs:
           fi
           mkdir -p /tmp/gd-lifecycle-audit tests/angle-host-probe/audit
           apktool d -f /tmp/geometry-dash.apk -o /tmp/gd-lifecycle-audit/decoded >/dev/null
+          apktool d -f /tmp/geometry-dash.apk -o /tmp/gd-lifecycle-audit/decoded >/dev/null
+          # Restore the three original host classes from the pre-integration audit.
+          for pair in \
+            "GeometryJump.smali:com/robtopx/geometryjump/GeometryJump.smali" \
+            "Cocos2dxActivity.smali:org/cocos2dx/lib/Cocos2dxActivity.smali" \
+            "Cocos2dxRenderer.smali:org/cocos2dx/lib/Cocos2dxRenderer.smali"; do
+            audit_name="${pair%%:*}"
+            target_rel="${pair#*:}"
+            source="$(find /tmp/original-audit-artifact -type f -path "*/audit/$audit_name" -print -quit)"
+            test -s "$source"
+            target="/tmp/gd-lifecycle-audit/decoded/smali/$target_rel"
+            if [ ! -f "$target" ]; then
+              target="$(find /tmp/gd-lifecycle-audit/decoded -type f -path "*/$target_rel" -print -quit)"
+            fi
+            test -n "$target" && test -d "$(dirname "$target")"
+            cp "$source" "$target"
+          done
+          # The v37-only host DEX is removed before the new host DEX is appended.
+          rm -rf /tmp/gd-lifecycle-audit/decoded/smali_classes3
           find /tmp/gd-lifecycle-audit/decoded -type f -name '*.smali' | while IFS= read -r f; do
             case "$f" in
               */com/robtopx/geometryjump/GeometryJump.smali|*/org/cocos2dx/lib/Cocos2dxActivity.smali|*/org/cocos2dx/lib/Cocos2dxGLSurfaceView.smali|*/org/cocos2dx/lib/Cocos2dxRenderer.smali|*/org/cocos2dx/lib/Cocos2dxHelper.smali|*/org/fmod/FMOD.smali)

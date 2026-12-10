@@ -1,52 +1,20 @@
-# Falkana ANGLE Diagnostics — Geode mod for the original game
+# Falkana ANGLE Diagnostics — Geode-only build
 
-This is an **in-process Geode mod for the original Geometry Dash Android 2.2081 installation**. It is not a standalone game, replacement launcher, forked Geometry Dash APK, or separate diagnostic app. The mod is loaded by Geode inside the user's existing Geometry Dash process.
+This deliverable is a `.geode` mod for the user's existing Geometry Dash Android 2.2081 installation. It does not replace the game APK.
 
-## What the mod owns
+## v0.3.0
 
-- Geode settings for requesting ANGLE on the next full game startup.
-- Runtime diagnostics written to Geode's own log.
-- Reading the native bridge ABI and reporting the observed EGL, GLES dispatch, Cocos, Vulkan and presentation state.
-- Explicitly reporting a missing bridge or unverified state instead of claiming ANGLE is active.
+- Probes the current EGL display/context and reads EGL vendor/version plus GL vendor/renderer/version when a current context is available on the Geode callback thread.
+- Labels ANGLE identity only when EGL/GL strings explicitly identify ANGLE.
+- Continues to consume the optional native bridge ABI and reports bootstrap, Cocos dispatch, Vulkan queue and presentation flags only when the bridge supplies them.
+- Reports unavailable context or bridge state as NOT_VERIFIED.
 
-## Settings
+## Activation limitation
 
-- `enable-angle`: saved startup request, default OFF. It is not a live renderer switch. The early Android bridge must persist it and consume it before EGL initialization.
-- `diagnostic-report`: writes an ANGLE runtime snapshot to Geode's log.
+A normal Geode mod is loaded after the Android host has begun EGL/GLES initialization. It cannot retroactively replace the already-created EGL context or safely redirect Cocos GLES imports after binding. The `enable-angle` setting is therefore a startup-request handoff for an early bridge; it is not, by itself, an ANGLE switch. On a stock non-debuggable, non-rooted app, Android's system ANGLE driver-selection mechanism cannot be assumed available to this mod.
 
-## Runtime bridge ABI
-
-The mod resolves two optional C exports from the process-wide symbol scope:
-
-- `falkana_angle_get_diagnostics_v1()`
-- `falkana_angle_set_startup_request_v1(uint32_t enabled)`
-
-The ABI layout is in `src/angle_bridge_api.h`. The early Android bootstrap must export these functions with default visibility. The setter persists the request for the next process launch; it must never switch an already-created EGL context.
-
-Only the native bootstrap may set PASS flags, and only after observing the corresponding runtime event. Loading ANGLE libraries alone is insufficient.
-
-## Boundary that must not be confused
-
-The Geode mod runs inside the original Geometry Dash process, but Geode's normal mod-load timing is after the game's Android EGL/GLES startup has begun. Therefore the mod can own settings, logs and diagnostics, but **cannot by itself guarantee interception of Cocos GLES imports before they are bound**.
-
-If ANGLE must replace the renderer for the original Cocos game, a minimal early-startup bridge is still required in the original Android host startup path. That bridge is not a second game and must not create a separate Geometry Dash app or launcher. It must hand runtime state to this Geode mod through the ABI above.
-
-The standalone ANGLE host probe is only a diagnostic harness. Its EGL context is not the original game's Cocos context, and its APK is not the deliverable target.
-
-## Acceptance criteria
-
-The Geode log may report ANGLE as active only when the original game's process proves all of the following:
-
-1. The original Cocos DSO's GLES imports resolve to the ANGLE proxy.
-2. Cocos is rendering on an ANGLE-owned EGL context.
-3. ANGLE reports the Vulkan backend and an actual Vulkan queue submission.
-4. Original Cocos game frames are presented successfully.
-5. Gameplay input, pause/resume, audio and surface recreation remain functional.
-
-## Current status
-
-The Geode-side ABI consumer, settings and diagnostic log are present in the repository. The early native bridge is not yet implemented or connected to the original game's startup. No compiled `.geode` artifact is claimed yet.
+This package does **not** claim to activate ANGLE by itself. It provides mod-only runtime identification and diagnostics without changing the APK or relying on root/debuggable system configuration.
 
 ## Build
 
-The repository does not yet contain a pinned Geode SDK checkout or a Geode CI build workflow.
+Geode 5.11.2, Geometry Dash Android 2.2081, Android64.

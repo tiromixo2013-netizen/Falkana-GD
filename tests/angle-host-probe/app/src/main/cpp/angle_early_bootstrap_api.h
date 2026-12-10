@@ -17,6 +17,7 @@ struct FalkanaAngleDiagnosticsV1 {
 };
 __attribute__((visibility("default"))) const FalkanaAngleDiagnosticsV1* falkana_angle_get_diagnostics_v1();
 __attribute__((visibility("default"))) int falkana_angle_set_startup_request_v1(std::uint32_t enabled);
+__attribute__((visibility("default"))) int falkana_angle_is_startup_requested_v1();
 __attribute__((visibility("default"))) void falkana_angle_mark_v1(std::uint32_t flags);
 __attribute__((visibility("default"))) void falkana_angle_set_runtime_info_v1(const char*,const char*,const char*,const char*,const char*,const char*,const char*);
 #if defined(__cplusplus)

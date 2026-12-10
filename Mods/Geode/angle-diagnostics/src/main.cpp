@@ -9,7 +9,7 @@ using namespace geode::prelude;
 
 namespace {
 using EDisplay=void*; using EContext=void*; using ESurface=void*; using EConfig=void*; using EBool=unsigned int; using EInt=int; using EEnum=unsigned int;
-using GetDisplay=EDisplay(*)(void*); using Initialize=EBool(*)(EDisplay,EInt*,EInt*);
+using GetDisplay=EDisplay(*)(void*); using GetCurrentDisplay=EDisplay(*)(); using Initialize=EBool(*)(EDisplay,EInt*,EInt*);
 using CreateContext=EContext(*)(EDisplay,EConfig,EContext,const EInt*);
 using MakeCurrent=EBool(*)(EDisplay,ESurface,ESurface,EContext);
 using CreateWindowSurface=ESurface(*)(EDisplay,EConfig,void*,const EInt*);
@@ -27,7 +27,7 @@ std::uint64_t nowNs(){ timespec t{}; if(clock_gettime(CLOCK_MONOTONIC,&t)) retur
 void event(const char* name){ auto t=nowNs(), b=loaded.load(); log::info("FALKANA_PROBE event={} monotonic_ns={} geode_to_event_ms={:.3f}",name,t,b&&t>=b?double(t-b)/1e6:-1.0); }
 bool angle(const char* s){ return s&&(std::string(s).find("ANGLE")!=std::string::npos||std::string(s).find("Angle")!=std::string::npos); }
 void currentContext(const char* stage){
- auto gd=reinterpret_cast<GetDisplay>(dlsym(RTLD_DEFAULT,"eglGetCurrentDisplay"));
+ auto gd=reinterpret_cast<GetCurrentDisplay>(dlsym(RTLD_DEFAULT,"eglGetCurrentDisplay"));
  auto gc=reinterpret_cast<EContext(*)()>(dlsym(RTLD_DEFAULT,"eglGetCurrentContext"));
  auto qe=reinterpret_cast<const char*(*)(EDisplay,EInt)>(dlsym(RTLD_DEFAULT,"eglQueryString"));
  auto gs=reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT,"glGetString"));

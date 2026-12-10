@@ -141,8 +141,8 @@ def main():
     # Keep the original Java view/thread alive for input plumbing, but prevent
     # it from calling Cocos GL methods on the system EGL context.
     void_methods = [
-        "handleActionDown(IFFD)V",
-        "handleActionUp(IFFD)V",
+        "handleActionCancel([I[F[FD)V", "handleActionDown(IFFD)V",
+        "handleActionMove([I[F[FD)V", "handleActionUp(IFFD)V",
         "handleDeleteBackward()V", "handleInsertText(Ljava/lang/String;)V",
         "handleKeyDown(I)V", "handleOnPause()V", "handleOnResume()V",
         "handleTextClosed()V", "onDrawFrame(Ljavax/microedition/khronos/opengles/GL10;)V",

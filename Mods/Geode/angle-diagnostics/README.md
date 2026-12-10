@@ -1,23 +1,21 @@
-# Falkana ANGLE Timing Probe — Geode-only build
+# Falkana ANGLE EGL/GLES Probe v0.5.0
 
-Separate experimental `.geode` mod for original Geometry Dash Android 2.2081 / Geode 5.11.2. It does not replace or modify the game APK.
+Diagnostic-only `.geode` mod for original Geometry Dash Android 2.2081 / Geode 5.11.2 / ARM64. It does not replace or modify the game APK.
 
-## v0.4.0 probe coverage
-- Enables Geode `early-load` metadata.
-- Records a monotonic timestamp when the Geode mod's `Loaded` callback runs.
-- Hooks the first `CCDirector::drawScene()` entry and records its monotonic timestamp.
-- Reports elapsed time from Geode mod load to first Cocos scene draw.
-- Queries EGL display/context and GL vendor/renderer/version on that first Cocos draw.
+## Instrumented exports
+At the Geode `Loaded` callback, it attempts TulipHook inline hooks on exported symbols resolved with `dlsym(RTLD_DEFAULT,...)`:
+- EGL: `eglGetDisplay`, `eglInitialize`, `eglCreateContext`, `eglMakeCurrent`, `eglCreateWindowSurface`, `eglSwapBuffers`, `eglGetProcAddress`.
+- GLES: `glGetString`, `glDrawArrays`, `glDrawElements`, `glClear`.
 
-## Measurement boundary
-This provides an upper-bound observation: by the first Cocos scene draw, a current EGL context must be available for the game's rendering path. It does **not** timestamp exact first `eglCreateContext`, `eglMakeCurrent`, or first Cocos GLES PLT/GOT import call. Those require dedicated native EGL/GLES interposition with safe original-function forwarding; `early-load` alone does not provide that.
+For each symbol, it first creates an original-function wrapper with `geode::hook::createWrapper`, then registers the detour using `Mod::hook`. Detours forward to the original wrapper and log first-hit monotonic timestamps. Draw hooks report the first caller module when available. EGL/GL identity is queried after a successful `eglMakeCurrent` observation and at first Cocos draw.
 
-Do not treat mod load or an ANGLE-looking GL string as proof that Cocos GLES imports route through ANGLE. EGL/GL identity, Cocos dispatch, Vulkan queue submission, and frame presentation remain separate checks.
+## Measurement limits
+- Hooks are installed at Geode mod load. Calls before that point cannot be observed; this is why the earlier timing probe is retained as a separate baseline.
+- `dlsym(RTLD_DEFAULT)` finds exported symbols visible to this process, not necessarily every Cocos GOT/PLT relocation or function pointer returned by `eglGetProcAddress`.
+- A hook hit proves only that the exported entry point was reached. It does not prove all Cocos GLES imports dispatch through ANGLE.
+- Draw-call hooks add overhead to hot GL APIs. Use this build for controlled diagnostics, not performance benchmarking.
+- ANGLE-looking EGL/GL strings are identity evidence only; Vulkan submission and frame presentation remain separate verification steps.
+- No EGL display/context/surface replacement, GOT/PLT rewrite, or live renderer switch is attempted.
 
-## Activation limitation
-The mod does not replace the game's EGL context or rewrite Cocos GLES imports. `enable-angle` remains a startup-request handoff for a native bridge, not a live renderer switch. No system settings, root access, or APK replacement are performed.
-
-## Build target
-Geode 5.11.2, Geometry Dash Android 2.2081, Android64.
-
-Build workflow is isolated to this branch; v0.3.0 and the v37 reference build remain unchanged.
+## Test
+Install the `.geode` in the original game, fully restart, capture the Geode log from launch through the main menu, and share all `FALKANA_PROBE` lines including missing-hook messages and first-hit events. A zero count means only that no hit was observed after hook installation.

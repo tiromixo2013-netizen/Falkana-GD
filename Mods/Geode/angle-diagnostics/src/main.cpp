@@ -1,78 +1,165 @@
 #include <Geode/Geode.hpp>
+#include <Geode/modify/CCDirector.hpp>
 #include <dlfcn.h>
+#include <atomic>
+#include <cstdint>
 #include "angle_bridge_api.h"
+
 using namespace geode::prelude;
 
 namespace {
+using EDisplay = void*;
+using EContext = void*;
+using EInt = int;
+using EEnum = unsigned int;
+using GetCurrentDisplay = EDisplay (*)();
+using GetCurrentContext = EContext (*)();
+using QueryString = const char* (*)(EDisplay, EInt);
+using GetString = const unsigned char* (*)(EEnum);
+
+constexpr EInt FALKANA_EGL_VENDOR = 0x3053;
+constexpr EInt FALKANA_EGL_VERSION = 0x3054;
+constexpr EEnum FALKANA_GL_VENDOR = 0x1F00;
+constexpr EEnum FALKANA_GL_RENDERER = 0x1F01;
+constexpr EEnum FALKANA_GL_VERSION = 0x1F02;
+
+void reportSymbolOwner(const char* name, void* address) {
+    Dl_info info{};
+    if (address && dladdr(address, &info) && info.dli_fname) {
+        log::info("FALKANA_OWNER symbol={} provider={} symbol_name={}",
+            name, info.dli_fname,
+            info.dli_sname ? info.dli_sname : "unknown");
+    } else {
+        log::warn("FALKANA_OWNER symbol={} provider=UNKNOWN", name);
+    }
+}
+
 void logBridgeSnapshot() {
     auto get = reinterpret_cast<FalkanaAngleGetDiagnosticsV1Fn>(
         dlsym(RTLD_DEFAULT, "falkana_angle_get_diagnostics_v1"));
     if (!get) {
-        log::warn("ANGLE bridge export missing; EGL/GLES route is NOT_VERIFIED");
+        log::warn("FALKANA_BRIDGE export missing; EGL/GLES route is NOT_VERIFIED");
         return;
     }
     const auto* d = get();
     if (!d || d->abi_version != FALKANA_ANGLE_BRIDGE_ABI_V1 ||
         d->struct_size < sizeof(FalkanaAngleDiagnosticsV1)) {
-        log::error("ANGLE bridge ABI mismatch");
+        log::error("FALKANA_BRIDGE ABI mismatch");
         return;
     }
+
     const auto f = d->flags;
     auto has = [f](std::uint32_t bit) { return (f & bit) != 0; };
-    log::info("ANGLE ABI={} flags=0x{:08X} startup_requested={}",
+    log::info("FALKANA_BRIDGE ABI={} flags=0x{:08X} startup_requested={}",
         d->abi_version, f, d->startup_requested ? "ON" : "OFF");
-    log::info("bootstrap={} EGL={} GLES_dispatch={} Cocos_DSO={}",
+    log::info("FALKANA_BRIDGE bootstrap={} EGL_context={} GLES_dispatch={} Cocos_DSO={}",
         has(FALKANA_ANGLE_BOOTSTRAP_LOADED) ? "PASS" : "NO",
         has(FALKANA_ANGLE_EGL_CONTEXT_ANGLE) ? "ANGLE" : "NOT_VERIFIED",
         has(FALKANA_ANGLE_GLES_DISPATCH_ANGLE) ? "ANGLE" : "NOT_VERIFIED",
         has(FALKANA_ANGLE_COCOS_LIBRARY_VERIFIED) ? "VERIFIED" : "NOT_VERIFIED");
-    log::info("backend={} Vulkan_queue={} frame_present={}",
+    log::info("FALKANA_BRIDGE backend={} Vulkan_queue={} frame_present={}",
         has(FALKANA_ANGLE_VULKAN_BACKEND) ? "VULKAN" : "NOT_VERIFIED",
         has(FALKANA_ANGLE_VULKAN_QUEUE_SUBMITTED) ? "PASS" : "NOT_VERIFIED",
         has(FALKANA_ANGLE_FRAME_PRESENTED) ? "PASS" : "NOT_VERIFIED");
-    log::info("EGL vendor={} version={}", d->egl_vendor, d->egl_version);
-    log::info("GL vendor={} renderer={} version={}", d->gl_vendor, d->gl_renderer, d->gl_version);
-    log::info("Vulkan device={}", d->vulkan_device);
-    if (d->last_error[0]) log::error("ANGLE last_error={}", d->last_error);
+    log::info("FALKANA_BRIDGE EGL_vendor={} EGL_version={}",
+        d->egl_vendor, d->egl_version);
+    log::info("FALKANA_BRIDGE GL_vendor={} renderer={} version={}",
+        d->gl_vendor, d->gl_renderer, d->gl_version);
+    log::info("FALKANA_BRIDGE Vulkan_device={}", d->vulkan_device);
+    if (d->last_error[0]) log::error("FALKANA_BRIDGE last_error={}", d->last_error);
     if (has(FALKANA_ANGLE_FALLBACK_SYSTEM_GLES))
-        log::warn("ANGLE failed; original system GLES fallback active");
+        log::warn("FALKANA_BRIDGE original system GLES fallback is active");
 }
+
+void inspectCurrentContext() {
+    auto getDisplay = reinterpret_cast<GetCurrentDisplay>(
+        dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay"));
+    auto getContext = reinterpret_cast<GetCurrentContext>(
+        dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));
+    auto queryString = reinterpret_cast<QueryString>(
+        dlsym(RTLD_DEFAULT, "eglQueryString"));
+    auto getString = reinterpret_cast<GetString>(
+        dlsym(RTLD_DEFAULT, "glGetString"));
+    auto swapBuffers = dlsym(RTLD_DEFAULT, "eglSwapBuffers");
+
+    if (!getDisplay || !getContext || !queryString || !getString) {
+        log::warn("FALKANA_CONTEXT EGL/GL query exports unavailable");
+        reportSymbolOwner("eglGetCurrentContext", reinterpret_cast<void*>(getContext));
+        reportSymbolOwner("glGetString", reinterpret_cast<void*>(getString));
+        return;
+    }
+
+    const auto display = getDisplay();
+    const auto context = getContext();
+    if (!display || !context) {
+        log::warn("FALKANA_CONTEXT no current EGL display/context on Cocos render thread");
+        return;
+    }
+
+    const auto eglVendor = queryString(display, FALKANA_EGL_VENDOR);
+    const auto eglVersion = queryString(display, FALKANA_EGL_VERSION);
+    const auto glVendor = reinterpret_cast<const char*>(getString(FALKANA_GL_VENDOR));
+    const auto glRenderer = reinterpret_cast<const char*>(getString(FALKANA_GL_RENDERER));
+    const auto glVersion = reinterpret_cast<const char*>(getString(FALKANA_GL_VERSION));
+
+    log::info("FALKANA_CONTEXT current_display={} current_context={}", display, context);
+    log::info("FALKANA_CONTEXT EGL_vendor={} EGL_version={}",
+        eglVendor ? eglVendor : "unknown",
+        eglVersion ? eglVersion : "unknown");
+    log::info("FALKANA_CONTEXT GL_vendor={} renderer={} version={}",
+        glVendor ? glVendor : "unknown",
+        glRenderer ? glRenderer : "unknown",
+        glVersion ? glVersion : "unknown");
+
+    reportSymbolOwner("eglGetCurrentContext", reinterpret_cast<void*>(getContext));
+    reportSymbolOwner("eglSwapBuffers", swapBuffers);
+    reportSymbolOwner("glGetString", reinterpret_cast<void*>(getString));
+    log::info("FALKANA_CONTEXT symbol providers are diagnostic only; they do not prove Cocos GOT relocation ownership");
+}
+}
+
+class $modify(FalkanaProbeDirector, CCDirector) {
+    void drawScene() {
+        static std::atomic<bool> reported{false};
+        if (!reported.exchange(true)) {
+            log::info("========== FALKANA ANGLE CONTEXT PROBE v0.3.0 ==========");
+            log::info("FALKANA_PROBE first Cocos draw reached; read-only inspection on render thread");
+            log::info("FALKANA_PROBE no EGL/GLES detours, no context creation, no renderer switch");
+            inspectCurrentContext();
+            logBridgeSnapshot();
+            log::info("=========================================================");
+        }
+        CCDirector::drawScene();
+    }
+};
+
 void syncPreference() {
     const bool enabled = Mod::get()->getSettingValue<bool>("enable-angle");
     auto set = reinterpret_cast<FalkanaAngleSetStartupRequestV1Fn>(
         dlsym(RTLD_DEFAULT, "falkana_angle_set_startup_request_v1"));
     if (!set) {
-        log::warn("ANGLE preference={} stored by Geode only; early bridge setter missing",
+        log::warn("FALKANA_PREF ANGLE preference={} saved by Geode only; early bridge setter missing",
             enabled ? "ON" : "OFF");
         return;
     }
     const int ok = set(enabled ? 1u : 0u);
-    log::info("ANGLE next-startup preference={} bridge_persist={}",
+    log::info("FALKANA_PREF next-startup request={} bridge_persist={}",
         enabled ? "ON" : "OFF", ok == 1 ? "PASS" : "FAIL");
 }
-}
+
 $on_mod(Loaded) {
+    log::info("FALKANA_PROBE v0.3.0 loaded; passive context ownership diagnostics enabled");
     syncPreference();
-    if (Mod::get()->getSettingValue<bool>("diagnostic-report")) {
-        log::info("========== FALKANA ANGLE DIAGNOSTIC ==========");
-        log::info("mod=falkana.angle-diagnostics version=v0.2.0 game=GeometryDash-Android-2.2081");
-        logBridgeSnapshot();
-        log::info("==============================================");
-    }
     listenForSettingChanges<bool>("enable-angle", [](bool enabled) {
         auto set = reinterpret_cast<FalkanaAngleSetStartupRequestV1Fn>(
             dlsym(RTLD_DEFAULT, "falkana_angle_set_startup_request_v1"));
         if (!set) {
-            log::warn("ANGLE preference changed to {}; bridge missing; no live switch performed",
+            log::warn("FALKANA_PREF changed to {}; bridge missing; no live renderer switch",
                 enabled ? "ON" : "OFF");
             return;
         }
         const int ok = set(enabled ? 1u : 0u);
-        log::info("ANGLE next-startup preference={} persist={}; full restart required",
+        log::info("FALKANA_PREF next-startup request={} persist={}; full restart required",
             enabled ? "ON" : "OFF", ok == 1 ? "PASS" : "FAIL");
-    });
-    listenForSettingChanges<bool>("diagnostic-report", [](bool enabled) {
-        log::info("ANGLE diagnostic logging: {}", enabled ? "ON" : "OFF");
-        if (enabled) logBridgeSnapshot();
     });
 }

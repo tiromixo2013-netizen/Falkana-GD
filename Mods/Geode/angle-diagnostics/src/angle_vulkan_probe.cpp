@@ -57,20 +57,36 @@ bool containsInsensitive(const char* value, const char* needle) {
 }
 }
 
-std::string runFalkanaAngleVulkanProbe() {
+std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
     std::string out;
     out += "FALKANA_ANGLE_PROBE mode=isolated_pbuffer; game_renderer_will_not_be_changed\n";
 
-    void* egl = dlopen("libEGL_angle.so", RTLD_NOW | RTLD_LOCAL);
-    if (!egl) {
-        out += "FALKANA_ANGLE_PROBE result=FAIL stage=dlopen_EGL reason=" + safe(dlerror()) + "\n";
+    const std::string featurePath = angleDirectory + "/libfeature_support_angle.so";
+    const std::string glesPath = angleDirectory + "/libGLESv2_angle.so";
+    const std::string gles1Path = angleDirectory + "/libGLESv1_CM_angle.so";
+    const std::string eglPath = angleDirectory + "/libEGL_angle.so";
+
+    void* feature = dlopen(featurePath.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!feature) {
+        out += "FALKANA_ANGLE_PROBE result=FAIL stage=dlopen_feature_support reason=" + safe(dlerror()) + "\n";
         return out;
     }
-    void* gles = dlopen("libGLESv2_angle.so", RTLD_NOW | RTLD_LOCAL);
+    void* egl = dlopen(eglPath.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!egl) {
+        out += "FALKANA_ANGLE_PROBE result=FAIL stage=dlopen_EGL reason=" + safe(dlerror()) + "\n";
+        dlclose(feature);
+        return out;
+    }
+    void* gles = dlopen(glesPath.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!gles) {
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=dlopen_GLES reason=" + safe(dlerror()) + "\n";
         dlclose(egl);
+        dlclose(feature);
         return out;
+    }
+    void* gles1 = dlopen(gles1Path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!gles1) {
+        out += "FALKANA_ANGLE_PROBE note=GLES1_library_unavailable reason=" + safe(dlerror()) + "\n";
     }
 
     using GetProc = void* (*)(const char*);
@@ -112,7 +128,9 @@ std::string runFalkanaAngleVulkanProbe() {
         !destroySurface || !terminate || !queryString) {
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=resolve_EGL_exports\n";
         dlclose(gles);
+        if (gles1) dlclose(gles1);
         dlclose(egl);
+        dlclose(feature);
         return out;
     }
 
@@ -125,7 +143,9 @@ std::string runFalkanaAngleVulkanProbe() {
         const EGLint error = getError ? getError() : -1;
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=eglGetPlatformDisplayANGLE error=" + std::to_string(error) + "\n";
         dlclose(gles);
+        if (gles1) dlclose(gles1);
         dlclose(egl);
+        dlclose(feature);
         return out;
     }
 
@@ -134,7 +154,9 @@ std::string runFalkanaAngleVulkanProbe() {
         const EGLint error = getError ? getError() : -1;
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=eglInitialize error=" + std::to_string(error) + "\n";
         dlclose(gles);
+        if (gles1) dlclose(gles1);
         dlclose(egl);
+        dlclose(feature);
         return out;
     }
 
@@ -219,6 +241,8 @@ std::string runFalkanaAngleVulkanProbe() {
 
     cleanup();
     dlclose(gles);
+    if (gles1) dlclose(gles1);
     dlclose(egl);
+    dlclose(feature);
     return out;
 }

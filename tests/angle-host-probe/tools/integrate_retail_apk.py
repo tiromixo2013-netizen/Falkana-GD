@@ -39,11 +39,12 @@ def guard_void_method(path, signature):
     body[locals_index] = f"    .locals {local_count + 1}"
     reg = f"v{local_count}"
     label = f":falkana_angle_skip_{abs(hash(signature)) & 0xffff:x}"
-    guarded = [
+    first_instruction = next((i for i, line in enumerate(body) if line.strip() and not line.lstrip().startswith((".", ":", "#"))), len(body))
+    guarded = body[:first_instruction] + [
         f"    invoke-static {{}}, Lorg/falkana/angleprobe/FalkanaAngleBridge;->isAngleRequested()Z",
         f"    move-result {reg}",
         f"    if-nez {reg}, {label}",
-    ] + body + [label, "    return-void"]
+    ] + body[first_instruction:] + [label, "    return-void"]
     lines[start + 1:end] = guarded
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -64,11 +65,12 @@ def guard_object_method(path, signature):
     body[locals_index] = f"    .locals {local_count + 1}"
     reg = f"v{local_count}"
     label = f":falkana_angle_skip_{abs(hash(signature)) & 0xffff:x}"
-    guarded = [
+    first_instruction = next((i for i, line in enumerate(body) if line.strip() and not line.lstrip().startswith((".", ":", "#"))), len(body))
+    guarded = body[:first_instruction] + [
         f"    invoke-static {{}}, Lorg/falkana/angleprobe/FalkanaAngleBridge;->isAngleRequested()Z",
         f"    move-result {reg}",
         f"    if-nez {reg}, {label}",
-    ] + body + [label, f'    const-string {reg}, ""', f"    return-object {reg}"]
+    ] + body[first_instruction:] + [label, f'    const-string {reg}, ""', f"    return-object {reg}"]
     lines[start + 1:end] = guarded
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

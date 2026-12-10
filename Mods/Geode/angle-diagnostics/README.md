@@ -43,9 +43,14 @@ The Geode log may report ANGLE as active only when the original game's process p
 4. Original Cocos game frames are presented successfully.
 5. Gameplay input, pause/resume, audio and surface recreation remain functional.
 
+## v0.4.0 diagnostics
+
+- Enumerates already-loaded process modules and reports whether `libEGL_angle.so` and `libGLESv2_angle.so` are present, alongside system EGL/GLES, Cocos and the Vulkan loader.
+- This is read-only module inventory; it does not load ANGLE, change Cocos relocations, create EGL contexts or switch the renderer.
+
 ## Current status
 
-The Geode-side ABI consumer, settings and diagnostic log are present in the repository. The early native bridge is not yet implemented or connected to the original game's startup. No compiled `.geode` artifact is claimed yet.
+The Geode-side ABI consumer, settings, module inventory and diagnostic log are present in the repository. The early native bridge is not yet implemented or connected to the original game's startup. No compiled `.geode` artifact is claimed yet.
 
 ## Build
 

@@ -14,8 +14,8 @@ using EGLContext = void*;
 using EGLSurface = void*;
 
 constexpr EGLint EGL_NONE = 0x3038;
-constexpr EGLint EGL_VENDOR = 0x3053;
-constexpr EGLint EGL_VERSION = 0x3054;
+constexpr EGLint EFALKANA_GL_VENDOR = 0x3053;
+constexpr EGLint EFALKANA_GL_VERSION = 0x3054;
 constexpr EGLint EGL_EXTENSIONS = 0x3055;
 constexpr EGLint EGL_SURFACE_TYPE = 0x3033;
 constexpr EGLint EGL_PBUFFER_BIT = 0x0001;
@@ -32,10 +32,10 @@ constexpr EGLenum EGL_OPENGL_ES_API = 0x30A0;
 constexpr EGLenum EGL_PLATFORM_ANGLE_ANGLE = 0x3202;
 constexpr EGLint EGL_PLATFORM_ANGLE_TYPE_ANGLE = 0x3203;
 constexpr EGLint EGL_PLATFORM_ANGLE_TYPE_VULKAN_ANGLE = 0x3450;
-constexpr unsigned int GL_VENDOR = 0x1F00;
-constexpr unsigned int GL_RENDERER = 0x1F01;
-constexpr unsigned int GL_VERSION = 0x1F02;
-constexpr unsigned int GL_COLOR_BUFFER_BIT = 0x00004000;
+constexpr unsigned int FALKANA_GL_VENDOR = 0x1F00;
+constexpr unsigned int FALKANA_GL_RENDERER = 0x1F01;
+constexpr unsigned int FALKANA_GL_VERSION = 0x1F02;
+constexpr unsigned int FALKANA_GL_COLOR_BUFFER_BIT = 0x00004000;
 
 using EGLProc = void (*)();
 using GetProc = EGLProc (*)(const char*);
@@ -172,8 +172,8 @@ std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
         terminate(display);
     };
 
-    const char* eglVendor = queryString(display, EGL_VENDOR);
-    const char* eglVersion = queryString(display, EGL_VERSION);
+    const char* eglVendor = queryString(display, EFALKANA_GL_VENDOR);
+    const char* eglVersion = queryString(display, EFALKANA_GL_VERSION);
     const char* eglExtensions = queryString(display, EGL_EXTENSIONS);
     out += "FALKANA_ANGLE_PROBE EGL_vendor=" + safe(eglVendor) +
         " EGL_version=" + safe(eglVersion) + " client_EGL=" +
@@ -225,11 +225,11 @@ std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
         cleanup(); if (gles1) dlclose(gles1); dlclose(gles); dlclose(egl); dlclose(feature); return out;
     }
 
-    const char* glVendor = reinterpret_cast<const char*>(getString(GL_VENDOR));
-    const char* glRenderer = reinterpret_cast<const char*>(getString(GL_RENDERER));
-    const char* glVersion = reinterpret_cast<const char*>(getString(GL_VERSION));
+    const char* glVendor = reinterpret_cast<const char*>(getString(FALKANA_GL_VENDOR));
+    const char* glRenderer = reinterpret_cast<const char*>(getString(FALKANA_GL_RENDERER));
+    const char* glVersion = reinterpret_cast<const char*>(getString(FALKANA_GL_VERSION));
     clearColor(0.125f, 0.25f, 0.5f, 1.0f);
-    clear(GL_COLOR_BUFFER_BIT);
+    clear(FALKANA_GL_COLOR_BUFFER_BIT);
     finish();
 
     const bool rendererSaysVulkan = containsInsensitive(glRenderer, "vulkan");

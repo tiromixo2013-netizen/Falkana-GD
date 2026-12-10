@@ -1,0 +1,77 @@
+name: Package verified early ANGLE bootstrap into retail APK
+
+on:
+  push:
+    branches: [angle-early-bootstrap-bridge-v1]
+    paths:
+      - '.github/workflows/package-angle-early-bootstrap.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-retail:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-early-bootstrap-bridge-v1
+      - name: Restore dependency Git object format
+        run: git config --global --unset init.defaultObjectFormat
+      - uses: actions/download-artifact@v4
+        with:
+          name: retail-gd-angle-gles-dispatch-probe
+          path: /tmp/retail-artifact
+          repository: ${{ github.repository }}
+          run-id: 48612700053
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Falkana-ANGLE-Early-Bootstrap-ARM64
+          path: /tmp/bootstrap-artifact
+          repository: ${{ github.repository }}
+          run-id: 48613161686
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: build-tools;35.0.0
+      - name: Replace only the native bootstrap library
+        run: |
+          set -euo pipefail
+          BASE="$(find /tmp/retail-artifact -name 'Falkana-GD-Integrated-Lifecycle-v37.apk' -print -quit)"
+          NEW_SO="$(find /tmp/bootstrap-artifact -name 'libangle_host_probe.so' -print -quit)"
+          test -s "$BASE"
+          test -s "$NEW_SO"
+          mkdir -p /tmp/patch/lib/arm64-v8a
+          cp "$NEW_SO" /tmp/patch/lib/arm64-v8a/libangle_host_probe.so
+          cp "$BASE" /tmp/falkana-retail-bootstrap-unsigned.apk
+          unzip -p /tmp/falkana-retail-bootstrap-unsigned.apk lib/arm64-v8a/libangle_host_probe.so > /tmp/old-angle-host-probe.so
+          test -s /tmp/old-angle-host-probe.so
+          zip -q -d /tmp/falkana-retail-bootstrap-unsigned.apk lib/arm64-v8a/libangle_host_probe.so
+          (cd /tmp/patch && zip -q /tmp/falkana-retail-bootstrap-unsigned.apk lib/arm64-v8a/libangle_host_probe.so)
+          zip -q -d /tmp/falkana-retail-bootstrap-unsigned.apk 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' 'META-INF/SIG-*' || true
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -f -p 4 /tmp/falkana-retail-bootstrap-unsigned.apk /tmp/falkana-retail-bootstrap-aligned.apk
+          keytool -genkeypair -noprompt -keystore /tmp/falkana-bootstrap-signing.keystore -storepass android -keypass android -alias falkana -dname "CN=Falkana-GD Early Bootstrap" -keyalg RSA -keysize 2048 -validity 10000
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/falkana-bootstrap-signing.keystore --ks-key-alias falkana --ks-pass pass:android --key-pass pass:android --out /tmp/Falkana-GD-Early-Bootstrap-Retail.apk /tmp/falkana-retail-bootstrap-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose /tmp/Falkana-GD-Early-Bootstrap-Retail.apk
+          unzip -p /tmp/Falkana-GD-Early-Bootstrap-Retail.apk lib/arm64-v8a/libangle_host_probe.so > /tmp/packaged-angle-host-probe.so
+          cmp "$NEW_SO" /tmp/packaged-angle-host-probe.so
+          unzip -p /tmp/Falkana-GD-Early-Bootstrap-Retail.apk classes3.dex | strings | grep -F 'nativeIsAngleRequested'
+          unzip -p /tmp/Falkana-GD-Early-Bootstrap-Retail.apk lib/arm64-v8a/libGLESv2.so > /tmp/packaged-gles-proxy.so
+          unzip -p /tmp/Falkana-GD-Early-Bootstrap-Retail.apk lib/arm64-v8a/libcocos2dcpp.so > /tmp/packaged-cocos.so
+          test -s /tmp/packaged-gles-proxy.so && test -s /tmp/packaged-cocos.so
+          "$BUILD_TOOLS/aapt" dump badging /tmp/Falkana-GD-Early-Bootstrap-Retail.apk | grep -F "package: name='com.robtopx.geometryjump'"
+          sha256sum /tmp/Falkana-GD-Early-Bootstrap-Retail.apk | tee /tmp/Falkana-GD-Early-Bootstrap-Retail.sha256
+          echo 'EARLY_BOOTSTRAP_RETAIL_APK=PASS'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-GD-Early-Bootstrap-Retail
+          path: |
+            /tmp/Falkana-GD-Early-Bootstrap-Retail.apk
+            /tmp/Falkana-GD-Early-Bootstrap-Retail.sha256
+          if-no-files-found: error
+          retention-days: 14

@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "angle_early_bootstrap_api.h"
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/log.h>
@@ -198,10 +199,15 @@ void renderLoop() {
         destroyEgl(); g.running = false; return;
     }
 
-    report("ANGLE_GL_VENDOR", reinterpret_cast<const char*>(g.glGetString(GL_VENDOR)));
-    report("ANGLE_GL_RENDERER", reinterpret_cast<const char*>(g.glGetString(GL_RENDERER)));
-    report("ANGLE_GL_VERSION", reinterpret_cast<const char*>(g.glGetString(GL_VERSION)));
+    const char* glVendor = reinterpret_cast<const char*>(g.glGetString(GL_VENDOR));
+    const char* glRenderer = reinterpret_cast<const char*>(g.glGetString(GL_RENDERER));
+    const char* glVersion = reinterpret_cast<const char*>(g.glGetString(GL_VERSION));
+    report("ANGLE_GL_VENDOR", glVendor);
+    report("ANGLE_GL_RENDERER", glRenderer);
+    report("ANGLE_GL_VERSION", glVersion);
     report("ANGLE_VULKAN_CONTEXT_READY", "1");
+    falkana_angle_set_runtime_info_v1(g.queryString(g.display, EGL_VENDOR), eglVersion, glVendor, glRenderer, glVersion, nullptr, nullptr);
+    if (glRenderer && std::strstr(glRenderer, "ANGLE")) falkana_angle_mark_v1(FALKANA_ANGLE_EGL_CONTEXT_ANGLE);
 
     using InitProxy = int (*)(void*, void*);
     using ProxyCount = int (*)();
@@ -338,6 +344,8 @@ void renderLoop() {
     }
 
     if (g.rendererClass && !dispatchPass) { report("COCOS_NATIVE_INIT_STATUS", "BLOCKED_GLES_INTERPOSITION"); g.running = false; destroyEgl(); return; }
+    if (g.rendererClass && cocosRelocationPass && dispatchPass)
+        falkana_angle_mark_v1(FALKANA_ANGLE_GLES_DISPATCH_ANGLE);
     JNIEnv* gameEnv = nullptr;
     bool detachGameThread = false;
     jmethodID nativeInitMethod = nullptr, nativeRenderMethod = nullptr, nativePauseMethod = nullptr, nativeResumeMethod = nullptr;
@@ -429,6 +437,8 @@ void renderLoop() {
         }
         ++swapSuccessCount;
         if (swapSuccessCount == 1) { report("EGL_FIRST_SWAP_BUFFERS", "PASS"); report("RENDER_LOOP_FIRST_FRAME", "PASS"); }
+        if (g.rendererClass && gameFrameCount > 0)
+            falkana_angle_mark_v1(FALKANA_ANGLE_FRAME_PRESENTED);
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
     if (g.rendererClass && gameEnv) {

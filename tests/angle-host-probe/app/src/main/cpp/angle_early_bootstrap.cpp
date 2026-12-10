@@ -15,7 +15,7 @@ std::atomic<std::uint32_t> flags{0};
 void* proxyHandle=nullptr; void* glesHandle=nullptr; void* eglHandle=nullptr;
 std::string reqPath;
 void cp(char* d,std::size_t n,const char* s){if(n)std::snprintf(d,n,"%s",s?s:"");}
-std::string packageName(){FILE*f=std::fopen("/proc/self/cmdline","rb");if(!f)return{};char b[256]{};auto n=std::fread(b,1,255,f);std::fclose(f);return n?std::string(b,n):std::string{};}
+std::string packageName(){FILE*f=std::fopen("/proc/self/cmdline","rb");if(!f)return{};char b[256]{};auto n=std::fread(b,1,255,f);std::fclose(f);return n?std::string(b):std::string{};}
 std::string libDir(){Dl_info i{};if(!dladdr(reinterpret_cast<void*>(&libDir),&i)||!i.dli_fname)return{};std::string p=i.dli_fname;auto n=p.find_last_of('/');return n==std::string::npos?std::string{}:p.substr(0,n);}
 bool readRequest(){reqPath="/data/user/0/"+packageName()+"/files/falkana-angle-startup-request";FILE*f=std::fopen(reqPath.c_str(),"rb");if(!f)return false;char c=0;bool ok=std::fread(&c,1,1,f)==1&&c=='1';std::fclose(f);return ok;}
 bool writeRequest(bool on){if(reqPath.empty())reqPath="/data/user/0/"+packageName()+"/files/falkana-angle-startup-request";auto n=reqPath.find_last_of('/');if(n==std::string::npos||access(reqPath.substr(0,n).c_str(),W_OK)!=0)return false;FILE*f=std::fopen(reqPath.c_str(),"wb");if(!f)return false;char c=on?'1':'0';bool ok=std::fwrite(&c,1,1,f)==1&&std::fflush(f)==0;std::fclose(f);return ok;}

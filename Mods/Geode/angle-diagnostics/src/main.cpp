@@ -186,7 +186,8 @@ void startAngleVulkanProbe() {
     }
     std::thread([] {
         log::info("FALKANA_ANGLE_PROBE starting isolated Vulkan pbuffer test on worker thread");
-        const auto report = runFalkanaAngleVulkanProbe();
+        const auto angleDir = (Mod::get()->getResourcesDir() / "angle" / "arm64-v8a").string();
+        const auto report = runFalkanaAngleVulkanProbe(angleDir);
         log::info("{}", report);
         probeRunning.store(false);
     }).detach();

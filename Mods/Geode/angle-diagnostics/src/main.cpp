@@ -1,6 +1,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <dlfcn.h>
+#include <link.h>
+#include <cstring>
 #include <atomic>
 #include <cstdint>
 #include "angle_bridge_api.h"
@@ -31,6 +33,43 @@ void reportSymbolOwner(const char* name, void* address) {
             info.dli_sname ? info.dli_sname : "unknown");
     } else {
         log::warn("FALKANA_OWNER symbol={} provider=UNKNOWN", name);
+    }
+}
+
+struct LoadedLibraryState {
+    bool angleEgl = false;
+    bool angleGles = false;
+    bool systemEgl = false;
+    bool systemGles = false;
+    bool cocos = false;
+    bool vulkan = false;
+};
+
+int inspectLoadedLibrary(dl_phdr_info* info, size_t, void* opaque) {
+    auto* state = static_cast<LoadedLibraryState*>(opaque);
+    const char* path = info->dlpi_name ? info->dlpi_name : "";
+    if (!*path) return 0;
+    if (std::strstr(path, "libEGL_angle.so")) state->angleEgl = true;
+    if (std::strstr(path, "libGLESv2_angle.so")) state->angleGles = true;
+    if (std::strstr(path, "libEGL.so")) state->systemEgl = true;
+    if (std::strstr(path, "libGLESv2.so")) state->systemGles = true;
+    if (std::strstr(path, "libcocos2dcpp.so")) state->cocos = true;
+    if (std::strstr(path, "libvulkan.so")) state->vulkan = true;
+    return 0;
+}
+
+void inspectLoadedGraphicsLibraries() {
+    LoadedLibraryState state{};
+    dl_iterate_phdr(inspectLoadedLibrary, &state);
+    log::info("FALKANA_MODULES ANGLE_EGL={} ANGLE_GLES={} system_EGL={} system_GLES={} Cocos={} Vulkan_loader={}",
+        state.angleEgl ? "LOADED" : "ABSENT",
+        state.angleGles ? "LOADED" : "ABSENT",
+        state.systemEgl ? "LOADED" : "ABSENT",
+        state.systemGles ? "LOADED" : "ABSENT",
+        state.cocos ? "LOADED" : "ABSENT",
+        state.vulkan ? "LOADED" : "ABSENT");
+    if (!state.angleEgl || !state.angleGles) {
+        log::warn("FALKANA_MODULES packaged ANGLE EGL/GLES pair is not fully loaded in the Geometry Dash process");
     }
 }
 
@@ -122,9 +161,10 @@ class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         static std::atomic<bool> reported{false};
         if (!reported.exchange(true) && Mod::get()->getSettingValue<bool>("diagnostic-report")) {
-            log::info("========== FALKANA ANGLE CONTEXT PROBE v0.3.0 ==========");
+            log::info("========== FALKANA ANGLE CONTEXT PROBE v0.4.0 ==========");
             log::info("FALKANA_PROBE first Cocos draw reached; read-only inspection on render thread");
             log::info("FALKANA_PROBE no EGL/GLES detours, no context creation, no renderer switch");
+            inspectLoadedGraphicsLibraries();
             inspectCurrentContext();
             logBridgeSnapshot();
             log::info("=========================================================");
@@ -148,7 +188,7 @@ void syncPreference() {
 }
 
 $on_mod(Loaded) {
-    log::info("FALKANA_PROBE v0.3.0 loaded; passive context ownership diagnostics enabled");
+    log::info("FALKANA_PROBE v0.4.0 loaded; passive module and context diagnostics enabled");
     syncPreference();
     listenForSettingChanges<bool>("enable-angle", [](bool enabled) {
         auto set = reinterpret_cast<FalkanaAngleSetStartupRequestV1Fn>(

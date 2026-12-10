@@ -223,7 +223,7 @@ void auditRelocationEntry(const CocosRelocAudit& a, std::uint64_t offset,
     if (nameOffset >= a.strtabSize) return;
     const char* name = a.strtab + nameOffset;
     const auto remaining = a.strtabSize - nameOffset;
-    if (!std::memchr(name, \'\\0\', remaining) || !isGlesImport(name) || !seen.insert(name).second) return;
+    if (!std::memchr(name, '\0', remaining) || !isGlesImport(name) || !seen.insert(name).second) return;
     ++total;
     void** slot = reinterpret_cast<void**>(a.base + offset);
     Dl_info owner{};

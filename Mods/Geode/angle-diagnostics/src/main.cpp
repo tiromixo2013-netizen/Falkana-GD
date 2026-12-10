@@ -9,7 +9,7 @@ using EGLGetCurrentContextFn = void* (*)();
 using EGLQueryStringFn = const char* (*)(void*, int);
 using GLGetStringFn = const unsigned char* (*)(unsigned int);
 constexpr int EGL_VENDOR = 0x3053, EGL_VERSION = 0x3054;
-constexpr unsigned int GL_VENDOR = 0x1F00, GL_RENDERER = 0x1F01, GL_VERSION = 0x1F02;
+constexpr unsigned int FALKANA_GL_VENDOR = 0x1F00, FALKANA_GL_RENDERER = 0x1F01, FALKANA_GL_VERSION = 0x1F02;
 bool containsAngle(const char* s) {
     if (!s) return false;
     const std::string v(s);
@@ -32,9 +32,9 @@ void logCurrentGraphicsContext() {
     }
     const char* ev = qe(display, EGL_VENDOR);
     const char* eversion = qe(display, EGL_VERSION);
-    const char* gv = reinterpret_cast<const char*>(gg(GL_VENDOR));
-    const char* gr = reinterpret_cast<const char*>(gg(GL_RENDERER));
-    const char* gversion = reinterpret_cast<const char*>(gg(GL_VERSION));
+    const char* gv = reinterpret_cast<const char*>(gg(FALKANA_GL_VENDOR));
+    const char* gr = reinterpret_cast<const char*>(gg(FALKANA_GL_RENDERER));
+    const char* gversion = reinterpret_cast<const char*>(gg(FALKANA_GL_VERSION));
     const bool angle = containsAngle(ev) || containsAngle(gv) || containsAngle(gr);
     log::info("ANGLE context probe: EGL_vendor={} EGL_version={}", ev ? ev : "unknown", eversion ? eversion : "unknown");
     log::info("ANGLE context probe: GL_vendor={} renderer={} version={}", gv ? gv : "unknown", gr ? gr : "unknown", gversion ? gversion : "unknown");

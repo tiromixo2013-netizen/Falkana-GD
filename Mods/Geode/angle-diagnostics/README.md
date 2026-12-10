@@ -2,7 +2,7 @@
 
 This is an in-process Geode mod for the original Geometry Dash Android 2.2081 installation. It does not modify or replace the APK.
 
-## v0.5.0 experiment
+## v0.5.1 experiment
 
 The Android64 CI workflow downloads the exact four-library ARM64 ANGLE runtime used by the successful A05 Vulkan probe, verifies all SHA-256 hashes, and packages the binaries under the mod's resources folder declared in `mod.json`. The optional **Run isolated ANGLE Vulkan test** setting starts a worker-thread probe that:
 

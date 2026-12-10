@@ -30,7 +30,7 @@ void currentContext(const char* stage){
  auto gd=reinterpret_cast<GetCurrentDisplay>(dlsym(RTLD_DEFAULT,"eglGetCurrentDisplay"));
  auto gc=reinterpret_cast<EContext(*)()>(dlsym(RTLD_DEFAULT,"eglGetCurrentContext"));
  auto qe=reinterpret_cast<const char*(*)(EDisplay,EInt)>(dlsym(RTLD_DEFAULT,"eglQueryString"));
- auto gs=reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT,"glGetString"));
+ auto gs=oGetString ? oGetString : reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT,"glGetString"));
  if(!gd||!gc||!qe||!gs){log::warn("FALKANA_PROBE {} current EGL/GL query exports unavailable",stage);return;}
  auto d=gd(); auto c=gc(); if(!d||!c){log::warn("FALKANA_PROBE {} no current EGL context on this thread",stage);return;}
  auto ev=qe(d,EGL_VENDOR); auto ver=qe(d,EGL_VERSION);
@@ -38,7 +38,7 @@ void currentContext(const char* stage){
  log::info("FALKANA_PROBE {} EGL_vendor={} EGL_version={}",stage,ev?ev:"unknown",ver?ver:"unknown");
  log::info("FALKANA_PROBE {} GL_vendor={} renderer={} version={} identity={}",stage,gv?gv:"unknown",gr?gr:"unknown",glv?glv:"unknown",angle(ev)||angle(gv)||angle(gr)?"ANGLE_REPORTED_ONLY":"NON_ANGLE_OR_UNKNOWN");
 }
-void caller(const char* api){ void* p=__builtin_return_address(0); Dl_info i{}; if(p&&dladdr(p,&i)&&i.dli_fname) log::info("FALKANA_PROBE {} first_caller={} address={}",api,i.dli_fname,p); else log::info("FALKANA_PROBE {} first_caller=unknown address={}",api,p); }
+void caller(const char* api, void* p){ Dl_info i{}; if(p&&dladdr(p,&i)&&i.dli_fname) log::info("FALKANA_PROBE {} first_caller={} address={}",api,i.dli_fname,p); else log::info("FALKANA_PROBE {} first_caller=unknown address={}",api,p); }
 
 template<class Fn> bool hookApi(const char* name,Fn detour,Fn& original){
  void* address=dlsym(RTLD_DEFAULT,name); if(!address){log::warn("FALKANA_PROBE missing export {}",name);return false;}
@@ -57,9 +57,9 @@ ESurface dCreateSurface(EDisplay d,EConfig c,void* w,const EInt* a){if(++nCreate
 EBool dSwap(EDisplay d,ESurface s){auto n=++nSwap;if(n==1)event("FIRST_EGL_SWAP_BUFFERS");auto r=oSwap?oSwap(d,s):0;if(n==1)log::info("FALKANA_PROBE first eglSwapBuffers result={}",r);return r;}
 void* dGetProc(const char* s){auto n=++nGetProc;auto r=oGetProc?oGetProc(s):nullptr;if(n==1)event("FIRST_EGL_GET_PROC_ADDRESS");if(s&&(std::string(s).find("glDraw")==0||std::string(s)=="glGetString"||std::string(s)=="glClear"))log::info("FALKANA_PROBE eglGetProcAddress {} -> {}",s,r);return r;}
 const unsigned char* dGetString(EEnum e){auto n=++nGetString;auto r=oGetString?oGetString(e):nullptr;if(n==1){event("FIRST_GL_GET_STRING");currentContext("FIRST_GL_GET_STRING");}return r;}
-void dDrawArrays(EEnum m,int f,int c){if(++nDrawArrays==1){event("FIRST_GL_DRAW_ARRAYS");caller("glDrawArrays");}if(oDrawArrays)oDrawArrays(m,f,c);}
-void dDrawElements(EEnum m,int c,EEnum t,const void* p){if(++nDrawElements==1){event("FIRST_GL_DRAW_ELEMENTS");caller("glDrawElements");}if(oDrawElements)oDrawElements(m,c,t,p);}
-void dClear(EEnum m){if(++nClear==1){event("FIRST_GL_CLEAR");caller("glClear");}if(oClear)oClear(m);}
+void dDrawArrays(EEnum m,int f,int c){if(++nDrawArrays==1){event("FIRST_GL_DRAW_ARRAYS");caller("glDrawArrays",__builtin_return_address(0));}if(oDrawArrays)oDrawArrays(m,f,c);}
+void dDrawElements(EEnum m,int c,EEnum t,const void* p){if(++nDrawElements==1){event("FIRST_GL_DRAW_ELEMENTS");caller("glDrawElements",__builtin_return_address(0));}if(oDrawElements)oDrawElements(m,c,t,p);}
+void dClear(EEnum m){if(++nClear==1){event("FIRST_GL_CLEAR");caller("glClear",__builtin_return_address(0));}if(oClear)oClear(m);}
 void install(){
  log::info("FALKANA_PROBE installing diagnostic hooks only; renderer remains unchanged");
  hookApi("eglGetDisplay",&dGetDisplay,oGetDisplay); hookApi("eglInitialize",&dInitialize,oInitialize);

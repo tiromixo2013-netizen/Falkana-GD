@@ -1,24 +1,22 @@
 {
   "geode": "v5.11.2",
-  "gd": {
-    "android": "2.2081"
-  },
+  "gd": { "android": "2.2081" },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Diagnostics",
-  "version": "v0.1.0",
+  "version": "v0.2.0",
   "developer": "tiromixo2013-netizen",
-  "description": "Geode-side ANGLE startup preference and diagnostic logging. Runtime EGL/GLES routing requires the separate early-startup bridge.",
+  "description": "ANGLE startup preference handoff and runtime diagnostics for Geometry Dash Android.",
   "settings": {
     "enable-angle": {
       "name": "Request ANGLE backend",
-      "description": "Saved startup preference only. Requires the native early-startup bridge; changing it requires a full game restart.",
+      "description": "Startup preference only. Requires the early Android bridge and a full game restart.",
       "type": "bool",
       "default": false,
       "requires-restart": true
     },
     "diagnostic-report": {
       "name": "Write startup diagnostic",
-      "description": "Write the ANGLE diagnostic snapshot to the Geode log on startup.",
+      "description": "Write ANGLE runtime ownership, Vulkan and fallback status to Geode logs.",
       "type": "bool",
       "default": true
     }

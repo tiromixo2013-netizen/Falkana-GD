@@ -3,6 +3,7 @@ project(FalkanaAngleDiagnostics VERSION 0.4.0)
 
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
+    src/angle_vulkan_probe.cpp
 )
 
 if (NOT DEFINED ENV{GEODE_SDK})

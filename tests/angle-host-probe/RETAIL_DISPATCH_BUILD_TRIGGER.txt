@@ -1,1 +1,0 @@
-Build trigger only. The next CI artifact must be treated as a dispatch-validation candidate, not proof of device runtime success. Preserve the v37 reference APK and its verified SHA-256 unchanged.

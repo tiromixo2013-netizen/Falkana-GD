@@ -12,6 +12,7 @@
 namespace {
 FalkanaAngleDiagnosticsV1 diag{FALKANA_ANGLE_BRIDGE_ABI_V1,sizeof(FalkanaAngleDiagnosticsV1),0,0,{},{},{},{},{},{},{}};
 std::atomic<std::uint32_t> flags{0};
+std::atomic<std::uint32_t> bootRequested{0};
 void* proxyHandle=nullptr; void* glesHandle=nullptr; void* eglHandle=nullptr;
 std::string reqPath;
 void cp(char* d,std::size_t n,const char* s){if(n)std::snprintf(d,n,"%s",s?s:"");}
@@ -33,11 +34,11 @@ bool preload(){auto dir=libDir();if(dir.empty()){fail("cannot locate native libr
 }
 }
 extern "C" __attribute__((visibility("default"))) const FalkanaAngleDiagnosticsV1* falkana_angle_get_diagnostics_v1(){diag.flags=flags.load();return &diag;}
-extern "C" __attribute__((visibility("default"))) int falkana_angle_set_startup_request_v1(std::uint32_t on){bool ok=writeRequest(on!=0);if(ok){diag.startup_requested=on?1u:0u;LOGI("STARTUP_REQUEST_PERSIST=%s",on?"ON":"OFF");}else cp(diag.last_error,sizeof(diag.last_error),"cannot persist app-private startup request");return ok?1:0;}
+extern "C" __attribute__((visibility("default"))) int falkana_angle_set_startup_request_v1(std::uint32_t on){bool ok=writeRequest(on!=0);if(ok){LOGI("STARTUP_REQUEST_PERSIST=%s (applies after full restart)",on?"ON":"OFF");}else cp(diag.last_error,sizeof(diag.last_error),"cannot persist app-private startup request");return ok?1:0;}
 extern "C" __attribute__((visibility("default"))) void falkana_angle_mark_v1(std::uint32_t f){flags.fetch_or(f);diag.flags=flags.load();}
 extern "C" __attribute__((visibility("default"))) void falkana_angle_set_runtime_info_v1(const char*a,const char*b,const char*c,const char*d,const char*e,const char*f,const char*g){cp(diag.egl_vendor,sizeof(diag.egl_vendor),a);cp(diag.egl_version,sizeof(diag.egl_version),b);cp(diag.gl_vendor,sizeof(diag.gl_vendor),c);cp(diag.gl_renderer,sizeof(diag.gl_renderer),d);cp(diag.gl_version,sizeof(diag.gl_version),e);cp(diag.vulkan_device,sizeof(diag.vulkan_device),f);cp(diag.last_error,sizeof(diag.last_error),g);}
-extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*,void*){reqPath="/data/user/0/"+packageName()+"/files/falkana-angle-startup-request";diag.startup_requested=readRequest()?1u:0u;flags.store(FALKANA_ANGLE_BOOTSTRAP_LOADED);LOGI("BOOTSTRAP_LIBRARY=LOADED request=%s",diag.startup_requested?"ON":"OFF");if(diag.startup_requested&&!preload()){diag.startup_requested=0;writeRequest(false);if(proxyHandle){dlclose(proxyHandle);proxyHandle=nullptr;}}return JNI_VERSION_1_6;}
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*,void*){reqPath="/data/user/0/"+packageName()+"/files/falkana-angle-startup-request";diag.startup_requested=readRequest()?1u:0u;bootRequested.store(diag.startup_requested,std::memory_order_release);flags.store(FALKANA_ANGLE_BOOTSTRAP_LOADED);LOGI("BOOTSTRAP_LIBRARY=LOADED request=%s",diag.startup_requested?"ON":"OFF");if(diag.startup_requested&&!preload()){diag.startup_requested=0;bootRequested.store(0,std::memory_order_release);writeRequest(false);if(proxyHandle){dlclose(proxyHandle);proxyHandle=nullptr;}}return JNI_VERSION_1_6;}
 
 extern "C" __attribute__((visibility("default"))) int falkana_angle_is_startup_requested_v1() {
-    return diag.startup_requested ? 1 : 0;
+    return bootRequested.load(std::memory_order_acquire) ? 1 : 0;
 }

@@ -184,7 +184,7 @@ void startAngleVulkanProbe() {
         log::warn("FALKANA_ANGLE_PROBE already running; duplicate request ignored");
         return;
     }
-    const auto angleDir = (Mod::get()->getResourcesDir() / "angle" / "arm64-v8a").string();
+    const auto angleDir = (Mod::get()->getResourcesDir() / "arm64-v8a").string();
     std::thread([angleDir] {
         log::info("FALKANA_ANGLE_PROBE starting isolated Vulkan pbuffer test on worker thread");
         const auto report = runFalkanaAngleVulkanProbe(angleDir);

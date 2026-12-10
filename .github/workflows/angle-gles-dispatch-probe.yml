@@ -126,7 +126,7 @@ jobs:
           while IFS= read -r entry; do
             name="${entry##*/}"
             case "$name" in
-              libGLESv2.so|libEGL.so|libEGL_angle.so|libGLESv2_angle.so|libGLESv1_CM_angle.so|libfeature_support_angle.so) continue ;;
+              libGLESv2.so|libEGL.so|libEGL_angle.so|libGLESv2_angle.so|libGLESv1_CM_angle.so|libfeature_support_angle.so|libangle_host_probe.so|libgles_dispatch_probe.so) continue ;;
             esac
             unzip -p /tmp/geometry-dash.apk "$entry" > "$NATIVE_DIR/$name"
             test -s "$NATIVE_DIR/$name"

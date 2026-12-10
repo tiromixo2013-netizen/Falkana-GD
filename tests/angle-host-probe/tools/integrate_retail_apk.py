@@ -43,8 +43,6 @@ def main():
     g = geometry.read_text(encoding="utf-8")
     pattern = re.compile(r'(?m)^(\s*)const-string v0, "cocos2dcpp"\n\s*invoke-static \{v0\}, Ljava/lang/System;->loadLibrary\(Ljava/lang/String;\)V')
     replacement = (
-        '    const-string v0, "GLESv2"\n'
-        '    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V\n'
         '    const-string v0, "angle_host_probe"\n'
         '    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V\n'
         '    const-string v0, "cocos2dcpp"\n'

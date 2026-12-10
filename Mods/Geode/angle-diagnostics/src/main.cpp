@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <Geode/modify/CCDirector.hpp>
 #include <dlfcn.h>
 #include <time.h>
 #include <atomic>

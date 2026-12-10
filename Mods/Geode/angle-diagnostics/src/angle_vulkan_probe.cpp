@@ -37,11 +37,14 @@ constexpr unsigned int GL_RENDERER = 0x1F01;
 constexpr unsigned int GL_VERSION = 0x1F02;
 constexpr unsigned int GL_COLOR_BUFFER_BIT = 0x00004000;
 
+using EGLProc = void (*)();
+using GetProc = EGLProc (*)(const char*);
+
 template <class T>
-T symbol(void* handle, const char* name, void* (*getProc)(const char*)) {
-    auto* p = handle ? dlsym(handle, name) : nullptr;
-    if (!p && getProc) p = getProc(name);
-    return reinterpret_cast<T>(p);
+T symbol(void* handle, const char* name, GetProc getProc) {
+    if (void* p = handle ? dlsym(handle, name) : nullptr) return reinterpret_cast<T>(p);
+    if (getProc) return reinterpret_cast<T>(getProc(name));
+    return nullptr;
 }
 
 std::string safe(const char* value) {
@@ -89,7 +92,6 @@ std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
         out += "FALKANA_ANGLE_PROBE note=GLES1_library_unavailable reason=" + safe(dlerror()) + "\n";
     }
 
-    using GetProc = void* (*)(const char*);
     using GetPlatformDisplay = EGLDisplay (*)(EGLenum, void*, const EGLint*);
     using Initialize = EGLBoolean (*)(EGLDisplay, EGLint*, EGLint*);
     using ChooseConfig = EGLBoolean (*)(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*);
@@ -180,7 +182,7 @@ std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
     if (!bindAPI(EGL_OPENGL_ES_API)) {
         const EGLint error = getError ? getError() : -1;
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=eglBindAPI error=" + std::to_string(error) + "\n";
-        cleanup(); dlclose(gles); dlclose(egl); return out;
+        cleanup(); if (gles1) dlclose(gles1); dlclose(gles); dlclose(egl); dlclose(feature); return out;
     }
 
     const EGLint configAttrs[] = {
@@ -194,7 +196,7 @@ std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
     if (!chooseConfig(display, configAttrs, &config, 1, &configCount) || configCount < 1) {
         const EGLint error = getError ? getError() : -1;
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=eglChooseConfig error=" + std::to_string(error) + "\n";
-        cleanup(); dlclose(gles); dlclose(egl); return out;
+        cleanup(); if (gles1) dlclose(gles1); dlclose(gles); dlclose(egl); dlclose(feature); return out;
     }
 
     const EGLint pbufferAttrs[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
@@ -204,13 +206,13 @@ std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
     if (!surface || !context) {
         const EGLint error = getError ? getError() : -1;
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=create_pbuffer_or_context error=" + std::to_string(error) + "\n";
-        cleanup(); dlclose(gles); dlclose(egl); return out;
+        cleanup(); if (gles1) dlclose(gles1); dlclose(gles); dlclose(egl); dlclose(feature); return out;
     }
 
     if (!makeCurrent(display, surface, surface, context)) {
         const EGLint error = getError ? getError() : -1;
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=eglMakeCurrent error=" + std::to_string(error) + "\n";
-        cleanup(); dlclose(gles); dlclose(egl); return out;
+        cleanup(); if (gles1) dlclose(gles1); dlclose(gles); dlclose(egl); dlclose(feature); return out;
     }
     current = true;
 
@@ -220,7 +222,7 @@ std::string runFalkanaAngleVulkanProbe(const std::string& angleDirectory) {
     auto finish = symbol<Finish>(gles, "glFinish", getProc);
     if (!getString || !clearColor || !clear || !finish) {
         out += "FALKANA_ANGLE_PROBE result=FAIL stage=resolve_GLES_exports\n";
-        cleanup(); dlclose(gles); dlclose(egl); return out;
+        cleanup(); if (gles1) dlclose(gles1); dlclose(gles); dlclose(egl); dlclose(feature); return out;
     }
 
     const char* glVendor = reinterpret_cast<const char*>(getString(GL_VENDOR));

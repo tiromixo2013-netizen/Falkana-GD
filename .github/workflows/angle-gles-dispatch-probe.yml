@@ -167,7 +167,7 @@ jobs:
             cp "$source" "$target"
           done
           # The v37-only host DEX is removed before the new host DEX is appended.
-          rm -rf /tmp/gd-lifecycle-audit/decoded/smali_classes3
+          rm -rf /tmp/gd-lifecycle-audit/decoded/smali_classes2 /tmp/gd-lifecycle-audit/decoded/smali_classes3
           find /tmp/gd-lifecycle-audit/decoded -type f -name '*.smali' | while IFS= read -r f; do
             case "$f" in
               */com/robtopx/geometryjump/GeometryJump.smali|*/org/cocos2dx/lib/Cocos2dxActivity.smali|*/org/cocos2dx/lib/Cocos2dxGLSurfaceView.smali|*/org/cocos2dx/lib/Cocos2dxRenderer.smali|*/org/cocos2dx/lib/Cocos2dxHelper.smali|*/org/fmod/FMOD.smali)

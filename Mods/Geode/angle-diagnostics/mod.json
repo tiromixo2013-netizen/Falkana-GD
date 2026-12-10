@@ -5,7 +5,7 @@
     },
     "id": "falkana.angle-diagnostics",
     "name": "Falkana ANGLE Vulkan Experiment",
-    "version": "v0.5.0",
+    "version": "v0.5.1",
     "developer": "tiromixo2013-netizen",
     "description": "Read-only game diagnostics plus an opt-in isolated ANGLE Vulkan pbuffer experiment. Does not replace the game's renderer.",
     "settings": {

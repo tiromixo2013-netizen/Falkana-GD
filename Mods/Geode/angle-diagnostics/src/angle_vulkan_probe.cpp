@@ -2,6 +2,7 @@
 #include <cstring>
 #include <string>
 #include <algorithm>
+#include <cctype>
 
 namespace {
 using EGLBoolean = unsigned int;

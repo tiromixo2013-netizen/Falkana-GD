@@ -38,3 +38,5 @@ jobs:
 # Rebuild after the EGL current-display signature correction.
 
 # Rebuild after recursive GL-query and caller-address fixes.
+
+# Rebuild after GLES enum macro collision fix.

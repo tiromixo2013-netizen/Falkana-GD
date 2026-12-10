@@ -1,9 +1,14 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <dlfcn.h>
+#include <link.h>
+#include <elf.h>
 #include <time.h>
 #include <atomic>
 #include <cstdint>
+#include <cstring>
+#include <string>
+#include <unordered_set>
 
 using namespace geode::prelude;
 
@@ -31,48 +36,183 @@ std::uint64_t nowNs() {
     return std::uint64_t(t.tv_sec) * 1000000000ull + std::uint64_t(t.tv_nsec);
 }
 
-void inspectCurrentContext() {
-    auto getDisplay = reinterpret_cast<GetCurrentDisplay>(
-        dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay")
-    );
-    auto getContext = reinterpret_cast<GetCurrentContext>(
-        dlsym(RTLD_DEFAULT, "eglGetCurrentContext")
-    );
-    auto queryString = reinterpret_cast<QueryString>(
-        dlsym(RTLD_DEFAULT, "eglQueryString")
-    );
-    auto getString = reinterpret_cast<GetString>(
-        dlsym(RTLD_DEFAULT, "glGetString")
-    );
+struct ModuleInfo {
+    std::uintptr_t base = 0;
+    std::uintptr_t low = UINTPTR_MAX;
+    std::uintptr_t high = 0;
+    const ElfW(Phdr)* phdr = nullptr;
+    ElfW(Half) phnum = 0;
+    bool found = false;
+};
 
+int findCocosModule(dl_phdr_info* info, size_t, void* opaque) {
+    auto* out = static_cast<ModuleInfo*>(opaque);
+    const char* name = info->dlpi_name ? info->dlpi_name : "";
+    if (!std::strstr(name, "libcocos2dcpp.so")) return 0;
+    out->base = static_cast<std::uintptr_t>(info->dlpi_addr);
+    out->phdr = info->dlpi_phdr;
+    out->phnum = info->dlpi_phnum;
+    for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i) {
+        const auto& p = info->dlpi_phdr[i];
+        if (p.p_type != PT_LOAD) continue;
+        const auto begin = out->base + p.p_vaddr;
+        const auto end = begin + p.p_memsz;
+        if (begin < out->low) out->low = begin;
+        if (end > out->high) out->high = end;
+    }
+    out->found = out->high > out->low;
+    return 1;
+}
+
+bool inModule(const ModuleInfo& m, std::uintptr_t p, std::size_t n) {
+    return m.found && p >= m.low && p <= m.high && n <= m.high - p;
+}
+
+template <class T>
+T* dynPtr(const ModuleInfo& m, ElfW(Addr) value, std::size_t count = 1) {
+    const auto p = m.base + static_cast<std::uintptr_t>(value);
+    return inModule(m, p, sizeof(T) * count) ? reinterpret_cast<T*>(p) : nullptr;
+}
+
+struct DynamicInfo {
+    ElfW(Sym)* symtab = nullptr;
+    const char* strtab = nullptr;
+    std::size_t strsz = 0;
+    ElfW(Rela)* rela = nullptr;
+    std::size_t relasz = 0;
+    ElfW(Rela)* jmprela = nullptr;
+    std::size_t pltrelsz = 0;
+    bool pltIsRela = false;
+};
+
+bool readDynamic(const ModuleInfo& m, DynamicInfo& d) {
+    const ElfW(Phdr)* dynamicPhdr = nullptr;
+    for (ElfW(Half) i = 0; i < m.phnum; ++i) {
+        if (m.phdr[i].p_type == PT_DYNAMIC) {
+            dynamicPhdr = &m.phdr[i];
+            break;
+        }
+    }
+    if (!dynamicPhdr) return false;
+    auto* entries = reinterpret_cast<ElfW(Dyn)*>(m.base + dynamicPhdr->p_vaddr);
+    const std::size_t maxEntries = dynamicPhdr->p_memsz / sizeof(ElfW(Dyn));
+    ElfW(Addr) sym = 0, str = 0, rela = 0, jmp = 0;
+    std::size_t relaSize = 0, pltSize = 0, strSize = 0;
+    ElfW(Sword) pltRel = DT_REL;
+    for (std::size_t i = 0; i < maxEntries && entries[i].d_tag != DT_NULL; ++i) {
+        switch (entries[i].d_tag) {
+            case DT_SYMTAB: sym = entries[i].d_un.d_ptr; break;
+            case DT_STRTAB: str = entries[i].d_un.d_ptr; break;
+            case DT_STRSZ: strSize = entries[i].d_un.d_val; break;
+            case DT_RELA: rela = entries[i].d_un.d_ptr; break;
+            case DT_RELASZ: relaSize = entries[i].d_un.d_val; break;
+            case DT_JMPREL: jmp = entries[i].d_un.d_ptr; break;
+            case DT_PLTRELSZ: pltSize = entries[i].d_un.d_val; break;
+            case DT_PLTREL: pltRel = entries[i].d_un.d_val; break;
+            default: break;
+        }
+    }
+    d.symtab = dynPtr<ElfW(Sym)>(m, sym);
+    d.strtab = dynPtr<char>(m, str);
+    d.strsz = strSize;
+    d.rela = relaSize && relaSize % sizeof(ElfW(Rela)) == 0
+        ? dynPtr<ElfW(Rela)>(m, rela, relaSize / sizeof(ElfW(Rela))) : nullptr;
+    d.relasz = relaSize;
+    d.pltrelsz = pltSize;
+    d.pltIsRela = pltRel == DT_RELA;
+    d.jmprela = d.pltIsRela && pltSize && pltSize % sizeof(ElfW(Rela)) == 0
+        ? dynPtr<ElfW(Rela)>(m, jmp, pltSize / sizeof(ElfW(Rela))) : nullptr;
+    return d.symtab && d.strtab && d.strsz;
+}
+
+bool isGlesImport(const char* name) {
+    return name && std::strncmp(name, "gl", 2) == 0;
+}
+
+void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
+                       const ElfW(Rela)& rel, std::unordered_set<std::uintptr_t>& seen,
+                       unsigned& total, unsigned& resolved, unsigned& angle,
+                       unsigned& system, unsigned& unknown) {
+    const auto type = ELF64_R_TYPE(rel.r_info);
+    if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT) return;
+    const auto symIndex = ELF64_R_SYM(rel.r_info);
+    if (!inModule(m, reinterpret_cast<std::uintptr_t>(d.symtab + symIndex), sizeof(ElfW(Sym)))) return;
+    const auto nameOffset = d.symtab[symIndex].st_name;
+    if (nameOffset >= d.strsz) return;
+    const char* name = d.strtab + nameOffset;
+    if (!isGlesImport(name)) return;
+    const auto slotAddress = m.base + static_cast<std::uintptr_t>(rel.r_offset);
+    if (!inModule(m, slotAddress, sizeof(std::uintptr_t)) || !seen.insert(slotAddress).second) return;
+
+    ++total;
+    std::uintptr_t target = 0;
+    std::memcpy(&target, reinterpret_cast<const void*>(slotAddress), sizeof(target));
+    Dl_info owner{};
+    const bool hasOwner = target && dladdr(reinterpret_cast<void*>(target), &owner) != 0;
+    const char* path = hasOwner && owner.dli_fname ? owner.dli_fname : "unresolved";
+    if (hasOwner) {
+        ++resolved;
+        if (std::strstr(path, "libGLESv2_angle.so")) ++angle;
+        else if (std::strstr(path, "libGLESv2.so")) ++system;
+        else ++unknown;
+    }
+    log::info("FALKANA_GOT symbol={} owner={} address=0x{:x}", name, path,
+              static_cast<unsigned long long>(target));
+}
+
+void auditCocosGlesGot() {
+    ModuleInfo module{};
+    dl_iterate_phdr(findCocosModule, &module);
+    if (!module.found) {
+        log::warn("FALKANA_GOT libcocos2dcpp.so not found in loaded modules");
+        return;
+    }
+    DynamicInfo dyn{};
+    if (!readDynamic(module, dyn)) {
+        log::warn("FALKANA_GOT could not safely parse Cocos dynamic relocation tables");
+        return;
+    }
+    std::unordered_set<std::uintptr_t> seen;
+    unsigned total = 0, resolved = 0, angle = 0, system = 0, unknown = 0;
+    if (dyn.rela) {
+        const auto count = dyn.relasz / sizeof(ElfW(Rela));
+        for (std::size_t i = 0; i < count; ++i)
+            inspectRelocation(module, dyn, dyn.rela[i], seen, total, resolved, angle, system, unknown);
+    }
+    if (dyn.jmprela) {
+        const auto count = dyn.pltrelsz / sizeof(ElfW(Rela));
+        for (std::size_t i = 0; i < count; ++i)
+            inspectRelocation(module, dyn, dyn.jmprela[i], seen, total, resolved, angle, system, unknown);
+    }
+    log::info("FALKANA_GOT SUMMARY cocos_gles_slots={} resolved={} angle={} system_gles={} other_owner={} unresolved={}",
+              total, resolved, angle, system, unknown, total - resolved);
+    log::info("FALKANA_GOT READ_ONLY: relocation slots were inspected, never patched; counts cover function relocations found in loaded Cocos ELF tables");
+}
+
+void inspectCurrentContext() {
+    auto getDisplay = reinterpret_cast<GetCurrentDisplay>(dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay"));
+    auto getContext = reinterpret_cast<GetCurrentContext>(dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));
+    auto queryString = reinterpret_cast<QueryString>(dlsym(RTLD_DEFAULT, "eglQueryString"));
+    auto getString = reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT, "glGetString"));
     if (!getDisplay || !getContext || !queryString || !getString) {
         log::warn("FALKANA_PROBE passive EGL/GL query exports unavailable");
         return;
     }
-
     const auto display = getDisplay();
     const auto context = getContext();
     if (!display || !context) {
         log::warn("FALKANA_PROBE no current EGL context on Cocos render thread");
         return;
     }
-
     const auto eglVendor = queryString(display, FALKANA_EGL_VENDOR);
     const auto eglVersion = queryString(display, FALKANA_EGL_VERSION);
     const auto glVendor = reinterpret_cast<const char*>(getString(FALKANA_GL_VENDOR));
     const auto glRenderer = reinterpret_cast<const char*>(getString(FALKANA_GL_RENDERER));
     const auto glVersion = reinterpret_cast<const char*>(getString(FALKANA_GL_VERSION));
-
-    log::info("FALKANA_PROBE EGL_vendor={} EGL_version={}",
-        eglVendor ? eglVendor : "unknown",
-        eglVersion ? eglVersion : "unknown"
-    );
-    log::info("FALKANA_PROBE GL_vendor={} renderer={} version={}",
-        glVendor ? glVendor : "unknown",
-        glRenderer ? glRenderer : "unknown",
-        glVersion ? glVersion : "unknown"
-    );
-    log::info("FALKANA_PROBE context_identity_only; this does not prove GLES dispatch routing or Vulkan submission");
+    log::info("FALKANA_PROBE EGL_vendor={} EGL_version={}", eglVendor ? eglVendor : "unknown",
+              eglVersion ? eglVersion : "unknown");
+    log::info("FALKANA_PROBE GL_vendor={} renderer={} version={}", glVendor ? glVendor : "unknown",
+              glRenderer ? glRenderer : "unknown", glVersion ? glVersion : "unknown");
 }
 }
 
@@ -83,10 +223,8 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             const auto loaded = modLoadedNs.load();
             const auto now = nowNs();
             log::info("FALKANA_PROBE FIRST_COCOS_DRAW monotonic_ns={} geode_to_first_draw_ms={:.3f}",
-                now,
-                loaded && now >= loaded ? double(now - loaded) / 1e6 : -1.0
-            );
-            log::info("FALKANA_PROBE SAFE_PASSIVE_MODE: EGL/GLES inline API hooks are disabled; no GL detours or wrapper trampolines are installed");
+                      now, loaded && now >= loaded ? double(now - loaded) / 1e6 : -1.0);
+            auditCocosGlesGot();
             inspectCurrentContext();
         }
         CCDirector::drawScene();
@@ -96,5 +234,5 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_PROBE v0.5.1 passive context probe loaded; renderer and EGL/GLES dispatch remain unchanged");
+    log::info("FALKANA_PROBE v0.6.0 read-only Cocos GLES relocation audit loaded; no GLES/EGL detours installed");
 }

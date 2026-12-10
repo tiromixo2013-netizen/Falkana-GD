@@ -2,10 +2,11 @@
   "geode": "5.11.2",
   "gd": { "android": "2.2081" },
   "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Diagnostics",
-  "version": "v0.3.0",
+  "name": "Falkana ANGLE Timing Probe",
+  "version": "v0.4.0",
   "developer": "tiromixo2013-netizen",
-  "description": "Runtime EGL/GL renderer identity probe and ANGLE bridge diagnostics for the original Geometry Dash Android game.",
+  "description": "Geode load-to-first-Cocos-draw timing and EGL/GL identity probe for original Geometry Dash Android.",
+  "early-load": true,
   "settings": {
     "enable-angle": {
       "name": "Request ANGLE (bridge required)",
@@ -16,7 +17,7 @@
     },
     "diagnostic-report": {
       "name": "Write graphics diagnostic",
-      "description": "Reports the current EGL/GL identity when a context is available, plus native bridge, Vulkan and fallback status.",
+      "description": "Reports Geode timing, first Cocos draw timing, and EGL/GL identity.",
       "type": "bool",
       "default": true
     }

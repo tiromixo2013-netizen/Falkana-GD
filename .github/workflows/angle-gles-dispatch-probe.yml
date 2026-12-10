@@ -15,6 +15,46 @@ permissions:
   actions: read
 
 jobs:
+  compile-early-bootstrap:
+    name: Compile early bootstrap bridge without private retail APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: angle-early-bootstrap-bridge-v1
+      - name: Restore dependency Git object format
+        run: git config --global --unset init.defaultObjectFormat
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ndk;27.2.12479018 cmake;3.22.1
+      - name: Configure and compile ARM64 bootstrap
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          cmake -S tests/angle-host-probe/app/src/main/cpp -B /tmp/falkana-bootstrap-build \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/falkana-bootstrap-build --target angle_host_probe --parallel 2
+          LIB=/tmp/falkana-bootstrap-build/libangle_host_probe.so
+          test -s "$LIB"
+          TOOL="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$TOOL" -D --defined-only "$LIB" | tee /tmp/falkana-bootstrap-exports.txt
+          grep -F 'falkana_angle_get_diagnostics_v1' /tmp/falkana-bootstrap-exports.txt
+          grep -F 'falkana_angle_set_startup_request_v1' /tmp/falkana-bootstrap-exports.txt
+          grep -F 'falkana_angle_is_startup_requested_v1' /tmp/falkana-bootstrap-exports.txt
+          grep -F 'JNI_OnLoad' /tmp/falkana-bootstrap-exports.txt
+          echo 'ANGLE_EARLY_BOOTSTRAP_COMPILE=PASS'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-ANGLE-Early-Bootstrap-ARM64
+          path: |
+            /tmp/falkana-bootstrap-build/libangle_host_probe.so
+            /tmp/falkana-bootstrap-exports.txt
+          if-no-files-found: error
+          retention-days: 14
+
   build-dispatch-probe:
     name: Build probe with the exact successful A05 ANGLE artifact
     runs-on: ubuntu-24.04

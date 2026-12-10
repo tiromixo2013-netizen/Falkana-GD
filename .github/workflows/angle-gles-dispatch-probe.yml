@@ -110,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           cp /tmp/v37-artifact/Falkana-GD-Integrated-Lifecycle-v37-TOUCH-ANGLE-THREAD.apk /tmp/geometry-dash.apk
-          echo "457a9b2b301a02c049dcb53dae10a125c65d74d96109b0f71b072aa88582d8b  /tmp/geometry-dash.apk" | sha256sum --check
+          echo "457a9b2b301a02c049dcb53dae10a1255c65d74d96109b0f71b072aa88582d8b  /tmp/geometry-dash.apk" | sha256sum --check
           test "$(stat -c%s /tmp/geometry-dash.apk)" -gt 180000000
           echo "CONFIRMED_V37_BASE_APK=PASS"
       - name: Generate complete proxy and package original Cocos

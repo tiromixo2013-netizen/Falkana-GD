@@ -3,20 +3,20 @@
   "gd": { "android": "2.2081" },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Diagnostics",
-  "version": "v0.2.0",
+  "version": "v0.3.0",
   "developer": "tiromixo2013-netizen",
-  "description": "ANGLE startup preference handoff and runtime diagnostics for Geometry Dash Android.",
+  "description": "Read-only render-thread EGL and GLES context ownership diagnostics for Geometry Dash Android.",
   "settings": {
     "enable-angle": {
       "name": "Request ANGLE backend",
-      "description": "Startup preference only. Requires the early Android bridge and a full game restart.",
+      "description": "Startup preference only. Requires an early Android bridge; this Geode mod does not switch an active renderer.",
       "type": "bool",
       "default": false,
       "requires-restart": true
     },
     "diagnostic-report": {
       "name": "Write startup diagnostic",
-      "description": "Write ANGLE runtime ownership, Vulkan and fallback status to Geode logs.",
+      "description": "The render-thread context ownership snapshot is written once on the first Cocos draw.",
       "type": "bool",
       "default": true
     }

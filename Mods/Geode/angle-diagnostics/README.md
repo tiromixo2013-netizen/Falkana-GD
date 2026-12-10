@@ -4,7 +4,7 @@ This is an in-process Geode mod for the original Geometry Dash Android 2.2081 in
 
 ## v0.5.0 experiment
 
-The Android64 CI workflow downloads the exact four-library ARM64 ANGLE runtime used by the successful A05 Vulkan probe, verifies all SHA-256 hashes, and packages the binaries under the mod's resources. The optional **Run isolated ANGLE Vulkan test** setting starts a worker-thread probe that:
+The Android64 CI workflow downloads the exact four-library ARM64 ANGLE runtime used by the successful A05 Vulkan probe, verifies all SHA-256 hashes, and packages the binaries under the mod's resources folder declared in `mod.json`. The optional **Run isolated ANGLE Vulkan test** setting starts a worker-thread probe that:
 
 1. Loads the packaged `libEGL_angle.so`, `libGLESv2_angle.so`, `libGLESv1_CM_angle.so`, and `libfeature_support_angle.so` from the Geode mod resources directory.
 2. Requests an ANGLE display with the Vulkan backend.

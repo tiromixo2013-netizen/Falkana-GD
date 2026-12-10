@@ -45,7 +45,7 @@ The Geode log may report ANGLE as active only when the original game's process p
 
 ## Current status
 
-The Geode-side ABI consumer, settings and diagnostic log are present in the repository. The early native bridge is not yet implemented or connected to the original game's startup. No compiled `.geode` artifact is claimed yet.
+The Geode-side ABI consumer, settings and diagnostic log are present in the repository. The early bootstrap provider and ABI exports are now implemented on branch `angle-early-bootstrap-bridge-v1`; its CI build and device runtime acceptance are pending. The previously built `.geode` package remains a diagnostics consumer and does not itself contain the bootstrap.
 
 ## Build
 

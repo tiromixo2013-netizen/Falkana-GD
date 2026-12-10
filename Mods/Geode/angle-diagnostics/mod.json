@@ -2,15 +2,15 @@
   "geode": "5.11.2",
   "gd": { "android": "2.2081" },
   "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Passive Probe",
-  "version": "v0.5.1",
+  "name": "Falkana ANGLE Cocos GOT Audit",
+  "version": "v0.6.0",
   "developer": "tiromixo2013-netizen",
-  "description": "Crash-safe passive EGL and GL context identity probe for original Geometry Dash Android.",
+  "description": "Read-only audit of loaded Cocos GLES relocation targets and current EGL/GL identity.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {
       "name": "Write graphics diagnostic",
-      "description": "Enables detailed passive EGL/GL context logging. Restart the game to apply.",
+      "description": "Enables read-only Cocos GLES relocation and EGL/GL identity logging.",
       "type": "bool",
       "default": true
     }

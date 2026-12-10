@@ -1,7 +1,7 @@
-name: Build Falkana ANGLE passive probe (Android64)
+name: Build Falkana ANGLE Cocos GOT Audit (Android64)
 on:
   push:
-    branches: [angle-geode-safe-probe-v0.5.1]
+    branches: [angle-geode-cocos-got-audit-v0.6]
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-angle-geode-egl-gles-probe.yml"
@@ -10,14 +10,14 @@ permissions:
   contents: read
 jobs:
   build-android64:
-    name: Build original-GD passive context probe for Android ARM64
+    name: Build original-GD Cocos GLES relocation audit for Android ARM64
     runs-on: ubuntu-latest
     steps:
       - name: Configure SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: angle-geode-safe-probe-v0.5.1
+          ref: angle-geode-cocos-got-audit-v0.6
       - name: Build Geode package
         id: build
         uses: geode-sdk/build-geode-mod@main
@@ -30,7 +30,7 @@ jobs:
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Falkana-ANGLE-Passive-Probe-Android64-v0.5.1
+          name: Falkana-ANGLE-Cocos-GOT-Audit-Android64-v0.6.0
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14

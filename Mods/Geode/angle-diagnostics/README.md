@@ -15,8 +15,11 @@ The ABI layout is in src/angle_bridge_api.h. The early Android bootstrap must ex
 
 Only the native bootstrap may set PASS flags, and only after observing the corresponding runtime event. Loading ANGLE libraries alone is insufficient.
 
+## Important retail-host boundary
+The current APK finalization helper only copies host DEX files into the retail APK. It does not by itself replace the retail GeometryJump/Cocos EGL lifecycle or call the native ANGLE bridge before EGL creation. The early-startup Java/native hook remains a separate required integration step. The standalone probe's successful Vulkan context is not proof that retail Cocos frames use ANGLE.
+
 ## Current status
-The Geode side now has the ABI consumer and startup-preference handoff. The early Android bootstrap still needs to implement/export the ABI and connect it to the retail Cocos EGL lifecycle. Until then, logs correctly report a missing bridge rather than a false PASS.
+The Geode side has the ABI consumer and startup-preference handoff. The early Android bootstrap still needs to implement/export the ABI and connect it to the retail Cocos EGL lifecycle. Until then, logs correctly report a missing bridge rather than a false PASS.
 
 ## Build
 The repository has no pinned Geode SDK checkout or Geode CI build workflow yet. A .geode artifact is not claimed.

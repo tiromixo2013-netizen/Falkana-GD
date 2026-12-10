@@ -16,8 +16,8 @@ using CreateWindowSurface=ESurface(*)(EDisplay,EConfig,void*,const EInt*);
 using SwapBuffers=EBool(*)(EDisplay,ESurface); using GetProc=void*(*)(const char*);
 using GetString=const unsigned char*(*)(EEnum); using DrawArrays=void(*)(EEnum,int,int);
 using DrawElements=void(*)(EEnum,int,EEnum,const void*); using Clear=void(*)(EEnum);
-constexpr EInt EGL_VENDOR=0x3053, EGL_VERSION=0x3054;
-constexpr EEnum GL_VENDOR=0x1F00, GL_RENDERER=0x1F01, GL_VERSION=0x1F02;
+constexpr EInt EFALKANA_GL_VENDOR=0x3053, EFALKANA_GL_VERSION=0x3054;
+constexpr EEnum FALKANA_GL_VENDOR=0x1F00, FALKANA_GL_RENDERER=0x1F01, FALKANA_GL_VERSION=0x1F02;
 std::atomic<std::uint64_t> loaded{0}, nGetDisplay{0}, nInitialize{0}, nCreateContext{0}, nMakeCurrent{0}, nCreateSurface{0}, nSwap{0}, nGetProc{0}, nGetString{0}, nDrawArrays{0}, nDrawElements{0}, nClear{0};
 GetDisplay oGetDisplay{}; Initialize oInitialize{}; CreateContext oCreateContext{}; MakeCurrent oMakeCurrent{};
 CreateWindowSurface oCreateSurface{}; SwapBuffers oSwap{}; GetProc oGetProc{};
@@ -33,8 +33,8 @@ void currentContext(const char* stage){
  auto gs=oGetString ? oGetString : reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT,"glGetString"));
  if(!gd||!gc||!qe||!gs){log::warn("FALKANA_PROBE {} current EGL/GL query exports unavailable",stage);return;}
  auto d=gd(); auto c=gc(); if(!d||!c){log::warn("FALKANA_PROBE {} no current EGL context on this thread",stage);return;}
- auto ev=qe(d,EGL_VENDOR); auto ver=qe(d,EGL_VERSION);
- auto gv=reinterpret_cast<const char*>(gs(GL_VENDOR)); auto gr=reinterpret_cast<const char*>(gs(GL_RENDERER)); auto glv=reinterpret_cast<const char*>(gs(GL_VERSION));
+ auto ev=qe(d,EFALKANA_GL_VENDOR); auto ver=qe(d,EFALKANA_GL_VERSION);
+ auto gv=reinterpret_cast<const char*>(gs(FALKANA_GL_VENDOR)); auto gr=reinterpret_cast<const char*>(gs(FALKANA_GL_RENDERER)); auto glv=reinterpret_cast<const char*>(gs(FALKANA_GL_VERSION));
  log::info("FALKANA_PROBE {} EGL_vendor={} EGL_version={}",stage,ev?ev:"unknown",ver?ver:"unknown");
  log::info("FALKANA_PROBE {} GL_vendor={} renderer={} version={} identity={}",stage,gv?gv:"unknown",gr?gr:"unknown",glv?glv:"unknown",angle(ev)||angle(gv)||angle(gr)?"ANGLE_REPORTED_ONLY":"NON_ANGLE_OR_UNKNOWN");
 }

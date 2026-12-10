@@ -37,3 +37,7 @@ extern "C" __attribute__((visibility("default"))) int falkana_angle_set_startup_
 extern "C" __attribute__((visibility("default"))) void falkana_angle_mark_v1(std::uint32_t f){flags.fetch_or(f);diag.flags=flags.load();}
 extern "C" __attribute__((visibility("default"))) void falkana_angle_set_runtime_info_v1(const char*a,const char*b,const char*c,const char*d,const char*e,const char*f,const char*g){cp(diag.egl_vendor,sizeof(diag.egl_vendor),a);cp(diag.egl_version,sizeof(diag.egl_version),b);cp(diag.gl_vendor,sizeof(diag.gl_vendor),c);cp(diag.gl_renderer,sizeof(diag.gl_renderer),d);cp(diag.gl_version,sizeof(diag.gl_version),e);cp(diag.vulkan_device,sizeof(diag.vulkan_device),f);cp(diag.last_error,sizeof(diag.last_error),g);}
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*,void*){reqPath="/data/user/0/"+packageName()+"/files/falkana-angle-startup-request";diag.startup_requested=readRequest()?1u:0u;flags.store(FALKANA_ANGLE_BOOTSTRAP_LOADED);LOGI("BOOTSTRAP_LIBRARY=LOADED request=%s",diag.startup_requested?"ON":"OFF");if(diag.startup_requested&&!preload()){if(proxyHandle){dlclose(proxyHandle);proxyHandle=nullptr;}}return JNI_VERSION_1_6;}
+
+extern "C" __attribute__((visibility("default"))) int falkana_angle_is_startup_requested_v1() {
+    return diag.startup_requested ? 1 : 0;
+}

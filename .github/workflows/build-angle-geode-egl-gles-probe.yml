@@ -36,3 +36,5 @@ jobs:
           retention-days: 14
 
 # Rebuild after the EGL current-display signature correction.
+
+# Rebuild after recursive GL-query and caller-address fixes.

@@ -1,11 +1,18 @@
 {
-  "geode":"5.11.2",
-  "gd":{"android":"2.2081"},
-  "id":"falkana.angle-diagnostics",
-  "name":"Falkana ANGLE EGL-GLES Probe",
-  "version":"v0.5.0",
-  "developer":"tiromixo2013-netizen",
-  "description":"Diagnostic-only EGL and GLES entry-point hook probe for original Geometry Dash Android.",
-  "early-load":true,
-  "settings":{"diagnostic-report":{"name":"Write graphics diagnostic","description":"Enables detailed EGL/GLES probe logging. Restart the game to reinstall hooks.","type":"bool","default":true}}
+  "geode": "5.11.2",
+  "gd": { "android": "2.2081" },
+  "id": "falkana.angle-diagnostics",
+  "name": "Falkana ANGLE Passive Probe",
+  "version": "v0.5.1",
+  "developer": "tiromixo2013-netizen",
+  "description": "Crash-safe passive EGL and GL context identity probe for original Geometry Dash Android.",
+  "early-load": true,
+  "settings": {
+    "diagnostic-report": {
+      "name": "Write graphics diagnostic",
+      "description": "Enables detailed passive EGL/GL context logging. Restart the game to apply.",
+      "type": "bool",
+      "default": true
+    }
+  }
 }

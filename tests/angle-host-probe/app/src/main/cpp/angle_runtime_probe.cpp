@@ -550,3 +550,8 @@ extern "C" JNIEXPORT void JNICALL
 Java_org_falkana_angleprobe_ProbeActivity_nativeStopAngle(JNIEnv* env, jclass) { stopRuntime(env); }
 extern "C" JNIEXPORT void JNICALL
 Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeStopAngle(JNIEnv* env, jclass) { stopRuntime(env); }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_falkana_angleprobe_FalkanaAngleBridge_nativeIsAngleRequested(JNIEnv*, jclass) {
+    return falkana_angle_is_startup_requested_v1() ? JNI_TRUE : JNI_FALSE;
+}

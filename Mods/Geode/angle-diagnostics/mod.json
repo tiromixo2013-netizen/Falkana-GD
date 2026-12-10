@@ -3,9 +3,9 @@
   "gd": { "android": "2.2081" },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Diagnostics",
-  "version": "v0.3.0",
+  "version": "v0.4.0",
   "developer": "tiromixo2013-netizen",
-  "description": "Read-only render-thread EGL and GLES context ownership diagnostics for Geometry Dash Android.",
+  "description": "Read-only ANGLE library-presence and render-thread EGL/GLES diagnostics for Geometry Dash Android.",
   "settings": {
     "enable-angle": {
       "name": "Request ANGLE backend",

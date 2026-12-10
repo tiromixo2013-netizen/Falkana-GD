@@ -1,25 +1,11 @@
 {
-  "geode": "5.11.2",
-  "gd": { "android": "2.2081" },
-  "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Timing Probe",
-  "version": "v0.4.0",
-  "developer": "tiromixo2013-netizen",
-  "description": "Geode load-to-first-Cocos-draw timing and EGL/GL identity probe for original Geometry Dash Android.",
-  "early-load": true,
-  "settings": {
-    "enable-angle": {
-      "name": "Request ANGLE (bridge required)",
-      "description": "Stores a startup request only when a native early-startup bridge is present. This Geode mod cannot switch the renderer after EGL has been created.",
-      "type": "bool",
-      "default": false,
-      "requires-restart": true
-    },
-    "diagnostic-report": {
-      "name": "Write graphics diagnostic",
-      "description": "Reports Geode timing, first Cocos draw timing, and EGL/GL identity.",
-      "type": "bool",
-      "default": true
-    }
-  }
+  "geode":"5.11.2",
+  "gd":{"android":"2.2081"},
+  "id":"falkana.angle-diagnostics",
+  "name":"Falkana ANGLE EGL-GLES Probe",
+  "version":"v0.5.0",
+  "developer":"tiromixo2013-netizen",
+  "description":"Diagnostic-only EGL and GLES entry-point hook probe for original Geometry Dash Android.",
+  "early-load":true,
+  "settings":{"diagnostic-report":{"name":"Write graphics diagnostic","description":"Enables detailed EGL/GLES probe logging. Restart the game to reinstall hooks.","type":"bool","default":true}}
 }

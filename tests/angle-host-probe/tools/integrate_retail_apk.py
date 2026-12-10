@@ -23,6 +23,56 @@ def replace_method(path, signature, body):
     lines[start + 1:end] = body.strip("\n").splitlines()
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+def guard_void_method(path, signature):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = next((i for i, line in enumerate(lines) if line.startswith(".method ") and signature in line), None)
+    if start is None:
+        raise SystemExit(f"Missing method {signature}")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == ".end method"), None)
+    if end is None:
+        raise SystemExit(f"Missing method end {signature}")
+    body = lines[start + 1:end]
+    locals_index = next((i for i, line in enumerate(body) if line.strip().startswith(".locals ")), None)
+    if locals_index is None:
+        raise SystemExit(f"Expected .locals directive for guarded method {signature}")
+    local_count = int(body[locals_index].strip().split()[1])
+    body[locals_index] = f"    .locals {local_count + 1}"
+    reg = f"v{local_count}"
+    label = f":falkana_angle_skip_{abs(hash(signature)) & 0xffff:x}"
+    guarded = [
+        f"    invoke-static {{}}, Lorg/falkana/angleprobe/FalkanaAngleBridge;->isAngleRequested()Z",
+        f"    move-result {reg}",
+        f"    if-nez {reg}, {label}",
+    ] + body + [label, "    return-void"]
+    lines[start + 1:end] = guarded
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def guard_object_method(path, signature):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = next((i for i, line in enumerate(lines) if line.startswith(".method ") and signature in line), None)
+    if start is None:
+        raise SystemExit(f"Missing method {signature}")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == ".end method"), None)
+    if end is None:
+        raise SystemExit(f"Missing method end {signature}")
+    body = lines[start + 1:end]
+    locals_index = next((i for i, line in enumerate(body) if line.strip().startswith(".locals ")), None)
+    if locals_index is None:
+        raise SystemExit(f"Expected .locals directive for guarded method {signature}")
+    local_count = int(body[locals_index].strip().split()[1])
+    body[locals_index] = f"    .locals {local_count + 1}"
+    reg = f"v{local_count}"
+    label = f":falkana_angle_skip_{abs(hash(signature)) & 0xffff:x}"
+    guarded = [
+        f"    invoke-static {{}}, Lorg/falkana/angleprobe/FalkanaAngleBridge;->isAngleRequested()Z",
+        f"    move-result {reg}",
+        f"    if-nez {reg}, {label}",
+    ] + body + [label, f'    const-string {reg}, ""', f"    return-object {reg}"]
+    lines[start + 1:end] = guarded
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--decoded", required=True)
@@ -97,9 +147,8 @@ def main():
         "onSurfaceCreated(Ljavax/microedition/khronos/opengles/GL10;Ljavax/microedition/khronos/egl/EGLConfig;)V"
     ]
     for signature in void_methods:
-        replace_method(renderer, signature, "    .locals 0\n\n    return-void")
-    replace_method(renderer, "getContentText()Ljava/lang/String;",
-                   '    .locals 1\n\n    const-string v0, ""\n    return-object v0')
+        guard_void_method(renderer, signature)
+    guard_object_method(renderer, "getContentText()Ljava/lang/String;")
 
     lib_dir = decoded / "lib" / "arm64-v8a"
     lib_dir.mkdir(parents=True, exist_ok=True)

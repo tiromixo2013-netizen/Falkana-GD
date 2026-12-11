@@ -582,6 +582,16 @@ void runAnglePrivateVulkanProbe() {
 }
 
 bool installAngleEglHooks() {
+    // FAIL-CLOSED: the current detours call ANGLE with incoming EGL handles.
+    // They are not safe to arm until system-EGL original-call trampolines and
+    // bidirectional Display/Config/Surface/Context maps are implemented.
+    // Global interception remains an allowed strategy; blanket handle routing
+    // is not. This guard prevents accidental activation of the legacy unsafe path.
+    gAngleHandoffEnabled.store(false);
+    gAngleGlesDispatchReady.store(false);
+    log::error("FALKANA_ANGLE_EGL_HOOK status=BLOCKED reason=ORIGINAL_EGL_TRAMPOLINES_AND_HANDLE_MAPS_MISSING process_wide_interception=ALLOWED selective_route=REQUIRED");
+    return false;
+
     auto* mod=Mod::get(); if(!mod) return false;
     auto& installed = gAngleEglHooks; installed.clear(); bool ok=true;
 #define INSTALL(name) if(ok) ok=installAngleEglHook("egl" #name,&falkana_egl##name,installed)

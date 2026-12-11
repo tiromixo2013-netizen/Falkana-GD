@@ -127,6 +127,79 @@ std::vector<geode::Patch*> gGlesRelocationPatches;
 std::vector<geode::Hook*> gAngleEglHooks;
 using CreateWindowSurfaceFn = EGLSurface (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*);
 CreateWindowSurfaceFn gOriginalCreateWindowSurface = nullptr;
+using GetDisplayFn = EGLDisplay (EGLAPIENTRY *)(EGLNativeDisplayType);
+using InitializeFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLint*, EGLint*);
+using CreateContextFn = EGLContext (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLContext, const EGLint*);
+using DestroyContextFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLContext);
+GetDisplayFn gOriginalGetDisplay = nullptr;
+InitializeFn gOriginalInitialize = nullptr;
+CreateContextFn gOriginalCreateContext = nullptr;
+DestroyContextFn gOriginalDestroyContext = nullptr;
+std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
+std::atomic<unsigned> gObservedCreateContextCount{0}, gObservedDestroyContextCount{0};
+
+EGLDisplay EGLAPIENTRY observeEglGetDisplay(EGLNativeDisplayType nativeDisplay) {
+    auto original = gOriginalGetDisplay;
+    if (!original) return EGL_NO_DISPLAY;
+    EGLDisplay display = original(nativeDisplay);
+    const unsigned count = gObservedGetDisplayCount.fetch_add(1) + 1;
+    log::info("FALKANA_EGL_GET_DISPLAY event={} success={} tid={} thread={} native_display={} system_display={}",
+        count, display != EGL_NO_DISPLAY ? "yes" : "no",
+        static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
+        static_cast<void*>(nativeDisplay), static_cast<void*>(display));
+    return display;
+}
+
+EGLBoolean EGLAPIENTRY observeEglInitialize(EGLDisplay display, EGLint* major, EGLint* minor) {
+    auto original = gOriginalInitialize;
+    if (!original) return EGL_FALSE;
+    const EGLBoolean result = original(display, major, minor);
+    const char* vendor = result == EGL_TRUE ? eglQueryString(display, EGL_VENDOR) : nullptr;
+    const char* version = result == EGL_TRUE ? eglQueryString(display, EGL_VERSION) : nullptr;
+    const unsigned count = gObservedInitializeCount.fetch_add(1) + 1;
+    log::info("FALKANA_EGL_INITIALIZE event={} success={} tid={} thread={} display={} version={}.{} vendor={} egl_version={}",
+        count, result == EGL_TRUE ? "yes" : "no",
+        static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
+        static_cast<void*>(display), major ? *major : 0, minor ? *minor : 0,
+        vendor ? vendor : "unknown", version ? version : "unknown");
+    return result;
+}
+
+EGLContext EGLAPIENTRY observeEglCreateContext(
+    EGLDisplay display, EGLConfig config, EGLContext shareContext, const EGLint* attributes
+) {
+    auto original = gOriginalCreateContext;
+    if (!original) return EGL_NO_CONTEXT;
+    EGLContext context = original(display, config, shareContext, attributes);
+    EGLint clientVersion = 0;
+    if (attributes) {
+        for (unsigned i = 0; i < 64 && attributes[i] != EGL_NONE; i += 2) {
+            if (attributes[i] == EGL_CONTEXT_CLIENT_VERSION) clientVersion = attributes[i + 1];
+        }
+    }
+    const unsigned count = gObservedCreateContextCount.fetch_add(1) + 1;
+    log::info("FALKANA_EGL_CREATE_CONTEXT event={} success={} tid={} thread={} display={} config={} share_context={} context={} client_version={} current_context={}",
+        count, context != EGL_NO_CONTEXT ? "yes" : "no",
+        static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
+        static_cast<void*>(display), static_cast<void*>(config),
+        static_cast<void*>(shareContext), static_cast<void*>(context),
+        clientVersion, static_cast<void*>(eglGetCurrentContext()));
+    return context;
+}
+
+EGLBoolean EGLAPIENTRY observeEglDestroyContext(EGLDisplay display, EGLContext context) {
+    auto original = gOriginalDestroyContext;
+    if (!original) return EGL_FALSE;
+    const EGLBoolean result = original(display, context);
+    const unsigned count = gObservedDestroyContextCount.fetch_add(1) + 1;
+    log::info("FALKANA_EGL_DESTROY_CONTEXT event={} success={} tid={} thread={} display={} context={} current_context={}",
+        count, result == EGL_TRUE ? "yes" : "no",
+        static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
+        static_cast<void*>(display), static_cast<void*>(context),
+        static_cast<void*>(eglGetCurrentContext()));
+    return result;
+}
+
 using MakeCurrentFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 using SwapBuffersFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface);
 MakeCurrentFn gOriginalMakeCurrent = nullptr;
@@ -244,7 +317,8 @@ EGLBoolean EGLAPIENTRY observeEglSwapBuffers(EGLDisplay display, EGLSurface surf
 }
 
 template<class Fn, class Detour>
-bool installPassThroughEglObserver(const char* name, Detour detour, Fn& originalOut) {
+bool installPassThroughEglObserver(const char* name, Detour detour, Fn& originalOut,
+                                   tulip::hook::AbstractFunction abstract) {
     void* target = dlsym(RTLD_DEFAULT, name);
     if (!target) {
         log::error("FALKANA_EGL_LIFECYCLE_OBSERVER symbol={} status=SKIPPED reason=SYSTEM_SYMBOL_NOT_FOUND", name);
@@ -258,11 +332,8 @@ bool installPassThroughEglObserver(const char* name, Detour detour, Fn& original
     }
     tulip::hook::WrapperMetadata metadata{
         .m_convention = geode::hook::createConvention(tulip::hook::TulipConvention::Default),
-        .m_abstract = tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface, EGLSurface, EGLContext)>()
+        .m_abstract = abstract
     };
-    if (std::strcmp(name, "eglSwapBuffers") == 0) {
-        metadata.m_abstract = tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>();
-    }
     auto wrapped = geode::hook::createWrapper(target, metadata);
     if (wrapped.isErr()) {
         log::error("FALKANA_EGL_LIFECYCLE_OBSERVER symbol={} status=SKIPPED reason=ORIGINAL_WRAPPER_FAILED error={}", name, wrapped.unwrapErr());
@@ -283,13 +354,29 @@ bool installPassThroughEglObserver(const char* name, Detour detour, Fn& original
 
 bool installEglLifecycleObservers() {
 #if defined(GEODE_IS_ANDROID64)
+    const bool getDisplayOk = installPassThroughEglObserver(
+        "eglGetDisplay", &observeEglGetDisplay, gOriginalGetDisplay,
+        tulip::hook::AbstractFunction::from<EGLDisplay(EGLNativeDisplayType)>());
+    const bool initializeOk = installPassThroughEglObserver(
+        "eglInitialize", &observeEglInitialize, gOriginalInitialize,
+        tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLint*, EGLint*)>());
+    const bool createContextOk = installPassThroughEglObserver(
+        "eglCreateContext", &observeEglCreateContext, gOriginalCreateContext,
+        tulip::hook::AbstractFunction::from<EGLContext(EGLDisplay, EGLConfig, EGLContext, const EGLint*)>());
+    const bool destroyContextOk = installPassThroughEglObserver(
+        "eglDestroyContext", &observeEglDestroyContext, gOriginalDestroyContext,
+        tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLContext)>());
     const bool makeCurrentOk = installPassThroughEglObserver(
-        "eglMakeCurrent", &observeEglMakeCurrent, gOriginalMakeCurrent);
+        "eglMakeCurrent", &observeEglMakeCurrent, gOriginalMakeCurrent,
+        tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface, EGLSurface, EGLContext)>());
     const bool swapOk = installPassThroughEglObserver(
-        "eglSwapBuffers", &observeEglSwapBuffers, gOriginalSwapBuffers);
-    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH angle_redirect=NONE",
+        "eglSwapBuffers", &observeEglSwapBuffers, gOriginalSwapBuffers,
+        tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>());
+    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary get_display={} initialize={} create_context={} destroy_context={} make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH angle_redirect=NONE",
+        getDisplayOk ? "installed" : "missing", initializeOk ? "installed" : "missing",
+        createContextOk ? "installed" : "missing", destroyContextOk ? "installed" : "missing",
         makeCurrentOk ? "installed" : "missing", swapOk ? "installed" : "missing");
-    return makeCurrentOk && swapOk;
+    return getDisplayOk && initializeOk && createContextOk && destroyContextOk && makeCurrentOk && swapOk;
 #else
     return false;
 #endif
@@ -1155,5 +1242,5 @@ $on_mod(Loaded) {
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE v0.8.0 ANGLE private Vulkan pbuffer plus pass-through eglCreateWindowSurface/eglMakeCurrent/eglSwapBuffers observers; no APK/Cocos edits, no EGL redirection, no Cocos relocation writes");
+    log::info("FALKANA_PROBE v0.9.1 ANGLE private Vulkan pbuffer plus pass-through EGL display/initialize/context/current/swap observers; no APK/Cocos edits, no EGL redirection, no Cocos relocation writes");
 }

@@ -4,10 +4,10 @@
     "android": "2.2081"
   },
   "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Runtime Loader",
-  "version": "v0.6.4",
+  "name": "Falkana ANGLE EGL Handoff Experiment",
+  "version": "v0.6.5",
   "developer": "tiromixo2013-netizen",
-  "description": "Packages and stages the pinned ANGLE Android ARM64 runtime, attempts local library loading, and audits Cocos EGL/GLES ownership without modifying APK files or Cocos relocations.",
+  "description": "Opt-in in-memory ANGLE EGL lifecycle forwarding and gated Cocos GLES dispatch handoff. No APK or original Cocos file modification.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {
@@ -15,6 +15,12 @@
       "description": "Enables read-only Cocos GLES relocation and EGL/GL identity logging.",
       "type": "bool",
       "default": true
+    },
+    "experimental-angle-handoff": {
+      "name": "Experimental ANGLE EGL/GLES handoff",
+      "description": "Routes Android EGL calls to packaged ANGLE and redirects Cocos GLES relocations only after ANGLE eglMakeCurrent succeeds. Experimental; disable if the game fails to start.",
+      "type": "bool",
+      "default": false
     }
   },
   "resources": {

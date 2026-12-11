@@ -219,8 +219,11 @@ EGLBoolean EGLAPIENTRY observeEglDestroyContext(EGLDisplay display, EGLContext c
     return result;
 }
 
+using ChooseConfigFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*);
 using MakeCurrentFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 using SwapBuffersFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface);
+ChooseConfigFn gOriginalChooseConfig = nullptr;
+std::atomic<unsigned> gObservedChooseConfigCount{0};
 MakeCurrentFn gOriginalMakeCurrent = nullptr;
 SwapBuffersFn gOriginalSwapBuffers = nullptr;
 std::atomic<unsigned> gObservedMakeCurrentCount{0}, gObservedSwapCount{0};
@@ -302,6 +305,47 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     return surface;
 }
 
+
+EGLBoolean EGLAPIENTRY observeEglChooseConfig(
+    EGLDisplay display, const EGLint* attributes, EGLConfig* configs,
+    EGLint configSize, EGLint* numConfig
+) {
+    auto original = gOriginalChooseConfig;
+    if (!original) return EGL_FALSE;
+    const EGLBoolean result = original(display, attributes, configs, configSize, numConfig);
+    const unsigned event = gObservedChooseConfigCount.fetch_add(1) + 1;
+    const auto tid = static_cast<long long>(syscall(SYS_gettid));
+    const auto threadName = currentThreadName();
+    const bool selectedThread = tid != 0 && tid == gGlThreadTid.load();
+    if (selectedThread || event <= 8) {
+        EGLint requestedRenderable = 0, requestedSurface = 0;
+        if (attributes) {
+            for (unsigned i = 0; i < 128 && attributes[i] != EGL_NONE; i += 2) {
+                if (attributes[i] == EGL_RENDERABLE_TYPE) requestedRenderable = attributes[i + 1];
+                if (attributes[i] == EGL_SURFACE_TYPE) requestedSurface = attributes[i + 1];
+            }
+        }
+        log::info("FALKANA_EGL_CHOOSE_CONFIG event={} success={} tid={} thread={} selected_glthread={} returned={} capacity={} display={} renderable_request=0x{:x} surface_request=0x{:x}",
+            event, result == EGL_TRUE ? "yes" : "no", tid, threadName,
+            selectedThread ? "yes" : "no", numConfig ? *numConfig : 0, configSize,
+            static_cast<void*>(display), requestedRenderable, requestedSurface);
+        if (result == EGL_TRUE && configs && numConfig && *numConfig > 0) {
+            const EGLint keys[] = {EGL_RED_SIZE,EGL_GREEN_SIZE,EGL_BLUE_SIZE,EGL_ALPHA_SIZE,
+                EGL_DEPTH_SIZE,EGL_STENCIL_SIZE,EGL_SURFACE_TYPE,EGL_RENDERABLE_TYPE,
+                EGL_SAMPLE_BUFFERS,EGL_SAMPLES};
+            for (EGLint i = 0; i < *numConfig && i < configSize && i < 8; ++i) {
+                EGLint values[10]{};
+                for (unsigned k = 0; k < 10; ++k) {
+                    if (!eglGetConfigAttrib(display, configs[i], keys[k], &values[k])) values[k] = -1;
+                }
+                log::info("FALKANA_EGL_CONFIG_CAPTURE event={} index={} config={} rgba={}/{}/{}/{} depth={} stencil={} surface_bits=0x{:x} renderable_bits=0x{:x} sample_buffers={} samples={}",
+                    event, i, static_cast<void*>(configs[i]), values[0], values[1], values[2], values[3],
+                    values[4], values[5], values[6], values[7], values[8], values[9]);
+            }
+        }
+    }
+    return result;
+}
 
 EGLBoolean EGLAPIENTRY observeEglMakeCurrent(
     EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context
@@ -402,6 +446,9 @@ bool installEglLifecycleObservers() {
     const bool initializeOk = installPassThroughEglObserver(
         "eglInitialize", &observeEglInitialize, gOriginalInitialize,
         tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLint*, EGLint*)>());
+    const bool chooseConfigOk = installPassThroughEglObserver(
+        "eglChooseConfig", &observeEglChooseConfig, gOriginalChooseConfig,
+        tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*)>());
     const bool createContextOk = installPassThroughEglObserver(
         "eglCreateContext", &observeEglCreateContext, gOriginalCreateContext,
         tulip::hook::AbstractFunction::from<EGLContext(EGLDisplay, EGLConfig, EGLContext, const EGLint*)>());
@@ -414,11 +461,11 @@ bool installEglLifecycleObservers() {
     const bool swapOk = installPassThroughEglObserver(
         "eglSwapBuffers", &observeEglSwapBuffers, gOriginalSwapBuffers,
         tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>());
-    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary get_display={} initialize={} create_context={} destroy_context={} make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH angle_redirect=NONE",
+    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary get_display={} initialize={} choose_config={} create_context={} destroy_context={} make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH angle_redirect=NONE",
         getDisplayOk ? "installed" : "missing", initializeOk ? "installed" : "missing",
-        createContextOk ? "installed" : "missing", destroyContextOk ? "installed" : "missing",
+        chooseConfigOk ? "installed" : "missing", createContextOk ? "installed" : "missing", destroyContextOk ? "installed" : "missing",
         makeCurrentOk ? "installed" : "missing", swapOk ? "installed" : "missing");
-    return getDisplayOk && initializeOk && createContextOk && destroyContextOk && makeCurrentOk && swapOk;
+    return getDisplayOk && initializeOk && chooseConfigOk && createContextOk && destroyContextOk && makeCurrentOk && swapOk;
 #else
     return false;
 #endif
@@ -1317,5 +1364,5 @@ $on_mod(Loaded) {
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE v0.9.2 ANGLE private Vulkan pbuffer plus TID/context/surface-correlated pass-through EGL observers; no APK/Cocos edits, no EGL redirection, no Cocos relocation writes");
+    log::info("FALKANA_PROBE v0.9.3 ANGLE private Vulkan pbuffer plus GLThread-correlated EGL config capture; system EGL passthrough only, no EGL redirection, no Cocos relocation writes");
 }

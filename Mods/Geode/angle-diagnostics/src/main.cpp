@@ -136,6 +136,9 @@ InitializeFn gOriginalInitialize = nullptr;
 CreateContextFn gOriginalCreateContext = nullptr;
 DestroyContextFn gOriginalDestroyContext = nullptr;
 std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
+// Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
+// Kept separate from gGlThreadTid, which is updated later at window-surface creation.
+std::atomic<long long> gFirstGlThreadTid{0};
 std::atomic<unsigned> gObservedCreateContextCount{0}, gObservedDestroyContextCount{0};
 
 EGLDisplay EGLAPIENTRY observeEglGetDisplay(EGLNativeDisplayType nativeDisplay) {
@@ -143,10 +146,19 @@ EGLDisplay EGLAPIENTRY observeEglGetDisplay(EGLNativeDisplayType nativeDisplay) 
     if (!original) return EGL_NO_DISPLAY;
     EGLDisplay display = original(nativeDisplay);
     const unsigned count = gObservedGetDisplayCount.fetch_add(1) + 1;
+    const auto tid = static_cast<long long>(syscall(SYS_gettid));
+    const auto threadName = currentThreadName();
+    if (isGlSurfaceViewThreadName(threadName)) {
+        long long expectedTid = 0;
+        const bool firstCapture = gFirstGlThreadTid.compare_exchange_strong(expectedTid, tid);
+        log::info("FALKANA_GLTHREAD_EARLY_CAPTURE source=eglGetDisplay state={} tid={} first_tid={} thread={} display_success={}",
+            firstCapture ? "LOCKED" : (expectedTid == tid ? "SAME_THREAD" : "CANDIDATE_CONFLICT"),
+            tid, firstCapture ? tid : expectedTid, threadName,
+            display != EGL_NO_DISPLAY ? "yes" : "no");
+    }
     log::info("FALKANA_EGL_GET_DISPLAY event={} success={} tid={} thread={} native_display={} system_display={}",
         count, display != EGL_NO_DISPLAY ? "yes" : "no",
-        static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
-        static_cast<void*>(nativeDisplay), static_cast<void*>(display));
+        tid, threadName, static_cast<void*>(nativeDisplay), static_cast<void*>(display));
     return display;
 }
 

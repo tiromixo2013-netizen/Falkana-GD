@@ -58,6 +58,29 @@ jobs:
           sdk: given
           build-config: Release
           android-min-sdk: "23"
+      - name: Verify ANGLE binaries are inside the built Geode package
+        shell: bash
+        env:
+          BUILD_OUTPUT: ${{ steps.build.outputs.build-output }}
+        run: |
+          set -euo pipefail
+          PACKAGE="$(find "$BUILD_OUTPUT" -maxdepth 2 -type f -name '*.geode' -print -quit)"
+          test -n "$PACKAGE"
+          TMP="$(mktemp -d)"
+          unzip -q "$PACKAGE" -d "$TMP"
+          verify() {
+            local expected="$1"
+            local name="$2"
+            local found
+            found="$(find "$TMP" -type f -name "$name" -print -quit)"
+            test -n "$found"
+            echo "$expected  $found" | sha256sum --check -
+          }
+          verify 2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a libEGL_angle.so
+          verify 75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc libGLESv2_angle.so
+          verify 9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab libGLESv1_CM_angle.so
+          verify b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a libfeature_support_angle.so
+          echo "FALKANA_ANGLE_GEODe_PACKAGE_CONTENT=PASS"
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:

@@ -123,6 +123,7 @@ void* gAngleGlesHandle = nullptr;
 std::atomic<bool> gAngleHandoffEnabled{false};
 std::atomic<bool> gAngleGameThreadRouting{false};
 std::atomic<bool> gAngleGlesDispatchReady{false};
+std::atomic<bool> gGlesSystemFallbackSafe{true};
 std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
 std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
 std::atomic<unsigned> gAngleEglSwapCalls{0};
@@ -700,10 +701,20 @@ EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) {
             // EGL display/context is created. Never create an ANGLE context if
             // the relocation patch cannot be committed: that would leave EGL
             // handles owned by ANGLE while Cocos GLES calls still target system GLES.
-            if (!gAngleGlesDispatchReady.load() && !patchCocosGlesRelocations()) {
-                gAngleHandoffEnabled.store(false);
-                log::error("FALKANA_ANGLE_ROUTE status=FALLBACK_TO_SYSTEM reason=GLES_RELOCATION_PREFLIGHT_FAILED tid={}", tid);
-                return gSystem_eglGetDisplay ? gSystem_eglGetDisplay(d) : EGL_NO_DISPLAY;
+            if (!gAngleGlesDispatchReady.load()) {
+                if (!patchCocosGlesRelocations()) {
+                    gAngleHandoffEnabled.store(false);
+                    if (!gGlesSystemFallbackSafe.load()) {
+                        log::error("FALKANA_ANGLE_ROUTE status=BLOCKED reason=PARTIAL_GLES_PATCH_ROLLBACK_FAILED tid={}", tid);
+                        return EGL_NO_DISPLAY;
+                    }
+                    log::error("FALKANA_ANGLE_ROUTE status=FALLBACK_TO_SYSTEM reason=GLES_RELOCATION_PREFLIGHT_FAILED tid={}", tid);
+                    return gSystem_eglGetDisplay ? gSystem_eglGetDisplay(d) : EGL_NO_DISPLAY;
+                }
+                // The relocation patch is already committed. Mark it ready here so
+                // eglMakeCurrent does not attempt the same 85 writes a second time.
+                gAngleGlesDispatchReady.store(true);
+                log::info("FALKANA_ANGLE_GLES_PATCH status=PRELIGHT_COMMITTED slots=85");
             }
             const EGLint attrs[] = {FALKANA_EGL_PLATFORM_ANGLE_TYPE, FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN, EGL_NONE};
             EGLDisplay angleDisplay = gAngleGetPlatformDisplayExt(FALKANA_EGL_PLATFORM_ANGLE, reinterpret_cast<void*>(d), attrs);
@@ -712,8 +723,13 @@ EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) {
                 if (gAngleEglGetDisplayCalls.fetch_add(1) == 0) log::info("FALKANA_ANGLE_EGL_CALL eglGetDisplay routed=ANGLE backend=VULKAN tid={} display={}", tid, static_cast<void*>(angleDisplay));
                 return angleDisplay;
             }
-            (void)rollbackGlesRelocationPatches("ANGLE_GET_PLATFORM_DISPLAY_FAILED");
+            const bool restored = rollbackGlesRelocationPatches("ANGLE_GET_PLATFORM_DISPLAY_FAILED");
+            gGlesSystemFallbackSafe.store(restored);
             gAngleHandoffEnabled.store(false);
+            if (!restored) {
+                log::error("FALKANA_ANGLE_ROUTE status=BLOCKED reason=GLES_ROLLBACK_FAILED stage=GET_PLATFORM_DISPLAY tid={}", tid);
+                return EGL_NO_DISPLAY;
+            }
             log::error("FALKANA_ANGLE_ROUTE status=FALLBACK_TO_SYSTEM stage=GET_PLATFORM_DISPLAY tid={}", tid);
         }
     }
@@ -1426,7 +1442,8 @@ bool patchCocosGlesRelocations() {
         auto result = Mod::get()->patch(reinterpret_cast<void*>(item.slot), bytes);
         if (!result) {
             log::error("FALKANA_ANGLE_GLES_PATCH failed symbol={} error={}", item.name, result.unwrapErr());
-            (void)rollbackGlesRelocationPatches("PARTIAL_GLES_PATCH_FAILURE");
+            const bool restored = rollbackGlesRelocationPatches("PARTIAL_GLES_PATCH_FAILURE");
+            gGlesSystemFallbackSafe.store(restored);
             return false;
         }
         gGlesRelocationPatches.push_back(result.unwrap());

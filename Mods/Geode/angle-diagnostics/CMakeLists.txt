@@ -13,5 +13,5 @@ add_subdirectory($ENV{GEODE_SDK} geode)
 setup_geode_mod(${PROJECT_NAME})
 
 if (ANDROID)
-    target_link_libraries(${PROJECT_NAME} dl android)
+    target_link_libraries(${PROJECT_NAME} dl android EGL)
 endif()

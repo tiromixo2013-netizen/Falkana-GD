@@ -706,15 +706,25 @@ FWD(EGLBoolean,eglSwapInterval,(EGLDisplay d,EGLint i),(d,i),EGL_FALSE)
 __eglMustCastToProperFunctionPointerType EGLAPIENTRY falkana_eglGetProcAddress(const char* n) { return gAngle_eglGetProcAddress ? gAngle_eglGetProcAddress(n) : nullptr; }
 bool patchCocosGlesRelocations();
 bool patchCocosEglRelocations();
+bool rollbackCocosEglRelocations(const char* reason);
+
 EGLBoolean EGLAPIENTRY falkana_eglMakeCurrent(EGLDisplay d,EGLSurface draw,EGLSurface read,EGLContext c) {
     if(!gAngle_eglMakeCurrent) return EGL_FALSE;
     EGLBoolean r=gAngle_eglMakeCurrent(d,draw,read,c);
     unsigned n=gAngleEglMakeCurrentCalls.fetch_add(1)+1;
     if(n<=4) log::info("FALKANA_ANGLE_EGL_CALL eglMakeCurrent call={} success={} display={} draw={} context={}",n,r==EGL_TRUE?"yes":"no",static_cast<void*>(d),static_cast<void*>(draw),static_cast<void*>(c));
+    if(r!=EGL_TRUE && gAngleHandoffEnabled.load()) {
+        log::error("FALKANA_ANGLE_HANDOFF status=FALLBACK_TO_SYSTEM reason=ANGLE_MAKE_CURRENT_FAILED");
+        (void)rollbackCocosEglRelocations("ANGLE_MAKE_CURRENT_FAILED");
+        gAngleHandoffEnabled.store(false);
+        return EGL_FALSE;
+    }
     if(r==EGL_TRUE && c!=EGL_NO_CONTEXT && gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
         if(!patchCocosGlesRelocations()) {
-            log::error("FALKANA_ANGLE_HANDOFF status=FAIL reason=COCOS_GLES_RELOCATION_PATCH_FAILED");
-            gAngle_eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
+            log::error("FALKANA_ANGLE_HANDOFF status=FALLBACK_TO_SYSTEM reason=COCOS_GLES_RELOCATION_PATCH_FAILED");
+            (void)gAngle_eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
+            (void)rollbackCocosEglRelocations("COCOS_GLES_RELOCATION_PATCH_FAILED");
+            gAngleHandoffEnabled.store(false);
             return EGL_FALSE;
         }
         gAngleGlesDispatchReady.store(true);
@@ -1137,6 +1147,21 @@ bool patchCocosEglRelocations() {
     return true;
 }
 
+bool rollbackCocosEglRelocations(const char* reason) {
+    std::vector<geode::Patch*> stillActive;
+    unsigned restored = 0, failed = 0;
+    for (auto* patch : gEglRelocationPatches) {
+        if (!patch) continue;
+        auto result = patch->toggle(false);
+        if (result) ++restored;
+        else { ++failed; stillActive.push_back(patch); }
+    }
+    gEglRelocationPatches.swap(stillActive);
+    log::warn("FALKANA_ANGLE_EGL_GOT_ROLLBACK reason={} restored={} failed={} retained_active={}",
+              reason, restored, failed, gEglRelocationPatches.size());
+    return failed == 0;
+}
+
 void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
                        const ElfW(Rela)& rel, std::unordered_set<std::uintptr_t>& seen,
                        unsigned& total, unsigned& resolved, unsigned& angle,
@@ -1226,10 +1251,11 @@ void rollbackAngleEglHooks() {
     }
     const auto count = gAngleEglHooks.size();
     gAngleEglHooks.clear();
-    const bool patchesRestored = rollbackGlesRelocationPatches("ANGLE_EGL_HANDOFF_ROLLBACK");
+    const bool glesRestored = rollbackGlesRelocationPatches("ANGLE_EGL_HANDOFF_ROLLBACK");
+    const bool eglRestored = rollbackCocosEglRelocations("ANGLE_EGL_HANDOFF_ROLLBACK");
     gAngleHandoffEnabled.store(false);
-    log::warn("FALKANA_ANGLE_HANDOFF status=ROLLED_BACK reason=EGL_LIFECYCLE_NOT_REDIRECTED hook_count={} gles_patches_restored={}",
-              count, patchesRestored ? "yes" : "no");
+    log::warn("FALKANA_ANGLE_HANDOFF status=ROLLED_BACK reason=EGL_LIFECYCLE_NOT_REDIRECTED hook_count={} egl_patches_restored={} gles_patches_restored={}",
+              count, eglRestored ? "yes" : "no", glesRestored ? "yes" : "no");
 }
 
 struct PendingGlesPatch {

@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/loader/Mod.hpp>
+#include <Geode/loader/Tulip.hpp>
 #include <Geode/utils/file.hpp>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -98,6 +99,83 @@ const char* symbolOwner(void* symbol, Dl_info& info) {
 }
 
 
+EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
+    EGLDisplay display, EGLConfig config, EGLNativeWindowType window, const EGLint* attributes
+) {
+    auto original = gOriginalCreateWindowSurface;
+    if (!original) return EGL_NO_SURFACE;
+
+    // Preserve the system EGL call and its exact arguments/result. This observer
+    // does not substitute displays, surfaces, contexts, or GLES dispatch.
+    EGLSurface surface = original(display, config, window, attributes);
+    const unsigned count = gWindowSurfaceObservationCount.fetch_add(1) + 1;
+    const auto threadName = currentThreadName();
+    const auto tid = static_cast<long long>(syscall(SYS_gettid));
+    const bool glThreadCandidate = isGlSurfaceViewThreadName(threadName);
+    if (count <= 16 || glThreadCandidate) {
+        log::info(
+            "FALKANA_EGL_WINDOW_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} display={} config={} native_window={} returned_surface={}",
+            count, surface != EGL_NO_SURFACE ? "yes" : "no", tid, threadName,
+            glThreadCandidate ? "yes" : "no", static_cast<void*>(display),
+            static_cast<void*>(config), static_cast<void*>(window),
+            static_cast<void*>(surface)
+        );
+    }
+    return surface;
+}
+
+bool installEglCreateWindowSurfaceObserver() {
+#if defined(GEODE_IS_ANDROID64)
+    void* target = dlsym(RTLD_DEFAULT, "eglCreateWindowSurface");
+    if (!target) {
+        log::error("FALKANA_EGL_WINDOW_OBSERVER status=SKIPPED reason=SYSTEM_SYMBOL_NOT_FOUND");
+        return false;
+    }
+
+    Dl_info ownerInfo{};
+    const char* owner = symbolOwner(target, ownerInfo);
+    if (!owner || !std::strstr(owner, "libEGL.so")) {
+        log::error("FALKANA_EGL_WINDOW_OBSERVER status=SKIPPED reason=UNEXPECTED_SYMBOL_OWNER owner={}",
+                   owner ? owner : "unknown");
+        return false;
+    }
+
+    // Prepare a callable original-function wrapper before enabling the hook.
+    // The hook observes the system call; it never redirects it to ANGLE.
+    tulip::hook::WrapperMetadata metadata{
+        .m_convention = geode::hook::createConvention(tulip::hook::TulipConvention::Default),
+        .m_abstract = tulip::hook::AbstractFunction::from(CreateWindowSurfaceFn)
+    };
+    auto wrapped = geode::hook::createWrapper(target, metadata);
+    if (wrapped.isErr()) {
+        log::error("FALKANA_EGL_WINDOW_OBSERVER status=SKIPPED reason=ORIGINAL_WRAPPER_FAILED error={}",
+                   wrapped.unwrapErr());
+        return false;
+    }
+
+    gOriginalCreateWindowSurface = reinterpret_cast<CreateWindowSurfaceFn>(wrapped.unwrap());
+    auto hook = Mod::get()->hook(
+        target, &observeEglCreateWindowSurface,
+        "Falkana observe eglCreateWindowSurface",
+        tulip::hook::TulipConvention::Default
+    );
+    if (hook.isErr()) {
+        gOriginalCreateWindowSurface = nullptr;
+        log::error("FALKANA_EGL_WINDOW_OBSERVER status=SKIPPED reason=HOOK_INSTALL_FAILED error={}",
+                   hook.unwrapErr());
+        return false;
+    }
+
+    gEglObservationHooks.push_back(hook.unwrap());
+    log::info("FALKANA_EGL_WINDOW_OBSERVER status=INSTALLED symbol_owner={} mode=PASS_THROUGH_ONLY egl_redirect=NONE makecurrent_hook=NO swap_hook=NO",
+              owner);
+    return true;
+#else
+    return false;
+#endif
+}
+
+
 struct AngleRuntimeLibrary {
     const char* name;
     std::size_t expectedSize;
@@ -120,6 +198,10 @@ std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
 std::atomic<unsigned> gAngleEglSwapCalls{0};
 std::vector<geode::Patch*> gGlesRelocationPatches;
 std::vector<geode::Hook*> gAngleEglHooks;
+using CreateWindowSurfaceFn = EGLSurface (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*);
+CreateWindowSurfaceFn gOriginalCreateWindowSurface = nullptr;
+std::vector<geode::Hook*> gEglObservationHooks;
+std::atomic<unsigned> gWindowSurfaceObservationCount{0};
 void rollbackAngleEglHooks();
 bool resolveAngleEglFunctions();
 void runAnglePrivateVulkanProbe();
@@ -843,12 +925,13 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE first_egl_call_observation=UNAVAILABLE egl_hooks=HARD_DISABLED dispatch=SYSTEM_ONLY");
+    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE first_egl_call_observation=CREATE_WINDOW_SURFACE_OBSERVER egl_redirect=NONE dispatch=SYSTEM_ONLY");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
+    installEglCreateWindowSurfaceObserver();
 #if defined(GEODE_IS_ANDROID64)
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE v0.6.9 ANGLE private Vulkan pbuffer probe; no APK/Cocos edits, no game EGL hooks, no Cocos relocation writes, no process-wide hooks");
+    log::info("FALKANA_PROBE v0.7.0 ANGLE private Vulkan pbuffer plus pass-through eglCreateWindowSurface observer; no APK/Cocos edits, no EGL redirection, no Cocos relocation writes");
 }

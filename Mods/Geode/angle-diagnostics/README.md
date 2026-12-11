@@ -1,36 +1,32 @@
-# Falkana ANGLE EGL Handoff Experiment v0.6.5
+# Falkana ANGLE Safe Runtime Loader v0.9.2
 
-Android ARM64 Geode mod for Geometry Dash 2.2081 / Geode 5.11.2.
+Android ARM64 Geode diagnostic package for Geometry Dash 2.2081 / Geode 5.11.2.
 
-## Default behavior
+## Current behavior
 
-The mod stages and loads the pinned ANGLE Android ARM64 runtime as in v0.6.4. The new EGL/GLES handoff is off by default.
+- Packages the pinned ANGLE Android ARM64 runtime libraries.
+- Emits a consolidated ANGLE capability / private Vulkan Pbuffer probe report.
+- Observes the system EGL lifecycle using pass-through hooks: display, initialize, context creation/destruction, make-current, window-surface creation, and buffer swaps.
+- Correlates Cocos EGL activity by native thread ID, context, and surface handles, including cases where Android changes the thread name.
+- Leaves the original system EGL calls and Cocos GLES dispatch unchanged.
 
-## Experimental setting
+## Important limitation
 
-Enable Experimental ANGLE EGL/GLES handoff in the mod settings, then fully restart Geometry Dash.
+**This build does not redirect Geometry Dash rendering to ANGLE.** The private ANGLE Pbuffer probe is only a runtime capability test; it is not proof that Cocos is rendering through ANGLE. No Cocos GLES relocation slots are patched and no ANGLE EGL handoff is enabled in this version.
 
-When enabled, the mod attempts to:
-1. Resolve ANGLE EGL/GLES exports from the packaged runtime.
-2. Hook the Android system EGL entry points used by the Java GL host and forward them to ANGLE.
-3. Request ANGLE_PLATFORM_ANGLE_TYPE_VULKAN explicitly; no silent OpenGL-backend fallback is allowed.
-4. Let the Android GL host pass its actual ANativeWindow to ANGLE through eglCreateWindowSurface.
-5. Wait until ANGLE eglMakeCurrent succeeds on the game GL thread.
-6. Patch the original Cocos GLES relocation slots in memory to the matching ANGLE GLES entry points before the renderer callback continues.
-7. Route eglSwapBuffers to ANGLE and report swap results.
+The diagnostic hooks are pass-through observers. They record the original EGL call results and preserve system EGL behavior.
 
-No APK, manifest, Java class, original Cocos DSO, or on-disk game file is modified. Cocos GOT changes exist only in process memory and are owned by Geode patches.
+## Test procedure
 
-## Important risk / stop condition
+1. Install this `.geode` package with Geode 5.11.2.
+2. Launch Geometry Dash and reach the main menu.
+3. Close the game normally.
+4. Upload the complete Geode log for inspection.
 
-This is an experimental runtime interception path. It depends on Android's Java EGL14/GLSurfaceView calls passing through the exported libEGL entry points that the mod hooks. If the platform bypasses one of those entry points, EGL initialization can fail. The setting is opt-in. If the EGL lifecycle is not intercepted before the first Cocos draw, the mod automatically removes its EGL hooks and returns to system EGL. If ANGLE context creation itself fails after interception begins, disable the setting and restart to return to the v0.6.4 diagnostic-only behavior.
+The key evidence is the FALKANA_EGL_SWAP_OBSERVER output: compare the Cocos candidate TID, current swap TID, display, context, and surface. A matching TID is more reliable than thread-name text because Android may rename a thread.
 
-The mod does not report success merely because hooks are installed. A successful handoff requires:
-- FALKANA_ANGLE_EGL_CALL eglGetDisplay and eglMakeCurrent observed.
-- FALKANA_ANGLE_GLES_PATCH status=PASS slots=85.
-- FALKANA_GOT SUMMARY with angle=85 and system_gles=0.
-- FALKANA_PROBE GL_vendor / GL_renderer identify ANGLE.
-- FALKANA_ANGLE_EGL_PRESENT reports successful swaps.
-- Real gameplay, audio, touch, pause/resume and surface recreation work.
+## Success criteria for a future ANGLE handoff
 
-Until those checks pass on-device, v0.6.5 remains an experiment, not a confirmed ANGLE/Vulkan conversion.
+A future build must prove that the actual Cocos renderer context is ANGLE-backed, that Cocos GLES dispatch is selectively routed to the matching ANGLE context, and that real frame swaps succeed through ANGLE. Gameplay, audio, touch, pause/resume, and surface recreation must also remain functional.
+
+Until those checks pass on-device, this package is diagnostics only—not an ANGLE/Vulkan rendering conversion.

@@ -113,7 +113,12 @@ bool installAngleEglHooks();
 FALKANA_DECLARE_EGL(eglGetDisplay); FALKANA_DECLARE_EGL(eglInitialize); FALKANA_DECLARE_EGL(eglTerminate); FALKANA_DECLARE_EGL(eglGetConfigs); FALKANA_DECLARE_EGL(eglChooseConfig); FALKANA_DECLARE_EGL(eglGetConfigAttrib); FALKANA_DECLARE_EGL(eglCreateWindowSurface); FALKANA_DECLARE_EGL(eglCreatePbufferSurface); FALKANA_DECLARE_EGL(eglDestroySurface); FALKANA_DECLARE_EGL(eglQuerySurface); FALKANA_DECLARE_EGL(eglCreateContext); FALKANA_DECLARE_EGL(eglDestroyContext); FALKANA_DECLARE_EGL(eglMakeCurrent); FALKANA_DECLARE_EGL(eglGetCurrentContext); FALKANA_DECLARE_EGL(eglGetCurrentSurface); FALKANA_DECLARE_EGL(eglGetCurrentDisplay); FALKANA_DECLARE_EGL(eglQueryContext); FALKANA_DECLARE_EGL(eglWaitGL); FALKANA_DECLARE_EGL(eglWaitNative); FALKANA_DECLARE_EGL(eglSwapBuffers); FALKANA_DECLARE_EGL(eglCopyBuffers); FALKANA_DECLARE_EGL(eglGetError); FALKANA_DECLARE_EGL(eglQueryString); FALKANA_DECLARE_EGL(eglBindAPI); FALKANA_DECLARE_EGL(eglQueryAPI); FALKANA_DECLARE_EGL(eglReleaseThread); FALKANA_DECLARE_EGL(eglSurfaceAttrib); FALKANA_DECLARE_EGL(eglBindTexImage); FALKANA_DECLARE_EGL(eglReleaseTexImage); FALKANA_DECLARE_EGL(eglSwapInterval); FALKANA_DECLARE_EGL(eglGetProcAddress);
 #undef FALKANA_DECLARE_EGL
 using AngleGlGetString = const unsigned char* (*)(unsigned int);
+using AngleGetPlatformDisplay = EGLDisplay (*)(EGLenum, void*, const EGLint*);
 AngleGlGetString gAngleGlGetString = nullptr;
+AngleGetPlatformDisplay gAngleGetPlatformDisplayExt = nullptr;
+constexpr EGLenum FALKANA_EGL_PLATFORM_ANGLE = 0x3202;
+constexpr EGLint FALKANA_EGL_PLATFORM_ANGLE_TYPE = 0x3203;
+constexpr EGLint FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN = 0x3450;
 
 bool isPinnedArm64Elf(const geode::ByteVector& bytes) {
     if (bytes.size() < sizeof(Elf64_Ehdr)) return false;
@@ -250,7 +255,7 @@ void stageAndLoadAngleRuntime() {
 
 
 #define FWD(ret, name, params, args, fallback) ret EGLAPIENTRY falkana_##name params { return gAngle_##name ? gAngle_##name args : fallback; }
-EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) { auto r=gAngle_eglGetDisplay?gAngle_eglGetDisplay(d):EGL_NO_DISPLAY; if(gAngleEglGetDisplayCalls.fetch_add(1)==0) log::info("FALKANA_ANGLE_EGL_CALL eglGetDisplay routed=ANGLE result={}",static_cast<void*>(r)); return r; }
+EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) { EGLDisplay r=EGL_NO_DISPLAY; if(gAngleGetPlatformDisplayExt) { const EGLint attrs[]={FALKANA_EGL_PLATFORM_ANGLE_TYPE,FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN,EGL_NONE}; r=gAngleGetPlatformDisplayExt(FALKANA_EGL_PLATFORM_ANGLE,reinterpret_cast<void*>(d),attrs); } if(gAngleEglGetDisplayCalls.fetch_add(1)==0) log::info("FALKANA_ANGLE_EGL_CALL eglGetDisplay routed=ANGLE backend=VULKAN result={}",static_cast<void*>(r)); return r; }
 FWD(EGLBoolean,eglInitialize,(EGLDisplay d,EGLint* a,EGLint* b),(d,a,b),EGL_FALSE)
 FWD(EGLBoolean,eglTerminate,(EGLDisplay d),(d),EGL_FALSE)
 FWD(EGLBoolean,eglGetConfigs,(EGLDisplay d,EGLConfig* c,EGLint n,EGLint* count),(d,c,n,count),EGL_FALSE)
@@ -327,7 +332,9 @@ bool resolveAngleEglFunctions() {
     RESOLVE(eglGetDisplay); RESOLVE(eglInitialize); RESOLVE(eglTerminate); RESOLVE(eglGetConfigs); RESOLVE(eglChooseConfig); RESOLVE(eglGetConfigAttrib); RESOLVE(eglCreateWindowSurface); RESOLVE(eglCreatePbufferSurface); RESOLVE(eglDestroySurface); RESOLVE(eglQuerySurface); RESOLVE(eglCreateContext); RESOLVE(eglDestroyContext); RESOLVE(eglMakeCurrent); RESOLVE(eglGetCurrentContext); RESOLVE(eglGetCurrentSurface); RESOLVE(eglGetCurrentDisplay); RESOLVE(eglQueryContext); RESOLVE(eglWaitGL); RESOLVE(eglWaitNative); RESOLVE(eglSwapBuffers); RESOLVE(eglCopyBuffers); RESOLVE(eglGetError); RESOLVE(eglQueryString); RESOLVE(eglBindAPI); RESOLVE(eglQueryAPI); RESOLVE(eglReleaseThread); RESOLVE(eglSurfaceAttrib); RESOLVE(eglBindTexImage); RESOLVE(eglReleaseTexImage); RESOLVE(eglSwapInterval);
 #undef RESOLVE
     gAngleGlGetString=reinterpret_cast<AngleGlGetString>(dlsym(gAngleGlesHandle,"glGetString"));
-    return gAngleGlGetString!=nullptr;
+    gAngleGetPlatformDisplayExt=reinterpret_cast<AngleGetPlatformDisplay>(gAngle_eglGetProcAddress("eglGetPlatformDisplayEXT"));
+    if (!gAngleGetPlatformDisplayExt) log::error("FALKANA_ANGLE_EGL_RESOLVE missing=eglGetPlatformDisplayEXT; Vulkan backend selection is mandatory");
+    return gAngleGlGetString!=nullptr && gAngleGetPlatformDisplayExt!=nullptr;
 }
 bool installAngleEglHooks() {
     auto* mod=Mod::get(); if(!mod) return false;

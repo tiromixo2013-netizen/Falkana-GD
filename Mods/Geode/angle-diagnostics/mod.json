@@ -5,9 +5,9 @@
   },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Selective GLThread Router",
-  "version": "v1.0.2",
+  "version": "v1.0.3",
   "developer": "tiromixo2013-netizen",
-  "description": "Geode-only ANGLE Vulkan runtime router with Android touch and Cocos nativeOnPause null-state safety guards. Hooks EGL entry points with original system-EGL trampolines, preflights all Cocos GLES relocation writes before routing EGL to ANGLE; if any write cannot be committed, safely keeps the game on system EGL rather than mixing ANGLE EGL handles with system GLES dispatch. The nativeOnPause guard skips the Cocos pause callback only when JNI arguments or the Cocos director are null. Requires on-device validation; no APK replacement.",
+  "description": "Geode-only ANGLE Vulkan runtime router with Android touch and Cocos nativeOnPause null-state safety guards. Hooks EGL entry points with original system-EGL trampolines, uses a bounded transactional Cocos GLES RELRO relocation update: validates every slot and page, temporarily grants read/write (never execute) access only to the required pages, atomically updates the complete slot set, then restores original page protections before routing. Any preflight, protection, or rollback failure keeps the game on system EGL rather than mixing ANGLE EGL handles with system GLES dispatch. The nativeOnPause guard skips the Cocos pause callback only when JNI arguments or the Cocos director are null. Requires on-device validation; no APK replacement.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {

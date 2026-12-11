@@ -149,58 +149,77 @@ int findCocosRelocations(dl_phdr_info* info, size_t, void* opaque) {
     audit->base = static_cast<std::uintptr_t>(info->dlpi_addr);
     audit->path = path;
     const Elf64_Dyn* dyn = nullptr;
+    std::size_t dynSize = 0;
     for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i) {
-        if (info->dlpi_phdr[i].p_type == PT_LOAD && info->dlpi_phdr[i].p_memsz) {
-            audit->loadRanges.emplace_back(audit->base + info->dlpi_phdr[i].p_vaddr,
-                static_cast<std::size_t>(info->dlpi_phdr[i].p_memsz));
+        const auto& ph = info->dlpi_phdr[i];
+        if (ph.p_type == PT_LOAD && ph.p_memsz) {
+            const auto start = audit->base + static_cast<std::uintptr_t>(ph.p_vaddr);
+            if (start >= audit->base && ph.p_memsz <= UINTPTR_MAX - start) {
+                audit->loadRanges.emplace_back(start, static_cast<std::size_t>(ph.p_memsz));
+            }
         }
-        if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) {
-            dyn = reinterpret_cast<const Elf64_Dyn*>(audit->base + info->dlpi_phdr[i].p_vaddr);
-            break;
+        if (ph.p_type == PT_DYNAMIC) {
+            dyn = reinterpret_cast<const Elf64_Dyn*>(audit->base + ph.p_vaddr);
+            dynSize = static_cast<std::size_t>(ph.p_memsz);
         }
     }
-    if (!dyn || !mappedRange(*audit, reinterpret_cast<std::uintptr_t>(dyn), sizeof(Elf64_Dyn))) return 1;
+    if (!dyn || dynSize < sizeof(Elf64_Dyn) ||
+        !mappedRange(*audit, reinterpret_cast<std::uintptr_t>(dyn), dynSize)) return 1;
+    auto normalizeDynamicAddress = [&](std::uintptr_t value) -> std::uintptr_t {
+        if (!value) return 0;
+        if (mappedRange(*audit, value, 1)) return value;
+        if (value <= UINTPTR_MAX - audit->base) {
+            const auto relocated = audit->base + value;
+            if (mappedRange(*audit, relocated, 1)) return relocated;
+        }
+        return 0;
+    };
     std::uintptr_t sym = 0, str = 0, rela = 0, rel = 0, jmp = 0;
     std::size_t relasz = 0, relsz = 0, pltsz = 0, strsz = 0, relaent = sizeof(Elf64_Rela), relent = sizeof(Elf64_Rel);
     Elf64_Sxword pltrel = DT_RELA;
-    for (auto* d = dyn; d->d_tag != DT_NULL; ++d) {
+    const auto dynCount = dynSize / sizeof(Elf64_Dyn);
+    bool foundDynNull = false;
+    for (std::size_t i = 0; i < dynCount; ++i) {
+        const auto* d = dyn + i;
+        if (d->d_tag == DT_NULL) { foundDynNull = true; break; }
         switch (d->d_tag) {
-            case DT_SYMTAB: sym = d->d_un.d_ptr; break;
-            case DT_STRTAB: str = d->d_un.d_ptr; break;
+            case DT_SYMTAB: sym = normalizeDynamicAddress(static_cast<std::uintptr_t>(d->d_un.d_ptr)); break;
+            case DT_STRTAB: str = normalizeDynamicAddress(static_cast<std::uintptr_t>(d->d_un.d_ptr)); break;
             case DT_STRSZ: strsz = d->d_un.d_val; break;
-            case DT_RELA: rela = d->d_un.d_ptr; break;
+            case DT_RELA: rela = normalizeDynamicAddress(static_cast<std::uintptr_t>(d->d_un.d_ptr)); break;
             case DT_RELASZ: relasz = d->d_un.d_val; break;
             case DT_RELAENT: relaent = d->d_un.d_val; break;
-            case DT_REL: rel = d->d_un.d_ptr; break;
+            case DT_REL: rel = normalizeDynamicAddress(static_cast<std::uintptr_t>(d->d_un.d_ptr)); break;
             case DT_RELSZ: relsz = d->d_un.d_val; break;
             case DT_RELENT: relent = d->d_un.d_val; break;
-            case DT_JMPREL: jmp = d->d_un.d_ptr; break;
+            case DT_JMPREL: jmp = normalizeDynamicAddress(static_cast<std::uintptr_t>(d->d_un.d_ptr)); break;
             case DT_PLTRELSZ: pltsz = d->d_un.d_val; break;
             case DT_PLTREL: pltrel = d->d_un.d_val; break;
             default: break;
         }
     }
-    audit->symtab = reinterpret_cast<const Elf64_Sym*>(audit->base + sym);
-    audit->strtab = reinterpret_cast<const char*>(audit->base + str);
+    if (!foundDynNull || !sym || !str) return 1;
+    audit->symtab = reinterpret_cast<const Elf64_Sym*>(sym);
+    audit->strtab = reinterpret_cast<const char*>(str);
     audit->strtabSize = strsz;
     if (!mappedRange(*audit, reinterpret_cast<std::uintptr_t>(audit->symtab), sizeof(Elf64_Sym)) ||
         !mappedRange(*audit, reinterpret_cast<std::uintptr_t>(audit->strtab), strsz) || strsz == 0) return 1;
     if (rela && relasz && relaent == sizeof(Elf64_Rela) &&
-        mappedRange(*audit, audit->base + rela, relasz)) {
-        audit->rela = reinterpret_cast<const Elf64_Rela*>(audit->base + rela);
+        mappedRange(*audit, rela, relasz)) {
+        audit->rela = reinterpret_cast<const Elf64_Rela*>(rela);
         audit->relaCount = relasz / sizeof(Elf64_Rela);
     }
     if (rel && relsz && relent == sizeof(Elf64_Rel) &&
-        mappedRange(*audit, audit->base + rel, relsz)) {
-        audit->rel = reinterpret_cast<const Elf64_Rel*>(audit->base + rel);
+        mappedRange(*audit, rel, relsz)) {
+        audit->rel = reinterpret_cast<const Elf64_Rel*>(rel);
         audit->relCount = relsz / sizeof(Elf64_Rel);
     }
     if (jmp && pltsz) {
-        if (pltrel == DT_RELA && mappedRange(*audit, audit->base + jmp, pltsz)) {
-            audit->jmprela = reinterpret_cast<const Elf64_Rela*>(audit->base + jmp);
+        if (pltrel == DT_RELA && mappedRange(*audit, jmp, pltsz)) {
+            audit->jmprela = reinterpret_cast<const Elf64_Rela*>(jmp);
             audit->jmprelaCount = pltsz / sizeof(Elf64_Rela);
-        } else if (pltrel == DT_REL && mappedRange(*audit, audit->base + jmp, pltsz)) {
-            audit->jmprel = reinterpret_cast<const Elf64_Rel*>(audit->base + jmp);
+        } else if (pltrel == DT_REL && mappedRange(*audit, jmp, pltsz)) {
+            audit->jmprel = reinterpret_cast<const Elf64_Rel*>(jmp);
             audit->jmprelCount = pltsz / sizeof(Elf64_Rel);
         }
     }

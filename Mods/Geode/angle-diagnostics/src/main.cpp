@@ -7,6 +7,8 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <sys/syscall.h>
+#include <unistd.h>
 #include <string>
 #include <unordered_set>
 
@@ -19,11 +21,15 @@ using EInt = int;
 using EEnum = unsigned int;
 using GetCurrentDisplay = EDisplay (*)();
 using GetCurrentContext = EContext (*)();
+using GetCurrentSurface = void* (*)(EEnum);
+using QueryApi = EEnum (*)();
+using GetProcAddress = void* (*)(const char*);
 using QueryString = const char* (*)(EDisplay, EInt);
 using GetString = const unsigned char* (*)(EEnum);
 
 constexpr EInt FALKANA_EGL_VENDOR = 0x3053;
 constexpr EInt FALKANA_EGL_VERSION = 0x3054;
+constexpr EEnum FALKANA_EGL_DRAW = 0x3059;
 constexpr EEnum FALKANA_GL_VENDOR = 0x1F00;
 constexpr EEnum FALKANA_GL_RENDERER = 0x1F01;
 constexpr EEnum FALKANA_GL_VERSION = 0x1F02;
@@ -227,18 +233,28 @@ void auditCocosGlesGot() {
 void inspectCurrentContext() {
     auto getDisplay = reinterpret_cast<GetCurrentDisplay>(dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay"));
     auto getContext = reinterpret_cast<GetCurrentContext>(dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));
+    auto getSurface = reinterpret_cast<GetCurrentSurface>(dlsym(RTLD_DEFAULT, "eglGetCurrentSurface"));
+    auto queryApi = reinterpret_cast<QueryApi>(dlsym(RTLD_DEFAULT, "eglQueryAPI"));
     auto queryString = reinterpret_cast<QueryString>(dlsym(RTLD_DEFAULT, "eglQueryString"));
     auto getString = reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT, "glGetString"));
-    if (!getDisplay || !getContext || !queryString || !getString) {
+    auto getProc = reinterpret_cast<GetProcAddress>(dlsym(RTLD_DEFAULT, "eglGetProcAddress"));
+    if (!getDisplay || !getContext || !getSurface || !queryString || !getString) {
         log::warn("FALKANA_PROBE passive EGL/GL query exports unavailable");
         return;
     }
+
     const auto display = getDisplay();
     const auto context = getContext();
+    const auto drawSurface = getSurface(FALKANA_EGL_DRAW);
+    const auto clientApi = queryApi ? queryApi() : 0;
+    const auto threadId = static_cast<long long>(syscall(SYS_gettid));
+    log::info("FALKANA_GLTHREAD tid={} display={} context={} draw_surface={} client_api=0x{:x}",
+              threadId, display, context, drawSurface, clientApi);
     if (!display || !context) {
         log::warn("FALKANA_PROBE no current EGL context on Cocos render thread");
         return;
     }
+
     const auto eglVendor = queryString(display, FALKANA_EGL_VENDOR);
     const auto eglVersion = queryString(display, FALKANA_EGL_VERSION);
     const auto glVendor = reinterpret_cast<const char*>(getString(FALKANA_GL_VENDOR));
@@ -248,6 +264,19 @@ void inspectCurrentContext() {
               eglVersion ? eglVersion : "unknown");
     log::info("FALKANA_PROBE GL_vendor={} renderer={} version={}", glVendor ? glVendor : "unknown",
               glRenderer ? glRenderer : "unknown", glVersion ? glVersion : "unknown");
+
+    // Compare passive loader lookup with EGL proc lookup; neither pointer is called or patched.
+    const char* probeNames[] = {"glDrawElements", "glDrawArrays", "glBindTexture", "glUseProgram"};
+    for (const char* name : probeNames) {
+        void* direct = dlsym(RTLD_DEFAULT, name);
+        void* viaEgl = getProc ? getProc(name) : nullptr;
+        Dl_info directInfo{}, eglInfo{};
+        const char* directOwner = symbolOwner(direct, directInfo);
+        const char* eglOwner = symbolOwner(viaEgl, eglInfo);
+        log::info("FALKANA_PROC symbol={} dlsym_owner={} egl_proc_owner={} same_address={}",
+                  name, directOwner, eglOwner,
+                  direct && viaEgl && direct == viaEgl ? "yes" : "no");
+    }
 }
 }
 
@@ -270,5 +299,5 @@ $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
     snapshotAtModLoad();
-    log::info("FALKANA_PROBE v0.6.1 read-only load-timing snapshot + Cocos GLES relocation audit loaded; no GLES/EGL detours installed");
+    log::info("FALKANA_PROBE v0.6.2 read-only GL-thread EGL surface/API and GLES proc-owner audit loaded; no GLES/EGL detours installed");
 }

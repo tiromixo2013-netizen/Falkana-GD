@@ -48,6 +48,9 @@ constexpr EEnum FALKANA_GL_VERSION = 0x1F02;
 
 std::atomic<std::uint64_t> modLoadedNs{0};
 geode::ListenerHandle gTouchSafetyListener;
+using NativePauseFn = void (*)(void*, void*);
+NativePauseFn gOriginalNativeOnPause = nullptr;
+std::vector<geode::Hook*> gPauseLifecycleHooks;
 
 std::uint64_t nowNs() {
     timespec t{};
@@ -1594,6 +1597,56 @@ void auditLoadedAngleLibraries() {
 #endif
 }
 
+void falkanaNativeOnPause(void* env, void* thiz) {
+    auto* director = cocos2d::CCDirector::sharedDirector();
+    if (!env || !thiz || !director) {
+        static std::atomic<unsigned> skipped{0};
+        const unsigned count = skipped.fetch_add(1) + 1;
+        log::warn("FALKANA_PAUSE_GUARD action=SKIP_NATIVE_PAUSE reason={} env={} receiver={} director={} count={}",
+                  !env ? "JNI_ENV_NULL" : (!thiz ? "JNI_RECEIVER_NULL" : "COCOS_DIRECTOR_NULL"),
+                  env, thiz, static_cast<void*>(director), count);
+        return;
+    }
+    if (gOriginalNativeOnPause) gOriginalNativeOnPause(env, thiz);
+}
+
+void installPauseSafetyGuard() {
+#if defined(GEODE_IS_ANDROID)
+    constexpr const char* symbol = "Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeOnPause";
+    void* target = dlsym(RTLD_DEFAULT, symbol);
+    if (!target) {
+        log::warn("FALKANA_PAUSE_GUARD status=SKIPPED reason=JNI_SYMBOL_NOT_FOUND symbol={}", symbol);
+        return;
+    }
+    Dl_info info{};
+    const char* owner = symbolOwner(target, info);
+    if (!owner || !std::strstr(owner, "libcocos2dcpp.so")) {
+        log::warn("FALKANA_PAUSE_GUARD status=SKIPPED reason=UNEXPECTED_SYMBOL_OWNER owner={}", owner ? owner : "unknown");
+        return;
+    }
+    tulip::hook::WrapperMetadata metadata{
+        .m_convention = geode::hook::createConvention(tulip::hook::TulipConvention::Default),
+        .m_abstract = tulip::hook::AbstractFunction::from<void(void*, void*)>()
+    };
+    auto wrapped = geode::hook::createWrapper(target, metadata);
+    if (wrapped.isErr()) {
+        log::error("FALKANA_PAUSE_GUARD status=FAILED reason=ORIGINAL_WRAPPER_FAILED error={}", wrapped.unwrapErr());
+        return;
+    }
+    gOriginalNativeOnPause = reinterpret_cast<NativePauseFn>(wrapped.unwrap());
+    auto hook = Mod::get()->hook(target, &falkanaNativeOnPause,
+                                 "Falkana Cocos nativeOnPause null guard",
+                                 tulip::hook::TulipConvention::Default);
+    if (hook.isErr()) {
+        gOriginalNativeOnPause = nullptr;
+        log::error("FALKANA_PAUSE_GUARD status=FAILED reason=HOOK_INSTALL_FAILED error={}", hook.unwrapErr());
+        return;
+    }
+    gPauseLifecycleHooks.push_back(hook.unwrap());
+    log::info("FALKANA_PAUSE_GUARD status=INSTALLED owner={} policy=SKIP_ONLY_IF_JNI_OR_COCOS_DIRECTOR_NULL", owner);
+#endif
+}
+
 void installTouchSafetyGuard() {
 #if defined(GEODE_IS_ANDROID)
     // Geode's Android JNI touch path dispatches through
@@ -1717,6 +1770,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 };
 
 $on_mod(Loaded) {
+    installPauseSafetyGuard();
     installTouchSafetyGuard();
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());

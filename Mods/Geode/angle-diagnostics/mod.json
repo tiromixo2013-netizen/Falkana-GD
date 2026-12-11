@@ -16,5 +16,10 @@
       "type": "bool",
       "default": true
     }
+  },
+  "resources": {
+    "folders": [
+      "resources/angle"
+    ]
   }
 }

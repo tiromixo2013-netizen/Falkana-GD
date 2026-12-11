@@ -535,7 +535,8 @@ void runAnglePrivateVulkanProbe() {
     (void)gAngle_eglDestroySurface(display, surface);
     (void)gAngle_eglTerminate(display);
 #else
-    log::info("FALKANA_ANGLE_PRIVATE_PROBE status=SKIPPED reason=ANDROID64_ONLY");#endif
+    log::info("FALKANA_ANGLE_PRIVATE_PROBE status=SKIPPED reason=ANDROID64_ONLY");
+#endif
 }
 
 bool installAngleEglHooks() {

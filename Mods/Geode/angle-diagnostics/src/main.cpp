@@ -301,9 +301,7 @@ void auditLoadedAngleLibraries() {
             continue;
         }
 
-        Dl_info libraryInfo{};
-        const char* libraryOwner = symbolOwner(dlsym(handle, probe.symbols[0] ? probe.symbols[0] : "ANGLENotARealSymbol"), libraryInfo);
-        log::info("FALKANA_ANGLE_LIBRARY name={} loaded=yes owner={}", probe.name, libraryOwner);
+        log::info("FALKANA_ANGLE_LIBRARY name={} loaded=yes mode=RTLD_NOLOAD_ONLY", probe.name);
 
         for (const char* symbol : probe.symbols) {
             if (!symbol) continue;

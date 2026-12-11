@@ -231,22 +231,16 @@ void stageAndLoadAngleRuntime() {
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawElements");
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawArrays");
 
-    gAngleHandoffEnabled.store(mod->getSettingValue<bool>("experimental-angle-handoff"));
-    if (gAngleHandoffEnabled.load()) {
-        if (!resolveAngleEglFunctions()) {
-            log::error("FALKANA_ANGLE_HANDOFF status=DISABLED reason=ANGLE_EGL_SYMBOL_RESOLUTION_FAILED");
-            gAngleHandoffEnabled.store(false);
-        } else if (!installAngleEglHooks()) {
-            log::error("FALKANA_ANGLE_HANDOFF status=DISABLED reason=EGL_HOOK_INSTALL_FAILED");
-            gAngleHandoffEnabled.store(false);
-        } else {
-            log::warn("FALKANA_ANGLE_HANDOFF status=ARMED; EGL lifecycle routed to ANGLE; Cocos GLES slots patch only after ANGLE eglMakeCurrent succeeds");
-        }
-    } else {
-        log::info("FALKANA_ANGLE_HANDOFF status=DISABLED_BY_SETTING");
-    }
-
-    log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED until ANGLE eglMakeCurrent succeeds");
+    // SAFETY FIX v0.6.6:
+    // Never detour process-wide Android EGL exports from a Geode mod.
+    // libhwui/Skia and other Android render threads share these exports;
+    // redirecting them to ANGLE mixes unrelated EGLDisplay/EGLSurface handles
+    // and can abort during Surface teardown with EGL_BAD_DISPLAY.
+    // Keep ANGLE libraries staged/loaded for diagnostics only. The experimental
+    // handoff remains hard-disabled until a Cocos-thread-scoped EGL bridge exists.
+    gAngleHandoffEnabled.store(false);
+    log::warn("FALKANA_ANGLE_HANDOFF status=HARD_DISABLED reason=PROCESS_WIDE_EGL_HOOKS_UNSAFE");
+    log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED egl_context_created=no frame_presented=no");
 #else
     log::info("FALKANA_ANGLE_RUNTIME status=SKIPPED reason=ANDROID64_ONLY");
 #endif

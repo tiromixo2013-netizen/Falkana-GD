@@ -151,10 +151,14 @@ EGLDisplay EGLAPIENTRY observeEglGetDisplay(EGLNativeDisplayType nativeDisplay) 
     if (isGlSurfaceViewThreadName(threadName)) {
         long long expectedTid = 0;
         const bool firstCapture = gFirstGlThreadTid.compare_exchange_strong(expectedTid, tid);
-        log::info("FALKANA_GLTHREAD_EARLY_CAPTURE source=eglGetDisplay state={} tid={} first_tid={} thread={} display_success={}",
+        long long expectedLockedTid = 0;
+        const bool routingTidLocked = gGlThreadTid.compare_exchange_strong(expectedLockedTid, tid);
+        const long long lockedTid = routingTidLocked ? tid : expectedLockedTid;
+        log::info("FALKANA_GLTHREAD_EARLY_CAPTURE source=eglGetDisplay state={} tid={} first_tid={} routing_tid_state={} routing_tid={} thread={} display_success={}",
             firstCapture ? "LOCKED" : (expectedTid == tid ? "SAME_THREAD" : "CANDIDATE_CONFLICT"),
-            tid, firstCapture ? tid : expectedTid, threadName,
-            display != EGL_NO_DISPLAY ? "yes" : "no");
+            tid, firstCapture ? tid : expectedTid,
+            routingTidLocked ? "LOCKED" : (lockedTid == tid ? "SAME_THREAD" : "TID_CONFLICT"),
+            lockedTid, threadName, display != EGL_NO_DISPLAY ? "yes" : "no");
     }
     log::info("FALKANA_EGL_GET_DISPLAY event={} success={} tid={} thread={} native_display={} system_display={}",
         count, display != EGL_NO_DISPLAY ? "yes" : "no",
@@ -266,7 +270,12 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     const auto currentContext = eglGetCurrentContext();
     if (glThreadCandidate) {
         gGlThreadWindowCount.fetch_add(1);
-        gGlThreadTid.store(tid);
+        long long expectedGlTid = 0;
+        const bool glTidLockedHere = gGlThreadTid.compare_exchange_strong(expectedGlTid, tid);
+        if (!glTidLockedHere && expectedGlTid != tid) {
+            log::error("FALKANA_GLTHREAD_TID_CONFLICT source=eglCreateWindowSurface candidate_tid={} locked_tid={} thread={}",
+                tid, expectedGlTid, threadName);
+        }
         gLastGlWindow.store(reinterpret_cast<std::uintptr_t>(window));
         gLastGlSurface.store(reinterpret_cast<std::uintptr_t>(surface));
         gLastGlDisplay.store(reinterpret_cast<std::uintptr_t>(display));

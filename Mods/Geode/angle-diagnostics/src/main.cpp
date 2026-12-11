@@ -852,6 +852,56 @@ bool patchCocosGlesRelocations() {
 }
 
 
+// Read-only inventory of Cocos EGL imports. This establishes which lifecycle
+// calls can be selectively intercepted at the Cocos ELF boundary without
+// touching Android HWUI/Skia EGL callers. No slots are modified here.
+void auditCocosEglGot() {
+    ModuleInfo module{};
+    dl_iterate_phdr(findCocosModule, &module);
+    if (!module.found) {
+        log::warn("FALKANA_EGL_GOT libcocos2dcpp.so not found");
+        return;
+    }
+    DynamicInfo dyn{};
+    if (!readDynamic(module, dyn)) {
+        log::warn("FALKANA_EGL_GOT dynamic relocation tables unavailable");
+        return;
+    }
+    std::unordered_set<std::uintptr_t> seen;
+    unsigned total = 0, resolved = 0, system = 0, angle = 0, unknown = 0;
+    auto inspect = [&](const ElfW(Rela)& rel) {
+        const auto type = ELF64_R_TYPE(rel.r_info);
+        if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT) return;
+        const auto symIndex = ELF64_R_SYM(rel.r_info);
+        if (!inModule(module, reinterpret_cast<std::uintptr_t>(dyn.symtab + symIndex), sizeof(ElfW(Sym)))) return;
+        const auto nameOffset = dyn.symtab[symIndex].st_name;
+        if (nameOffset >= dyn.strsz) return;
+        const char* name = dyn.strtab + nameOffset;
+        if (!name || std::strncmp(name, "egl", 3) != 0) return;
+        const auto slot = module.base + static_cast<std::uintptr_t>(rel.r_offset);
+        if (!inModule(module, slot, sizeof(std::uintptr_t)) || !seen.insert(slot).second) return;
+        ++total;
+        std::uintptr_t target = 0;
+        std::memcpy(&target, reinterpret_cast<const void*>(slot), sizeof(target));
+        Dl_info owner{};
+        const bool hasOwner = target && dladdr(reinterpret_cast<void*>(target), &owner) != 0;
+        const char* path = hasOwner && owner.dli_fname ? owner.dli_fname : "unresolved";
+        if (hasOwner) {
+            ++resolved;
+            if (std::strstr(path, "libEGL_angle.so")) ++angle;
+            else if (std::strstr(path, "libEGL.so")) ++system;
+            else ++unknown;
+        }
+        log::info("FALKANA_EGL_GOT symbol={} owner={} slot=0x{:x}", name, path,
+                  static_cast<unsigned long long>(slot));
+    };
+    if (dyn.rela) for (std::size_t i = 0; i < dyn.relasz / sizeof(ElfW(Rela)); ++i) inspect(dyn.rela[i]);
+    if (dyn.jmprela) for (std::size_t i = 0; i < dyn.pltrelsz / sizeof(ElfW(Rela)); ++i) inspect(dyn.jmprela[i]);
+    log::info("FALKANA_EGL_GOT SUMMARY cocos_egl_slots={} resolved={} system_egl={} angle_egl={} other_owner={} unresolved={} policy=READ_ONLY",
+              total, resolved, system, angle, unknown, total - resolved);
+}
+
+
 void inspectCurrentContext() {
     auto getDisplay = reinterpret_cast<GetCurrentDisplay>(dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay"));
     auto getContext = reinterpret_cast<GetCurrentContext>(dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));
@@ -960,6 +1010,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                       drawTid, drawThreadName,
                       isGlSurfaceViewThreadName(drawThreadName) ? "yes" : "no");
             auditCocosGlesGot();
+            auditCocosEglGot();
             inspectCurrentContext();
             struct utsname systemInfo{};
             const bool unameOk = uname(&systemInfo) == 0;

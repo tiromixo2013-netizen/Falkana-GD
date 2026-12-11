@@ -555,7 +555,7 @@ bool patchCocosGlesRelocations() {
         for (std::size_t i = 0; i < count && valid; ++i)
             valid = collectGlesPatch(module, dyn, dyn.jmprela[i], seen, pending);
     }
-    if (!valid || pending.empty()) return false;
+    if (!valid || pending.size() != 85) { log::error("FALKANA_ANGLE_GLES_PATCH preflight_failed slots={} expected=85", pending.size()); return false; }
 
     for (const auto& item : pending) {
         geode::ByteVector bytes(sizeof(item.newTarget));
@@ -612,7 +612,7 @@ void inspectCurrentContext() {
     // Compare passive loader lookup with EGL proc lookup; neither pointer is called or patched.
     const char* probeNames[] = {"glDrawElements", "glDrawArrays", "glBindTexture", "glUseProgram"};
     for (const char* name : probeNames) {
-        void* direct = dlsym(RTLD_DEFAULT, name);
+        void* direct = gAngleHandoffEnabled.load() ? dlsym(gAngleGlesHandle, name) : dlsym(RTLD_DEFAULT, name);
         void* viaEgl = getProc ? getProc(name) : nullptr;
         Dl_info directInfo{}, eglInfo{};
         const char* directOwner = symbolOwner(direct, directInfo);

@@ -19,7 +19,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: angle-geode-v0.6.1-workflow-fix
+          ref: angle-geode-v0.6.4-runtime-loader
       - name: Download the pinned successful ANGLE Android ARM64 runtime
         uses: actions/download-artifact@v4
         with:

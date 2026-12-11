@@ -1,0 +1,92 @@
+name: Build Falkana ANGLE Geode v1.0.2 touch guard (Android64)
+on:
+  push:
+    branches:
+      - angle-geode-v1.0.2-preflight-safe-fallback
+    paths:
+      - "Mods/Geode/angle-diagnostics/**"
+      - ".github/workflows/build-falkana-angle-geode-v1.0.2.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-android64:
+    name: Build original-GD Geode mod for Android ARM64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Download the pinned successful ANGLE Android ARM64 runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: ${{ runner.temp }}/angle-runtime
+          repository: ${{ github.repository }}
+          run-id: 47935843957
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify and package ANGLE runtime resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANGLE_DIR="${{ runner.temp }}/angle-runtime"
+          cat > "$ANGLE_DIR/SHA256SUMS.lock" <<'EOF'
+          2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a  libEGL_angle.so
+          75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc  libGLESv2_angle.so
+          9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so
+          b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so
+          EOF
+          (cd "$ANGLE_DIR" && sha256sum --check SHA256SUMS.lock)
+          DEST="Mods/Geode/angle-diagnostics/resources/angle"
+          mkdir -p "$DEST"
+          cp "$ANGLE_DIR"/libEGL_angle.so "$DEST/"
+          cp "$ANGLE_DIR"/libGLESv2_angle.so "$DEST/"
+          cp "$ANGLE_DIR"/libGLESv1_CM_angle.so "$DEST/"
+          cp "$ANGLE_DIR"/libfeature_support_angle.so "$DEST/"
+          test "$(find "$DEST" -maxdepth 1 -type f -name '*.so' | wc -l)" -eq 4
+          echo "FALKANA_ANGLE_RESOURCE_PACKAGE=PASS"
+          du -h "$DEST"/*.so
+      - name: Build Geode package
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          target: Android64
+          path: Mods/Geode/angle-diagnostics
+          sdk: given
+          build-config: Release
+          android-min-sdk: "23"
+      - name: Verify ANGLE binaries are inside the built Geode package
+        shell: bash
+        env:
+          BUILD_OUTPUT: ${{ steps.build.outputs.build-output }}
+        run: |
+          set -euo pipefail
+          PACKAGE="$(find "$BUILD_OUTPUT" -maxdepth 2 -type f -name '*.geode' -print -quit)"
+          test -n "$PACKAGE"
+          TMP="$(mktemp -d)"
+          INNER="$TMP/geode-content"
+          mkdir -p "$INNER"
+          unzip -q "$PACKAGE" -d "$INNER"
+          verify() {
+            local expected="$1"
+            local name="$2"
+            local found
+            found="$(find "$INNER" -type f -name "$name" -print -quit)"
+            test -n "$found"
+            echo "$expected  $found" | sha256sum --check -
+          }
+          verify 2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a libEGL_angle.so
+          verify 75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc libGLESv2_angle.so
+          verify 9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab libGLESv1_CM_angle.so
+          verify b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a libfeature_support_angle.so
+          echo "FALKANA_ANGLE_GEODe_PACKAGE_CONTENT=PASS"
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-ANGLE-GLThread-Router-TouchGuard-Android64-v1.0.2
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+          if-no-files-found: error
+          retention-days: 14

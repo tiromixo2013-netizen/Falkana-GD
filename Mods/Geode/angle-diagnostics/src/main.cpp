@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <sys/syscall.h>
-#include <pthread.h>
+#include <sys/prctl.h>
 #include <unistd.h>
 #include <string>
 #include <unordered_set>
@@ -51,7 +51,7 @@ std::uint64_t nowNs() {
 
 std::string currentThreadName() {
     char name[64]{};
-    const int result = pthread_getname_np(pthread_self(), name, sizeof(name));
+    const int result = prctl(PR_GET_NAME, name, 0, 0, 0);
     return result == 0 && name[0] ? std::string(name) : std::string("unavailable");
 }
 

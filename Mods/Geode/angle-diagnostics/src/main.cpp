@@ -1,5 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCDirector.hpp>
+#include <Geode/loader/Mod.hpp>
+#include <Geode/utils/file.hpp>
 #include <dlfcn.h>
 #include <link.h>
 #include <elf.h>
@@ -11,6 +13,8 @@
 #include <unistd.h>
 #include <string>
 #include <unordered_set>
+#include <array>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -76,6 +80,137 @@ const char* symbolOwner(void* symbol, Dl_info& info) {
     if (!symbol || dladdr(symbol, &info) == 0 || !info.dli_fname) return "unresolved";
     return info.dli_fname;
 }
+
+
+struct AngleRuntimeLibrary {
+    const char* name;
+    std::size_t expectedSize;
+};
+
+constexpr std::array<AngleRuntimeLibrary, 4> kAngleRuntimeLibraries{{
+    {"libEGL_angle.so", 309152},
+    {"libGLESv2_angle.so", 7360472},
+    {"libGLESv1_CM_angle.so", 297120},
+    {"libfeature_support_angle.so", 339848},
+}};
+
+std::vector<void*> gAngleRuntimeHandles;
+
+bool isPinnedArm64Elf(const geode::ByteVector& bytes) {
+    if (bytes.size() < sizeof(Elf64_Ehdr)) return false;
+    Elf64_Ehdr header{};
+    std::memcpy(&header, bytes.data(), sizeof(header));
+    return header.e_ident[EI_MAG0] == ELFMAG0 &&
+           header.e_ident[EI_MAG1] == ELFMAG1 &&
+           header.e_ident[EI_MAG2] == ELFMAG2 &&
+           header.e_ident[EI_MAG3] == ELFMAG3 &&
+           header.e_ident[EI_CLASS] == ELFCLASS64 &&
+           header.e_ident[EI_DATA] == ELFDATA2LSB &&
+           header.e_machine == EM_AARCH64;
+}
+
+void logAngleSymbol(void* handle, const char* library, const char* symbol) {
+    void* address = handle ? dlsym(handle, symbol) : nullptr;
+    Dl_info info{};
+    const char* owner = symbolOwner(address, info);
+    log::info("FALKANA_ANGLE_RUNTIME_SYMBOL library={} symbol={} available={} owner={}",
+              library, symbol, address ? "yes" : "no", owner);
+}
+
+void stageAndLoadAngleRuntime() {
+#if defined(GEODE_IS_ANDROID64)
+    auto* mod = Mod::get();
+    if (!mod) {
+        log::error("FALKANA_ANGLE_RUNTIME status=FAIL reason=MOD_HANDLE_UNAVAILABLE");
+        return;
+    }
+
+    const auto resourceDir = mod->getResourcesDir() / "angle";
+    const auto runtimeDir = mod->getSaveDir() / "angle-runtime";
+    if (!utils::file::createDirectoryAll(runtimeDir)) {
+        log::error("FALKANA_ANGLE_RUNTIME status=FAIL reason=RUNTIME_DIRECTORY_CREATE_FAILED path={}",
+                   runtimeDir.string());
+        return;
+    }
+
+    // The four libraries are embedded in the .geode package by CI. Copy them
+    // into Geode's writable per-mod save directory before dlopen.
+    for (const auto& library : kAngleRuntimeLibraries) {
+        const auto source = resourceDir / library.name;
+        const auto destination = runtimeDir / library.name;
+        auto readResult = utils::file::readBinary(source);
+        if (!readResult) {
+            log::error("FALKANA_ANGLE_RUNTIME status=FAIL reason=RESOURCE_READ_FAILED file={} path={}",
+                       library.name, source.string());
+            return;
+        }
+
+        auto bytes = std::move(readResult).unwrap();
+        if (bytes.size() != library.expectedSize || !isPinnedArm64Elf(bytes)) {
+            log::error("FALKANA_ANGLE_RUNTIME status=FAIL reason=RESOURCE_VALIDATION_FAILED file={} bytes={} expected_bytes={} arm64_elf=no_or_invalid",
+                       library.name, bytes.size(), library.expectedSize);
+            return;
+        }
+
+        auto writeResult = utils::file::writeBinary(destination, bytes);
+        if (!writeResult) {
+            log::error("FALKANA_ANGLE_RUNTIME status=FAIL reason=RUNTIME_COPY_FAILED file={} path={}",
+                       library.name, destination.string());
+            return;
+        }
+        log::info("FALKANA_ANGLE_RUNTIME staged file={} bytes={} path={}",
+                  library.name, bytes.size(), destination.string());
+    }
+
+    // Load only uniquely named ANGLE DSOs, locally scoped. This does not
+    // interpose system GLES, create an EGL context, or change Cocos GOT slots.
+    struct LoadedLibrary { const char* name; void* handle; };
+    std::vector<LoadedLibrary> loaded;
+    const char* loadOrder[] = {
+        "libGLESv2_angle.so",
+        "libEGL_angle.so",
+        "libGLESv1_CM_angle.so",
+        "libfeature_support_angle.so"
+    };
+
+    for (const char* name : loadOrder) {
+        const auto path = runtimeDir / name;
+        dlerror();
+        void* handle = dlopen(path.string().c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!handle) {
+            const char* error = dlerror();
+            log::error("FALKANA_ANGLE_RUNTIME load=FAIL file={} error={}",
+                       name, error ? error : "unknown dlopen error");
+            log::warn("FALKANA_ANGLE_RUNTIME no EGL/GLES dispatch changes were made; Cocos remains on its current driver");
+            return;
+        }
+        gAngleRuntimeHandles.push_back(handle);
+        loaded.push_back({name, handle});
+        log::info("FALKANA_ANGLE_RUNTIME load=PASS file={} path={}", name, path.string());
+    }
+
+    auto findHandle = [&loaded](const char* name) -> void* {
+        for (const auto& item : loaded) {
+            if (std::strcmp(item.name, name) == 0) return item.handle;
+        }
+        return nullptr;
+    };
+
+    logAngleSymbol(findHandle("libEGL_angle.so"), "libEGL_angle.so", "eglGetProcAddress");
+    logAngleSymbol(findHandle("libEGL_angle.so"), "libEGL_angle.so", "eglGetDisplay");
+    logAngleSymbol(findHandle("libEGL_angle.so"), "libEGL_angle.so", "eglInitialize");
+    logAngleSymbol(findHandle("libEGL_angle.so"), "libEGL_angle.so", "eglCreateContext");
+    logAngleSymbol(findHandle("libEGL_angle.so"), "libEGL_angle.so", "eglMakeCurrent");
+    logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glGetString");
+    logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawElements");
+    logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawArrays");
+
+    log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED egl_context_created=no frame_presented=no");
+#else
+    log::info("FALKANA_ANGLE_RUNTIME status=SKIPPED reason=ANDROID64_ONLY");
+#endif
+}
+
 
 void snapshotAtModLoad() {
     ModuleInfo module{};
@@ -339,5 +474,6 @@ $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
     snapshotAtModLoad();
-    log::info("FALKANA_PROBE v0.6.3 read-only GL-thread EGL/GLES ownership, Cocos relocation, and RTLD_NOLOAD-only ANGLE visibility audit loaded; no ANGLE load, EGL context creation, GLES/EGL detours, or relocation writes");
+    stageAndLoadAngleRuntime();
+    log::info("FALKANA_PROBE v0.6.4 pinned ANGLE runtime staging/loading plus read-only Cocos GL-thread audit; no EGL context creation, GLES/EGL detours, or relocation writes");
 }

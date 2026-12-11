@@ -208,6 +208,8 @@ std::atomic<unsigned> gObservedMakeCurrentCount{0}, gObservedSwapCount{0};
 std::vector<geode::Hook*> gEglObservationHooks;
 std::atomic<unsigned> gWindowSurfaceObservationCount{0};
 std::atomic<unsigned> gGlThreadWindowCount{0};
+std::atomic<long long> gGlThreadTid{0};
+std::atomic<std::uintptr_t> gCocosCurrentContext{0}, gCocosCurrentSurface{0}, gCocosCurrentDisplay{0};
 std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{0}, gLastGlContext{0};
 std::atomic<int> gLastNativeWidth{0}, gLastNativeHeight{0}, gLastNativeFormat{0};
 std::atomic<int> gLastSurfaceWidth{0}, gLastSurfaceHeight{0};
@@ -252,6 +254,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     const auto currentContext = eglGetCurrentContext();
     if (glThreadCandidate) {
         gGlThreadWindowCount.fetch_add(1);
+        gGlThreadTid.store(tid);
         gLastGlWindow.store(reinterpret_cast<std::uintptr_t>(window));
         gLastGlSurface.store(reinterpret_cast<std::uintptr_t>(surface));
         gLastGlDisplay.store(reinterpret_cast<std::uintptr_t>(display));
@@ -287,12 +290,18 @@ EGLBoolean EGLAPIENTRY observeEglMakeCurrent(
     const auto threadName = currentThreadName();
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const bool glThread = isGlSurfaceViewThreadName(threadName);
+    const bool sameCocosTid = tid == gGlThreadTid.load() && tid != 0;
+    if (result == EGL_TRUE && context != EGL_NO_CONTEXT && (glThread || sameCocosTid)) {
+        gCocosCurrentContext.store(reinterpret_cast<std::uintptr_t>(context));
+        gCocosCurrentSurface.store(reinterpret_cast<std::uintptr_t>(draw));
+        gCocosCurrentDisplay.store(reinterpret_cast<std::uintptr_t>(display));
+    }
     // This observer deliberately calls only the original system EGL function.
     // It never substitutes a handle or changes the current context.
-    if (count <= 32 || glThread) {
-        log::info("FALKANA_EGL_MAKE_CURRENT_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} display={} draw={} read={} requested_context={} current_system_context={}",
+    if (count <= 32 || glThread || sameCocosTid) {
+        log::info("FALKANA_EGL_MAKE_CURRENT_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} same_cocos_tid={} display={} draw={} read={} requested_context={} current_system_context={}",
             count, result == EGL_TRUE ? "yes" : "no", tid, threadName,
-            glThread ? "yes" : "no", static_cast<void*>(display),
+            glThread ? "yes" : "no", sameCocosTid ? "yes" : "no", static_cast<void*>(display),
             static_cast<void*>(draw), static_cast<void*>(read),
             static_cast<void*>(context), static_cast<void*>(eglGetCurrentContext()));
     }
@@ -307,11 +316,21 @@ EGLBoolean EGLAPIENTRY observeEglSwapBuffers(EGLDisplay display, EGLSurface surf
     const auto threadName = currentThreadName();
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const bool glThread = isGlSurfaceViewThreadName(threadName);
-    if (count <= 8 || count % 300 == 0 || glThread) {
-        log::info("FALKANA_EGL_SWAP_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} display={} surface={} current_system_context={}",
+    const auto currentContext = eglGetCurrentContext();
+    const bool sameCocosTid = tid == gGlThreadTid.load() && tid != 0;
+    const bool cocosSurfaceMatch = reinterpret_cast<std::uintptr_t>(surface) == gLastGlSurface.load() ||
+        reinterpret_cast<std::uintptr_t>(surface) == gCocosCurrentSurface.load();
+    const bool cocosContextMatch = reinterpret_cast<std::uintptr_t>(currentContext) == gCocosCurrentContext.load() && currentContext != EGL_NO_CONTEXT;
+    const bool cocosCandidate = sameCocosTid || cocosSurfaceMatch || cocosContextMatch;
+    if (count <= 8 || count % 300 == 0 || cocosCandidate) {
+        log::info("FALKANA_EGL_SWAP_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} same_cocos_tid={} cocos_surface_match={} cocos_context_match={} cocos_candidate={} display={} surface={} current_system_context={} tracked_cocos_context={} tracked_cocos_surface={}",
             count, result == EGL_TRUE ? "yes" : "no", tid, threadName,
-            glThread ? "yes" : "no", static_cast<void*>(display),
-            static_cast<void*>(surface), static_cast<void*>(eglGetCurrentContext()));
+            glThread ? "yes" : "no", sameCocosTid ? "yes" : "no",
+            cocosSurfaceMatch ? "yes" : "no", cocosContextMatch ? "yes" : "no",
+            cocosCandidate ? "yes" : "no", static_cast<void*>(display),
+            static_cast<void*>(surface), static_cast<void*>(currentContext),
+            reinterpret_cast<void*>(gCocosCurrentContext.load()),
+            reinterpret_cast<void*>(gCocosCurrentSurface.load()));
     }
     return result;
 }
@@ -1242,5 +1261,5 @@ $on_mod(Loaded) {
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE v0.9.1 ANGLE private Vulkan pbuffer plus pass-through EGL display/initialize/context/current/swap observers; no APK/Cocos edits, no EGL redirection, no Cocos relocation writes");
+    log::info("FALKANA_PROBE v0.9.2 ANGLE private Vulkan pbuffer plus TID/context/surface-correlated pass-through EGL observers; no APK/Cocos edits, no EGL redirection, no Cocos relocation writes");
 }

@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <sys/syscall.h>
+#include <pthread.h>
 #include <unistd.h>
 #include <string>
 #include <unordered_set>
@@ -46,6 +47,18 @@ std::uint64_t nowNs() {
     timespec t{};
     if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
     return std::uint64_t(t.tv_sec) * 1000000000ull + std::uint64_t(t.tv_nsec);
+}
+
+std::string currentThreadName() {
+    char name[64]{};
+    const int result = pthread_getname_np(pthread_self(), name, sizeof(name));
+    return result == 0 && name[0] ? std::string(name) : std::string("unavailable");
+}
+
+bool isGlSurfaceViewThreadName(const std::string& name) {
+    // Android commonly names GLSurfaceView render threads "GLThread <n>".
+    // This is only a candidate marker, never sufficient authorization to route EGL.
+    return name.find("GLThread") != std::string::npos;
 }
 
 struct ModuleInfo {
@@ -358,6 +371,8 @@ void snapshotAtModLoad() {
     const auto display = getDisplay ? getDisplay() : nullptr;
     const auto context = getContext ? getContext() : nullptr;
     const auto stamp = modLoadedNs.load();
+    const auto loaderTid = static_cast<long long>(syscall(SYS_gettid));
+    const auto loaderName = currentThreadName();
 
     log::info("FALKANA_TIMING MOD_LOAD_SNAPSHOT monotonic_ns={} cocos_module_loaded={} cocos_path={}",
               stamp, module.found ? "yes" : "no",
@@ -367,6 +382,8 @@ void snapshotAtModLoad() {
     log::info("FALKANA_TIMING MOD_LOAD_CALLER_EGL display={} context={} context_present={}",
               static_cast<const void*>(display), static_cast<const void*>(context),
               context ? "yes" : "no");
+    log::info("FALKANA_THREAD mod_load tid={} name={} glsurfaceview_name_candidate=no",
+              loaderTid, loaderName);
     log::info("FALKANA_TIMING MOD_LOAD_NOTE context query is on the Geode loader callback thread; it does not inspect the separate GL render thread");
 }
 
@@ -606,8 +623,11 @@ void inspectCurrentContext() {
     const auto drawSurface = getSurface(FALKANA_EGL_DRAW);
     const auto clientApi = queryApi ? queryApi() : 0;
     const auto threadId = static_cast<long long>(syscall(SYS_gettid));
-    log::info("FALKANA_GLTHREAD tid={} display={} context={} draw_surface={} client_api=0x{:x}",
-              threadId, display, context, drawSurface, clientApi);
+    const auto threadName = currentThreadName();
+    const bool glThreadNameCandidate = isGlSurfaceViewThreadName(threadName);
+    log::info("FALKANA_GLTHREAD tid={} name={} glsurfaceview_name_candidate={} display={} context={} draw_surface={} client_api=0x{:x}",
+              threadId, threadName, glThreadNameCandidate ? "yes" : "no",
+              display, context, drawSurface, clientApi);
     if (!display || !context) {
         log::warn("FALKANA_PROBE no current EGL context on Cocos render thread");
         return;
@@ -686,8 +706,13 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             }
             const auto loaded = modLoadedNs.load();
             const auto now = nowNs();
+            const auto drawTid = static_cast<long long>(syscall(SYS_gettid));
+            const auto drawThreadName = currentThreadName();
             log::info("FALKANA_PROBE FIRST_COCOS_DRAW monotonic_ns={} geode_to_first_draw_ms={:.3f}",
                       now, loaded && now >= loaded ? double(now - loaded) / 1e6 : -1.0);
+            log::info("FALKANA_THREAD first_cocos_draw tid={} name={} glsurfaceview_name_candidate={}",
+                      drawTid, drawThreadName,
+                      isGlSurfaceViewThreadName(drawThreadName) ? "yes" : "no");
             auditCocosGlesGot();
             inspectCurrentContext();
             log::info("FALKANA_ANGLE_HANDOFF_STATE enabled={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",

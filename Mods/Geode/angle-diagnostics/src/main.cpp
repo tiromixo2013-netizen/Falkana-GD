@@ -374,15 +374,12 @@ void stageAndLoadAngleRuntime() {
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawElements");
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawArrays");
 
-    // SAFETY FIX v0.6.6:
-    // Never detour process-wide Android EGL exports from a Geode mod.
-    // libhwui/Skia and other Android render threads share these exports;
-    // redirecting them to ANGLE mixes unrelated EGLDisplay/EGLSurface handles
-    // and can abort during Surface teardown with EGL_BAD_DISPLAY.
-    // Keep ANGLE libraries staged/loaded for diagnostics only. The experimental
-    // handoff remains hard-disabled until a Cocos-thread-scoped EGL bridge exists.
+    // Process-wide interception is permitted, but routing every EGL call to ANGLE
+    // is not. Android UI/Skia contexts must continue through the original system
+    // EGL implementation. A handle-translating, per-context route is required
+    // before hooks can be armed; this build intentionally leaves dispatch intact.
     gAngleHandoffEnabled.store(false);
-    log::warn("FALKANA_ANGLE_HANDOFF status=HARD_DISABLED reason=PROCESS_WIDE_EGL_HOOKS_UNSAFE");
+    log::warn("FALKANA_ANGLE_HANDOFF status=NOT_ARMED reason=ORIGINAL_EGL_TRAMPOLINES_AND_CONTEXT_HANDLE_MAP_NOT_IMPLEMENTED process_wide_interception=ALLOWED blanket_angle_routing=FORBIDDEN");
     log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED egl_context_created=no frame_presented=no");
 #else
     log::info("FALKANA_ANGLE_RUNTIME status=SKIPPED reason=ANDROID64_ONLY");
@@ -970,9 +967,9 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                 gLastSurfaceWidth.load(), gLastSurfaceHeight.load(),
                 gLastRed.load(), gLastGreen.load(), gLastBlue.load(), gLastAlpha.load(),
                 gLastDepth.load(), gLastStencil.load());
-            log::info("FALKANA_REPORT_HANDOFF status=NOT_REDIRECTED reason=GEODE_LOADS_AFTER_HOST_EGL_LIFECYCLE; process_wide_egl_hooks=FORBIDDEN; cocos_gles_patch=NOT_APPLIED");
+            log::info("FALKANA_REPORT_HANDOFF status=NOT_REDIRECTED reason=SAFE_CONTEXT_ROUTING_NOT_IMPLEMENTED; process_wide_egl_interception=ALLOWED; original_egl_passthrough=REQUIRED; cocos_gles_patch=NOT_APPLIED");
             log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_OBSERVATION_PLUS_PRIVATE_ANGLE_PBUFFER");
-            log::warn("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes egl_creation_time=UNKNOWN egl_lifecycle_interception=NOT_PROVEN process_wide_hooks=FORBIDDEN");
+            log::warn("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes egl_creation_time=UNKNOWN egl_lifecycle_interception=NOT_PROVEN process_wide_hooks=ALLOWED selective_context_routing=REQUIRED");
             log::info("FALKANA_ANGLE_HANDOFF_STATE enabled={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
                       gAngleHandoffEnabled.load() ? "yes" : "no", gAngleEglGetDisplayCalls.load(),
                       gAngleEglMakeCurrentCalls.load(), gAngleEglSwapCalls.load(),
@@ -986,10 +983,11 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=NONE egl_redirect=NONE dispatch=SYSTEM_ONLY");
+    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED egl_redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
-    // Safety policy: do not hook any process-wide EGL entry point from a late-loaded Geode mod.
+    // Global EGL interception is allowed by design; never enable blanket ANGLE routing.
+    // Keep hooks unarmed until original-system pass-through and EGL handle maps exist.
 #if defined(GEODE_IS_ANDROID64)
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();

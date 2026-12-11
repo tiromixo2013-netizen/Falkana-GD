@@ -278,6 +278,47 @@ void inspectCurrentContext() {
                   direct && viaEgl && direct == viaEgl ? "yes" : "no");
     }
 }
+
+void auditLoadedAngleLibraries() {
+#if defined(RTLD_NOLOAD)
+    struct LibraryProbe {
+        const char* name;
+        const char* symbols[4];
+    };
+    static const LibraryProbe probes[] = {
+        {"libEGL_angle.so", {"eglGetDisplay", "eglInitialize", "eglCreateContext", "eglMakeCurrent"}},
+        {"libGLESv2_angle.so", {"glGetString", "glDrawElements", "glDrawArrays", nullptr}},
+        {"libGLESv1_CM_angle.so", {"glGetString", "glDrawArrays", nullptr, nullptr}},
+        {"libfeature_support_angle.so", {nullptr, nullptr, nullptr, nullptr}}
+    };
+
+    for (const auto& probe : probes) {
+        // RTLD_NOLOAD is deliberately used: this checks an existing mapping only.
+        // It must not load ANGLE or run its constructors as part of this diagnostic.
+        void* handle = dlopen(probe.name, RTLD_NOW | RTLD_NOLOAD);
+        if (!handle) {
+            log::info("FALKANA_ANGLE_LIBRARY name={} loaded=no mode=RTLD_NOLOAD_ONLY", probe.name);
+            continue;
+        }
+
+        Dl_info libraryInfo{};
+        const char* libraryOwner = symbolOwner(dlsym(handle, probe.symbols[0] ? probe.symbols[0] : "ANGLENotARealSymbol"), libraryInfo);
+        log::info("FALKANA_ANGLE_LIBRARY name={} loaded=yes owner={}", probe.name, libraryOwner);
+
+        for (const char* symbol : probe.symbols) {
+            if (!symbol) continue;
+            void* address = dlsym(handle, symbol);
+            Dl_info symbolInfo{};
+            const char* owner = symbolOwner(address, symbolInfo);
+            log::info("FALKANA_ANGLE_SYMBOL library={} symbol={} available={} owner={}",
+                      probe.name, symbol, address ? "yes" : "no", owner);
+        }
+        dlclose(handle);
+    }
+#else
+    log::warn("FALKANA_ANGLE_LIBRARY RTLD_NOLOAD is unavailable on this platform; no load attempt was made");
+#endif
+}
 }
 
 class $modify(FalkanaProbeDirector, CCDirector) {
@@ -290,6 +331,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                       now, loaded && now >= loaded ? double(now - loaded) / 1e6 : -1.0);
             auditCocosGlesGot();
             inspectCurrentContext();
+            auditLoadedAngleLibraries();
         }
         CCDirector::drawScene();
     }
@@ -299,5 +341,5 @@ $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
     snapshotAtModLoad();
-    log::info("FALKANA_PROBE v0.6.2 read-only GL-thread EGL surface/API and GLES proc-owner audit loaded; no GLES/EGL detours installed");
+    log::info("FALKANA_PROBE v0.6.3 read-only GL-thread EGL/GLES ownership, Cocos relocation, and RTLD_NOLOAD-only ANGLE visibility audit loaded; no ANGLE load, EGL context creation, GLES/EGL detours, or relocation writes");
 }

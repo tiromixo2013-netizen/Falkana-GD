@@ -1501,8 +1501,17 @@ bool patchCocosGlesRelocations() {
                 inRelro ? "yes" : "no", static_cast<unsigned long long>(pageSize));
         }
     }
-    log::info("FALKANA_GLES_MEMORY_PREFLIGHT slots={} unique_pages={} relro_slots={} read_only_slots={} unmapped_slots={} policy=DIAGNOSTIC_ONLY_NO_MPROTECT",
+    log::info("FALKANA_GLES_MEMORY_PREFLIGHT slots={} unique_pages={} relro_slots={} read_only_slots={} unmapped_slots={} policy=NO_WRITE_UNLESS_ALL_SLOTS_WRITABLE",
         pending.size(), inspectedPages.size(), relroSlots, readOnlySlots, unmappedSlots);
+
+    // Do not begin a sequence of relocation writes if any slot is not already
+    // writable and mapped. This avoids a predictable partial patch followed by
+    // rollback when RELRO/read-only pages cannot be protected by Geode.
+    if (readOnlySlots != 0 || unmappedSlots != 0) {
+        log::error("FALKANA_ANGLE_GLES_PATCH aborted_before_write reason=MEMORY_PREFLIGHT_FAILED read_only_slots={} unmapped_slots={} relro_slots={}",
+            readOnlySlots, unmappedSlots, relroSlots);
+        return false;
+    }
 
     for (const auto& item : pending) {
         geode::ByteVector bytes(sizeof(item.newTarget));

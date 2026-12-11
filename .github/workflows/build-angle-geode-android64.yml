@@ -67,12 +67,14 @@ jobs:
           PACKAGE="$(find "$BUILD_OUTPUT" -maxdepth 2 -type f -name '*.geode' -print -quit)"
           test -n "$PACKAGE"
           TMP="$(mktemp -d)"
-          unzip -q "$PACKAGE" -d "$TMP"
+          INNER="$TMP/geode-content"
+          mkdir -p "$INNER"
+          unzip -q "$PACKAGE" -d "$INNER"
           verify() {
             local expected="$1"
             local name="$2"
             local found
-            found="$(find "$TMP" -type f -name "$name" -print -quit)"
+            found="$(find "$INNER" -type f -name "$name" -print -quit)"
             test -n "$found"
             echo "$expected  $found" | sha256sum --check -
           }

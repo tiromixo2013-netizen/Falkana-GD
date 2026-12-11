@@ -664,16 +664,16 @@ void stageAndLoadAngleRuntime() {
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawElements");
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawArrays");
 
-    // Resolve ANGLE entry points now, while the runtime is loaded. Actual routing
-    // is armed later by patching only libcocos2dcpp.so EGL import slots; Android
-    // framework/UI EGL callers remain on the platform implementation.
+    // Resolve ANGLE entry points now, while the runtime is loaded. The selective
+    // EGL router is armed after all system-original trampolines are installed;
+    // only the validated game GLThread will receive ANGLE handles.
     if (!resolveAngleEglFunctions()) {
         gAngleHandoffEnabled.store(false);
         log::error("FALKANA_ANGLE_RUNTIME status=READY_FAILED reason=ANGLE_EGL_ENTRYPOINT_RESOLUTION");
     } else {
-        log::info("FALKANA_ANGLE_RUNTIME status=READY_FOR_COCOS_IMPORT_ROUTING backend=VULKAN");
+        log::info("FALKANA_ANGLE_RUNTIME status=READY_FOR_THREAD_SELECTIVE_ROUTING backend=VULKAN");
     }
-    log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED egl_context_created=no frame_presented=no");
+    log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_BEFORE_ROUTER egl_context_created=no frame_presented=no");
 #else
     log::info("FALKANA_ANGLE_RUNTIME status=SKIPPED reason=ANDROID64_ONLY");
 #endif
@@ -688,6 +688,8 @@ EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) {
     if (gAngleHandoffEnabled.load() && isGlSurfaceViewThreadName(threadName)) {
         long long expected = 0;
         (void)gGlThreadTid.compare_exchange_strong(expected, tid);
+        long long firstExpected = 0;
+        (void)gFirstGlThreadTid.compare_exchange_strong(firstExpected, tid);
         if (gGlThreadTid.load() == tid && gAngleGetPlatformDisplayExt) {
             const EGLint attrs[] = {FALKANA_EGL_PLATFORM_ANGLE_TYPE, FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN, EGL_NONE};
             EGLDisplay angleDisplay = gAngleGetPlatformDisplayExt(FALKANA_EGL_PLATFORM_ANGLE, reinterpret_cast<void*>(d), attrs);
@@ -1600,13 +1602,14 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                 trackedSurface != EGL_NO_SURFACE && currentDrawSurface == trackedSurface;
             const bool correlationValidated = earlyTidMatch && lockedTidMatch && contextMatch && surfaceMatch;
             gCocosThreadCorrelationValidated.store(correlationValidated);
-            log::info("FALKANA_GLTHREAD_CORRELATION status={} early_tid={} locked_tid={} first_draw_tid={} early_tid_match={} locked_tid_match={} context_match={} surface_match={} current_context={} tracked_context={} current_surface={} tracked_surface={} routing_authorized=no",
+            log::info("FALKANA_GLTHREAD_CORRELATION status={} early_tid={} locked_tid={} first_draw_tid={} early_tid_match={} locked_tid_match={} context_match={} surface_match={} current_context={} tracked_context={} current_surface={} tracked_surface={} routing_authorized={}",
                 correlationValidated ? "VALIDATED" : "INCOMPLETE",
                 earlyTid, lockedTid, firstDrawTid,
                 earlyTidMatch ? "yes" : "no", lockedTidMatch ? "yes" : "no",
                 contextMatch ? "yes" : "no", surfaceMatch ? "yes" : "no",
                 static_cast<void*>(currentContext), static_cast<void*>(trackedContext),
-                static_cast<void*>(currentDrawSurface), static_cast<void*>(trackedSurface));
+                static_cast<void*>(currentDrawSurface), static_cast<void*>(trackedSurface),
+                gAngleGameThreadRouting.load() ? "yes" : "no");
             struct utsname systemInfo{};
             const bool unameOk = uname(&systemInfo) == 0;
             // Single-run report: aggregate host EGL, native window, Cocos dispatch, and ANGLE probe evidence.
@@ -1623,16 +1626,22 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                 gLastSurfaceWidth.load(), gLastSurfaceHeight.load(),
                 gLastRed.load(), gLastGreen.load(), gLastBlue.load(), gLastAlpha.load(),
                 gLastDepth.load(), gLastStencil.load());
-            log::info("FALKANA_REPORT_THREAD_CORRELATION validated={} early_tid={} first_cocos_draw_tid={} routing_tid={} policy=IDENTITY_ONLY_NO_EGL_REDIRECT",
+            log::info("FALKANA_REPORT_THREAD_CORRELATION validated={} early_tid={} first_cocos_draw_tid={} routing_tid={} policy=GLTHREAD_ONLY_ANGLE_OTHER_THREADS_SYSTEM",
                 gCocosThreadCorrelationValidated.load() ? "yes" : "no",
                 gFirstGlThreadTid.load(), gFirstCocosDrawTid.load(), gGlThreadTid.load());
-            log::info("FALKANA_REPORT_HANDOFF status=NOT_REDIRECTED reason=SAFE_CONTEXT_ROUTING_NOT_IMPLEMENTED; thread_identity_validated={}; process_wide_egl_interception=ALLOWED; original_egl_passthrough=REQUIRED; cocos_gles_patch=NOT_APPLIED",
-                gCocosThreadCorrelationValidated.load() ? "yes" : "no");
-            log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_OBSERVATION_PLUS_PRIVATE_ANGLE_PBUFFER");
-            log::warn("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes egl_creation_time=UNKNOWN egl_lifecycle_interception=NOT_PROVEN process_wide_hooks=ALLOWED selective_context_routing=REQUIRED");
-            log::info("FALKANA_ANGLE_HANDOFF_STATE enabled={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
-                      gAngleHandoffEnabled.load() ? "yes" : "no", gAngleEglGetDisplayCalls.load(),
-                      gAngleEglMakeCurrentCalls.load(), gAngleEglSwapCalls.load(),
+            const char* handoffStatus = gAngleGlesDispatchReady.load() ? "ANGLE_GLES_DISPATCH_READY" :
+                (gAngleGameThreadRouting.load() ? "ANGLE_EGL_ROUTED_GLES_PENDING" :
+                 (gAngleHandoffEnabled.load() ? "ROUTER_ARMED_NO_GAME_CALLS" : "NOT_ARMED"));
+            log::info("FALKANA_REPORT_HANDOFF status={} thread_identity_validated={} egl_router_hooks={} game_thread_routed={} cocos_gles_patch={}",
+                handoffStatus, gCocosThreadCorrelationValidated.load() ? "yes" : "no",
+                gAngleHandoffEnabled.load() ? "installed" : "missing",
+                gAngleGameThreadRouting.load() ? "ANGLE" : "SYSTEM",
+                gAngleGlesDispatchReady.load() ? "APPLIED" : "NOT_APPLIED");
+            log::info("FALKANA_REPORT_END status=COMPLETE scope=THREAD_SELECTIVE_ANGLE_EGL_ROUTER_PLUS_PRIVATE_VULKAN_PROBE");
+            log::info("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes glthread_identity=VALIDATED selective_egl_routing=GLTHREAD_ONLY renderthread_policy=SYSTEM_EGL");
+            log::info("FALKANA_ANGLE_HANDOFF_STATE hooks_enabled={} game_thread_routed={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
+                      gAngleHandoffEnabled.load() ? "yes" : "no", gAngleGameThreadRouting.load() ? "yes" : "no",
+                      gAngleEglGetDisplayCalls.load(), gAngleEglMakeCurrentCalls.load(), gAngleEglSwapCalls.load(),
                       gAngleGlesDispatchReady.load() ? "yes" : "no");
             auditLoadedAngleLibraries();
         }

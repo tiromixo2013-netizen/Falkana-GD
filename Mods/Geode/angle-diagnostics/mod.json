@@ -4,10 +4,10 @@
     "android": "2.2081"
   },
   "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Selective GLThread Router",
-  "version": "v1.0.0",
+  "name": "Falkana ANGLE Passive Vulkan Probe",
+  "version": "v1.0.1",
   "developer": "tiromixo2013-netizen",
-  "description": "Experimental Geode-only ANGLE Vulkan runtime router. Hooks EGL entry points with original system-EGL trampolines, routes only the validated Geometry Dash GLSurfaceView GLThread to ANGLE, keeps Android RenderThread and other callers on system EGL, and switches Cocos GLES dispatch after successful ANGLE eglMakeCurrent. Requires on-device validation; no APK replacement.",
+  "description": "Geode-only passive ANGLE Vulkan validation build. Keeps Geometry Dash on system EGL/GLES and disables all game EGL routing and Cocos dispatch patches while isolating an Android touch-event crash. Runs only a private worker-thread ANGLE Vulkan pbuffer probe. No APK replacement.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {

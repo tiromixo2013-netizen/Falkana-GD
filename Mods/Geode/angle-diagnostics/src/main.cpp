@@ -258,10 +258,10 @@ bool installPassThroughEglObserver(const char* name, Detour detour, Fn& original
     }
     tulip::hook::WrapperMetadata metadata{
         .m_convention = geode::hook::createConvention(tulip::hook::TulipConvention::Default),
-        .m_abstract = geode::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface, EGLSurface, EGLContext)>()
+        .m_abstract = tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface, EGLSurface, EGLContext)>()
     };
     if (std::strcmp(name, "eglSwapBuffers") == 0) {
-        metadata.m_abstract = geode::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>();
+        metadata.m_abstract = tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>();
     }
     auto wrapped = geode::hook::createWrapper(target, metadata);
     if (wrapped.isErr()) {

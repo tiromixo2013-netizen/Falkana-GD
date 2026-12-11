@@ -4,10 +4,10 @@
     "android": "2.2081"
   },
   "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE EGL Handoff Experiment",
-  "version": "v0.6.5",
+  "name": "Falkana ANGLE Safe Runtime Loader",
+  "version": "v0.6.6",
   "developer": "tiromixo2013-netizen",
-  "description": "Opt-in in-memory ANGLE EGL lifecycle forwarding and gated Cocos GLES dispatch handoff. No APK or original Cocos file modification.",
+  "description": "Safe ANGLE runtime staging and diagnostics. Process-wide EGL/GLES handoff is hard-disabled to prevent Android HWUI EGL_BAD_DISPLAY crashes; no APK or original Cocos file modification.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {
@@ -15,12 +15,6 @@
       "description": "Enables read-only Cocos GLES relocation and EGL/GL identity logging.",
       "type": "bool",
       "default": true
-    },
-    "experimental-angle-handoff": {
-      "name": "Experimental ANGLE EGL/GLES handoff",
-      "description": "Forces ANGLE's Vulkan EGL display, redirects Android EGL lifecycle, then patches Cocos GLES relocations only after ANGLE context activation. Experimental; disable if the game fails to start.",
-      "type": "bool",
-      "default": false
     }
   },
   "resources": {

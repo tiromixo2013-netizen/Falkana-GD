@@ -2,6 +2,8 @@
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/utils/file.hpp>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <dlfcn.h>
 #include <link.h>
 #include <elf.h>
@@ -95,6 +97,19 @@ constexpr std::array<AngleRuntimeLibrary, 4> kAngleRuntimeLibraries{{
 }};
 
 std::vector<void*> gAngleRuntimeHandles;
+void* gAngleEglHandle = nullptr;
+void* gAngleGlesHandle = nullptr;
+std::atomic<bool> gAngleHandoffEnabled{false};
+std::atomic<bool> gAngleGlesDispatchReady{false};
+std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
+std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
+std::atomic<unsigned> gAngleEglSwapCalls{0};
+std::vector<geode::Patch*> gGlesRelocationPatches;
+#define FALKANA_DECLARE_EGL(name) decltype(&::name) gAngle_##name = nullptr
+FALKANA_DECLARE_EGL(eglGetDisplay); FALKANA_DECLARE_EGL(eglInitialize); FALKANA_DECLARE_EGL(eglTerminate); FALKANA_DECLARE_EGL(eglGetConfigs); FALKANA_DECLARE_EGL(eglChooseConfig); FALKANA_DECLARE_EGL(eglGetConfigAttrib); FALKANA_DECLARE_EGL(eglCreateWindowSurface); FALKANA_DECLARE_EGL(eglCreatePbufferSurface); FALKANA_DECLARE_EGL(eglDestroySurface); FALKANA_DECLARE_EGL(eglQuerySurface); FALKANA_DECLARE_EGL(eglCreateContext); FALKANA_DECLARE_EGL(eglDestroyContext); FALKANA_DECLARE_EGL(eglMakeCurrent); FALKANA_DECLARE_EGL(eglGetCurrentContext); FALKANA_DECLARE_EGL(eglGetCurrentSurface); FALKANA_DECLARE_EGL(eglGetCurrentDisplay); FALKANA_DECLARE_EGL(eglQueryContext); FALKANA_DECLARE_EGL(eglWaitGL); FALKANA_DECLARE_EGL(eglWaitNative); FALKANA_DECLARE_EGL(eglSwapBuffers); FALKANA_DECLARE_EGL(eglCopyBuffers); FALKANA_DECLARE_EGL(eglGetError); FALKANA_DECLARE_EGL(eglQueryString); FALKANA_DECLARE_EGL(eglBindAPI); FALKANA_DECLARE_EGL(eglQueryAPI); FALKANA_DECLARE_EGL(eglReleaseThread); FALKANA_DECLARE_EGL(eglSurfaceAttrib); FALKANA_DECLARE_EGL(eglBindTexImage); FALKANA_DECLARE_EGL(eglReleaseTexImage); FALKANA_DECLARE_EGL(eglSwapInterval); FALKANA_DECLARE_EGL(eglGetProcAddress);
+#undef FALKANA_DECLARE_EGL
+using AngleGlGetString = const unsigned char* (*)(unsigned int);
+AngleGlGetString gAngleGlGetString = nullptr;
 
 bool isPinnedArm64Elf(const geode::ByteVector& bytes) {
     if (bytes.size() < sizeof(Elf64_Ehdr)) return false;
@@ -211,6 +226,99 @@ void stageAndLoadAngleRuntime() {
 #endif
 }
 
+
+
+#define FWD(ret, name, params, args, fallback) ret EGLAPIENTRY falkana_##name params { return gAngle_##name ? gAngle_##name args : fallback; }
+EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) { auto r=gAngle_eglGetDisplay?gAngle_eglGetDisplay(d):EGL_NO_DISPLAY; if(gAngleEglGetDisplayCalls.fetch_add(1)==0) log::info("FALKANA_ANGLE_EGL_CALL eglGetDisplay routed=ANGLE result={}",static_cast<void*>(r)); return r; }
+FWD(EGLBoolean,eglInitialize,(EGLDisplay d,EGLint* a,EGLint* b),(d,a,b),EGL_FALSE)
+FWD(EGLBoolean,eglTerminate,(EGLDisplay d),(d),EGL_FALSE)
+FWD(EGLBoolean,eglGetConfigs,(EGLDisplay d,EGLConfig* c,EGLint n,EGLint* count),(d,c,n,count),EGL_FALSE)
+FWD(EGLBoolean,eglChooseConfig,(EGLDisplay d,const EGLint* a,EGLConfig* c,EGLint n,EGLint* count),(d,a,c,n,count),EGL_FALSE)
+FWD(EGLBoolean,eglGetConfigAttrib,(EGLDisplay d,EGLConfig c,EGLint a,EGLint* v),(d,c,a,v),EGL_FALSE)
+FWD(EGLSurface,eglCreateWindowSurface,(EGLDisplay d,EGLConfig c,EGLNativeWindowType w,const EGLint* a),(d,c,w,a),EGL_NO_SURFACE)
+FWD(EGLSurface,eglCreatePbufferSurface,(EGLDisplay d,EGLConfig c,const EGLint* a),(d,c,a),EGL_NO_SURFACE)
+FWD(EGLBoolean,eglDestroySurface,(EGLDisplay d,EGLSurface s),(d,s),EGL_FALSE)
+FWD(EGLBoolean,eglQuerySurface,(EGLDisplay d,EGLSurface s,EGLint a,EGLint* v),(d,s,a,v),EGL_FALSE)
+FWD(EGLContext,eglCreateContext,(EGLDisplay d,EGLConfig c,EGLContext share,const EGLint* a),(d,c,share,a),EGL_NO_CONTEXT)
+FWD(EGLBoolean,eglDestroyContext,(EGLDisplay d,EGLContext c),(d,c),EGL_FALSE)
+FWD(EGLContext,eglGetCurrentContext,(),(),EGL_NO_CONTEXT)
+FWD(EGLSurface,eglGetCurrentSurface,(EGLint w),(w),EGL_NO_SURFACE)
+FWD(EGLDisplay,eglGetCurrentDisplay,(),(),EGL_NO_DISPLAY)
+FWD(EGLBoolean,eglQueryContext,(EGLDisplay d,EGLContext c,EGLint a,EGLint* v),(d,c,a,v),EGL_FALSE)
+FWD(EGLBoolean,eglWaitGL,(),(),EGL_FALSE)
+FWD(EGLBoolean,eglWaitNative,(EGLint e),(e),EGL_FALSE)
+FWD(EGLBoolean,eglCopyBuffers,(EGLDisplay d,EGLSurface s,EGLNativePixmapType p),(d,s,p),EGL_FALSE)
+FWD(EGLint,eglGetError,(),(),EGL_NOT_INITIALIZED)
+FWD(const char*,eglQueryString,(EGLDisplay d,EGLint n),(d,n),nullptr)
+FWD(EGLBoolean,eglBindAPI,(EGLenum a),(a),EGL_FALSE)
+FWD(EGLenum,eglQueryAPI,(),(),EGL_OPENGL_ES_API)
+FWD(EGLBoolean,eglReleaseThread,(),(),EGL_FALSE)
+FWD(EGLBoolean,eglSurfaceAttrib,(EGLDisplay d,EGLSurface s,EGLint a,EGLint v),(d,s,a,v),EGL_FALSE)
+FWD(EGLBoolean,eglBindTexImage,(EGLDisplay d,EGLSurface s,EGLint b),(d,s,b),EGL_FALSE)
+FWD(EGLBoolean,eglReleaseTexImage,(EGLDisplay d,EGLSurface s,EGLint b),(d,s,b),EGL_FALSE)
+FWD(EGLBoolean,eglSwapInterval,(EGLDisplay d,EGLint i),(d,i),EGL_FALSE)
+__eglMustCastToProperFunctionPointerType EGLAPIENTRY falkana_eglGetProcAddress(const char* n) { return gAngle_eglGetProcAddress ? gAngle_eglGetProcAddress(n) : nullptr; }
+bool patchCocosGlesRelocations();
+EGLBoolean EGLAPIENTRY falkana_eglMakeCurrent(EGLDisplay d,EGLSurface draw,EGLSurface read,EGLContext c) {
+    if(!gAngle_eglMakeCurrent) return EGL_FALSE;
+    EGLBoolean r=gAngle_eglMakeCurrent(d,draw,read,c);
+    unsigned n=gAngleEglMakeCurrentCalls.fetch_add(1)+1;
+    if(n<=4) log::info("FALKANA_ANGLE_EGL_CALL eglMakeCurrent call={} success={} display={} draw={} context={}",n,r==EGL_TRUE?"yes":"no",static_cast<void*>(d),static_cast<void*>(draw),static_cast<void*>(c));
+    if(r==EGL_TRUE && c!=EGL_NO_CONTEXT && gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
+        if(!patchCocosGlesRelocations()) {
+            log::error("FALKANA_ANGLE_HANDOFF status=FAIL reason=COCOS_GLES_RELOCATION_PATCH_FAILED");
+            gAngle_eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
+            return EGL_FALSE;
+        }
+        gAngleGlesDispatchReady.store(true);
+        log::info("FALKANA_ANGLE_HANDOFF status=GLES_DISPATCH_READY timing=AFTER_ANGLE_EGL_MAKE_CURRENT_BEFORE_COCOS_RENDERER_CALLBACK");
+    }
+    return r;
+}
+EGLBoolean EGLAPIENTRY falkana_eglSwapBuffers(EGLDisplay d,EGLSurface s) {
+    if(!gAngle_eglSwapBuffers) return EGL_FALSE;
+    EGLBoolean r=gAngle_eglSwapBuffers(d,s);
+    unsigned n=gAngleEglSwapCalls.fetch_add(1)+1;
+    if(n==1 || n%600==0) log::info("FALKANA_ANGLE_EGL_PRESENT swaps={} success={} egl_owner=ANGLE",n,r==EGL_TRUE?"yes":"no");
+    return r;
+}
+template<class Detour> bool installAngleEglHook(const char* name,Detour detour,std::vector<geode::Hook*>& installed) {
+    void* target=dlsym(RTLD_DEFAULT,name);
+    if(!target) { log::error("FALKANA_ANGLE_EGL_HOOK missing_system_symbol={}",name); return false; }
+    Dl_info info{}; const char* owner=symbolOwner(target,info);
+    if(!owner || !std::strstr(owner,"libEGL.so")) { log::error("FALKANA_ANGLE_EGL_HOOK unexpected_owner symbol={} owner={}",name,owner); return false; }
+    auto result=Mod::get()->hook(target,detour,std::string("Falkana ANGLE EGL ")+name);
+    if(!result) { log::error("FALKANA_ANGLE_EGL_HOOK failed symbol={} error={}",name,result.unwrapErr()); return false; }
+    installed.push_back(result.unwrap());
+    log::info("FALKANA_ANGLE_EGL_HOOK installed symbol={} owner={}",name,owner);
+    return true;
+}
+template<class Fn> bool resolveAngleEgl(Fn& fn,const char* name) {
+    fn=reinterpret_cast<Fn>(dlsym(gAngleEglHandle,name));
+    if(!fn && gAngle_eglGetProcAddress) fn=reinterpret_cast<Fn>(gAngle_eglGetProcAddress(name));
+    if(!fn) log::error("FALKANA_ANGLE_EGL_RESOLVE missing={}",name);
+    return fn!=nullptr;
+}
+bool resolveAngleEglFunctions() {
+    if(!gAngleEglHandle) return false;
+    if(!resolveAngleEgl(gAngle_eglGetProcAddress,"eglGetProcAddress")) return false;
+#define RESOLVE(name) if(!resolveAngleEgl(gAngle_##name,#name)) return false
+    RESOLVE(eglGetDisplay); RESOLVE(eglInitialize); RESOLVE(eglTerminate); RESOLVE(eglGetConfigs); RESOLVE(eglChooseConfig); RESOLVE(eglGetConfigAttrib); RESOLVE(eglCreateWindowSurface); RESOLVE(eglCreatePbufferSurface); RESOLVE(eglDestroySurface); RESOLVE(eglQuerySurface); RESOLVE(eglCreateContext); RESOLVE(eglDestroyContext); RESOLVE(eglMakeCurrent); RESOLVE(eglGetCurrentContext); RESOLVE(eglGetCurrentSurface); RESOLVE(eglGetCurrentDisplay); RESOLVE(eglQueryContext); RESOLVE(eglWaitGL); RESOLVE(eglWaitNative); RESOLVE(eglSwapBuffers); RESOLVE(eglCopyBuffers); RESOLVE(eglGetError); RESOLVE(eglQueryString); RESOLVE(eglBindAPI); RESOLVE(eglQueryAPI); RESOLVE(eglReleaseThread); RESOLVE(eglSurfaceAttrib); RESOLVE(eglBindTexImage); RESOLVE(eglReleaseTexImage); RESOLVE(eglSwapInterval);
+#undef RESOLVE
+    gAngleGlGetString=reinterpret_cast<AngleGlGetString>(dlsym(gAngleGlesHandle,"glGetString"));
+    return gAngleGlGetString!=nullptr;
+}
+bool installAngleEglHooks() {
+    auto* mod=Mod::get(); if(!mod) return false;
+    std::vector<geode::Hook*> installed; bool ok=true;
+#define INSTALL(name) if(ok) ok=installAngleEglHook("egl" #name,&falkana_egl##name,installed)
+    INSTALL(GetDisplay); INSTALL(Initialize); INSTALL(Terminate); INSTALL(GetConfigs); INSTALL(ChooseConfig); INSTALL(GetConfigAttrib); INSTALL(CreateWindowSurface); INSTALL(CreatePbufferSurface); INSTALL(DestroySurface); INSTALL(QuerySurface); INSTALL(CreateContext); INSTALL(DestroyContext); INSTALL(MakeCurrent); INSTALL(GetCurrentContext); INSTALL(GetCurrentSurface); INSTALL(GetCurrentDisplay); INSTALL(QueryContext); INSTALL(WaitGL); INSTALL(WaitNative); INSTALL(SwapBuffers); INSTALL(CopyBuffers); INSTALL(GetError); INSTALL(QueryString); INSTALL(BindAPI); INSTALL(QueryAPI); INSTALL(ReleaseThread); INSTALL(SurfaceAttrib); INSTALL(BindTexImage); INSTALL(ReleaseTexImage); INSTALL(SwapInterval); INSTALL(GetProcAddress);
+#undef INSTALL
+    if(!ok) { for(auto* h:installed) (void)mod->disownHook(h); log::error("FALKANA_ANGLE_EGL_HOOK rollback count={}",installed.size()); return false; }
+    log::warn("FALKANA_ANGLE_EGL_HOOK status=ARMED hook_count={} policy=ANGLE_ONLY",installed.size());
+    return true;
+}
+#undef FWD
 
 void snapshotAtModLoad() {
     ModuleInfo module{};

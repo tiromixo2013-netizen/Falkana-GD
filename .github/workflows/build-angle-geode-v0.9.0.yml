@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - angle-geode-v0.9.0-no-egl-hooks
+      - angle-glthread-handoff-experiment
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-angle-geode-v0.9.0.yml"

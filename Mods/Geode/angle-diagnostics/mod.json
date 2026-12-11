@@ -18,7 +18,7 @@
     },
     "experimental-angle-handoff": {
       "name": "Experimental ANGLE EGL/GLES handoff",
-      "description": "Routes Android EGL calls to packaged ANGLE and redirects Cocos GLES relocations only after ANGLE eglMakeCurrent succeeds. Experimental; disable if the game fails to start.",
+      "description": "Forces ANGLE's Vulkan EGL display, redirects Android EGL lifecycle, then patches Cocos GLES relocations only after ANGLE context activation. Experimental; disable if the game fails to start.",
       "type": "bool",
       "default": false
     }

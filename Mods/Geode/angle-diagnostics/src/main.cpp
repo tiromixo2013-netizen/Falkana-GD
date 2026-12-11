@@ -105,6 +105,8 @@ std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
 std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
 std::atomic<unsigned> gAngleEglSwapCalls{0};
 std::vector<geode::Patch*> gGlesRelocationPatches;
+bool resolveAngleEglFunctions();
+bool installAngleEglHooks();
 #define FALKANA_DECLARE_EGL(name) decltype(&::name) gAngle_##name = nullptr
 FALKANA_DECLARE_EGL(eglGetDisplay); FALKANA_DECLARE_EGL(eglInitialize); FALKANA_DECLARE_EGL(eglTerminate); FALKANA_DECLARE_EGL(eglGetConfigs); FALKANA_DECLARE_EGL(eglChooseConfig); FALKANA_DECLARE_EGL(eglGetConfigAttrib); FALKANA_DECLARE_EGL(eglCreateWindowSurface); FALKANA_DECLARE_EGL(eglCreatePbufferSurface); FALKANA_DECLARE_EGL(eglDestroySurface); FALKANA_DECLARE_EGL(eglQuerySurface); FALKANA_DECLARE_EGL(eglCreateContext); FALKANA_DECLARE_EGL(eglDestroyContext); FALKANA_DECLARE_EGL(eglMakeCurrent); FALKANA_DECLARE_EGL(eglGetCurrentContext); FALKANA_DECLARE_EGL(eglGetCurrentSurface); FALKANA_DECLARE_EGL(eglGetCurrentDisplay); FALKANA_DECLARE_EGL(eglQueryContext); FALKANA_DECLARE_EGL(eglWaitGL); FALKANA_DECLARE_EGL(eglWaitNative); FALKANA_DECLARE_EGL(eglSwapBuffers); FALKANA_DECLARE_EGL(eglCopyBuffers); FALKANA_DECLARE_EGL(eglGetError); FALKANA_DECLARE_EGL(eglQueryString); FALKANA_DECLARE_EGL(eglBindAPI); FALKANA_DECLARE_EGL(eglQueryAPI); FALKANA_DECLARE_EGL(eglReleaseThread); FALKANA_DECLARE_EGL(eglSurfaceAttrib); FALKANA_DECLARE_EGL(eglBindTexImage); FALKANA_DECLARE_EGL(eglReleaseTexImage); FALKANA_DECLARE_EGL(eglSwapInterval); FALKANA_DECLARE_EGL(eglGetProcAddress);
 #undef FALKANA_DECLARE_EGL
@@ -201,6 +203,8 @@ void stageAndLoadAngleRuntime() {
         }
         gAngleRuntimeHandles.push_back(handle);
         loaded.push_back({name, handle});
+        if (std::strcmp(name, "libEGL_angle.so") == 0) gAngleEglHandle = handle;
+        if (std::strcmp(name, "libGLESv2_angle.so") == 0) gAngleGlesHandle = handle;
         log::info("FALKANA_ANGLE_RUNTIME load=PASS file={} path={}", name, path.string());
     }
 
@@ -220,7 +224,22 @@ void stageAndLoadAngleRuntime() {
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawElements");
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawArrays");
 
-    log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED egl_context_created=no frame_presented=no");
+    gAngleHandoffEnabled.store(mod->getSettingValue<bool>("experimental-angle-handoff"));
+    if (gAngleHandoffEnabled.load()) {
+        if (!resolveAngleEglFunctions()) {
+            log::error("FALKANA_ANGLE_HANDOFF status=DISABLED reason=ANGLE_EGL_SYMBOL_RESOLUTION_FAILED");
+            gAngleHandoffEnabled.store(false);
+        } else if (!installAngleEglHooks()) {
+            log::error("FALKANA_ANGLE_HANDOFF status=DISABLED reason=EGL_HOOK_INSTALL_FAILED");
+            gAngleHandoffEnabled.store(false);
+        } else {
+            log::warn("FALKANA_ANGLE_HANDOFF status=ARMED; EGL lifecycle routed to ANGLE; Cocos GLES slots patch only after ANGLE eglMakeCurrent succeeds");
+        }
+    } else {
+        log::info("FALKANA_ANGLE_HANDOFF status=DISABLED_BY_SETTING");
+    }
+
+    log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED until ANGLE eglMakeCurrent succeeds");
 #else
     log::info("FALKANA_ANGLE_RUNTIME status=SKIPPED reason=ANDROID64_ONLY");
 #endif
@@ -470,7 +489,7 @@ void auditCocosGlesGot() {
     }
     log::info("FALKANA_GOT SUMMARY cocos_gles_slots={} resolved={} angle={} system_gles={} other_owner={} unresolved={}",
               total, resolved, angle, system, unknown, total - resolved);
-    log::info("FALKANA_GOT READ_ONLY: relocation slots were inspected, never patched; counts cover function relocations found in loaded Cocos ELF tables");
+    log::info("FALKANA_GOT audit_complete dispatch_ready={} ; owner counts cover function relocations found in loaded Cocos ELF tables", gAngleGlesDispatchReady.load() ? "yes" : "no");
 }
 
 
@@ -561,7 +580,7 @@ void inspectCurrentContext() {
     auto getSurface = reinterpret_cast<GetCurrentSurface>(dlsym(RTLD_DEFAULT, "eglGetCurrentSurface"));
     auto queryApi = reinterpret_cast<QueryApi>(dlsym(RTLD_DEFAULT, "eglQueryAPI"));
     auto queryString = reinterpret_cast<QueryString>(dlsym(RTLD_DEFAULT, "eglQueryString"));
-    auto getString = reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT, "glGetString"));
+    auto getString = gAngleHandoffEnabled.load() ? reinterpret_cast<GetString>(gAngleGlGetString) : reinterpret_cast<GetString>(dlsym(RTLD_DEFAULT, "glGetString"));
     auto getProc = reinterpret_cast<GetProcAddress>(dlsym(RTLD_DEFAULT, "eglGetProcAddress"));
     if (!getDisplay || !getContext || !getSurface || !queryString || !getString) {
         log::warn("FALKANA_PROBE passive EGL/GL query exports unavailable");
@@ -654,6 +673,10 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                       now, loaded && now >= loaded ? double(now - loaded) / 1e6 : -1.0);
             auditCocosGlesGot();
             inspectCurrentContext();
+            log::info("FALKANA_ANGLE_HANDOFF_STATE enabled={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
+                      gAngleHandoffEnabled.load() ? "yes" : "no", gAngleEglGetDisplayCalls.load(),
+                      gAngleEglMakeCurrentCalls.load(), gAngleEglSwapCalls.load(),
+                      gAngleGlesDispatchReady.load() ? "yes" : "no");
             auditLoadedAngleLibraries();
         }
         CCDirector::drawScene();

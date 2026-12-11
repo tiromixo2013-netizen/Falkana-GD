@@ -139,6 +139,7 @@ std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
 // Kept separate from gGlThreadTid, which is updated later at window-surface creation.
 std::atomic<long long> gFirstGlThreadTid{0};
+std::atomic<long long> gGlThreadTid{0};
 std::atomic<unsigned> gObservedCreateContextCount{0}, gObservedDestroyContextCount{0};
 
 EGLDisplay EGLAPIENTRY observeEglGetDisplay(EGLNativeDisplayType nativeDisplay) {
@@ -224,7 +225,6 @@ std::atomic<unsigned> gObservedMakeCurrentCount{0}, gObservedSwapCount{0};
 std::vector<geode::Hook*> gEglObservationHooks;
 std::atomic<unsigned> gWindowSurfaceObservationCount{0};
 std::atomic<unsigned> gGlThreadWindowCount{0};
-std::atomic<long long> gGlThreadTid{0};
 std::atomic<std::uintptr_t> gCocosCurrentContext{0}, gCocosCurrentSurface{0}, gCocosCurrentDisplay{0};
 std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{0}, gLastGlContext{0};
 std::atomic<int> gLastNativeWidth{0}, gLastNativeHeight{0}, gLastNativeFormat{0};

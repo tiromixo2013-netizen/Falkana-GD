@@ -12,6 +12,8 @@
 #include <link.h>
 #include <elf.h>
 #include <time.h>
+#include <algorithm>
+#include <cerrno>
 #include <atomic>
 #include <cstdint>
 #include <cstring>

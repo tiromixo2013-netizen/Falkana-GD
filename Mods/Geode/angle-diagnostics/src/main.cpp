@@ -956,6 +956,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             inspectCurrentContext();
             struct utsname systemInfo{};
             const bool unameOk = uname(&systemInfo) == 0;
+            // Single-run report: aggregate host EGL, native window, Cocos dispatch, and ANGLE probe evidence.
             log::info("FALKANA_REPORT_BEGIN schema=1 report=CONSOLIDATED_GRAPHICS_RUNTIME");
             log::info("FALKANA_REPORT_DEVICE machine={} sysname={} release={} version={} cpu_cores={} page_size={}",
                 unameOk ? systemInfo.machine : "unknown", unameOk ? systemInfo.sysname : "unknown",

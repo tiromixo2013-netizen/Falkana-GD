@@ -18,6 +18,7 @@
 #include <unordered_set>
 #include <array>
 #include <vector>
+#include <thread>
 
 using namespace geode::prelude;
 
@@ -121,6 +122,7 @@ std::vector<geode::Patch*> gGlesRelocationPatches;
 std::vector<geode::Hook*> gAngleEglHooks;
 void rollbackAngleEglHooks();
 bool resolveAngleEglFunctions();
+void runAnglePrivateVulkanProbe();
 bool installAngleEglHooks();
 #define FALKANA_DECLARE_EGL(name) decltype(&::name) gAngle_##name = nullptr
 FALKANA_DECLARE_EGL(eglGetDisplay); FALKANA_DECLARE_EGL(eglInitialize); FALKANA_DECLARE_EGL(eglTerminate); FALKANA_DECLARE_EGL(eglGetConfigs); FALKANA_DECLARE_EGL(eglChooseConfig); FALKANA_DECLARE_EGL(eglGetConfigAttrib); FALKANA_DECLARE_EGL(eglCreateWindowSurface); FALKANA_DECLARE_EGL(eglCreatePbufferSurface); FALKANA_DECLARE_EGL(eglDestroySurface); FALKANA_DECLARE_EGL(eglQuerySurface); FALKANA_DECLARE_EGL(eglCreateContext); FALKANA_DECLARE_EGL(eglDestroyContext); FALKANA_DECLARE_EGL(eglMakeCurrent); FALKANA_DECLARE_EGL(eglGetCurrentContext); FALKANA_DECLARE_EGL(eglGetCurrentSurface); FALKANA_DECLARE_EGL(eglGetCurrentDisplay); FALKANA_DECLARE_EGL(eglQueryContext); FALKANA_DECLARE_EGL(eglWaitGL); FALKANA_DECLARE_EGL(eglWaitNative); FALKANA_DECLARE_EGL(eglSwapBuffers); FALKANA_DECLARE_EGL(eglCopyBuffers); FALKANA_DECLARE_EGL(eglGetError); FALKANA_DECLARE_EGL(eglQueryString); FALKANA_DECLARE_EGL(eglBindAPI); FALKANA_DECLARE_EGL(eglQueryAPI); FALKANA_DECLARE_EGL(eglReleaseThread); FALKANA_DECLARE_EGL(eglSurfaceAttrib); FALKANA_DECLARE_EGL(eglBindTexImage); FALKANA_DECLARE_EGL(eglReleaseTexImage); FALKANA_DECLARE_EGL(eglSwapInterval); FALKANA_DECLARE_EGL(eglGetProcAddress);
@@ -343,6 +345,118 @@ bool resolveAngleEglFunctions() {
     if (!gAngleGetPlatformDisplayExt) log::error("FALKANA_ANGLE_EGL_RESOLVE missing=eglGetPlatformDisplayEXT; Vulkan backend selection is mandatory");
     return gAngleGlGetString!=nullptr && gAngleGetPlatformDisplayExt!=nullptr;
 }
+
+// Isolated ANGLE validation: this owns a private pbuffer context on a worker
+// thread. It never touches the game's EGLDisplay/EGLSurface/EGLContext and
+// never patches Cocos GLES relocations. A PASS proves only that ANGLE's
+// Vulkan-backed offscreen context can execute GL commands, not that Cocos
+// has been redirected to ANGLE.
+void runAnglePrivateVulkanProbe() {
+#if defined(GEODE_IS_ANDROID64)
+    log::info("FALKANA_ANGLE_PRIVATE_PROBE status=START backend=VULKAN surface=PBUFFER thread=WORKER");
+    if (!resolveAngleEglFunctions()) {
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=RESOLVE_ANGLE_EGL");
+        return;
+    }
+
+    const EGLint displayAttrs[] = {
+        FALKANA_EGL_PLATFORM_ANGLE_TYPE, FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN,
+        EGL_NONE
+    };
+    EGLDisplay display = gAngleGetPlatformDisplayExt(
+        FALKANA_EGL_PLATFORM_ANGLE, EGL_DEFAULT_DISPLAY, displayAttrs);
+    if (display == EGL_NO_DISPLAY) {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=GET_PLATFORM_DISPLAY egl_error=0x{:x}", err);
+        return;
+    }
+
+    EGLint major = 0, minor = 0;
+    if (gAngle_eglInitialize(display, &major, &minor) != EGL_TRUE) {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=INITIALIZE egl_error=0x{:x}", err);
+        return;
+    }
+
+    EGLConfig config = nullptr;
+    EGLint configCount = 0;
+    const EGLint configAttrs[] = {
+        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+        EGL_NONE
+    };
+    if (gAngle_eglChooseConfig(display, configAttrs, &config, 1, &configCount) != EGL_TRUE || configCount < 1) {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        gAngle_eglTerminate(display);
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=CHOOSE_PBUFFER_CONFIG egl_error=0x{:x}", err);
+        return;
+    }
+
+    if (gAngle_eglBindAPI(EGL_OPENGL_ES_API) != EGL_TRUE) {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        gAngle_eglTerminate(display);
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=BIND_GLES_API egl_error=0x{:x}", err);
+        return;
+    }
+
+    const EGLint surfaceAttrs[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
+    EGLSurface surface = gAngle_eglCreatePbufferSurface(display, config, surfaceAttrs);
+    if (surface == EGL_NO_SURFACE) {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        gAngle_eglTerminate(display);
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=CREATE_PBUFFER egl_error=0x{:x}", err);
+        return;
+    }
+
+    const EGLint contextAttrs[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+    EGLContext context = gAngle_eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttrs);
+    if (context == EGL_NO_CONTEXT) {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        gAngle_eglDestroySurface(display, surface);
+        gAngle_eglTerminate(display);
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=CREATE_CONTEXT egl_error=0x{:x}", err);
+        return;
+    }
+
+    if (gAngle_eglMakeCurrent(display, surface, surface, context) != EGL_TRUE) {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        gAngle_eglDestroyContext(display, context);
+        gAngle_eglDestroySurface(display, surface);
+        gAngle_eglTerminate(display);
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=MAKE_CURRENT egl_error=0x{:x}", err);
+        return;
+    }
+
+    using ClearColorFn = void (*)(float, float, float, float);
+    using ClearFn = void (*)(unsigned int);
+    using FinishFn = void (*)();
+    auto clearColor = reinterpret_cast<ClearColorFn>(dlsym(gAngleGlesHandle, "glClearColor"));
+    auto clear = reinterpret_cast<ClearFn>(dlsym(gAngleGlesHandle, "glClear"));
+    auto finish = reinterpret_cast<FinishFn>(dlsym(gAngleGlesHandle, "glFinish"));
+    const auto vendor = reinterpret_cast<const char*>(gAngleGlGetString(0x1F00));
+    const auto renderer = reinterpret_cast<const char*>(gAngleGlGetString(0x1F01));
+    const auto version = reinterpret_cast<const char*>(gAngleGlGetString(0x1F02));
+
+    if (!clearColor || !clear || !finish || !renderer || !version) {
+        log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=GLES_ENTRYPOINTS_OR_CONTEXT");
+    } else {
+        clearColor(0.08f, 0.18f, 0.32f, 1.0f);
+        clear(0x00004000u); // GL_COLOR_BUFFER_BIT
+        finish();
+        log::info("FALKANA_ANGLE_PRIVATE_PROBE status=PASS backend=VULKAN egl_version={}.{} vendor={} renderer={} gles_version={} pbuffer=16x16 clear_finish=PASS cocos_dispatch=UNCHANGED",
+                  major, minor, vendor ? vendor : "unknown", renderer, version);
+    }
+
+    (void)gAngle_eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    (void)gAngle_eglDestroyContext(display, context);
+    (void)gAngle_eglDestroySurface(display, surface);
+    (void)gAngle_eglTerminate(display);
+#else
+    log::info("FALKANA_ANGLE_PRIVATE_PROBE status=SKIPPED reason=ANDROID64_ONLY");
+#endif
+}
+
 bool installAngleEglHooks() {
     auto* mod=Mod::get(); if(!mod) return false;
     auto& installed = gAngleEglHooks; installed.clear(); bool ok=true;
@@ -732,5 +846,9 @@ $on_mod(Loaded) {
     log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE first_egl_call_observation=UNAVAILABLE egl_hooks=HARD_DISABLED dispatch=SYSTEM_ONLY");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
-    log::info("FALKANA_PROBE v0.6.8 ANGLE runtime staging/loading plus EGL feasibility gate; no EGL context creation, no EGL/GLES detours, no relocation writes, no process-wide hooks");
+#if defined(GEODE_IS_ANDROID64)
+    // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
+    std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
+#endif
+    log::info("FALKANA_PROBE v0.6.9 ANGLE private Vulkan pbuffer probe; no APK/Cocos edits, no game EGL hooks, no Cocos relocation writes, no process-wide hooks");
 }

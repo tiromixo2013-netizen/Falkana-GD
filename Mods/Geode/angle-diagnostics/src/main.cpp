@@ -140,6 +140,8 @@ std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Kept separate from gGlThreadTid, which is updated later at window-surface creation.
 std::atomic<long long> gFirstGlThreadTid{0};
 std::atomic<long long> gGlThreadTid{0};
+std::atomic<long long> gFirstCocosDrawTid{0};
+std::atomic<bool> gCocosThreadCorrelationValidated{false};
 std::atomic<unsigned> gObservedCreateContextCount{0}, gObservedDestroyContextCount{0};
 
 EGLDisplay EGLAPIENTRY observeEglGetDisplay(EGLNativeDisplayType nativeDisplay) {
@@ -1236,6 +1238,35 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             auditCocosGlesGot();
             auditCocosEglGot();
             inspectCurrentContext();
+
+            // Correlate the early GLSurfaceView thread capture with the actual
+            // Cocos draw callback and its current EGL context/surface. A matching
+            // thread name alone is never enough to authorize future routing.
+            const auto firstDrawTid = drawTid;
+            gFirstCocosDrawTid.store(firstDrawTid);
+            auto getCurrentContext = reinterpret_cast<GetCurrentContext>(dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));
+            auto getCurrentSurface = reinterpret_cast<GetCurrentSurface>(dlsym(RTLD_DEFAULT, "eglGetCurrentSurface"));
+            const auto currentContext = getCurrentContext ? getCurrentContext() : EGL_NO_CONTEXT;
+            const auto currentDrawSurface = getCurrentSurface ? getCurrentSurface(FALKANA_EGL_DRAW) : EGL_NO_SURFACE;
+            const auto earlyTid = gFirstGlThreadTid.load();
+            const auto lockedTid = gGlThreadTid.load();
+            const auto trackedContext = reinterpret_cast<EGLContext>(gCocosCurrentContext.load());
+            const auto trackedSurface = reinterpret_cast<EGLSurface>(gCocosCurrentSurface.load());
+            const bool earlyTidMatch = earlyTid != 0 && earlyTid == firstDrawTid;
+            const bool lockedTidMatch = lockedTid != 0 && lockedTid == firstDrawTid;
+            const bool contextMatch = currentContext != EGL_NO_CONTEXT &&
+                trackedContext != EGL_NO_CONTEXT && currentContext == trackedContext;
+            const bool surfaceMatch = currentDrawSurface != EGL_NO_SURFACE &&
+                trackedSurface != EGL_NO_SURFACE && currentDrawSurface == trackedSurface;
+            const bool correlationValidated = earlyTidMatch && lockedTidMatch && contextMatch && surfaceMatch;
+            gCocosThreadCorrelationValidated.store(correlationValidated);
+            log::info("FALKANA_GLTHREAD_CORRELATION status={} early_tid={} locked_tid={} first_draw_tid={} early_tid_match={} locked_tid_match={} context_match={} surface_match={} current_context={} tracked_context={} current_surface={} tracked_surface={} routing_authorized=no",
+                correlationValidated ? "VALIDATED" : "INCOMPLETE",
+                earlyTid, lockedTid, firstDrawTid,
+                earlyTidMatch ? "yes" : "no", lockedTidMatch ? "yes" : "no",
+                contextMatch ? "yes" : "no", surfaceMatch ? "yes" : "no",
+                static_cast<void*>(currentContext), static_cast<void*>(trackedContext),
+                static_cast<void*>(currentDrawSurface), static_cast<void*>(trackedSurface));
             struct utsname systemInfo{};
             const bool unameOk = uname(&systemInfo) == 0;
             // Single-run report: aggregate host EGL, native window, Cocos dispatch, and ANGLE probe evidence.
@@ -1252,7 +1283,11 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                 gLastSurfaceWidth.load(), gLastSurfaceHeight.load(),
                 gLastRed.load(), gLastGreen.load(), gLastBlue.load(), gLastAlpha.load(),
                 gLastDepth.load(), gLastStencil.load());
-            log::info("FALKANA_REPORT_HANDOFF status=NOT_REDIRECTED reason=SAFE_CONTEXT_ROUTING_NOT_IMPLEMENTED; process_wide_egl_interception=ALLOWED; original_egl_passthrough=REQUIRED; cocos_gles_patch=NOT_APPLIED");
+            log::info("FALKANA_REPORT_THREAD_CORRELATION validated={} early_tid={} first_cocos_draw_tid={} routing_tid={} policy=IDENTITY_ONLY_NO_EGL_REDIRECT",
+                gCocosThreadCorrelationValidated.load() ? "yes" : "no",
+                gFirstGlThreadTid.load(), gFirstCocosDrawTid.load(), gGlThreadTid.load());
+            log::info("FALKANA_REPORT_HANDOFF status=NOT_REDIRECTED reason=SAFE_CONTEXT_ROUTING_NOT_IMPLEMENTED; thread_identity_validated={}; process_wide_egl_interception=ALLOWED; original_egl_passthrough=REQUIRED; cocos_gles_patch=NOT_APPLIED",
+                gCocosThreadCorrelationValidated.load() ? "yes" : "no");
             log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_OBSERVATION_PLUS_PRIVATE_ANGLE_PBUFFER");
             log::warn("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes egl_creation_time=UNKNOWN egl_lifecycle_interception=NOT_PROVEN process_wide_hooks=ALLOWED selective_context_routing=REQUIRED");
             log::info("FALKANA_ANGLE_HANDOFF_STATE enabled={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",

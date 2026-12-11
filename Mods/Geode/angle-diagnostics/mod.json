@@ -4,10 +4,10 @@
     "android": "2.2081"
   },
   "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Safe Runtime Loader v0.9.3",
-  "version": "v0.9.3",
+  "name": "Falkana ANGLE Safe Runtime Loader v0.9.4",
+  "version": "v0.9.4",
   "developer": "tiromixo2013-netizen",
-  "description": "Geode-only ANGLE runtime diagnostics with GLThread-correlated EGL config capture and pass-through lifecycle observation. No APK changes, no Cocos library changes, and no game rendering redirection.",
+  "description": "Geode-only ANGLE runtime diagnostics with GLThread EGL config detail capture, ANGLE Vulkan window-config compatibility probe, and pass-through lifecycle observation. No APK changes, no Cocos library changes, and no game rendering redirection.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {

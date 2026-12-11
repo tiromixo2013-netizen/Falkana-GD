@@ -15,6 +15,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
 #include <sys/syscall.h>
 #include <sys/prctl.h>
 #include <unistd.h>
@@ -711,13 +712,13 @@ EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) {
                         log::error("FALKANA_ANGLE_ROUTE status=BLOCKED reason=PARTIAL_GLES_PATCH_ROLLBACK_FAILED tid={}", tid);
                         return EGL_NO_DISPLAY;
                     }
-                    log::error("FALKANA_ANGLE_ROUTE status=FALLBACK_TO_SYSTEM reason=GLES_RELOCATION_PREFLIGHT_FAILED tid={}", tid);
+                    log::error("FALKANA_ANGLE_ROUTE status=FALLBACK_TO_SYSTEM reason=GLES_RELOCATION_COMMIT_FAILED tid={}", tid);
                     return gSystem_eglGetDisplay ? gSystem_eglGetDisplay(d) : EGL_NO_DISPLAY;
                 }
                 // The relocation patch is already committed. Mark it ready here so
                 // eglMakeCurrent does not attempt the same 85 writes a second time.
                 gAngleGlesDispatchReady.store(true);
-                log::info("FALKANA_ANGLE_GLES_PATCH status=PRELIGHT_COMMITTED slots=85");
+                log::info("FALKANA_ANGLE_GLES_PATCH status=COMMITTED slots=85");
             }
             const EGLint attrs[] = {FALKANA_EGL_PLATFORM_ANGLE_TYPE, FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN, EGL_NONE};
             EGLDisplay angleDisplay = gAngleGetPlatformDisplayExt(FALKANA_EGL_PLATFORM_ANGLE, reinterpret_cast<void*>(d), attrs);
@@ -1375,6 +1376,47 @@ void rollbackAngleEglHooks() {
               count, eglRestored ? "yes" : "no", glesRestored ? "yes" : "no");
 }
 
+struct MemoryMapInfo {
+    std::uintptr_t begin = 0;
+    std::uintptr_t end = 0;
+    char permissions[5] = "????";
+    bool found = false;
+};
+
+MemoryMapInfo findMemoryMapForAddress(std::uintptr_t address) {
+    MemoryMapInfo result{};
+    FILE* maps = std::fopen("/proc/self/maps", "r");
+    if (!maps) return result;
+    char line[512]{};
+    while (std::fgets(line, sizeof(line), maps)) {
+        unsigned long long begin = 0, end = 0;
+        char perms[5]{};
+        if (std::sscanf(line, "%llx-%llx %4s", &begin, &end, perms) != 3) continue;
+        if (address >= begin && address < end) {
+            result.begin = static_cast<std::uintptr_t>(begin);
+            result.end = static_cast<std::uintptr_t>(end);
+            std::memcpy(result.permissions, perms, sizeof(result.permissions));
+            result.found = true;
+            break;
+        }
+    }
+    std::fclose(maps);
+    return result;
+}
+
+bool isCocosRelroAddress(const ModuleInfo& module, std::uintptr_t address) {
+#if defined(PT_GNU_RELRO)
+    for (ElfW(Half) i = 0; i < module.phnum; ++i) {
+        const auto& header = module.phdr[i];
+        if (header.p_type != PT_GNU_RELRO) continue;
+        const auto begin = module.base + static_cast<std::uintptr_t>(header.p_vaddr);
+        const auto end = begin + static_cast<std::uintptr_t>(header.p_memsz);
+        if (address >= begin && address < end) return true;
+    }
+#endif
+    return false;
+}
+
 struct PendingGlesPatch {
     std::uintptr_t slot;
     std::uintptr_t oldTarget;
@@ -1439,12 +1481,42 @@ bool patchCocosGlesRelocations() {
     }
     if (!valid || pending.size() != 85) { log::error("FALKANA_ANGLE_GLES_PATCH preflight_failed slots={} expected=85", pending.size()); return false; }
 
+    const long pageSizeRaw = sysconf(_SC_PAGESIZE);
+    const std::uintptr_t pageSize = pageSizeRaw > 0 ? static_cast<std::uintptr_t>(pageSizeRaw) : 4096u;
+    std::unordered_set<std::uintptr_t> inspectedPages;
+    unsigned relroSlots = 0, readOnlySlots = 0, unmappedSlots = 0;
+    for (const auto& item : pending) {
+        const auto mapping = findMemoryMapForAddress(item.slot);
+        const bool inRelro = isCocosRelroAddress(module, item.slot);
+        if (inRelro) ++relroSlots;
+        if (!mapping.found) ++unmappedSlots;
+        else if (mapping.permissions[1] != 'w') ++readOnlySlots;
+        const auto page = item.slot & ~(pageSize - 1u);
+        if (inspectedPages.insert(page).second) {
+            log::info("FALKANA_GLES_PAGE_DIAGNOSTIC page=0x{:x} map_found={} map_start=0x{:x} map_end=0x{:x} perms={} relro={} page_size={}",
+                static_cast<unsigned long long>(page), mapping.found ? "yes" : "no",
+                static_cast<unsigned long long>(mapping.begin),
+                static_cast<unsigned long long>(mapping.end),
+                mapping.found ? mapping.permissions : "????",
+                inRelro ? "yes" : "no", static_cast<unsigned long long>(pageSize));
+        }
+    }
+    log::info("FALKANA_GLES_MEMORY_PREFLIGHT slots={} unique_pages={} relro_slots={} read_only_slots={} unmapped_slots={} policy=DIAGNOSTIC_ONLY_NO_MPROTECT",
+        pending.size(), inspectedPages.size(), relroSlots, readOnlySlots, unmappedSlots);
+
     for (const auto& item : pending) {
         geode::ByteVector bytes(sizeof(item.newTarget));
         std::memcpy(bytes.data(), &item.newTarget, sizeof(item.newTarget));
         auto result = Mod::get()->patch(reinterpret_cast<void*>(item.slot), bytes);
         if (!result) {
-            log::error("FALKANA_ANGLE_GLES_PATCH failed symbol={} error={}", item.name, result.unwrapErr());
+            const auto mapping = findMemoryMapForAddress(item.slot);
+            const bool inRelro = isCocosRelroAddress(module, item.slot);
+            log::error("FALKANA_ANGLE_GLES_PATCH failed symbol={} slot=0x{:x} map_found={} map_perms={} relro={} old_target=0x{:x} new_target=0x{:x} error={}",
+                item.name, static_cast<unsigned long long>(item.slot),
+                mapping.found ? "yes" : "no", mapping.found ? mapping.permissions : "????",
+                inRelro ? "yes" : "no",
+                static_cast<unsigned long long>(item.oldTarget),
+                static_cast<unsigned long long>(item.newTarget), result.unwrapErr());
             const bool restored = rollbackGlesRelocationPatches("PARTIAL_GLES_PATCH_FAILURE");
             gGlesSystemFallbackSafe.store(restored);
             return false;

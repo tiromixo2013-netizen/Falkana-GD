@@ -1,11 +1,13 @@
 {
   "geode": "5.11.2",
-  "gd": { "android": "2.2081" },
+  "gd": {
+    "android": "2.2081"
+  },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Cocos GOT Audit",
-  "version": "v0.6.1",
+  "version": "v0.6.2",
   "developer": "tiromixo2013-netizen",
-  "description": "Read-only Geode load-time EGL/Cocos snapshot and Cocos GLES relocation audit.",
+  "description": "Read-only GL-thread EGL surface/API, GLES proc-owner, and Cocos relocation diagnostics.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {

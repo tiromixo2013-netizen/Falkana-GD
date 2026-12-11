@@ -728,6 +728,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
+    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE first_egl_call_observation=UNAVAILABLE egl_hooks=HARD_DISABLED dispatch=SYSTEM_ONLY");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
     log::info("FALKANA_PROBE v0.6.4 pinned ANGLE runtime staging/loading plus read-only Cocos GL-thread audit; no EGL context creation, GLES/EGL detours, or relocation writes");

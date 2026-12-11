@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <Geode/utils/AndroidEvent.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
@@ -46,6 +47,7 @@ constexpr EEnum FALKANA_GL_RENDERER = 0x1F01;
 constexpr EEnum FALKANA_GL_VERSION = 0x1F02;
 
 std::atomic<std::uint64_t> modLoadedNs{0};
+geode::ListenerHandle gTouchSafetyListener;
 
 std::uint64_t nowNs() {
     timespec t{};
@@ -1560,6 +1562,40 @@ void auditLoadedAngleLibraries() {
     log::warn("FALKANA_ANGLE_LIBRARY RTLD_NOLOAD is unavailable on this platform; no load attempt was made");
 #endif
 }
+
+void installTouchSafetyGuard() {
+#if defined(GEODE_IS_ANDROID)
+    // Geode's Android JNI touch path dispatches through
+    // CCDirector::sharedDirector()->getOpenGLView() without null checks.
+    // Stop only touch events while that Cocos target is unavailable.
+    gTouchSafetyListener = geode::AndroidRichInputEvent().listen(
+        [](std::int64_t timestamp, int deviceId, int eventSource, geode::AndroidRichInput input) -> bool {
+            const auto* touch = std::get_if<geode::AndroidTouchInput>(&input);
+            if (!touch) return false;
+
+            auto* director = cocos2d::CCDirector::sharedDirector();
+            auto* view = director ? director->getOpenGLView() : nullptr;
+            if (director && view) return false;
+
+            static std::atomic<unsigned> suppressed{0};
+            const unsigned event = suppressed.fetch_add(1) + 1;
+            if (event <= 16) {
+                log::warn(
+                    "FALKANA_TOUCH_GUARD action=SUPPRESS reason={} event={} timestamp={} device_id={} source={} touch_type={} touch_count={} director={} view={}",
+                    director ? "OPENGL_VIEW_NULL" : "DIRECTOR_NULL",
+                    event, timestamp, deviceId, eventSource,
+                    static_cast<int>(touch->type()), touch->touches().size(),
+                    static_cast<void*>(director), static_cast<void*>(view)
+                );
+            }
+            return true; // ListenerResult::Stop: prevent Geode's unsafe Cocos dereference.
+        },
+        1000000
+    );
+    log::info("FALKANA_TOUCH_GUARD status=INSTALLED priority=1000000 policy=DROP_TOUCH_ONLY_WHEN_DIRECTOR_OR_OPENGL_VIEW_NULL");
+#endif
+}
+
 }
 
 class $modify(FalkanaProbeDirector, CCDirector) {
@@ -1650,6 +1686,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 };
 
 $on_mod(Loaded) {
+    installTouchSafetyGuard();
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
     log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED egl_redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");

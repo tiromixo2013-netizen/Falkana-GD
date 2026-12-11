@@ -473,6 +473,88 @@ void auditCocosGlesGot() {
     log::info("FALKANA_GOT READ_ONLY: relocation slots were inspected, never patched; counts cover function relocations found in loaded Cocos ELF tables");
 }
 
+
+struct PendingGlesPatch {
+    std::uintptr_t slot;
+    std::uintptr_t oldTarget;
+    std::uintptr_t newTarget;
+    std::string name;
+};
+
+bool collectGlesPatch(const ModuleInfo& m, const DynamicInfo& d, const ElfW(Rela)& rel,
+                      std::unordered_set<std::uintptr_t>& seen,
+                      std::vector<PendingGlesPatch>& pending) {
+    const auto type = ELF64_R_TYPE(rel.r_info);
+    if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT) return true;
+    const auto symIndex = ELF64_R_SYM(rel.r_info);
+    if (!inModule(m, reinterpret_cast<std::uintptr_t>(d.symtab + symIndex), sizeof(ElfW(Sym)))) return true;
+    const auto nameOffset = d.symtab[symIndex].st_name;
+    if (nameOffset >= d.strsz) return true;
+    const char* name = d.strtab + nameOffset;
+    if (!isGlesImport(name)) return true;
+    const auto slot = m.base + static_cast<std::uintptr_t>(rel.r_offset);
+    if (!inModule(m, slot, sizeof(std::uintptr_t)) || !seen.insert(slot).second) return true;
+
+    void* target = dlsym(gAngleGlesHandle, name);
+    if (!target && gAngle_eglGetProcAddress)
+        target = reinterpret_cast<void*>(gAngle_eglGetProcAddress(name));
+    Dl_info ownerInfo{};
+    const char* owner = symbolOwner(target, ownerInfo);
+    if (!target || !owner || !std::strstr(owner, "angle")) {
+        log::error("FALKANA_ANGLE_GLES_PATCH missing_or_non_angle_symbol={} owner={}", name, owner);
+        return false;
+    }
+    std::uintptr_t oldTarget = 0;
+    std::memcpy(&oldTarget, reinterpret_cast<const void*>(slot), sizeof(oldTarget));
+    pending.push_back({slot, oldTarget, reinterpret_cast<std::uintptr_t>(target), name});
+    return true;
+}
+
+bool patchCocosGlesRelocations() {
+    if (gAngleGlesDispatchReady.load()) return true;
+    ModuleInfo module{};
+    dl_iterate_phdr(findCocosModule, &module);
+    if (!module.found) {
+        log::error("FALKANA_ANGLE_GLES_PATCH Cocos module unavailable");
+        return false;
+    }
+    DynamicInfo dyn{};
+    if (!readDynamic(module, dyn)) {
+        log::error("FALKANA_ANGLE_GLES_PATCH dynamic relocation tables unavailable");
+        return false;
+    }
+    std::unordered_set<std::uintptr_t> seen;
+    std::vector<PendingGlesPatch> pending;
+    bool valid = true;
+    if (dyn.rela) {
+        const auto count = dyn.relasz / sizeof(ElfW(Rela));
+        for (std::size_t i = 0; i < count && valid; ++i)
+            valid = collectGlesPatch(module, dyn, dyn.rela[i], seen, pending);
+    }
+    if (dyn.jmprela) {
+        const auto count = dyn.pltrelsz / sizeof(ElfW(Rela));
+        for (std::size_t i = 0; i < count && valid; ++i)
+            valid = collectGlesPatch(module, dyn, dyn.jmprela[i], seen, pending);
+    }
+    if (!valid || pending.empty()) return false;
+
+    for (const auto& item : pending) {
+        geode::ByteVector bytes(sizeof(item.newTarget));
+        std::memcpy(bytes.data(), &item.newTarget, sizeof(item.newTarget));
+        auto result = Mod::get()->patch(reinterpret_cast<void*>(item.slot), bytes);
+        if (!result) {
+            log::error("FALKANA_ANGLE_GLES_PATCH failed symbol={} error={}", item.name, result.unwrapErr());
+            for (auto* patch : gGlesRelocationPatches) (void)patch->toggle(false);
+            gGlesRelocationPatches.clear();
+            return false;
+        }
+        gGlesRelocationPatches.push_back(result.unwrap());
+    }
+    log::info("FALKANA_ANGLE_GLES_PATCH status=PASS slots={} policy=no_system_fallback", pending.size());
+    return true;
+}
+
+
 void inspectCurrentContext() {
     auto getDisplay = reinterpret_cast<GetCurrentDisplay>(dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay"));
     auto getContext = reinterpret_cast<GetCurrentContext>(dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));

@@ -5,6 +5,8 @@
 #include <Geode/utils/file.hpp>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <android/native_window.h>
+#include <sys/utsname.h>
 #include <dlfcn.h>
 #include <link.h>
 #include <elf.h>
@@ -127,6 +129,11 @@ using CreateWindowSurfaceFn = EGLSurface (EGLAPIENTRY *)(EGLDisplay, EGLConfig, 
 CreateWindowSurfaceFn gOriginalCreateWindowSurface = nullptr;
 std::vector<geode::Hook*> gEglObservationHooks;
 std::atomic<unsigned> gWindowSurfaceObservationCount{0};
+std::atomic<unsigned> gGlThreadWindowCount{0};
+std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{0}, gLastGlContext{0};
+std::atomic<int> gLastNativeWidth{0}, gLastNativeHeight{0}, gLastNativeFormat{0};
+std::atomic<int> gLastSurfaceWidth{0}, gLastSurfaceHeight{0};
+std::atomic<int> gLastRed{0}, gLastGreen{0}, gLastBlue{0}, gLastAlpha{0}, gLastDepth{0}, gLastStencil{0};
 
 EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     EGLDisplay display, EGLConfig config, EGLNativeWindowType window, const EGLint* attributes
@@ -141,14 +148,52 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     const auto threadName = currentThreadName();
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const bool glThreadCandidate = isGlSurfaceViewThreadName(threadName);
+    int nw = 0, nh = 0, nf = 0, sw = 0, sh = 0;
+    int red = 0, green = 0, blue = 0, alpha = 0, depth = 0, stencil = 0;
+    EGLint value = 0;
+    if (surface != EGL_NO_SURFACE) {
+        (void)eglQuerySurface(display, surface, EGL_WIDTH, &sw);
+        (void)eglQuerySurface(display, surface, EGL_HEIGHT, &sh);
+    }
+    if (config) {
+        if (eglGetConfigAttrib(display, config, EGL_RED_SIZE, &value)) red = value;
+        if (eglGetConfigAttrib(display, config, EGL_GREEN_SIZE, &value)) green = value;
+        if (eglGetConfigAttrib(display, config, EGL_BLUE_SIZE, &value)) blue = value;
+        if (eglGetConfigAttrib(display, config, EGL_ALPHA_SIZE, &value)) alpha = value;
+        if (eglGetConfigAttrib(display, config, EGL_DEPTH_SIZE, &value)) depth = value;
+        if (eglGetConfigAttrib(display, config, EGL_STENCIL_SIZE, &value)) stencil = value;
+    }
+#if defined(GEODE_IS_ANDROID64)
+    if (window) {
+        auto* nativeWindow = reinterpret_cast<ANativeWindow*>(window);
+        nw = ANativeWindow_getWidth(nativeWindow);
+        nh = ANativeWindow_getHeight(nativeWindow);
+        nf = ANativeWindow_getFormat(nativeWindow);
+    }
+#endif
+    const auto currentContext = eglGetCurrentContext();
+    if (glThreadCandidate) {
+        gGlThreadWindowCount.fetch_add(1);
+        gLastGlWindow.store(reinterpret_cast<std::uintptr_t>(window));
+        gLastGlSurface.store(reinterpret_cast<std::uintptr_t>(surface));
+        gLastGlDisplay.store(reinterpret_cast<std::uintptr_t>(display));
+        gLastGlContext.store(reinterpret_cast<std::uintptr_t>(currentContext));
+        gLastNativeWidth.store(nw); gLastNativeHeight.store(nh); gLastNativeFormat.store(nf);
+        gLastSurfaceWidth.store(sw); gLastSurfaceHeight.store(sh);
+        gLastRed.store(red); gLastGreen.store(green); gLastBlue.store(blue);
+        gLastAlpha.store(alpha); gLastDepth.store(depth); gLastStencil.store(stencil);
+    }
     if (count <= 16 || glThreadCandidate) {
-        log::info(
-            "FALKANA_EGL_WINDOW_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} display={} config={} native_window={} returned_surface={}",
+        const char* eglVendor = eglQueryString(display, EGL_VENDOR);
+        const char* eglVersion = eglQueryString(display, EGL_VERSION);
+        log::info("FALKANA_EGL_WINDOW_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} display={} config={} native_window={} native_size={}x{} native_format={} surface={} surface_size={}x{} current_context={}",
             count, surface != EGL_NO_SURFACE ? "yes" : "no", tid, threadName,
             glThreadCandidate ? "yes" : "no", static_cast<void*>(display),
-            static_cast<void*>(config), static_cast<void*>(window),
-            static_cast<void*>(surface)
-        );
+            static_cast<void*>(config), static_cast<void*>(window), nw, nh, nf,
+            static_cast<void*>(surface), sw, sh, static_cast<void*>(currentContext));
+        log::info("FALKANA_EGL_WINDOW_CONFIG event={} rgba={}/{}/{}/{} depth={} stencil={} egl_vendor={} egl_version={}",
+            count, red, green, blue, alpha, depth, stencil,
+            eglVendor ? eglVendor : "unknown", eglVersion ? eglVersion : "unknown");
     }
     return surface;
 }
@@ -909,6 +954,23 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                       isGlSurfaceViewThreadName(drawThreadName) ? "yes" : "no");
             auditCocosGlesGot();
             inspectCurrentContext();
+            struct utsname systemInfo{};
+            const bool unameOk = uname(&systemInfo) == 0;
+            log::info("FALKANA_REPORT_BEGIN schema=1 report=CONSOLIDATED_GRAPHICS_RUNTIME");
+            log::info("FALKANA_REPORT_DEVICE machine={} sysname={} release={} version={} cpu_cores={} page_size={}",
+                unameOk ? systemInfo.machine : "unknown", unameOk ? systemInfo.sysname : "unknown",
+                unameOk ? systemInfo.release : "unknown", unameOk ? systemInfo.version : "unknown",
+                sysconf(_SC_NPROCESSORS_ONLN), sysconf(_SC_PAGESIZE));
+            log::info("FALKANA_REPORT_WINDOW_SUMMARY total_create_events={} glthread_events={} gl_native_window={} gl_egl_surface={} gl_egl_display={} context_at_create={} native_size={}x{} native_format={} egl_surface_size={}x{} config_rgba={}/{}/{}/{} depth={} stencil={}",
+                gWindowSurfaceObservationCount.load(), gGlThreadWindowCount.load(),
+                reinterpret_cast<void*>(gLastGlWindow.load()), reinterpret_cast<void*>(gLastGlSurface.load()),
+                reinterpret_cast<void*>(gLastGlDisplay.load()), reinterpret_cast<void*>(gLastGlContext.load()),
+                gLastNativeWidth.load(), gLastNativeHeight.load(), gLastNativeFormat.load(),
+                gLastSurfaceWidth.load(), gLastSurfaceHeight.load(),
+                gLastRed.load(), gLastGreen.load(), gLastBlue.load(), gLastAlpha.load(),
+                gLastDepth.load(), gLastStencil.load());
+            log::info("FALKANA_REPORT_HANDOFF status=NOT_REDIRECTED reason=GEODE_LOADS_AFTER_HOST_EGL_LIFECYCLE; process_wide_egl_hooks=FORBIDDEN; cocos_gles_patch=NOT_APPLIED");
+            log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_OBSERVATION_PLUS_PRIVATE_ANGLE_PBUFFER");
             log::warn("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes egl_creation_time=UNKNOWN egl_lifecycle_interception=NOT_PROVEN process_wide_hooks=FORBIDDEN");
             log::info("FALKANA_ANGLE_HANDOFF_STATE enabled={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
                       gAngleHandoffEnabled.load() ? "yes" : "no", gAngleEglGetDisplayCalls.load(),

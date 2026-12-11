@@ -1,4 +1,4 @@
-name: Build Falkana ANGLE Geode v0.9.2 (Android64) # verified metadata rebuild
+name: Build Falkana ANGLE Geode v0.9.2 (Android64) # GLThread config-capture preflight
 on:
   push:
     branches:

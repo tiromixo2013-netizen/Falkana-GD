@@ -30,3 +30,7 @@ The key evidence is the FALKANA_EGL_SWAP_OBSERVER output: compare the Cocos cand
 A future build must prove that the actual Cocos renderer context is ANGLE-backed, that Cocos GLES dispatch is selectively routed to the matching ANGLE context, and that real frame swaps succeed through ANGLE. Gameplay, audio, touch, pause/resume, and surface recreation must also remain functional.
 
 Until those checks pass on-device, this package is diagnostics only—not an ANGLE/Vulkan rendering conversion.
+
+## v1.0.3 RELRO transaction
+
+The GLES GOT handoff now validates every relocation slot and containing page, temporarily changes only the required non-executable RELRO pages to read/write, commits all pointer updates as one bounded transaction, and restores each page's original protection before enabling ANGLE routing. If page opening or protection restoration fails, the handoff aborts and retains the system EGL fallback. This path requires an Android device test; CI success alone does not prove that the A05 kernel permits the temporary protection transition or that Geometry Dash renders through ANGLE.

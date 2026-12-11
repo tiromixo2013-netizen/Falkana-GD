@@ -2,10 +2,10 @@ name: Build Falkana ANGLE Geode v1.0.2 touch guard (Android64)
 on:
   push:
     branches:
-      - angle-geode-v1.0.2-touch-null-guard
+      - angle-geode-v1.0.2-preflight-safe-fallback
     paths:
       - "Mods/Geode/angle-diagnostics/**"
-      - ".github/workflows/build-angle-geode-android64.yml"
+      - ".github/workflows/build-falkana-angle-geode-v1.0.2.yml"
   workflow_dispatch:
 permissions:
   contents: read

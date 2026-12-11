@@ -5,6 +5,7 @@ on:
       - angle-geode-v0.9.0-no-egl-hooks
     paths:
       - "Mods/Geode/angle-diagnostics/**"
+      - ".github/workflows/build-angle-geode-v0.9.0.yml"
       - ".github/workflows/build-angle-geode-android64.yml"
   workflow_dispatch:
 permissions:

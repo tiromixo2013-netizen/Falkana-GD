@@ -1076,14 +1076,38 @@ void auditCocosGlesGot() {
 }
 
 
+bool rollbackGlesRelocationPatches(const char* reason) {
+    std::vector<geode::Patch*> stillActive;
+    unsigned restored = 0;
+    unsigned failed = 0;
+    for (auto* patch : gGlesRelocationPatches) {
+        if (!patch) continue;
+        auto result = patch->toggle(false);
+        if (result) {
+            ++restored;
+        } else {
+            ++failed;
+            stillActive.push_back(patch);
+        }
+    }
+    gGlesRelocationPatches.swap(stillActive);
+    if (failed == 0) gAngleGlesDispatchReady.store(false);
+    log::warn("FALKANA_ANGLE_GLES_PATCH_ROLLBACK reason={} restored={} failed={} retained_active={}",
+              reason, restored, failed, gGlesRelocationPatches.size());
+    return failed == 0;
+}
+
 void rollbackAngleEglHooks() {
     auto* mod = Mod::get();
     if (mod) {
         for (auto* hook : gAngleEglHooks) (void)mod->disownHook(hook);
     }
     const auto count = gAngleEglHooks.size();
-    gAngleEglHooks.clear();    gAngleHandoffEnabled.store(false);
-    log::warn("FALKANA_ANGLE_HANDOFF status=ROLLED_BACK reason=EGL_LIFECYCLE_NOT_REDIRECTED hook_count={}", count);
+    gAngleEglHooks.clear();
+    const bool patchesRestored = rollbackGlesRelocationPatches("ANGLE_EGL_HANDOFF_ROLLBACK");
+    gAngleHandoffEnabled.store(false);
+    log::warn("FALKANA_ANGLE_HANDOFF status=ROLLED_BACK reason=EGL_LIFECYCLE_NOT_REDIRECTED hook_count={} gles_patches_restored={}",
+              count, patchesRestored ? "yes" : "no");
 }
 
 struct PendingGlesPatch {
@@ -1156,8 +1180,7 @@ bool patchCocosGlesRelocations() {
         auto result = Mod::get()->patch(reinterpret_cast<void*>(item.slot), bytes);
         if (!result) {
             log::error("FALKANA_ANGLE_GLES_PATCH failed symbol={} error={}", item.name, result.unwrapErr());
-            for (auto* patch : gGlesRelocationPatches) (void)patch->toggle(false);
-            gGlesRelocationPatches.clear();
+            (void)rollbackGlesRelocationPatches("PARTIAL_GLES_PATCH_FAILURE");
             return false;
         }
         gGlesRelocationPatches.push_back(result.unwrap());

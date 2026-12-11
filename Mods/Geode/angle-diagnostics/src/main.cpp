@@ -119,6 +119,7 @@ std::vector<void*> gAngleRuntimeHandles;
 void* gAngleEglHandle = nullptr;
 void* gAngleGlesHandle = nullptr;
 std::atomic<bool> gAngleHandoffEnabled{false};
+std::atomic<bool> gAngleGameThreadRouting{false};
 std::atomic<bool> gAngleGlesDispatchReady{false};
 std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
 std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
@@ -536,9 +537,14 @@ void rollbackAngleEglHooks();
 bool resolveAngleEglFunctions();
 void runAnglePrivateVulkanProbe();
 bool installAngleEglHooks();
-#define FALKANA_DECLARE_EGL(name) decltype(&::name) gAngle_##name = nullptr
+#define FALKANA_DECLARE_EGL(name) decltype(&::name) gAngle_##name = nullptr; decltype(&::name) gSystem_##name = nullptr
 FALKANA_DECLARE_EGL(eglGetDisplay); FALKANA_DECLARE_EGL(eglInitialize); FALKANA_DECLARE_EGL(eglTerminate); FALKANA_DECLARE_EGL(eglGetConfigs); FALKANA_DECLARE_EGL(eglChooseConfig); FALKANA_DECLARE_EGL(eglGetConfigAttrib); FALKANA_DECLARE_EGL(eglCreateWindowSurface); FALKANA_DECLARE_EGL(eglCreatePbufferSurface); FALKANA_DECLARE_EGL(eglDestroySurface); FALKANA_DECLARE_EGL(eglQuerySurface); FALKANA_DECLARE_EGL(eglCreateContext); FALKANA_DECLARE_EGL(eglDestroyContext); FALKANA_DECLARE_EGL(eglMakeCurrent); FALKANA_DECLARE_EGL(eglGetCurrentContext); FALKANA_DECLARE_EGL(eglGetCurrentSurface); FALKANA_DECLARE_EGL(eglGetCurrentDisplay); FALKANA_DECLARE_EGL(eglQueryContext); FALKANA_DECLARE_EGL(eglWaitGL); FALKANA_DECLARE_EGL(eglWaitNative); FALKANA_DECLARE_EGL(eglSwapBuffers); FALKANA_DECLARE_EGL(eglCopyBuffers); FALKANA_DECLARE_EGL(eglGetError); FALKANA_DECLARE_EGL(eglQueryString); FALKANA_DECLARE_EGL(eglBindAPI); FALKANA_DECLARE_EGL(eglQueryAPI); FALKANA_DECLARE_EGL(eglReleaseThread); FALKANA_DECLARE_EGL(eglSurfaceAttrib); FALKANA_DECLARE_EGL(eglBindTexImage); FALKANA_DECLARE_EGL(eglReleaseTexImage); FALKANA_DECLARE_EGL(eglSwapInterval); FALKANA_DECLARE_EGL(eglGetProcAddress);
 #undef FALKANA_DECLARE_EGL
+
+bool isAngleGameThread() {
+    const auto tid = static_cast<long long>(syscall(SYS_gettid));
+    return gAngleGameThreadRouting.load() && tid != 0 && tid == gGlThreadTid.load();
+}
 using AngleGlGetString = const unsigned char* (*)(unsigned int);
 using AngleGetPlatformDisplay = EGLDisplay (*)(EGLenum, void*, const EGLint*);
 AngleGlGetString gAngleGlGetString = nullptr;
@@ -675,8 +681,26 @@ void stageAndLoadAngleRuntime() {
 
 
 
-#define FWD(ret, name, params, args, fallback) ret EGLAPIENTRY falkana_##name params { return gAngle_##name ? gAngle_##name args : fallback; }
-EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) { EGLDisplay r=EGL_NO_DISPLAY; if(gAngleGetPlatformDisplayExt) { const EGLint attrs[]={FALKANA_EGL_PLATFORM_ANGLE_TYPE,FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN,EGL_NONE}; r=gAngleGetPlatformDisplayExt(FALKANA_EGL_PLATFORM_ANGLE,reinterpret_cast<void*>(d),attrs); } if(gAngleEglGetDisplayCalls.fetch_add(1)==0) log::info("FALKANA_ANGLE_EGL_CALL eglGetDisplay routed=ANGLE backend=VULKAN result={}",static_cast<void*>(r)); return r; }
+#define FWD(ret, name, params, args, fallback) ret EGLAPIENTRY falkana_##name params { if (gAngleHandoffEnabled.load() && isAngleGameThread() && gAngle_##name) return gAngle_##name args; return gSystem_##name ? gSystem_##name args : fallback; }
+EGLDisplay EGLAPIENTRY falkana_eglGetDisplay(EGLNativeDisplayType d) {
+    const auto tid = static_cast<long long>(syscall(SYS_gettid));
+    const auto threadName = currentThreadName();
+    if (gAngleHandoffEnabled.load() && isGlSurfaceViewThreadName(threadName)) {
+        long long expected = 0;
+        (void)gGlThreadTid.compare_exchange_strong(expected, tid);
+        if (gGlThreadTid.load() == tid && gAngleGetPlatformDisplayExt) {
+            const EGLint attrs[] = {FALKANA_EGL_PLATFORM_ANGLE_TYPE, FALKANA_EGL_PLATFORM_ANGLE_TYPE_VULKAN, EGL_NONE};
+            EGLDisplay angleDisplay = gAngleGetPlatformDisplayExt(FALKANA_EGL_PLATFORM_ANGLE, reinterpret_cast<void*>(d), attrs);
+            if (angleDisplay != EGL_NO_DISPLAY) {
+                gAngleGameThreadRouting.store(true);
+                if (gAngleEglGetDisplayCalls.fetch_add(1) == 0) log::info("FALKANA_ANGLE_EGL_CALL eglGetDisplay routed=ANGLE backend=VULKAN tid={} display={}", tid, static_cast<void*>(angleDisplay));
+                return angleDisplay;
+            }
+            log::error("FALKANA_ANGLE_ROUTE status=FALLBACK_TO_SYSTEM stage=GET_PLATFORM_DISPLAY tid={}", tid);
+        }
+    }
+    return gSystem_eglGetDisplay ? gSystem_eglGetDisplay(d) : EGL_NO_DISPLAY;
+}
 FWD(EGLBoolean,eglInitialize,(EGLDisplay d,EGLint* a,EGLint* b),(d,a,b),EGL_FALSE)
 FWD(EGLBoolean,eglTerminate,(EGLDisplay d),(d),EGL_FALSE)
 FWD(EGLBoolean,eglGetConfigs,(EGLDisplay d,EGLConfig* c,EGLint n,EGLint* count),(d,c,n,count),EGL_FALSE)
@@ -703,51 +727,74 @@ FWD(EGLBoolean,eglSurfaceAttrib,(EGLDisplay d,EGLSurface s,EGLint a,EGLint v),(d
 FWD(EGLBoolean,eglBindTexImage,(EGLDisplay d,EGLSurface s,EGLint b),(d,s,b),EGL_FALSE)
 FWD(EGLBoolean,eglReleaseTexImage,(EGLDisplay d,EGLSurface s,EGLint b),(d,s,b),EGL_FALSE)
 FWD(EGLBoolean,eglSwapInterval,(EGLDisplay d,EGLint i),(d,i),EGL_FALSE)
-__eglMustCastToProperFunctionPointerType EGLAPIENTRY falkana_eglGetProcAddress(const char* n) { return gAngle_eglGetProcAddress ? gAngle_eglGetProcAddress(n) : nullptr; }
+__eglMustCastToProperFunctionPointerType EGLAPIENTRY falkana_eglGetProcAddress(const char* n) {
+    if (gAngleHandoffEnabled.load() && isAngleGameThread() && gAngle_eglGetProcAddress) return gAngle_eglGetProcAddress(n);
+    return gSystem_eglGetProcAddress ? gSystem_eglGetProcAddress(n) : nullptr;
+}
 bool patchCocosGlesRelocations();
 bool patchCocosEglRelocations();
 bool rollbackCocosEglRelocations(const char* reason);
 
 EGLBoolean EGLAPIENTRY falkana_eglMakeCurrent(EGLDisplay d,EGLSurface draw,EGLSurface read,EGLContext c) {
-    if(!gAngle_eglMakeCurrent) return EGL_FALSE;
-    EGLBoolean r=gAngle_eglMakeCurrent(d,draw,read,c);
-    unsigned n=gAngleEglMakeCurrentCalls.fetch_add(1)+1;
-    if(n<=4) log::info("FALKANA_ANGLE_EGL_CALL eglMakeCurrent call={} success={} display={} draw={} context={}",n,r==EGL_TRUE?"yes":"no",static_cast<void*>(d),static_cast<void*>(draw),static_cast<void*>(c));
-    if(r!=EGL_TRUE && gAngleHandoffEnabled.load()) {
-        log::error("FALKANA_ANGLE_HANDOFF status=FALLBACK_TO_SYSTEM reason=ANGLE_MAKE_CURRENT_FAILED");
-        (void)rollbackCocosEglRelocations("ANGLE_MAKE_CURRENT_FAILED");
-        gAngleHandoffEnabled.store(false);
-        return EGL_FALSE;
-    }
-    if(r==EGL_TRUE && c!=EGL_NO_CONTEXT && gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
-        if(!patchCocosGlesRelocations()) {
-            log::error("FALKANA_ANGLE_HANDOFF status=FALLBACK_TO_SYSTEM reason=COCOS_GLES_RELOCATION_PATCH_FAILED");
-            (void)gAngle_eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-            (void)rollbackCocosEglRelocations("COCOS_GLES_RELOCATION_PATCH_FAILED");
-            gAngleHandoffEnabled.store(false);
-            return EGL_FALSE;
+    if (!isAngleGameThread()) return gSystem_eglMakeCurrent ? gSystem_eglMakeCurrent(d, draw, read, c) : EGL_FALSE;
+    if (!gAngle_eglMakeCurrent) return EGL_FALSE;
+    EGLBoolean r = gAngle_eglMakeCurrent(d, draw, read, c);
+    unsigned n = gAngleEglMakeCurrentCalls.fetch_add(1) + 1;
+    if (n <= 4) log::info("FALKANA_ANGLE_EGL_CALL eglMakeCurrent call={} success={} display={} draw={} context={}", n, r == EGL_TRUE ? "yes" : "no", static_cast<void*>(d), static_cast<void*>(draw), static_cast<void*>(c));
+    if (r == EGL_TRUE && c != EGL_NO_CONTEXT) {
+        gCocosCurrentContext.store(reinterpret_cast<std::uintptr_t>(c));
+        gCocosCurrentSurface.store(reinterpret_cast<std::uintptr_t>(draw));
+        gCocosCurrentDisplay.store(reinterpret_cast<std::uintptr_t>(d));
+        if (!gAngleGlesDispatchReady.load()) {
+            if (!patchCocosGlesRelocations()) {
+                log::error("FALKANA_ANGLE_HANDOFF status=STOPPED reason=COCOS_GLES_RELOCATION_PATCH_FAILED; EGL remains on ANGLE to avoid mixing handles");
+                return EGL_FALSE;
+            }
+            gAngleGlesDispatchReady.store(true);
+            log::info("FALKANA_ANGLE_HANDOFF status=GLES_DISPATCH_READY timing=AFTER_ANGLE_EGL_MAKE_CURRENT_BEFORE_COCOS_RENDERER_CALLBACK");
         }
-        gAngleGlesDispatchReady.store(true);
-        log::info("FALKANA_ANGLE_HANDOFF status=GLES_DISPATCH_READY timing=AFTER_ANGLE_EGL_MAKE_CURRENT_BEFORE_COCOS_RENDERER_CALLBACK");
     }
     return r;
 }
 EGLBoolean EGLAPIENTRY falkana_eglSwapBuffers(EGLDisplay d,EGLSurface s) {
-    if(!gAngle_eglSwapBuffers) return EGL_FALSE;
-    EGLBoolean r=gAngle_eglSwapBuffers(d,s);
-    unsigned n=gAngleEglSwapCalls.fetch_add(1)+1;
-    if(n==1 || n%600==0) log::info("FALKANA_ANGLE_EGL_PRESENT swaps={} success={} egl_owner=ANGLE",n,r==EGL_TRUE?"yes":"no");
+    if (!isAngleGameThread()) return gSystem_eglSwapBuffers ? gSystem_eglSwapBuffers(d, s) : EGL_FALSE;
+    if (!gAngle_eglSwapBuffers) return EGL_FALSE;
+    EGLBoolean r = gAngle_eglSwapBuffers(d, s);
+    unsigned n = gAngleEglSwapCalls.fetch_add(1) + 1;
+    if (n == 1 || n % 600 == 0) log::info("FALKANA_ANGLE_EGL_PRESENT swaps={} success={} egl_owner=ANGLE", n, r == EGL_TRUE ? "yes" : "no");
     return r;
 }
-template<class Detour> bool installAngleEglHook(const char* name,Detour detour,std::vector<geode::Hook*>& installed) {
-    void* target=dlsym(RTLD_DEFAULT,name);
-    if(!target) { log::error("FALKANA_ANGLE_EGL_HOOK missing_system_symbol={}",name); return false; }
-    Dl_info info{}; const char* owner=symbolOwner(target,info);
-    if(!owner || !std::strstr(owner,"libEGL.so")) { log::error("FALKANA_ANGLE_EGL_HOOK unexpected_owner symbol={} owner={}",name,owner); return false; }
-    auto result=Mod::get()->hook(target,detour,std::string("Falkana ANGLE EGL ")+name);
-    if(!result) { log::error("FALKANA_ANGLE_EGL_HOOK failed symbol={} error={}",name,result.unwrapErr()); return false; }
-    installed.push_back(result.unwrap());
-    log::info("FALKANA_ANGLE_EGL_HOOK installed symbol={} owner={}",name,owner);
+template<class Fn, class Detour>
+bool installAngleEglHook(const char* name, Detour detour, Fn& originalOut,
+                         tulip::hook::AbstractFunction abstract,
+                         std::vector<geode::Hook*>& installed) {
+    void* target = dlsym(RTLD_DEFAULT, name);
+    if (!target) return false;
+    Dl_info info{};
+    const char* owner = symbolOwner(target, info);
+    if (!owner || !std::strstr(owner, "libEGL.so")) {
+        log::error("FALKANA_ANGLE_EGL_HOOK unexpected_owner symbol={} owner={}", name, owner ? owner : "unknown");
+        return false;
+    }
+    tulip::hook::WrapperMetadata metadata{
+        .m_convention = geode::hook::createConvention(tulip::hook::TulipConvention::Default),
+        .m_abstract = abstract
+    };
+    auto wrapped = geode::hook::createWrapper(target, metadata);
+    if (wrapped.isErr()) {
+        log::error("FALKANA_ANGLE_EGL_HOOK original_wrapper_failed symbol={} error={}", name, wrapped.unwrapErr());
+        return false;
+    }
+    originalOut = reinterpret_cast<Fn>(wrapped.unwrap());
+    auto hook = Mod::get()->hook(target, detour, std::string("Falkana selective ANGLE EGL ") + name,
+                                 tulip::hook::TulipConvention::Default);
+    if (hook.isErr()) {
+        originalOut = nullptr;
+        log::error("FALKANA_ANGLE_EGL_HOOK install_failed symbol={} error={}", name, hook.unwrapErr());
+        return false;
+    }
+    installed.push_back(hook.unwrap());
+    log::info("FALKANA_ANGLE_EGL_HOOK installed symbol={} mode=THREAD_SELECTIVE_SYSTEM_PASSTHROUGH", name);
     return true;
 }
 template<class Fn> bool resolveAngleEgl(Fn& fn,const char* name) {
@@ -912,23 +959,56 @@ void runAnglePrivateVulkanProbe() {
 }
 
 bool installAngleEglHooks() {
-    // FAIL-CLOSED: the current detours call ANGLE with incoming EGL handles.
-    // They are not safe to arm until system-EGL original-call trampolines and
-    // bidirectional Display/Config/Surface/Context maps are implemented.
-    // Global interception remains an allowed strategy; blanket handle routing
-    // is not. This guard prevents accidental activation of the legacy unsafe path.
-    gAngleHandoffEnabled.store(false);
-    gAngleGlesDispatchReady.store(false);
-    log::error("FALKANA_ANGLE_EGL_HOOK status=BLOCKED reason=ORIGINAL_EGL_TRAMPOLINES_AND_HANDLE_MAPS_MISSING process_wide_interception=ALLOWED selective_route=REQUIRED");
-    return false;
-
-    auto* mod=Mod::get(); if(!mod) return false;
-    auto& installed = gAngleEglHooks; installed.clear(); bool ok=true;
-#define INSTALL(name) if(ok) ok=installAngleEglHook("egl" #name,&falkana_egl##name,installed)
-    INSTALL(GetDisplay); INSTALL(Initialize); INSTALL(Terminate); INSTALL(GetConfigs); INSTALL(ChooseConfig); INSTALL(GetConfigAttrib); INSTALL(CreateWindowSurface); INSTALL(CreatePbufferSurface); INSTALL(DestroySurface); INSTALL(QuerySurface); INSTALL(CreateContext); INSTALL(DestroyContext); INSTALL(MakeCurrent); INSTALL(GetCurrentContext); INSTALL(GetCurrentSurface); INSTALL(GetCurrentDisplay); INSTALL(QueryContext); INSTALL(WaitGL); INSTALL(WaitNative); INSTALL(SwapBuffers); INSTALL(CopyBuffers); INSTALL(GetError); INSTALL(QueryString); INSTALL(BindAPI); INSTALL(QueryAPI); INSTALL(ReleaseThread); INSTALL(SurfaceAttrib); INSTALL(BindTexImage); INSTALL(ReleaseTexImage); INSTALL(SwapInterval); INSTALL(GetProcAddress);
-#undef INSTALL
-    if(!ok) { for(auto* h:installed) (void)mod->disownHook(h); installed.clear(); log::error("FALKANA_ANGLE_EGL_HOOK rollback count={}",installed.size()); return false; }
-    log::warn("FALKANA_ANGLE_EGL_HOOK status=ARMED hook_count={} policy=ANGLE_ONLY",installed.size());
+    if (!gAngleEglHandle || !gAngleGlesHandle || !gAngleGetPlatformDisplayExt) {
+        log::error("FALKANA_ANGLE_EGL_HOOK status=BLOCKED reason=ANGLE_RUNTIME_NOT_READY");
+        return false;
+    }
+    auto* mod = Mod::get();
+    if (!mod) return false;
+    auto& installed = gAngleEglHooks;
+    installed.clear();
+    bool ok = true;
+#define INSTALL_EGL(name, signature) if (ok) ok = installAngleEglHook("egl" #name, &falkana_egl##name, gSystem_egl##name, tulip::hook::AbstractFunction::from<signature>(), installed)
+    INSTALL_EGL(GetDisplay, EGLDisplay(EGLNativeDisplayType));
+    INSTALL_EGL(Initialize, EGLBoolean(EGLDisplay, EGLint*, EGLint*));
+    INSTALL_EGL(Terminate, EGLBoolean(EGLDisplay));
+    INSTALL_EGL(GetConfigs, EGLBoolean(EGLDisplay, EGLConfig*, EGLint, EGLint*));
+    INSTALL_EGL(ChooseConfig, EGLBoolean(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*));
+    INSTALL_EGL(GetConfigAttrib, EGLBoolean(EGLDisplay, EGLConfig, EGLint, EGLint*));
+    INSTALL_EGL(CreateWindowSurface, EGLSurface(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*));
+    INSTALL_EGL(CreatePbufferSurface, EGLSurface(EGLDisplay, EGLConfig, const EGLint*));
+    INSTALL_EGL(DestroySurface, EGLBoolean(EGLDisplay, EGLSurface));
+    INSTALL_EGL(QuerySurface, EGLBoolean(EGLDisplay, EGLSurface, EGLint, EGLint*));
+    INSTALL_EGL(CreateContext, EGLContext(EGLDisplay, EGLConfig, EGLContext, const EGLint*));
+    INSTALL_EGL(DestroyContext, EGLBoolean(EGLDisplay, EGLContext));
+    INSTALL_EGL(MakeCurrent, EGLBoolean(EGLDisplay, EGLSurface, EGLSurface, EGLContext));
+    INSTALL_EGL(GetCurrentContext, EGLContext());
+    INSTALL_EGL(GetCurrentSurface, EGLSurface(EGLint));
+    INSTALL_EGL(GetCurrentDisplay, EGLDisplay());
+    INSTALL_EGL(QueryContext, EGLBoolean(EGLDisplay, EGLContext, EGLint, EGLint*));
+    INSTALL_EGL(WaitGL, EGLBoolean());
+    INSTALL_EGL(WaitNative, EGLBoolean(EGLint));
+    INSTALL_EGL(SwapBuffers, EGLBoolean(EGLDisplay, EGLSurface));
+    INSTALL_EGL(CopyBuffers, EGLBoolean(EGLDisplay, EGLSurface, EGLNativePixmapType));
+    INSTALL_EGL(GetError, EGLint());
+    INSTALL_EGL(QueryString, const char*(EGLDisplay, EGLint));
+    INSTALL_EGL(BindAPI, EGLBoolean(EGLenum));
+    INSTALL_EGL(QueryAPI, EGLenum());
+    INSTALL_EGL(ReleaseThread, EGLBoolean());
+    INSTALL_EGL(SurfaceAttrib, EGLBoolean(EGLDisplay, EGLSurface, EGLint, EGLint));
+    INSTALL_EGL(BindTexImage, EGLBoolean(EGLDisplay, EGLSurface, EGLint));
+    INSTALL_EGL(ReleaseTexImage, EGLBoolean(EGLDisplay, EGLSurface, EGLint));
+    INSTALL_EGL(SwapInterval, EGLBoolean(EGLDisplay, EGLint));
+    INSTALL_EGL(GetProcAddress, __eglMustCastToProperFunctionPointerType(const char*));
+#undef INSTALL_EGL
+    if (!ok) {
+        for (auto* hook : installed) (void)mod->disownHook(hook);
+        installed.clear();
+        log::error("FALKANA_ANGLE_EGL_HOOK status=FAILED_AND_ROLLED_BACK");
+        return false;
+    }
+    gAngleHandoffEnabled.store(true);
+    log::warn("FALKANA_ANGLE_EGL_HOOK status=ARMED hook_count={} policy=GLTHREAD_ANGLE_OTHER_THREADS_SYSTEM_EGL", installed.size());
     return true;
 }
 #undef FWD
@@ -1566,23 +1646,15 @@ $on_mod(Loaded) {
     log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED egl_redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
-    const bool windowObserver = installEglCreateWindowSurfaceObserver();
-    const bool lifecycleObservers = installEglLifecycleObservers();
-    log::info("FALKANA_EGL_OBSERVERS startup window={} lifecycle={}",
-        windowObserver ? "installed" : "missing",
-        lifecycleObservers ? "installed" : "partial");
-    if (gAngleGetPlatformDisplayExt && patchCocosEglRelocations()) {
-        gAngleHandoffEnabled.store(true);
-        log::warn("FALKANA_ANGLE_HANDOFF status=ARMED route=COCOS_EGL_IMPORTS_ONLY framework_egl=SYSTEM");
-    } else {
-        gAngleHandoffEnabled.store(false);
-        log::error("FALKANA_ANGLE_HANDOFF status=NOT_ARMED reason=COCOS_EGL_IMPORT_PATCH_OR_RUNTIME_NOT_READY");
-    }
-    // Global EGL interception is allowed by design; never enable blanket ANGLE routing.
-    // Keep hooks unarmed until original-system pass-through and EGL handle maps exist.
+    const bool eglHooksReady = installAngleEglHooks();
+    log::info("FALKANA_EGL_ROUTER startup hooks={} policy=GLTHREAD_ONLY framework_and_renderthread=SYSTEM_EGL",
+        eglHooksReady ? "armed" : "blocked");
+    if (!eglHooksReady) gAngleHandoffEnabled.store(false);
+    // Every EGL entry point retains a system trampoline. Only the identified
+    // GLSurfaceView GLThread receives ANGLE objects; all other threads stay native.
 #if defined(GEODE_IS_ANDROID64)
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE v0.9.3 ANGLE private Vulkan pbuffer plus GLThread-correlated EGL config capture; system EGL passthrough only, no EGL redirection, no Cocos relocation writes");
+    log::info("FALKANA_PROBE v1.0.0 thread-selective ANGLE EGL router; system EGL passthrough for all non-game threads; Cocos GLES relocation handoff after ANGLE MakeCurrent");
 }

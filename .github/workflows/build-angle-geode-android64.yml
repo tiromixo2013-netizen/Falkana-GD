@@ -2,7 +2,7 @@ name: Build Falkana ANGLE Geode mod (Android64)
 on:
   push:
     branches:
-      - angle-geode-v0.6.1-workflow-fix
+      - angle-geode-v0.6.4-runtime-loader
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-angle-geode-android64.yml"
@@ -20,6 +20,35 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: angle-geode-v0.6.1-workflow-fix
+      - name: Download the pinned successful ANGLE Android ARM64 runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: angle-android-arm64-vulkan-libs
+          path: ${{ runner.temp }}/angle-runtime
+          repository: ${{ github.repository }}
+          run-id: 47935843957
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify and package ANGLE runtime resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANGLE_DIR="${{ runner.temp }}/angle-runtime"
+          cat > "$ANGLE_DIR/SHA256SUMS.lock" <<'EOF'
+          2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a  libEGL_angle.so
+          75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc  libGLESv2_angle.so
+          9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  libGLESv1_CM_angle.so
+          b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  libfeature_support_angle.so
+          EOF
+          (cd "$ANGLE_DIR" && sha256sum --check SHA256SUMS.lock)
+          DEST="Mods/Geode/angle-diagnostics/resources/angle"
+          mkdir -p "$DEST"
+          cp "$ANGLE_DIR"/libEGL_angle.so "$DEST/"
+          cp "$ANGLE_DIR"/libGLESv2_angle.so "$DEST/"
+          cp "$ANGLE_DIR"/libGLESv1_CM_angle.so "$DEST/"
+          cp "$ANGLE_DIR"/libfeature_support_angle.so "$DEST/"
+          test "$(find "$DEST" -maxdepth 1 -type f -name '*.so' | wc -l)" -eq 4
+          echo "FALKANA_ANGLE_RESOURCE_PACKAGE=PASS"
+          du -h "$DEST"/*.so
       - name: Build Geode package
         id: build
         uses: geode-sdk/build-geode-mod@main
@@ -32,7 +61,7 @@ jobs:
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Falkana-ANGLE-Cocos-GOT-Audit-Android64-v0.6.3
+          name: Falkana-ANGLE-Cocos-Runtime-Android64-v0.6.4
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14

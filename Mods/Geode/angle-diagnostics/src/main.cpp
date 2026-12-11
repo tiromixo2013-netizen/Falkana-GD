@@ -105,6 +105,8 @@ std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
 std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
 std::atomic<unsigned> gAngleEglSwapCalls{0};
 std::vector<geode::Patch*> gGlesRelocationPatches;
+std::vector<geode::Hook*> gAngleEglHooks;
+void rollbackAngleEglHooks();
 bool resolveAngleEglFunctions();
 bool installAngleEglHooks();
 #define FALKANA_DECLARE_EGL(name) decltype(&::name) gAngle_##name = nullptr
@@ -329,11 +331,11 @@ bool resolveAngleEglFunctions() {
 }
 bool installAngleEglHooks() {
     auto* mod=Mod::get(); if(!mod) return false;
-    std::vector<geode::Hook*> installed; bool ok=true;
+    auto& installed = gAngleEglHooks; installed.clear(); bool ok=true;
 #define INSTALL(name) if(ok) ok=installAngleEglHook("egl" #name,&falkana_egl##name,installed)
     INSTALL(GetDisplay); INSTALL(Initialize); INSTALL(Terminate); INSTALL(GetConfigs); INSTALL(ChooseConfig); INSTALL(GetConfigAttrib); INSTALL(CreateWindowSurface); INSTALL(CreatePbufferSurface); INSTALL(DestroySurface); INSTALL(QuerySurface); INSTALL(CreateContext); INSTALL(DestroyContext); INSTALL(MakeCurrent); INSTALL(GetCurrentContext); INSTALL(GetCurrentSurface); INSTALL(GetCurrentDisplay); INSTALL(QueryContext); INSTALL(WaitGL); INSTALL(WaitNative); INSTALL(SwapBuffers); INSTALL(CopyBuffers); INSTALL(GetError); INSTALL(QueryString); INSTALL(BindAPI); INSTALL(QueryAPI); INSTALL(ReleaseThread); INSTALL(SurfaceAttrib); INSTALL(BindTexImage); INSTALL(ReleaseTexImage); INSTALL(SwapInterval); INSTALL(GetProcAddress);
 #undef INSTALL
-    if(!ok) { for(auto* h:installed) (void)mod->disownHook(h); log::error("FALKANA_ANGLE_EGL_HOOK rollback count={}",installed.size()); return false; }
+    if(!ok) { for(auto* h:installed) (void)mod->disownHook(h); installed.clear(); log::error("FALKANA_ANGLE_EGL_HOOK rollback count={}",installed.size()); return false; }
     log::warn("FALKANA_ANGLE_EGL_HOOK status=ARMED hook_count={} policy=ANGLE_ONLY",installed.size());
     return true;
 }
@@ -492,6 +494,17 @@ void auditCocosGlesGot() {
     log::info("FALKANA_GOT audit_complete dispatch_ready={} ; owner counts cover function relocations found in loaded Cocos ELF tables", gAngleGlesDispatchReady.load() ? "yes" : "no");
 }
 
+
+void rollbackAngleEglHooks() {
+    auto* mod = Mod::get();
+    if (mod) {
+        for (auto* hook : gAngleEglHooks) (void)mod->disownHook(hook);
+    }
+    const auto count = gAngleEglHooks.size();
+    gAngleEglHooks.clear();
+    gAngleHandoffEnabled.store(false);
+    log::warn("FALKANA_ANGLE_HANDOFF status=ROLLED_BACK reason=EGL_LIFECYCLE_NOT_REDIRECTED hook_count={}", count);
+}
 
 struct PendingGlesPatch {
     std::uintptr_t slot;
@@ -667,6 +680,9 @@ class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         static std::atomic<bool> reported{false};
         if (!reported.exchange(true)) {
+            if (gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
+                rollbackAngleEglHooks();
+            }
             const auto loaded = modLoadedNs.load();
             const auto now = nowNs();
             log::info("FALKANA_PROBE FIRST_COCOS_DRAW monotonic_ns={} geode_to_first_draw_ms={:.3f}",

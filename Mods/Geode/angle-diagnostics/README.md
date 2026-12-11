@@ -36,3 +36,5 @@ Until those checks pass on-device, this package is diagnostics only—not an ANG
 The GLES GOT handoff now validates every relocation slot and containing page, temporarily changes only the required non-executable RELRO pages to read/write, commits all pointer updates as one bounded transaction, and restores each page's original protection before enabling ANGLE routing. If page opening or protection restoration fails, the handoff aborts and retains the system EGL fallback. This path requires an Android device test; CI success alone does not prove that the A05 kernel permits the temporary protection transition or that Geometry Dash renders through ANGLE.
 
 Build workflow: `.github/workflows/build-falkana-angle-geode-v1.0.3.yml`.
+
+Workflow branch filter corrected for `angle-geode-v1.0.3-relro-transaction-probe`.

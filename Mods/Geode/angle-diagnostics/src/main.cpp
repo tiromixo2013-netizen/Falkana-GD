@@ -715,6 +715,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                       isGlSurfaceViewThreadName(drawThreadName) ? "yes" : "no");
             auditCocosGlesGot();
             inspectCurrentContext();
+            log::warn("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes egl_creation_time=UNKNOWN egl_lifecycle_interception=NOT_PROVEN process_wide_hooks=FORBIDDEN");
             log::info("FALKANA_ANGLE_HANDOFF_STATE enabled={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
                       gAngleHandoffEnabled.load() ? "yes" : "no", gAngleEglGetDisplayCalls.load(),
                       gAngleEglMakeCurrentCalls.load(), gAngleEglSwapCalls.load(),
@@ -731,5 +732,5 @@ $on_mod(Loaded) {
     log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE first_egl_call_observation=UNAVAILABLE egl_hooks=HARD_DISABLED dispatch=SYSTEM_ONLY");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
-    log::info("FALKANA_PROBE v0.6.4 pinned ANGLE runtime staging/loading plus read-only Cocos GL-thread audit; no EGL context creation, GLES/EGL detours, or relocation writes");
+    log::info("FALKANA_PROBE v0.6.8 ANGLE runtime staging/loading plus EGL feasibility gate; no EGL context creation, no EGL/GLES detours, no relocation writes, no process-wide hooks");
 }

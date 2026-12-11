@@ -99,6 +99,35 @@ const char* symbolOwner(void* symbol, Dl_info& info) {
 }
 
 
+
+
+struct AngleRuntimeLibrary {
+    const char* name;
+    std::size_t expectedSize;
+};
+
+constexpr std::array<AngleRuntimeLibrary, 4> kAngleRuntimeLibraries{{
+    {"libEGL_angle.so", 309152},
+    {"libGLESv2_angle.so", 7360472},
+    {"libGLESv1_CM_angle.so", 297120},
+    {"libfeature_support_angle.so", 339848},
+}};
+
+std::vector<void*> gAngleRuntimeHandles;
+void* gAngleEglHandle = nullptr;
+void* gAngleGlesHandle = nullptr;
+std::atomic<bool> gAngleHandoffEnabled{false};
+std::atomic<bool> gAngleGlesDispatchReady{false};
+std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
+std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
+std::atomic<unsigned> gAngleEglSwapCalls{0};
+std::vector<geode::Patch*> gGlesRelocationPatches;
+std::vector<geode::Hook*> gAngleEglHooks;
+using CreateWindowSurfaceFn = EGLSurface (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*);
+CreateWindowSurfaceFn gOriginalCreateWindowSurface = nullptr;
+std::vector<geode::Hook*> gEglObservationHooks;
+std::atomic<unsigned> gWindowSurfaceObservationCount{0};
+
 EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     EGLDisplay display, EGLConfig config, EGLNativeWindowType window, const EGLint* attributes
 ) {
@@ -175,33 +204,6 @@ bool installEglCreateWindowSurfaceObserver() {
 #endif
 }
 
-
-struct AngleRuntimeLibrary {
-    const char* name;
-    std::size_t expectedSize;
-};
-
-constexpr std::array<AngleRuntimeLibrary, 4> kAngleRuntimeLibraries{{
-    {"libEGL_angle.so", 309152},
-    {"libGLESv2_angle.so", 7360472},
-    {"libGLESv1_CM_angle.so", 297120},
-    {"libfeature_support_angle.so", 339848},
-}};
-
-std::vector<void*> gAngleRuntimeHandles;
-void* gAngleEglHandle = nullptr;
-void* gAngleGlesHandle = nullptr;
-std::atomic<bool> gAngleHandoffEnabled{false};
-std::atomic<bool> gAngleGlesDispatchReady{false};
-std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
-std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
-std::atomic<unsigned> gAngleEglSwapCalls{0};
-std::vector<geode::Patch*> gGlesRelocationPatches;
-std::vector<geode::Hook*> gAngleEglHooks;
-using CreateWindowSurfaceFn = EGLSurface (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*);
-CreateWindowSurfaceFn gOriginalCreateWindowSurface = nullptr;
-std::vector<geode::Hook*> gEglObservationHooks;
-std::atomic<unsigned> gWindowSurfaceObservationCount{0};
 void rollbackAngleEglHooks();
 bool resolveAngleEglFunctions();
 void runAnglePrivateVulkanProbe();

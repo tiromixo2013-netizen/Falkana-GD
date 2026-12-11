@@ -4,10 +4,10 @@
     "android": "2.2081"
   },
   "id": "falkana.angle-diagnostics",
-  "name": "Falkana ANGLE Cocos GOT Audit",
-  "version": "v0.6.3",
+  "name": "Falkana ANGLE Runtime Loader",
+  "version": "v0.6.4",
   "developer": "tiromixo2013-netizen",
-  "description": "Read-only GL-thread EGL/GLES ownership, Cocos relocation, and already-loaded ANGLE runtime visibility diagnostics.",
+  "description": "Packages and stages the pinned ANGLE Android ARM64 runtime, attempts local library loading, and audits Cocos EGL/GLES ownership without modifying APK files or Cocos relocations.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {

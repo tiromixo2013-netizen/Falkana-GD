@@ -1,12 +1,12 @@
-name: Build Falkana ANGLE Geode v0.9.0 (Android64) # verified metadata rebuild
+name: Build Falkana ANGLE Geode v0.9.2 (Android64) # verified metadata rebuild
 on:
   push:
     branches:
-      - angle-geode-v0.9.0-no-egl-hooks
+      - angle-geode-v0.9.2-no-egl-hooks
       - angle-glthread-handoff-experiment
     paths:
       - "Mods/Geode/angle-diagnostics/**"
-      - ".github/workflows/build-angle-geode-v0.9.0.yml"
+      - ".github/workflows/build-angle-geode-v0.9.2.yml"
       - ".github/workflows/build-angle-geode-android64.yml"
   workflow_dispatch:
 permissions:
@@ -88,7 +88,7 @@ jobs:
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Falkana-ANGLE-Consolidated-Report-Android64-v0.9.0
+          name: Falkana-ANGLE-Consolidated-Report-Android64-v0.9.2
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14

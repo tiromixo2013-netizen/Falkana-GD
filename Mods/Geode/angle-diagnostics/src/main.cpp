@@ -124,6 +124,7 @@ std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
 std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
 std::atomic<unsigned> gAngleEglSwapCalls{0};
 std::vector<geode::Patch*> gGlesRelocationPatches;
+std::vector<geode::Patch*> gEglRelocationPatches;
 std::vector<geode::Hook*> gAngleEglHooks;
 using CreateWindowSurfaceFn = EGLSurface (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*);
 CreateWindowSurfaceFn gOriginalCreateWindowSurface = nullptr;
@@ -657,12 +658,15 @@ void stageAndLoadAngleRuntime() {
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawElements");
     logAngleSymbol(findHandle("libGLESv2_angle.so"), "libGLESv2_angle.so", "glDrawArrays");
 
-    // Process-wide interception is permitted, but routing every EGL call to ANGLE
-    // is not. Android UI/Skia contexts must continue through the original system
-    // EGL implementation. A handle-translating, per-context route is required
-    // before hooks can be armed; this build intentionally leaves dispatch intact.
-    gAngleHandoffEnabled.store(false);
-    log::warn("FALKANA_ANGLE_HANDOFF status=NOT_ARMED reason=ORIGINAL_EGL_TRAMPOLINES_AND_CONTEXT_HANDLE_MAP_NOT_IMPLEMENTED process_wide_interception=ALLOWED blanket_angle_routing=FORBIDDEN");
+    // Resolve ANGLE entry points now, while the runtime is loaded. Actual routing
+    // is armed later by patching only libcocos2dcpp.so EGL import slots; Android
+    // framework/UI EGL callers remain on the platform implementation.
+    if (!resolveAngleEglFunctions()) {
+        gAngleHandoffEnabled.store(false);
+        log::error("FALKANA_ANGLE_RUNTIME status=READY_FAILED reason=ANGLE_EGL_ENTRYPOINT_RESOLUTION");
+    } else {
+        log::info("FALKANA_ANGLE_RUNTIME status=READY_FOR_COCOS_IMPORT_ROUTING backend=VULKAN");
+    }
     log::info("FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY cocos_dispatch=UNCHANGED egl_context_created=no frame_presented=no");
 #else
     log::info("FALKANA_ANGLE_RUNTIME status=SKIPPED reason=ANDROID64_ONLY");
@@ -701,6 +705,7 @@ FWD(EGLBoolean,eglReleaseTexImage,(EGLDisplay d,EGLSurface s,EGLint b),(d,s,b),E
 FWD(EGLBoolean,eglSwapInterval,(EGLDisplay d,EGLint i),(d,i),EGL_FALSE)
 __eglMustCastToProperFunctionPointerType EGLAPIENTRY falkana_eglGetProcAddress(const char* n) { return gAngle_eglGetProcAddress ? gAngle_eglGetProcAddress(n) : nullptr; }
 bool patchCocosGlesRelocations();
+bool patchCocosEglRelocations();
 EGLBoolean EGLAPIENTRY falkana_eglMakeCurrent(EGLDisplay d,EGLSurface draw,EGLSurface read,EGLContext c) {
     if(!gAngle_eglMakeCurrent) return EGL_FALSE;
     EGLBoolean r=gAngle_eglMakeCurrent(d,draw,read,c);
@@ -1013,6 +1018,122 @@ bool readDynamic(const ModuleInfo& m, DynamicInfo& d) {
 
 bool isGlesImport(const char* name) {
     return name && std::strncmp(name, "gl", 2) == 0;
+}
+
+struct EglImportTarget {
+    const char* name;
+    void* target;
+};
+
+std::vector<EglImportTarget> cocosEglImportTargets() {
+    return {
+        {"eglGetDisplay", reinterpret_cast<void*>(&falkana_eglGetDisplay)},
+        {"eglInitialize", reinterpret_cast<void*>(&falkana_eglInitialize)},
+        {"eglTerminate", reinterpret_cast<void*>(&falkana_eglTerminate)},
+        {"eglGetConfigs", reinterpret_cast<void*>(&falkana_eglGetConfigs)},
+        {"eglChooseConfig", reinterpret_cast<void*>(&falkana_eglChooseConfig)},
+        {"eglGetConfigAttrib", reinterpret_cast<void*>(&falkana_eglGetConfigAttrib)},
+        {"eglCreateWindowSurface", reinterpret_cast<void*>(&falkana_eglCreateWindowSurface)},
+        {"eglCreatePbufferSurface", reinterpret_cast<void*>(&falkana_eglCreatePbufferSurface)},
+        {"eglDestroySurface", reinterpret_cast<void*>(&falkana_eglDestroySurface)},
+        {"eglQuerySurface", reinterpret_cast<void*>(&falkana_eglQuerySurface)},
+        {"eglCreateContext", reinterpret_cast<void*>(&falkana_eglCreateContext)},
+        {"eglDestroyContext", reinterpret_cast<void*>(&falkana_eglDestroyContext)},
+        {"eglMakeCurrent", reinterpret_cast<void*>(&falkana_eglMakeCurrent)},
+        {"eglGetCurrentContext", reinterpret_cast<void*>(&falkana_eglGetCurrentContext)},
+        {"eglGetCurrentSurface", reinterpret_cast<void*>(&falkana_eglGetCurrentSurface)},
+        {"eglGetCurrentDisplay", reinterpret_cast<void*>(&falkana_eglGetCurrentDisplay)},
+        {"eglQueryContext", reinterpret_cast<void*>(&falkana_eglQueryContext)},
+        {"eglWaitGL", reinterpret_cast<void*>(&falkana_eglWaitGL)},
+        {"eglWaitNative", reinterpret_cast<void*>(&falkana_eglWaitNative)},
+        {"eglSwapBuffers", reinterpret_cast<void*>(&falkana_eglSwapBuffers)},
+        {"eglCopyBuffers", reinterpret_cast<void*>(&falkana_eglCopyBuffers)},
+        {"eglGetError", reinterpret_cast<void*>(&falkana_eglGetError)},
+        {"eglQueryString", reinterpret_cast<void*>(&falkana_eglQueryString)},
+        {"eglBindAPI", reinterpret_cast<void*>(&falkana_eglBindAPI)},
+        {"eglQueryAPI", reinterpret_cast<void*>(&falkana_eglQueryAPI)},
+        {"eglReleaseThread", reinterpret_cast<void*>(&falkana_eglReleaseThread)},
+        {"eglSurfaceAttrib", reinterpret_cast<void*>(&falkana_eglSurfaceAttrib)},
+        {"eglBindTexImage", reinterpret_cast<void*>(&falkana_eglBindTexImage)},
+        {"eglReleaseTexImage", reinterpret_cast<void*>(&falkana_eglReleaseTexImage)},
+        {"eglSwapInterval", reinterpret_cast<void*>(&falkana_eglSwapInterval)},
+        {"eglGetProcAddress", reinterpret_cast<void*>(&falkana_eglGetProcAddress)}
+    };
+}
+
+void* findCocosEglDetour(const char* name, const std::vector<EglImportTarget>& targets) {
+    for (const auto& item : targets) {
+        if (std::strcmp(item.name, name) == 0) return item.target;
+    }
+    return nullptr;
+}
+
+bool patchCocosEglRelocations() {
+    if (!gAngleEglHandle || !gAngleGlesHandle || !gAngleGetPlatformDisplayExt) {
+        log::error("FALKANA_ANGLE_EGL_GOT_PATCH status=BLOCKED reason=ANGLE_RUNTIME_NOT_READY");
+        return false;
+    }
+    ModuleInfo module{};
+    dl_iterate_phdr(findCocosModule, &module);
+    if (!module.found) {
+        log::error("FALKANA_ANGLE_EGL_GOT_PATCH status=BLOCKED reason=COCOS_MODULE_NOT_FOUND");
+        return false;
+    }
+    DynamicInfo dyn{};
+    if (!readDynamic(module, dyn)) {
+        log::error("FALKANA_ANGLE_EGL_GOT_PATCH status=BLOCKED reason=COCOS_DYNAMIC_TABLE_INVALID");
+        return false;
+    }
+
+    const auto targets = cocosEglImportTargets();
+    std::unordered_set<std::uintptr_t> seen;
+    std::vector<PendingGlesPatch> pending;
+    bool valid = true;
+    auto collect = [&](const ElfW(Rela)& rel) {
+        if (!valid) return;
+        const auto type = ELF64_R_TYPE(rel.r_info);
+        if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT) return;
+        const auto symIndex = ELF64_R_SYM(rel.r_info);
+        if (!inModule(module, reinterpret_cast<std::uintptr_t>(dyn.symtab + symIndex), sizeof(ElfW(Sym)))) return;
+        const auto nameOffset = dyn.symtab[symIndex].st_name;
+        if (nameOffset >= dyn.strsz) return;
+        const char* name = dyn.strtab + nameOffset;
+        if (!name || std::strncmp(name, "egl", 3) != 0) return;
+        const auto slot = module.base + static_cast<std::uintptr_t>(rel.r_offset);
+        if (!inModule(module, slot, sizeof(std::uintptr_t)) || !seen.insert(slot).second) return;
+        void* detour = findCocosEglDetour(name, targets);
+        if (!detour) {
+            log::error("FALKANA_ANGLE_EGL_GOT_PATCH status=BLOCKED reason=UNSUPPORTED_COCOS_EGL_IMPORT symbol={}", name);
+            valid = false;
+            return;
+        }
+        std::uintptr_t oldTarget = 0;
+        std::memcpy(&oldTarget, reinterpret_cast<const void*>(slot), sizeof(oldTarget));
+        pending.push_back({slot, oldTarget, reinterpret_cast<std::uintptr_t>(detour), name});
+    };
+    if (dyn.rela) for (std::size_t i = 0; i < dyn.relasz / sizeof(ElfW(Rela)) && valid; ++i) collect(dyn.rela[i]);
+    if (dyn.jmprela) for (std::size_t i = 0; i < dyn.pltrelsz / sizeof(ElfW(Rela)) && valid; ++i) collect(dyn.jmprela[i]);
+    if (!valid || pending.empty()) {
+        log::error("FALKANA_ANGLE_EGL_GOT_PATCH status=BLOCKED reason=PREFLIGHT_FAILED slots={} supported_imports={}",
+                   pending.size(), targets.size());
+        return false;
+    }
+
+    for (const auto& item : pending) {
+        geode::ByteVector bytes(sizeof(item.newTarget));
+        std::memcpy(bytes.data(), &item.newTarget, sizeof(item.newTarget));
+        auto result = Mod::get()->patch(reinterpret_cast<void*>(item.slot), bytes);
+        if (!result) {
+            log::error("FALKANA_ANGLE_EGL_GOT_PATCH status=FAILED symbol={} error={}", item.name, result.unwrapErr());
+            for (auto* patch : gEglRelocationPatches) (void)patch->toggle(false);
+            gEglRelocationPatches.clear();
+            return false;
+        }
+        gEglRelocationPatches.push_back(result.unwrap());
+    }
+    log::info("FALKANA_ANGLE_EGL_GOT_PATCH status=PASS cocos_egl_slots={} scope=LIBCOCOS2DCPP_ONLY android_framework_egl=UNCHANGED",
+              pending.size());
+    return true;
 }
 
 void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
@@ -1423,6 +1544,13 @@ $on_mod(Loaded) {
     log::info("FALKANA_EGL_OBSERVERS startup window={} lifecycle={}",
         windowObserver ? "installed" : "missing",
         lifecycleObservers ? "installed" : "partial");
+    if (gAngleGetPlatformDisplayExt && patchCocosEglRelocations()) {
+        gAngleHandoffEnabled.store(true);
+        log::warn("FALKANA_ANGLE_HANDOFF status=ARMED route=COCOS_EGL_IMPORTS_ONLY framework_egl=SYSTEM");
+    } else {
+        gAngleHandoffEnabled.store(false);
+        log::error("FALKANA_ANGLE_HANDOFF status=NOT_ARMED reason=COCOS_EGL_IMPORT_PATCH_OR_RUNTIME_NOT_READY");
+    }
     // Global EGL interception is allowed by design; never enable blanket ANGLE routing.
     // Keep hooks unarmed until original-system pass-through and EGL handle maps exist.
 #if defined(GEODE_IS_ANDROID64)

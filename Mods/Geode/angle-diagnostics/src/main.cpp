@@ -341,6 +341,16 @@ EGLBoolean EGLAPIENTRY observeEglChooseConfig(
                 log::info("FALKANA_EGL_CONFIG_CAPTURE event={} index={} config={} rgba={}/{}/{}/{} depth={} stencil={} surface_bits=0x{:x} renderable_bits=0x{:x} sample_buffers={} samples={}",
                     event, i, static_cast<void*>(configs[i]), values[0], values[1], values[2], values[3],
                     values[4], values[5], values[6], values[7], values[8], values[9]);
+                const EGLint extraKeys[] = {EGL_CONFIG_ID, EGL_NATIVE_VISUAL_ID, EGL_CONFIG_CAVEAT,
+                    EGL_COLOR_BUFFER_TYPE, EGL_LEVEL, EGL_CONFORMANT, EGL_MIN_SWAP_INTERVAL,
+                    EGL_MAX_SWAP_INTERVAL, EGL_MAX_PBUFFER_WIDTH, EGL_MAX_PBUFFER_HEIGHT};
+                EGLint extra[10]{};
+                for (unsigned k = 0; k < 10; ++k) {
+                    if (!eglGetConfigAttrib(display, configs[i], extraKeys[k], &extra[k])) extra[k] = -1;
+                }
+                log::info("FALKANA_EGL_CONFIG_EXTRA event={} index={} config_id={} native_visual_id={} caveat=0x{:x} color_buffer_type=0x{:x} level={} conformant=0x{:x} swap_interval={}/{} max_pbuffer={}x{}",
+                    event, i, extra[0], extra[1], extra[2], extra[3], extra[4], extra[5],
+                    extra[6], extra[7], extra[8], extra[9]);
             }
         }
     }
@@ -773,6 +783,38 @@ void runAnglePrivateVulkanProbe() {
         const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
         log::error("FALKANA_ANGLE_PRIVATE_PROBE status=FAIL stage=INITIALIZE egl_error=0x{:x}", err);
         return;
+    }
+
+    // Check whether this ANGLE/Vulkan display exposes a window-capable ES2
+    // config compatible with the retail GLThread's observed RGBA8/depth24/stencil8
+    // request. This is still a config-only probe: it does not touch the game's
+    // ANativeWindow or create a game surface.
+    EGLConfig windowConfig = nullptr;
+    EGLint windowConfigCount = 0;
+    const EGLint windowAttrs[] = {
+        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+        EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8,
+        EGL_NONE
+    };
+    const EGLBoolean windowConfigOk = gAngle_eglChooseConfig(
+        display, windowAttrs, &windowConfig, 1, &windowConfigCount);
+    if (windowConfigOk == EGL_TRUE && windowConfigCount > 0 && windowConfig) {
+        const EGLint keys[] = {EGL_CONFIG_ID, EGL_RED_SIZE, EGL_GREEN_SIZE, EGL_BLUE_SIZE,
+            EGL_ALPHA_SIZE, EGL_DEPTH_SIZE, EGL_STENCIL_SIZE, EGL_SURFACE_TYPE,
+            EGL_RENDERABLE_TYPE, EGL_NATIVE_VISUAL_ID, EGL_CONFORMANT};
+        EGLint values[11]{};
+        for (unsigned i = 0; i < 11; ++i) {
+            if (!gAngle_eglGetConfigAttrib(display, windowConfig, keys[i], &values[i])) values[i] = -1;
+        }
+        log::info("FALKANA_ANGLE_WINDOW_CONFIG status=PASS config_id={} rgba={}/{}/{}/{} depth={} stencil={} surface_bits=0x{:x} renderable_bits=0x{:x} native_visual_id={} conformant=0x{:x} game_window_used=no",
+            values[0], values[1], values[2], values[3], values[4], values[5], values[6],
+            values[7], values[8], values[9], values[10]);
+    } else {
+        const EGLint err = gAngle_eglGetError ? gAngle_eglGetError() : EGL_NOT_INITIALIZED;
+        log::error("FALKANA_ANGLE_WINDOW_CONFIG status=FAIL stage=CHOOSE_WINDOW_ES2_CONFIG returned={} egl_error=0x{:x}",
+            windowConfigCount, err);
     }
 
     EGLConfig config = nullptr;

@@ -6,7 +6,7 @@ Android ARM64 Geode mod for the original Geometry Dash 2.2081 / Geode 5.11.2.
 
 - Embeds the exact four-library ANGLE Android ARM64 Vulkan runtime previously validated by the standalone A05 probe.
 - CI verifies the four pinned SHA-256 hashes before adding the libraries to the Geode resource directory.
-- At mod load, copies the four libraries from mod resources into the mod's writable save directory.
+- At mod load, copies the four libraries from mod resources into the mod's app-private runtime directory.
 - Validates file sizes and ARM64 ELF headers, then attempts dlopen(RTLD_NOW | RTLD_LOCAL) in dependency-aware order.
 - Logs selected EGL/GLES symbol addresses and their actual owners.
 - Retains the read-only Cocos GOT/EGL context audit.
@@ -24,7 +24,7 @@ Loading ANGLE DSOs into the process is only a runtime-loader milestone. The orig
 
 ## Runtime log markers
 
-- FALKANA_ANGLE_RUNTIME staged — a pinned library was copied into the mod's writable directory.
+- FALKANA_ANGLE_RUNTIME staged — a pinned library was copied into the mod's app-private runtime directory.
 - FALKANA_ANGLE_RUNTIME load=PASS — Android's linker loaded that ANGLE DSO.
 - FALKANA_ANGLE_RUNTIME_SYMBOL — selected exports and their resolved owners.
 - FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY — libraries loaded; no EGL context or Cocos dispatch change was attempted.

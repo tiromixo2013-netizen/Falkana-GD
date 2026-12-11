@@ -1087,7 +1087,8 @@ bool patchCocosEglRelocations() {
 
     const auto targets = cocosEglImportTargets();
     std::unordered_set<std::uintptr_t> seen;
-    std::vector<PendingGlesPatch> pending;
+    struct PendingEglPatch { std::uintptr_t slot; std::uintptr_t oldTarget; std::uintptr_t newTarget; std::string name; };
+    std::vector<PendingEglPatch> pending;
     bool valid = true;
     auto collect = [&](const ElfW(Rela)& rel) {
         if (!valid) return;

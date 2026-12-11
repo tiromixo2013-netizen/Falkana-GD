@@ -986,10 +986,10 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE first_egl_call_observation=CREATE_WINDOW_SURFACE_OBSERVER egl_redirect=NONE dispatch=SYSTEM_ONLY");
+    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=NONE egl_redirect=NONE dispatch=SYSTEM_ONLY");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
-    installEglCreateWindowSurfaceObserver();
+    // Safety policy: do not hook any process-wide EGL entry point from a late-loaded Geode mod.
 #if defined(GEODE_IS_ANDROID64)
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();

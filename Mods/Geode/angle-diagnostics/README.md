@@ -1,36 +1,35 @@
-# Falkana ANGLE Runtime Loader v0.6.4
+# Falkana ANGLE EGL Handoff Experiment v0.6.5
 
-Android ARM64 Geode mod for the original Geometry Dash 2.2081 / Geode 5.11.2.
+Android ARM64 Geode mod for Geometry Dash 2.2081 / Geode 5.11.2.
 
-## What v0.6.4 does
+## Default behavior
 
-- Embeds the exact four-library ANGLE Android ARM64 Vulkan runtime previously validated by the standalone A05 probe.
-- CI verifies the four pinned SHA-256 hashes before adding the libraries to the Geode resource directory.
-- At mod load, copies the four libraries from mod resources into the mod's app-private runtime directory.
-- Validates file sizes and ARM64 ELF headers, then attempts dlopen(RTLD_NOW | RTLD_LOCAL) in dependency-aware order.
-- Logs selected EGL/GLES symbol addresses and their actual owners.
-- Retains the read-only Cocos GOT/EGL context audit.
+The mod stages and loads the pinned ANGLE Android ARM64 runtime as in v0.6.4. The new EGL/GLES handoff is off by default.
 
-## What v0.6.4 deliberately does not do
+## Experimental setting
 
-- Does not modify, repackage, or resign the Geometry Dash APK.
-- Does not modify libcocos2dcpp.so on disk.
-- Does not rewrite Cocos GOT/PLT relocation slots.
-- Does not install inline EGL/GLES hooks.
-- Does not create or switch an EGL context.
-- Does not claim that Cocos rendering is using ANGLE or Vulkan.
+Enable Experimental ANGLE EGL/GLES handoff in the mod settings, then fully restart Geometry Dash.
 
-Loading ANGLE DSOs into the process is only a runtime-loader milestone. The original Cocos GLES relocations and current EGL context may remain owned by the Android system driver. The runtime log explicitly reports cocos_dispatch=UNCHANGED until a separately validated in-memory dispatch/context handoff exists.
+When enabled, the mod attempts to:
+1. Resolve ANGLE EGL/GLES exports from the packaged runtime.
+2. Hook the Android system EGL entry points used by the Java GL host and forward them to ANGLE.
+3. Let the Android GL host pass its actual ANativeWindow to ANGLE through eglCreateWindowSurface.
+4. Wait until ANGLE eglMakeCurrent succeeds on the game GL thread.
+5. Patch the original Cocos GLES relocation slots in memory to the matching ANGLE GLES entry points before the renderer callback continues.
+6. Route eglSwapBuffers to ANGLE and report swap results.
 
-## Runtime log markers
+No APK, manifest, Java class, original Cocos DSO, or on-disk game file is modified. Cocos GOT changes exist only in process memory and are owned by Geode patches.
 
-- FALKANA_ANGLE_RUNTIME staged — a pinned library was copied into the mod's app-private runtime directory.
-- FALKANA_ANGLE_RUNTIME load=PASS — Android's linker loaded that ANGLE DSO.
-- FALKANA_ANGLE_RUNTIME_SYMBOL — selected exports and their resolved owners.
-- FALKANA_ANGLE_RUNTIME status=LIBRARIES_LOADED_ONLY — libraries loaded; no EGL context or Cocos dispatch change was attempted.
-- FALKANA_GOT SUMMARY — read-only Cocos GLES relocation ownership.
-- FALKANA_GLTHREAD / FALKANA_PROBE — current render-thread EGL/GLES identity.
+## Important risk / stop condition
 
-## Device test
+This is an experimental runtime interception path. It depends on Android's Java EGL14/GLSurfaceView calls passing through the exported libEGL entry points that the mod hooks. If the platform bypasses one of those entry points, EGL initialization can fail. The setting is opt-in; leave it disabled if the game does not reach the menu. Disable the setting and restart to return to the v0.6.4 diagnostic-only behavior.
 
-Install the .geode artifact, fully restart Geometry Dash, reach the main menu, and share all FALKANA_ANGLE_RUNTIME, FALKANA_ANGLE_RUNTIME_SYMBOL, FALKANA_GOT SUMMARY, FALKANA_GLTHREAD, and FALKANA_PROBE lines. A successful dlopen is not yet proof of ANGLE-rendered game frames.
+The mod does not report success merely because hooks are installed. A successful handoff requires:
+- FALKANA_ANGLE_EGL_CALL eglGetDisplay and eglMakeCurrent observed.
+- FALKANA_ANGLE_GLES_PATCH status=PASS slots=85.
+- FALKANA_GOT SUMMARY with angle=85 and system_gles=0.
+- FALKANA_PROBE GL_vendor / GL_renderer identify ANGLE.
+- FALKANA_ANGLE_EGL_PRESENT reports successful swaps.
+- Real gameplay, audio, touch, pause/resume and surface recreation work.
+
+Until those checks pass on-device, v0.6.5 remains an experiment, not a confirmed ANGLE/Vulkan conversion.

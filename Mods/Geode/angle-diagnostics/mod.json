@@ -5,14 +5,14 @@
   },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Safe Runtime Loader",
-  "version": "v0.7.0",
+  "version": "v0.8.0",
   "developer": "tiromixo2013-netizen",
-  "description": "ANGLE runtime loader with isolated Vulkan-backed pbuffer validation and a pass-through eglCreateWindowSurface observer. No APK changes, no EGL redirection, and no claim of Cocos ANGLE rendering.",
+  "description": "One-run consolidated graphics report: Android runtime, EGL native-window and surface dimensions, EGL config, current context, Cocos GLES relocation ownership, and private ANGLE Vulkan pbuffer validation. Passive observation only; no APK changes or EGL redirection.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {
-      "name": "Write graphics diagnostic",
-      "description": "Writes read-only Cocos GLES ownership, GL-thread, and EGL/GL identity diagnostics.",
+      "name": "Enable consolidated graphics report",
+      "description": "Emits one consolidated report in the Geode log on launch; upload the complete log after one game start.",
       "type": "bool",
       "default": true
     }

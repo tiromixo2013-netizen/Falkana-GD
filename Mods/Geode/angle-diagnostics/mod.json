@@ -5,9 +5,9 @@
   },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Safe Runtime Loader",
-  "version": "v0.6.8",
+  "version": "v0.6.9",
   "developer": "tiromixo2013-netizen",
-  "description": "ANGLE runtime diagnostics and EGL feasibility gate. No process-wide EGL hooks, no APK changes, and no modification of the original Cocos library. This build does not claim ANGLE rendering.",
+  "description": "ANGLE runtime loader with isolated Vulkan-backed pbuffer validation. No APK changes, no Cocos modification, no game EGL interception, and no claim of Cocos ANGLE rendering.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {

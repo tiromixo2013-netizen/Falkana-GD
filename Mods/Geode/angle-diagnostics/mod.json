@@ -5,14 +5,14 @@
   },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Safe Runtime Loader",
-  "version": "v0.6.6",
+  "version": "v0.6.8",
   "developer": "tiromixo2013-netizen",
-  "description": "Safe ANGLE runtime staging and diagnostics. Process-wide EGL/GLES handoff is hard-disabled to prevent Android HWUI EGL_BAD_DISPLAY crashes; no APK or original Cocos file modification.",
+  "description": "ANGLE runtime diagnostics and EGL feasibility gate. No process-wide EGL hooks, no APK changes, and no modification of the original Cocos library. This build does not claim ANGLE rendering.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {
       "name": "Write graphics diagnostic",
-      "description": "Enables read-only Cocos GLES relocation and EGL/GL identity logging.",
+      "description": "Writes read-only Cocos GLES ownership, GL-thread, and EGL/GL identity diagnostics.",
       "type": "bool",
       "default": true
     }

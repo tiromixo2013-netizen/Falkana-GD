@@ -4,6 +4,7 @@ on:
     branches:
       - angle-geode-v0.9.2-no-egl-hooks
       - angle-glthread-handoff-experiment
+      - angle-glthread-early-tid-capture
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-angle-geode-v0.9.2.yml"

@@ -2,7 +2,7 @@ name: Build Falkana ANGLE Geode mod (Android64)
 on:
   push:
     branches:
-      - angle-geode-v0.6.8-egl-feasibility-gate
+      - angle-geode-v1.0.1-touch-null-guard
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-angle-geode-android64.yml"
@@ -19,7 +19,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: angle-geode-v0.6.8-egl-feasibility-gate
+          ref: angle-geode-v1.0.1-touch-null-guard
       - name: Download the pinned successful ANGLE Android ARM64 runtime
         uses: actions/download-artifact@v4
         with:
@@ -86,7 +86,7 @@ jobs:
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Falkana-ANGLE-Consolidated-Report-Android64-v0.8.0
+          name: Falkana-ANGLE-GLThread-Router-Android64-v1.0.1
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14

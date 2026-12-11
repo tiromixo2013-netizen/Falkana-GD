@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <sys/syscall.h>
 #include <sys/prctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 #include <string>
 #include <unordered_set>
@@ -131,7 +132,8 @@ std::atomic<bool> gGlesSystemFallbackSafe{true};
 std::atomic<unsigned> gAngleEglGetDisplayCalls{0};
 std::atomic<unsigned> gAngleEglMakeCurrentCalls{0};
 std::atomic<unsigned> gAngleEglSwapCalls{0};
-std::vector<geode::Patch*> gGlesRelocationPatches;
+struct GlesRelocationRecord { std::uintptr_t slot; std::uintptr_t oldTarget; std::uintptr_t newTarget; };
+std::vector<GlesRelocationRecord> gGlesRelocationPatches;
 std::vector<geode::Patch*> gEglRelocationPatches;
 std::vector<geode::Hook*> gAngleEglHooks;
 using CreateWindowSurfaceFn = EGLSurface (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*);
@@ -1341,26 +1343,7 @@ void auditCocosGlesGot() {
 }
 
 
-bool rollbackGlesRelocationPatches(const char* reason) {
-    std::vector<geode::Patch*> stillActive;
-    unsigned restored = 0;
-    unsigned failed = 0;
-    for (auto* patch : gGlesRelocationPatches) {
-        if (!patch) continue;
-        auto result = patch->toggle(false);
-        if (result) {
-            ++restored;
-        } else {
-            ++failed;
-            stillActive.push_back(patch);
-        }
-    }
-    gGlesRelocationPatches.swap(stillActive);
-    if (failed == 0) gAngleGlesDispatchReady.store(false);
-    log::warn("FALKANA_ANGLE_GLES_PATCH_ROLLBACK reason={} restored={} failed={} retained_active={}",
-              reason, restored, failed, gGlesRelocationPatches.size());
-    return failed == 0;
-}
+bool rollbackGlesRelocationPatches(const char* reason);
 
 void rollbackAngleEglHooks() {
     auto* mod = Mod::get();
@@ -1416,6 +1399,48 @@ bool isCocosRelroAddress(const ModuleInfo& module, std::uintptr_t address) {
 #endif
     return false;
 }
+bool rollbackGlesRelocationPatches(const char* reason) {
+    const long rawPageSize = sysconf(_SC_PAGESIZE);
+    const std::uintptr_t pageSize = rawPageSize > 0 ? static_cast<std::uintptr_t>(rawPageSize) : 4096u;
+    struct PageState { std::uintptr_t page; int protection; };
+    std::vector<PageState> pages;
+    for (const auto& record : gGlesRelocationPatches) {
+        const auto page = record.slot & ~(pageSize - 1u);
+        if (std::any_of(pages.begin(), pages.end(), [page](const PageState& p) { return p.page == page; })) continue;
+        const auto mapping = findMemoryMapForAddress(record.slot);
+        if (!mapping.found || mapping.permissions[2] == 'x') return false;
+        int protection = PROT_READ;
+        if (mapping.permissions[1] == 'w') protection |= PROT_WRITE;
+        pages.push_back({page, protection});
+    }
+    std::size_t opened = 0;
+    for (const auto& page : pages) {
+        if (mprotect(reinterpret_cast<void*>(page.page), pageSize, page.protection | PROT_WRITE) != 0) {
+            for (std::size_t i = 0; i < opened; ++i)
+                (void)mprotect(reinterpret_cast<void*>(pages[i].page), pageSize, pages[i].protection);
+            log::error("FALKANA_ANGLE_GLES_PATCH_ROLLBACK open_failed errno={}", errno);
+            return false;
+        }
+        ++opened;
+    }
+    for (const auto& record : gGlesRelocationPatches) {
+        auto* slot = reinterpret_cast<std::uintptr_t*>(record.slot);
+        __atomic_store_n(slot, record.oldTarget, __ATOMIC_RELEASE);
+    }
+    bool restored = true;
+    for (const auto& page : pages)
+        if (mprotect(reinterpret_cast<void*>(page.page), pageSize, page.protection) != 0) restored = false;
+    if (restored) {
+        const auto count = gGlesRelocationPatches.size();
+        gGlesRelocationPatches.clear();
+        gAngleGlesDispatchReady.store(false);
+        log::warn("FALKANA_ANGLE_GLES_PATCH_ROLLBACK reason={} restored={} failed=0 retained_active=0", reason, count);
+    } else {
+        log::error("FALKANA_ANGLE_GLES_PATCH_ROLLBACK reason={} protection_restore_failed records_retained={}", reason, gGlesRelocationPatches.size());
+    }
+    return restored;
+}
+
 
 struct PendingGlesPatch {
     std::uintptr_t slot;
@@ -1504,35 +1529,84 @@ bool patchCocosGlesRelocations() {
     log::info("FALKANA_GLES_MEMORY_PREFLIGHT slots={} unique_pages={} relro_slots={} read_only_slots={} unmapped_slots={} policy=NO_WRITE_UNLESS_ALL_SLOTS_WRITABLE",
         pending.size(), inspectedPages.size(), relroSlots, readOnlySlots, unmappedSlots);
 
-    // Do not begin a sequence of relocation writes if any slot is not already
-    // writable and mapped. This avoids a predictable partial patch followed by
-    // rollback when RELRO/read-only pages cannot be protected by Geode.
-    if (readOnlySlots != 0 || unmappedSlots != 0) {
-        log::error("FALKANA_ANGLE_GLES_PATCH aborted_before_write reason=MEMORY_PREFLIGHT_FAILED read_only_slots={} unmapped_slots={} relro_slots={}",
-            readOnlySlots, unmappedSlots, relroSlots);
+    if (unmappedSlots != 0) {
+        log::error("FALKANA_ANGLE_GLES_PATCH aborted_before_write reason=UNMAPPED_SLOT unmapped_slots={}", unmappedSlots);
         return false;
     }
 
+    // RELRO GOT pages are made writable only for the bounded pointer-update
+    // transaction. No page is ever granted execute permission, and each page's
+    // exact original protection is restored before the route can be enabled.
+    struct PageState { std::uintptr_t page; int originalProtection; };
+    std::vector<PageState> pages;
     for (const auto& item : pending) {
-        geode::ByteVector bytes(sizeof(item.newTarget));
-        std::memcpy(bytes.data(), &item.newTarget, sizeof(item.newTarget));
-        auto result = Mod::get()->patch(reinterpret_cast<void*>(item.slot), bytes);
-        if (!result) {
-            const auto mapping = findMemoryMapForAddress(item.slot);
-            const bool inRelro = isCocosRelroAddress(module, item.slot);
-            log::error("FALKANA_ANGLE_GLES_PATCH failed symbol={} slot=0x{:x} map_found={} map_perms={} relro={} old_target=0x{:x} new_target=0x{:x} error={}",
-                item.name, static_cast<unsigned long long>(item.slot),
-                mapping.found ? "yes" : "no", mapping.found ? mapping.permissions : "????",
-                inRelro ? "yes" : "no",
-                static_cast<unsigned long long>(item.oldTarget),
-                static_cast<unsigned long long>(item.newTarget), result.unwrapErr());
-            const bool restored = rollbackGlesRelocationPatches("PARTIAL_GLES_PATCH_FAILURE");
-            gGlesSystemFallbackSafe.store(restored);
+        const auto page = item.slot & ~(pageSize - 1u);
+        if (std::any_of(pages.begin(), pages.end(), [page](const PageState& p) { return p.page == page; })) continue;
+        const auto mapping = findMemoryMapForAddress(item.slot);
+        if (!mapping.found || mapping.permissions[2] == 'x') {
+            log::error("FALKANA_ANGLE_GLES_PATCH aborted_before_write reason=UNSAFE_PAGE page=0x{:x} perms={}",
+                static_cast<unsigned long long>(page), mapping.found ? mapping.permissions : "????");
             return false;
         }
-        gGlesRelocationPatches.push_back(result.unwrap());
+        int protection = PROT_READ;
+        if (mapping.permissions[1] == 'w') protection |= PROT_WRITE;
+        if (mapping.permissions[2] == 'x') protection |= PROT_EXEC;
+        pages.push_back({page, protection});
     }
-    log::info("FALKANA_ANGLE_GLES_PATCH status=PASS slots={} policy=no_system_fallback", pending.size());
+
+    std::size_t writablePages = 0;
+    for (const auto& page : pages) {
+        if (mprotect(reinterpret_cast<void*>(page.page), pageSize, page.originalProtection | PROT_WRITE) != 0) {
+            const int error = errno;
+            for (std::size_t i = 0; i < writablePages; ++i)
+                (void)mprotect(reinterpret_cast<void*>(pages[i].page), pageSize, pages[i].originalProtection);
+            log::error("FALKANA_ANGLE_GLES_PATCH aborted_before_write reason=RELRO_MPROTECT_FAILED page=0x{:x} errno={}",
+                static_cast<unsigned long long>(page.page), error);
+            return false;
+        }
+        ++writablePages;
+    }
+
+    for (const auto& item : pending) {
+        auto* slot = reinterpret_cast<std::uintptr_t*>(item.slot);
+        __atomic_store_n(slot, item.newTarget, __ATOMIC_RELEASE);
+    }
+
+    bool protectionsRestored = true;
+    for (const auto& page : pages) {
+        if (mprotect(reinterpret_cast<void*>(page.page), pageSize, page.originalProtection) != 0) {
+            protectionsRestored = false;
+            log::error("FALKANA_ANGLE_GLES_PATCH restore_protection_failed page=0x{:x} errno={}",
+                static_cast<unsigned long long>(page.page), errno);
+        }
+    }
+    if (!protectionsRestored) {
+        // Re-open all transaction pages, restore the original function pointers,
+        // then make a final best-effort restoration of their original protections.
+        bool rollbackWritable = true;
+        for (const auto& page : pages)
+            if (mprotect(reinterpret_cast<void*>(page.page), pageSize, page.originalProtection | PROT_WRITE) != 0)
+                rollbackWritable = false;
+        if (rollbackWritable) {
+            for (const auto& item : pending) {
+                auto* slot = reinterpret_cast<std::uintptr_t*>(item.slot);
+                __atomic_store_n(slot, item.oldTarget, __ATOMIC_RELEASE);
+            }
+        }
+        bool finalRestore = true;
+        for (const auto& page : pages)
+            if (mprotect(reinterpret_cast<void*>(page.page), pageSize, page.originalProtection) != 0)
+                finalRestore = false;
+        gGlesSystemFallbackSafe.store(rollbackWritable && finalRestore);
+        log::error("FALKANA_ANGLE_GLES_PATCH transaction_aborted rollback_writable={} final_protection_restore={}",
+            rollbackWritable ? "yes" : "no", finalRestore ? "yes" : "no");
+        return false;
+    }
+
+    for (const auto& item : pending)
+        gGlesRelocationPatches.push_back({item.slot, item.oldTarget, item.newTarget});
+    log::info("FALKANA_ANGLE_GLES_PATCH status=PASS slots={} pages={} relro_pages_temporarily_writable={} final_permissions=RESTORED",
+        pending.size(), pages.size(), pages.size());
     return true;
 }
 

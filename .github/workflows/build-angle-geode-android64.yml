@@ -86,7 +86,7 @@ jobs:
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Falkana-ANGLE-Private-Vulkan-Probe-Android64-v0.6.9
+          name: Falkana-ANGLE-Window-Observer-Android64-v0.7.0
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14

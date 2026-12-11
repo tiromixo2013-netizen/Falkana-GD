@@ -42,6 +42,7 @@ struct ModuleInfo {
     std::uintptr_t high = 0;
     const ElfW(Phdr)* phdr = nullptr;
     ElfW(Half) phnum = 0;
+    std::string path;
     bool found = false;
 };
 
@@ -52,6 +53,7 @@ int findCocosModule(dl_phdr_info* info, size_t, void* opaque) {
     out->base = static_cast<std::uintptr_t>(info->dlpi_addr);
     out->phdr = info->dlpi_phdr;
     out->phnum = info->dlpi_phnum;
+    out->path = name;
     for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i) {
         const auto& p = info->dlpi_phdr[i];
         if (p.p_type != PT_LOAD) continue;
@@ -62,6 +64,39 @@ int findCocosModule(dl_phdr_info* info, size_t, void* opaque) {
     }
     out->found = out->high > out->low;
     return 1;
+}
+
+const char* symbolOwner(void* symbol, Dl_info& info) {
+    if (!symbol || dladdr(symbol, &info) == 0 || !info.dli_fname) return "unresolved";
+    return info.dli_fname;
+}
+
+void snapshotAtModLoad() {
+    ModuleInfo module{};
+    dl_iterate_phdr(findCocosModule, &module);
+
+    auto getDisplay = reinterpret_cast<GetCurrentDisplay>(dlsym(RTLD_DEFAULT, "eglGetCurrentDisplay"));
+    auto getContext = reinterpret_cast<GetCurrentContext>(dlsym(RTLD_DEFAULT, "eglGetCurrentContext"));
+    auto getProc = dlsym(RTLD_DEFAULT, "eglGetProcAddress");
+
+    Dl_info displayInfo{}, contextInfo{}, procInfo{};
+    const char* displayOwner = symbolOwner(reinterpret_cast<void*>(getDisplay), displayInfo);
+    const char* contextOwner = symbolOwner(reinterpret_cast<void*>(getContext), contextInfo);
+    const char* procOwner = symbolOwner(getProc, procInfo);
+
+    const auto display = getDisplay ? getDisplay() : nullptr;
+    const auto context = getContext ? getContext() : nullptr;
+    const auto stamp = modLoadedNs.load();
+
+    log::info("FALKANA_TIMING MOD_LOAD_SNAPSHOT monotonic_ns={} cocos_module_loaded={} cocos_path={}",
+              stamp, module.found ? "yes" : "no",
+              module.path.empty() ? "unknown" : module.path);
+    log::info("FALKANA_TIMING MOD_LOAD_EGL_SYMBOLS getCurrentDisplay_owner={} getCurrentContext_owner={} getProcAddress_owner={}",
+              displayOwner, contextOwner, procOwner);
+    log::info("FALKANA_TIMING MOD_LOAD_CALLER_EGL display={} context={} context_present={}",
+              static_cast<const void*>(display), static_cast<const void*>(context),
+              context ? "yes" : "no");
+    log::info("FALKANA_TIMING MOD_LOAD_NOTE context query is on the Geode loader callback thread; it does not inspect the separate GL render thread");
 }
 
 bool inModule(const ModuleInfo& m, std::uintptr_t p, std::size_t n) {
@@ -234,5 +269,6 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 $on_mod(Loaded) {
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_PROBE v0.6.0 read-only Cocos GLES relocation audit loaded; no GLES/EGL detours installed");
+    snapshotAtModLoad();
+    log::info("FALKANA_PROBE v0.6.1 read-only load-timing snapshot + Cocos GLES relocation audit loaded; no GLES/EGL detours installed");
 }

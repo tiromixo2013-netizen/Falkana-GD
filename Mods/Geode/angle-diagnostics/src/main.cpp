@@ -126,7 +126,7 @@ void stageAndLoadAngleRuntime() {
     }
 
     const auto resourceDir = mod->getResourcesDir() / "angle";
-    const auto runtimeDir = mod->getSaveDir() / "angle-runtime";
+    const auto runtimeDir = mod->getTempDir() / "angle-runtime";
     if (!utils::file::createDirectoryAll(runtimeDir)) {
         log::error("FALKANA_ANGLE_RUNTIME status=FAIL reason=RUNTIME_DIRECTORY_CREATE_FAILED path={}",
                    runtimeDir.string());
@@ -134,7 +134,7 @@ void stageAndLoadAngleRuntime() {
     }
 
     // The four libraries are embedded in the .geode package by CI. Copy them
-    // into Geode's writable per-mod save directory before dlopen.
+    // into Geode's app-private per-mod runtime directory before dlopen.
     for (const auto& library : kAngleRuntimeLibraries) {
         const auto source = resourceDir / library.name;
         const auto destination = runtimeDir / library.name;

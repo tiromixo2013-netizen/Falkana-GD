@@ -32,7 +32,7 @@ jobs:
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Falkana-ANGLE-Cocos-GOT-Audit-Android64-v0.6.2
+          name: Falkana-ANGLE-Cocos-GOT-Audit-Android64-v0.6.3
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14

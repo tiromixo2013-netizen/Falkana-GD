@@ -1634,11 +1634,11 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                  (gAngleHandoffEnabled.load() ? "ROUTER_ARMED_NO_GAME_CALLS" : "NOT_ARMED"));
             log::info("FALKANA_REPORT_HANDOFF status={} thread_identity_validated={} egl_router_hooks={} game_thread_routed={} cocos_gles_patch={}",
                 handoffStatus, gCocosThreadCorrelationValidated.load() ? "yes" : "no",
-                gAngleHandoffEnabled.load() ? "installed" : "missing",
+                "disabled",
                 gAngleGameThreadRouting.load() ? "ANGLE" : "SYSTEM",
                 gAngleGlesDispatchReady.load() ? "APPLIED" : "NOT_APPLIED");
-            log::info("FALKANA_REPORT_END status=COMPLETE scope=THREAD_SELECTIVE_ANGLE_EGL_ROUTER_PLUS_PRIVATE_VULKAN_PROBE");
-            log::info("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes glthread_identity=VALIDATED selective_egl_routing=GLTHREAD_ONLY renderthread_policy=SYSTEM_EGL");
+            log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_ANGLE_VULKAN_PROBE_ONLY");
+            log::info("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes glthread_identity=OBSERVED selective_egl_routing=DISABLED_DURING_TOUCH_TRIAGE renderthread_policy=SYSTEM_EGL");
             log::info("FALKANA_ANGLE_HANDOFF_STATE hooks_enabled={} game_thread_routed={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
                       gAngleHandoffEnabled.load() ? "yes" : "no", gAngleGameThreadRouting.load() ? "yes" : "no",
                       gAngleEglGetDisplayCalls.load(), gAngleEglMakeCurrentCalls.load(), gAngleEglSwapCalls.load(),
@@ -1655,15 +1655,16 @@ $on_mod(Loaded) {
     log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED egl_redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
     snapshotAtModLoad();
     stageAndLoadAngleRuntime();
-    const bool eglHooksReady = installAngleEglHooks();
-    log::info("FALKANA_EGL_ROUTER startup hooks={} policy=GLTHREAD_ONLY framework_and_renderthread=SYSTEM_EGL",
-        eglHooksReady ? "armed" : "blocked");
-    if (!eglHooksReady) gAngleHandoffEnabled.store(false);
-    // Every EGL entry point retains a system trampoline. Only the identified
-    // GLSurfaceView GLThread receives ANGLE objects; all other threads stay native.
+    // Touch-crash isolation build: do not install process-wide EGL detours and do
+    // not redirect the game's GLThread. Keep Geometry Dash entirely on system EGL.
+    // ANGLE remains loaded only for the isolated worker-thread Vulkan pbuffer probe.
+    gAngleHandoffEnabled.store(false);
+    gAngleGameThreadRouting.store(false);
+    gAngleGlesDispatchReady.store(false);
+    log::warn("FALKANA_EGL_ROUTER startup hooks=DISABLED reason=TOUCH_EVENT_CRASH_TRIAGE policy=SYSTEM_EGL_ONLY");
 #if defined(GEODE_IS_ANDROID64)
     // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
     std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE v1.0.0 thread-selective ANGLE EGL router; system EGL passthrough for all non-game threads; Cocos GLES relocation handoff after ANGLE MakeCurrent");
+    log::info("FALKANA_PROBE v1.0.1 passive ANGLE Vulkan pbuffer validation; game EGL/GLES routing disabled; Cocos dispatch unchanged");
 }

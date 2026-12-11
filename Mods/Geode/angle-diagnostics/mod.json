@@ -5,9 +5,9 @@
   },
   "id": "falkana.angle-diagnostics",
   "name": "Falkana ANGLE Cocos GOT Audit",
-  "version": "v0.6.2",
+  "version": "v0.6.3",
   "developer": "tiromixo2013-netizen",
-  "description": "Read-only GL-thread EGL surface/API, GLES proc-owner, and Cocos relocation diagnostics.",
+  "description": "Read-only GL-thread EGL/GLES ownership, Cocos relocation, and already-loaded ANGLE runtime visibility diagnostics.",
   "early-load": true,
   "settings": {
     "diagnostic-report": {

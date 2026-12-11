@@ -205,20 +205,20 @@ int findCocosRelocations(dl_phdr_info* info, size_t, void* opaque) {
     if (!mappedRange(*audit, reinterpret_cast<std::uintptr_t>(audit->symtab), sizeof(Elf64_Sym)) ||
         !mappedRange(*audit, reinterpret_cast<std::uintptr_t>(audit->strtab), strsz) || strsz == 0) return 1;
     if (rela && relasz && relaent == sizeof(Elf64_Rela) &&
-        mappedRange(*audit, rela, relasz)) {
+        relasz % sizeof(Elf64_Rela) == 0 && mappedRange(*audit, rela, relasz)) {
         audit->rela = reinterpret_cast<const Elf64_Rela*>(rela);
         audit->relaCount = relasz / sizeof(Elf64_Rela);
     }
     if (rel && relsz && relent == sizeof(Elf64_Rel) &&
-        mappedRange(*audit, rel, relsz)) {
+        relsz % sizeof(Elf64_Rel) == 0 && mappedRange(*audit, rel, relsz)) {
         audit->rel = reinterpret_cast<const Elf64_Rel*>(rel);
         audit->relCount = relsz / sizeof(Elf64_Rel);
     }
     if (jmp && pltsz) {
-        if (pltrel == DT_RELA && mappedRange(*audit, jmp, pltsz)) {
+        if (pltrel == DT_RELA && pltsz % sizeof(Elf64_Rela) == 0 && mappedRange(*audit, jmp, pltsz)) {
             audit->jmprela = reinterpret_cast<const Elf64_Rela*>(jmp);
             audit->jmprelaCount = pltsz / sizeof(Elf64_Rela);
-        } else if (pltrel == DT_REL && mappedRange(*audit, jmp, pltsz)) {
+        } else if (pltrel == DT_REL && pltsz % sizeof(Elf64_Rel) == 0 && mappedRange(*audit, jmp, pltsz)) {
             audit->jmprel = reinterpret_cast<const Elf64_Rel*>(jmp);
             audit->jmprelCount = pltsz / sizeof(Elf64_Rel);
         }
@@ -236,7 +236,9 @@ void auditRelocationEntry(const CocosRelocAudit& a, std::uint64_t offset,
                           std::size_t& total, std::size_t& owned) {
     const auto index = ELF64_R_SYM(info);
     if (!a.symtab || !a.strtab || index == 0) return;
-    const std::uintptr_t symAddress = reinterpret_cast<std::uintptr_t>(a.symtab + index);
+    const auto symBase = reinterpret_cast<std::uintptr_t>(a.symtab);
+    if (index > (UINTPTR_MAX - symBase) / sizeof(Elf64_Sym)) return;
+    const std::uintptr_t symAddress = symBase + static_cast<std::uintptr_t>(index) * sizeof(Elf64_Sym);
     if (!mappedRange(a, symAddress, sizeof(Elf64_Sym))) return;
     const auto nameOffset = a.symtab[index].st_name;
     if (nameOffset >= a.strtabSize) return;
@@ -244,7 +246,11 @@ void auditRelocationEntry(const CocosRelocAudit& a, std::uint64_t offset,
     const auto remaining = a.strtabSize - nameOffset;
     if (!std::memchr(name, '\0', remaining) || !isGlesImport(name) || !seen.insert(name).second) return;
     ++total;
-    void** slot = reinterpret_cast<void**>(a.base + offset);
+    if (offset > UINTPTR_MAX - a.base) {
+        log::warn("FALKANA_GLES_RELOC symbol={} provider=UNRESOLVED reason=relocation_address_overflow", name);
+        return;
+    }
+    void** slot = reinterpret_cast<void**>(a.base + static_cast<std::uintptr_t>(offset));
     Dl_info owner{};
     const bool resolved = mappedRange(a, reinterpret_cast<std::uintptr_t>(slot), sizeof(void*)) &&
         *slot && dladdr(*slot, &owner) && owner.dli_fname;

@@ -173,12 +173,11 @@ bool installEglCreateWindowSurfaceObserver() {
     // The hook observes the system call; it never redirects it to ANGLE.
     tulip::hook::WrapperMetadata metadata{
         .m_convention = geode::hook::createConvention(tulip::hook::TulipConvention::Default),
-        .m_abstract = tulip::hook::AbstractFunction::from(CreateWindowSurfaceFn)
+        .m_abstract = tulip::hook::AbstractFunction::from<EGLSurface(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*)>()
     };
     auto wrapped = geode::hook::createWrapper(target, metadata);
     if (wrapped.isErr()) {
-        log::error("FALKANA_EGL_WINDOW_OBSERVER status=SKIPPED reason=ORIGINAL_WRAPPER_FAILED error={}",
-                   wrapped.unwrapErr());
+        log::error("FALKANA_EGL_WINDOW_OBSERVER status=SKIPPED reason=ORIGINAL_WRAPPER_FAILED error={}",                   wrapped.unwrapErr());
         return false;
     }
 
@@ -357,8 +356,7 @@ FWD(EGLBoolean,eglGetConfigAttrib,(EGLDisplay d,EGLConfig c,EGLint a,EGLint* v),
 FWD(EGLSurface,eglCreateWindowSurface,(EGLDisplay d,EGLConfig c,EGLNativeWindowType w,const EGLint* a),(d,c,w,a),EGL_NO_SURFACE)
 FWD(EGLSurface,eglCreatePbufferSurface,(EGLDisplay d,EGLConfig c,const EGLint* a),(d,c,a),EGL_NO_SURFACE)
 FWD(EGLBoolean,eglDestroySurface,(EGLDisplay d,EGLSurface s),(d,s),EGL_FALSE)
-FWD(EGLBoolean,eglQuerySurface,(EGLDisplay d,EGLSurface s,EGLint a,EGLint* v),(d,s,a,v),EGL_FALSE)
-FWD(EGLContext,eglCreateContext,(EGLDisplay d,EGLConfig c,EGLContext share,const EGLint* a),(d,c,share,a),EGL_NO_CONTEXT)
+FWD(EGLBoolean,eglQuerySurface,(EGLDisplay d,EGLSurface s,EGLint a,EGLint* v),(d,s,a,v),EGL_FALSE)FWD(EGLContext,eglCreateContext,(EGLDisplay d,EGLConfig c,EGLContext share,const EGLint* a),(d,c,share,a),EGL_NO_CONTEXT)
 FWD(EGLBoolean,eglDestroyContext,(EGLDisplay d,EGLContext c),(d,c),EGL_FALSE)
 FWD(EGLContext,eglGetCurrentContext,(),(),EGL_NO_CONTEXT)
 FWD(EGLSurface,eglGetCurrentSurface,(EGLint w),(w),EGL_NO_SURFACE)
@@ -537,8 +535,7 @@ void runAnglePrivateVulkanProbe() {
     (void)gAngle_eglDestroySurface(display, surface);
     (void)gAngle_eglTerminate(display);
 #else
-    log::info("FALKANA_ANGLE_PRIVATE_PROBE status=SKIPPED reason=ANDROID64_ONLY");
-#endif
+    log::info("FALKANA_ANGLE_PRIVATE_PROBE status=SKIPPED reason=ANDROID64_ONLY");#endif
 }
 
 bool installAngleEglHooks() {
@@ -717,8 +714,7 @@ void rollbackAngleEglHooks() {
         for (auto* hook : gAngleEglHooks) (void)mod->disownHook(hook);
     }
     const auto count = gAngleEglHooks.size();
-    gAngleEglHooks.clear();
-    gAngleHandoffEnabled.store(false);
+    gAngleEglHooks.clear();    gAngleHandoffEnabled.store(false);
     log::warn("FALKANA_ANGLE_HANDOFF status=ROLLED_BACK reason=EGL_LIFECYCLE_NOT_REDIRECTED hook_count={}", count);
 }
 
@@ -897,8 +893,7 @@ void auditLoadedAngleLibraries() {
 
 class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
-        static std::atomic<bool> reported{false};
-        if (!reported.exchange(true)) {
+        static std::atomic<bool> reported{false};        if (!reported.exchange(true)) {
             if (gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
                 rollbackAngleEglHooks();
             }

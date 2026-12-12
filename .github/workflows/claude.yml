@@ -1,0 +1,59 @@
+name: Claude Code
+
+# Runs Claude Code on a GitHub-hosted Linux runner (ubuntu-latest) when the repository OWNER
+# mentions @claude in an issue, issue comment, PR comment or PR review.
+#
+# Needed before it can work (not set by this file):
+#   1. The Claude GitHub App installed on this repository.
+#   2. ONE repository secret: ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN
+#      (then switch the commented input below). Never paste the value into issues, PRs or chat.
+# Note: issue/comment-triggered workflows run from the DEFAULT branch, so this file must be merged into main.
+# This repository uses the SHA-256 Git object format, so the checkout step below sets it first,
+# the same way the build-falkana-angle-geode workflows do.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    # The repository is public and this job has a secret: only the owner account may trigger it.
+    # Comments written by the Claude app itself come from a different actor, so it cannot trigger itself.
+    if: |
+      github.actor == github.repository_owner &&
+      (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+      actions: read
+    steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

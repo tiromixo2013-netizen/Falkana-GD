@@ -20,7 +20,7 @@ static FILE* gReport = nullptr;
 
 static void reportLine(const char* label, const char* value, int code) {
     if (!gReport) return;
-    std::fprintf(gReport, "%s: %s (%d)\\n", label, value, code);
+    std::fprintf(gReport, "%s: %s (%d)\n", label, value, code);
     std::fflush(gReport);
 }
 
@@ -78,8 +78,59 @@ static std::vector<VkExtensionProperties> deviceExtensions(VkPhysicalDevice gpu)
     logResult("vkEnumerateDeviceExtensionProperties(list)", r);
     if (r != VK_SUCCESS) return {};
     out.resize(count);
-    for (const auto& e : out) LOGI("Device extension: %s", e.extensionName);
+    for (const auto& e : out) {
+        LOGI("Device extension: %s", e.extensionName);
+        reportLine("Device extension", e.extensionName, 1);
+    }
     return out;
+}
+
+
+static void logMemoryAndFormatCapabilities(VkPhysicalDevice gpu, uint32_t gpuIndex) {
+    VkPhysicalDeviceMemoryProperties memory{};
+    vkGetPhysicalDeviceMemoryProperties(gpu, &memory);
+    LOGI("GPU[%u] memory: heaps=%u types=%u", gpuIndex, memory.memoryHeapCount, memory.memoryTypeCount);
+    for (uint32_t h = 0; h < memory.memoryHeapCount; ++h) {
+        const auto& heap = memory.memoryHeaps[h];
+        LOGI("GPU[%u] heap[%u]: size=%llu flags=0x%x", gpuIndex, h,
+             static_cast<unsigned long long>(heap.size), heap.flags);
+        char label[64];
+        std::snprintf(label, sizeof(label), "GPU[%u] memory heap[%u] bytes", gpuIndex, h);
+        reportLine(label, "available", static_cast<int>(std::min<uint64_t>(heap.size, 0x7fffffff)));
+    }
+    for (uint32_t t = 0; t < memory.memoryTypeCount; ++t) {
+        const auto& type = memory.memoryTypes[t];
+        LOGI("GPU[%u] memoryType[%u]: heap=%u propertyFlags=0x%x",
+             gpuIndex, t, type.heapIndex, type.propertyFlags);
+    }
+
+    struct FormatCheck { VkFormat format; const char* name; VkImageUsageFlags usage; };
+    const FormatCheck checks[] = {
+        {VK_FORMAT_R32_SFLOAT, "R32_SFLOAT sampled+storage", VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT},
+        {VK_FORMAT_R16_SFLOAT, "R16_SFLOAT sampled+storage", VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT},
+        {VK_FORMAT_R16G16_SFLOAT, "R16G16_SFLOAT sampled+storage", VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT},
+        {VK_FORMAT_R8_UNORM, "R8_UNORM sampled+storage", VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT},
+        {VK_FORMAT_R8G8B8A8_UNORM, "RGBA8 sampled+storage", VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT},
+        {VK_FORMAT_R16G16B16A16_SFLOAT, "RGBA16F sampled+storage", VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT},
+        {VK_FORMAT_R8G8B8A8_UNORM, "RGBA8 color attachment", VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT},
+        {VK_FORMAT_R16G16B16A16_SFLOAT, "RGBA16F color attachment", VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT},
+        {VK_FORMAT_D32_SFLOAT, "D32_SFLOAT depth attachment", VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT},
+        {VK_FORMAT_D24_UNORM_S8_UINT, "D24S8 depth attachment", VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT}
+    };
+    for (const auto& check : checks) {
+        VkImageFormatProperties imageProps{};
+        VkResult r = vkGetPhysicalDeviceImageFormatProperties(
+            gpu, check.format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
+            check.usage, 0, &imageProps);
+        const bool supported = r == VK_SUCCESS;
+        LOGI("GPU[%u] format %s: %s result=%d maxExtent=%ux%u maxMip=%u sampleCounts=0x%x",
+             gpuIndex, check.name, supported ? "SUPPORTED" : "UNSUPPORTED", r,
+             supported ? imageProps.maxExtent.width : 0,
+             supported ? imageProps.maxExtent.height : 0,
+             supported ? imageProps.maxMipLevels : 0,
+             supported ? imageProps.sampleCounts : 0);
+        reportLine(check.name, supported ? "SUPPORTED" : resultName(r), static_cast<int>(r));
+    }
 }
 
 static void logPhysicalDevices(VkInstance instance) {
@@ -102,19 +153,24 @@ static void logPhysicalDevices(VkInstance instance) {
              i, props.deviceName, props.vendorID, props.deviceID, props.deviceType,
              VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion),
              VK_VERSION_PATCH(props.apiVersion), props.driverVersion);
-        LOGI("GPU[%u] limits: maxImage2D=%u maxBuffer=%llu maxVertexAttribs=%u maxColorAttachments=%u",
+        LOGI("GPU[%u] limits: maxImage2D=%u maxStorageBufferRange=%llu maxVertexAttribs=%u maxColorAttachments=%u maxComputeWorkGroupInvocations=%u maxPushConstants=%u nonCoherentAtomSize=%llu bufferImageGranularity=%llu",
              i, props.limits.maxImageDimension2D,
              static_cast<unsigned long long>(props.limits.maxStorageBufferRange),
-             props.limits.maxVertexInputAttributes, props.limits.maxColorAttachments);
+             props.limits.maxVertexInputAttributes, props.limits.maxColorAttachments,
+             props.limits.maxComputeWorkGroupInvocations, props.limits.maxPushConstantsSize,
+             static_cast<unsigned long long>(props.limits.nonCoherentAtomSize),
+             static_cast<unsigned long long>(props.limits.bufferImageGranularity));
+        logMemoryAndFormatCapabilities(devices[i], i);
 
         // Use the Vulkan 1.0 feature query for broad Android loader compatibility.
         // Features2 is Vulkan 1.1 / extension entry-point territory and must not
         // be linked as a direct symbol on API 26 devices.
         VkPhysicalDeviceFeatures features{};
         vkGetPhysicalDeviceFeatures(devices[i], &features);
-        LOGI("GPU[%u] features: geometryShader=%u tessellationShader=%u samplerAnisotropy=%u",
+        LOGI("GPU[%u] features: geometryShader=%u tessellationShader=%u samplerAnisotropy=%u fragmentStoresAndAtomics=%u shaderStorageImageExtendedFormats=%u shaderInt16=%u shaderInt64=%u",
              i, features.geometryShader, features.tessellationShader,
-             features.samplerAnisotropy);
+             features.samplerAnisotropy, features.fragmentStoresAndAtomics,
+             features.shaderStorageImageExtendedFormats, features.shaderInt16, features.shaderInt64);
 
         uint32_t qCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &qCount, nullptr);
@@ -124,6 +180,9 @@ static void logPhysicalDevices(VkInstance instance) {
             LOGI("GPU[%u] queue[%u]: flags=0x%x count=%u timestampBits=%u",
                  i, q, queues[q].queueFlags, queues[q].queueCount,
                  queues[q].timestampValidBits);
+            char queueLabel[64];
+            std::snprintf(queueLabel, sizeof(queueLabel), "GPU[%u] queue[%u] flags", i, q);
+            reportLine(queueLabel, "queue family", static_cast<int>(queues[q].queueFlags));
         }
         deviceExtensions(devices[i]);
 
@@ -578,7 +637,7 @@ extern "C" void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_
         const std::string path = std::string(activity->externalDataPath) + "/falkana-vulkan-report.txt";
         gReport = std::fopen(path.c_str(), "w");
         if (gReport) {
-            std::fprintf(gReport, "Falkana Vulkan Probe diagnostic report\\n");
+            std::fprintf(gReport, "Falkana Vulkan Probe diagnostic report\n");
             std::fflush(gReport);
             LOGI("Diagnostic report file: %s", path.c_str());
         } else {
@@ -591,7 +650,7 @@ extern "C" void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_
     activity->callbacks->onNativeWindowDestroyed = onWindowDestroyed;
     LOGI("Activity created; waiting for native window");
     if (gReport) {
-        std::fprintf(gReport, "Activity created; waiting for native window\\n");
+        std::fprintf(gReport, "Activity created; waiting for native window\n");
         std::fflush(gReport);
     }
 }

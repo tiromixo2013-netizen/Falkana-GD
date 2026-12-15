@@ -10,7 +10,7 @@ This is a standalone ARM64 Android NativeActivity. It is intentionally separate 
 4. Attempts a minimal `VkDevice` with one graphics queue, no optional features, and no device extensions.
 5. When an Android native window is available, creates a second instance with `VK_KHR_surface` and `VK_KHR_android_surface`.
 6. Creates an Android surface, queries present support for each queue family **before** device creation, and attempts a device with `VK_KHR_swapchain`.
-7. Queries surface capabilities/formats/present modes and attempts a minimal FIFO swapchain.
+7. Queries surface capabilities/formats/present modes and attempts a minimal FIFO swapchain.\n8. Records a clear render pass, submits it with `vkQueueSubmit`, and calls `vkQueuePresentKHR`.\n9. Logs physical-device memory heaps/types, selected device limits, core shader/storage features, and image-format usage support relevant to ASR inputs/outputs.
 
 No validation layers are required. Every important Vulkan result is written to Android logcat under tag `FalkanaVkProbe`.
 
@@ -60,6 +60,6 @@ Send the complete `FalkanaVkProbe` output, including failures and numeric `VkRes
 
 - Baseline `vkCreateInstance` / `vkCreateDevice` success proves only basic loader/device creation.
 - Surface support and swapchain success are separate gates.
-- A successful swapchain creation does not yet prove rendering or presentation; this probe does not submit command buffers or call `vkQueuePresentKHR`.
+- `Actual clear-frame submit/present: PASS` confirms the probe completed a real clear-frame queue submission and presentation on the tested device/window.\n- Format support is checked for exact optimal-tiling image usages; it is not by itself proof that Arm ASR shaders, descriptors, synchronization, or temporal inputs are integrated.\n- The report does not yet query every optional feature structure or `VK_EXT_memory_budget`; heap sizes are physical memory properties, not a live free-memory measurement.
 - The app does not yet compare Axmol's exact requested feature/extension set. That comparison is a later diagnostic step after the baseline and surface results are known.
 - This is a hardware/driver diagnostic, not a Geometry Dash replacement build.

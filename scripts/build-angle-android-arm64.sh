@@ -44,6 +44,10 @@ EOF
   gclient runhooks
 )
 
+# Apply a sampled, read-only trace at ANGLE's actual Vulkan present call.
+# This logs vkQueuePresentKHR's VkResult without changing queue/swapchain behavior.
+python3 "$ROOT/scripts/apply-angle-present-trace.py" "$ANGLE_DIR"
+
 # Fail closed if upstream changes its Vulkan API contract. ANGLE's Vulkan
 # renderer must both require and request Vulkan 1.1 core functionality.
 VULKAN_RENDERER_SOURCE=""

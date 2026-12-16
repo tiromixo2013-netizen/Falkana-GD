@@ -27,18 +27,32 @@ jobs:
         with:
           ref: angle-geode-vulkan-experiment-v1
 
-      - name: Fetch and verify pinned ANGLE ARM64 Vulkan libraries
+      - name: Fetch latest successful ANGLE ARM64 Vulkan source-build artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "$RUNNER_TEMP/angle-libs"
-          gh run download 47935843957 --repo "$GITHUB_REPOSITORY" --name angle-android-arm64-vulkan-libs --dir "$RUNNER_TEMP/angle-libs"
-          echo "2fddec62287453924fbad4d004659f9277660be7ed14a12f69d552b491dba79a  $RUNNER_TEMP/angle-libs/libEGL_angle.so" | sha256sum -c -
-          echo "75579571225f0e431c47a4695017a51f4deca38454a1887166cda38df0ff34fc  $RUNNER_TEMP/angle-libs/libGLESv2_angle.so" | sha256sum -c -
-          echo "9bcfa06d89d36b52cd8f54cf976e9d1225b20ec8512b2be7ccf03dab463105ab  $RUNNER_TEMP/angle-libs/libGLESv1_CM_angle.so" | sha256sum -c -
-          echo "b8ef9d4f8484f0757c7f2ee37747a8f61d7934ce2b5ed2e312c585e33348d22a  $RUNNER_TEMP/angle-libs/libfeature_support_angle.so" | sha256sum -c -
+          set -euo pipefail
+          ANGLE_RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow angle-android-arm64.yml --branch angle-full-android-runtime --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [[ -z "$ANGLE_RUN_ID" ]]; then
+            echo "No successful ANGLE source-build run found on angle-full-android-runtime." >&2
+            echo "Merge/run the dedicated ANGLE source-build workflow before building the Geode package." >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/angle-runtime-artifact"
+          gh run download "$ANGLE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name angle-android-arm64-vulkan-runtime --dir "$RUNNER_TEMP/angle-runtime-artifact"
+          ARCHIVE="$RUNNER_TEMP/angle-runtime-artifact/angle-runtime-arm64.zip"
+          test -s "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/angle-runtime-extracted"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/angle-runtime-extracted"
+          RUNTIME="$RUNNER_TEMP/angle-runtime-extracted/angle-runtime-arm64"
+          test -s "$RUNTIME/BUILD-MANIFEST.txt"
+          test -s "$RUNTIME/SHA256SUMS.txt"
+          (cd "$RUNTIME" && sha256sum --check SHA256SUMS.txt)
+          grep -Fq "Backend: Vulkan enabled; desktop GL backend disabled" "$RUNTIME/BUILD-MANIFEST.txt"
           mkdir -p Mods/Geode/angle-diagnostics/resources/angle/arm64-v8a
-          cp "$RUNNER_TEMP/angle-libs"/*.so Mods/Geode/angle-diagnostics/resources/angle/arm64-v8a/
+          cp "$RUNTIME"/lib/arm64-v8a/*.so Mods/Geode/angle-diagnostics/resources/angle/arm64-v8a/
+          echo "ANGLE_SOURCE_BUILD_RUN=$ANGLE_RUN_ID"
+          echo "ANGLE_RUNTIME_CHECKSUMS=PASS"
 
       - name: Build Geode package
         id: build

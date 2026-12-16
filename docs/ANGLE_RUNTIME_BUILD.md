@@ -17,6 +17,7 @@ This does not disable optional Vulkan extensions that ANGLE may use. The core AP
 - Official Android AngleLibraries.apk package.
 - ARM64 shared libraries extracted from that APK (libEGL_angle.so, libGLESv2_angle.so, and other packaged ANGLE support libraries, depending on the upstream build).
 - A build manifest containing the exact resolved upstream ANGLE commit and Vulkan 1.1 contract.
+- `SHA256SUMS.txt` covering every extracted ARM64 shared library, for downstream artifact verification.
 
 The APK is the primary installable package for Android's system ANGLE-driver selection mechanism. The extracted shared libraries are for inspection and future native-host integration; copying them into a Geode mod directory does not automatically replace Android's GLES loader.
 

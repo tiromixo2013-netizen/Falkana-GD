@@ -12,6 +12,7 @@ on:
     branches: [main, angle-full-android-runtime]
     paths:
       - 'scripts/build-angle-android-arm64.sh'
+      - 'scripts/apply-angle-present-trace.py'
       - '.github/workflows/angle-android-arm64.yml'
       - '.gitignore'
   workflow_dispatch:

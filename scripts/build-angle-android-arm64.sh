@@ -121,6 +121,11 @@ mkdir -p "$PACKAGE_DIR"
 cp "$APK" "$PACKAGE_DIR/AngleLibraries.apk"
 mkdir -p "$PACKAGE_DIR/lib/arm64-v8a"
 unzip -jo "$APK" 'lib/arm64-v8a/*.so' -d "$PACKAGE_DIR/lib/arm64-v8a"
+(
+  cd "$PACKAGE_DIR"
+  find lib/arm64-v8a -maxdepth 1 -type f -name '*.so' -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS.txt
+)
+test -s "$PACKAGE_DIR/SHA256SUMS.txt"
 
 cat > "$PACKAGE_DIR/BUILD-MANIFEST.txt" <<EOF
 Project: Google ANGLE full Android runtime
@@ -131,6 +136,7 @@ Backend: Vulkan enabled; desktop GL backend disabled
 Vulkan API contract: minimum 1.1; preferred/core functionality 1.1
 Package: AngleLibraries.apk
 Libraries extracted from APK: lib/arm64-v8a/*.so
+Checksums: SHA256SUMS.txt
 Build target: angle_apks
 EOF
 cp "$ANGLE_DIR/LICENSE" "$PACKAGE_DIR/ANGLE-LICENSE" 2>/dev/null || true

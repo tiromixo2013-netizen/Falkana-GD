@@ -49,6 +49,7 @@ struct AngleRuntime {
 
     decltype(&eglInitialize) initialize = nullptr;
     decltype(&eglChooseConfig) chooseConfig = nullptr;
+    decltype(&eglGetConfigAttrib) getConfigAttrib = nullptr;
     decltype(&eglCreateContext) createContext = nullptr;
     decltype(&eglCreateWindowSurface) createWindowSurface = nullptr;
     decltype(&eglMakeCurrent) makeCurrent = nullptr;
@@ -121,6 +122,7 @@ bool loadRuntime(const char* directory) {
 #define LOAD_EGL(member, symbol) if (!loadSymbol(g.eglLib, symbol, &g.member)) return false
     LOAD_EGL(initialize, "eglInitialize");
     LOAD_EGL(chooseConfig, "eglChooseConfig");
+    LOAD_EGL(getConfigAttrib, "eglGetConfigAttrib");
     LOAD_EGL(createContext, "eglCreateContext");
     LOAD_EGL(createWindowSurface, "eglCreateWindowSurface");
     LOAD_EGL(makeCurrent, "eglMakeCurrent");
@@ -182,13 +184,41 @@ void renderLoop() {
     const EGLint configAttrs[] = {
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
-        EGL_DEPTH_SIZE, 16, EGL_STENCIL_SIZE, 8, EGL_NONE
+        EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8, EGL_NONE
     };
     EGLConfig config = nullptr; EGLint count = 0;
     if (!g.chooseConfig(g.display, configAttrs, &config, 1, &count) || count < 1) {
-        char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_CHOOSE_CONFIG", err);
+        char err[32]; std::snprintf(err, sizeof(err), "0x%x", g.getError()); report("EGL_CHOOSE_CONFIG_24_8", err);
+        report("EGL_CONFIG_MATCH", "FAIL_NO_RGBA8888_DEPTH24_STENCIL8_WINDOW_CONFIG");
         destroyEgl(); g.running = false; return;
     }
+
+    // Match the retail Cocos EGL surface requirements (RGBA8888 + depth24 + stencil8).
+    // Do not silently accept an ANGLE config with missing depth/stencil buffers.
+    EGLint red = 0, green = 0, blue = 0, alpha = 0, depth = 0, stencil = 0, nativeVisual = 0;
+    const bool attrsOk =
+        g.getConfigAttrib(g.display, config, EGL_RED_SIZE, &red) == EGL_TRUE &&
+        g.getConfigAttrib(g.display, config, EGL_GREEN_SIZE, &green) == EGL_TRUE &&
+        g.getConfigAttrib(g.display, config, EGL_BLUE_SIZE, &blue) == EGL_TRUE &&
+        g.getConfigAttrib(g.display, config, EGL_ALPHA_SIZE, &alpha) == EGL_TRUE &&
+        g.getConfigAttrib(g.display, config, EGL_DEPTH_SIZE, &depth) == EGL_TRUE &&
+        g.getConfigAttrib(g.display, config, EGL_STENCIL_SIZE, &stencil) == EGL_TRUE &&
+        g.getConfigAttrib(g.display, config, EGL_NATIVE_VISUAL_ID, &nativeVisual) == EGL_TRUE;
+    if (!attrsOk || red < 8 || green < 8 || blue < 8 || alpha < 8 || depth < 24 || stencil < 8) {
+        report("EGL_CONFIG_MATCH", "FAIL_SELECTED_CONFIG_ATTRIBUTES_MISMATCH");
+        destroyEgl(); g.running = false; return;
+    }
+    char configReport[160];
+    std::snprintf(configReport, sizeof(configReport),
+                  "rgba=%d/%d/%d/%d depth=%d stencil=%d native_visual=%d",
+                  red, green, blue, alpha, depth, stencil, nativeVisual);
+    report("EGL_SELECTED_CONFIG", configReport);
+    if (nativeVisual > 0 &&
+        ANativeWindow_setBuffersGeometry(g.window, 0, 0, nativeVisual) != 0) {
+        report("EGL_NATIVE_WINDOW_FORMAT", "FAIL_SET_BUFFERS_GEOMETRY");
+        destroyEgl(); g.running = false; return;
+    }
+    report("EGL_CONFIG_MATCH", "PASS_RGBA8888_DEPTH24_STENCIL8");
     const EGLint contextAttrs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
     g.context = g.createContext(g.display, config, EGL_NO_CONTEXT, contextAttrs);
     g.surface = g.createWindowSurface(g.display, config, reinterpret_cast<EGLNativeWindowType>(g.window), nullptr);

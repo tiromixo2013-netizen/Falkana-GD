@@ -44,6 +44,10 @@ EOF
   gclient runhooks
 )
 
+# Apply a sampled, read-only trace at ANGLE's actual Vulkan present call.
+# This logs vkQueuePresentKHR's VkResult without changing queue/swapchain behavior.
+python3 "$ROOT/scripts/apply-angle-present-trace.py" "$ANGLE_DIR"
+
 # Fail closed if upstream changes its Vulkan API contract. ANGLE's Vulkan
 # renderer must both require and request Vulkan 1.1 core functionality.
 VULKAN_RENDERER_SOURCE=""
@@ -117,6 +121,11 @@ mkdir -p "$PACKAGE_DIR"
 cp "$APK" "$PACKAGE_DIR/AngleLibraries.apk"
 mkdir -p "$PACKAGE_DIR/lib/arm64-v8a"
 unzip -jo "$APK" 'lib/arm64-v8a/*.so' -d "$PACKAGE_DIR/lib/arm64-v8a"
+(
+  cd "$PACKAGE_DIR"
+  find lib/arm64-v8a -maxdepth 1 -type f -name '*.so' -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS.txt
+)
+test -s "$PACKAGE_DIR/SHA256SUMS.txt"
 
 cat > "$PACKAGE_DIR/BUILD-MANIFEST.txt" <<EOF
 Project: Google ANGLE full Android runtime
@@ -127,6 +136,7 @@ Backend: Vulkan enabled; desktop GL backend disabled
 Vulkan API contract: minimum 1.1; preferred/core functionality 1.1
 Package: AngleLibraries.apk
 Libraries extracted from APK: lib/arm64-v8a/*.so
+Checksums: SHA256SUMS.txt
 Build target: angle_apks
 EOF
 cp "$ANGLE_DIR/LICENSE" "$PACKAGE_DIR/ANGLE-LICENSE" 2>/dev/null || true

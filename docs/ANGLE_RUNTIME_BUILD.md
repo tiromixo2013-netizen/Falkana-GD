@@ -17,6 +17,7 @@ This does not disable optional Vulkan extensions that ANGLE may use. The core AP
 - Official Android AngleLibraries.apk package.
 - ARM64 shared libraries extracted from that APK (libEGL_angle.so, libGLESv2_angle.so, and other packaged ANGLE support libraries, depending on the upstream build).
 - A build manifest containing the exact resolved upstream ANGLE commit and Vulkan 1.1 contract.
+- `SHA256SUMS.txt` covering every extracted ARM64 shared library, for downstream artifact verification.
 
 The APK is the primary installable package for Android's system ANGLE-driver selection mechanism. The extracted shared libraries are for inspection and future native-host integration; copying them into a Geode mod directory does not automatically replace Android's GLES loader.
 
@@ -67,3 +68,36 @@ A normal Geode mod cannot transparently replace the app's libGLESv2.so dependenc
 - ANGLE Vulkan renderer API-version contract: https://chromium.googlesource.com/angle/angle/+/main/src/libANGLE/renderer/vulkan/vk_renderer.cpp
 - ANGLE Android build and package instructions: https://android.googlesource.com/platform/external/angle/+/HEAD/doc/DevSetupAndroid.md
 - ANGLE overview and supported Vulkan backend: https://github.com/google/angle
+
+
+## Android presentation handoff trace
+
+The diagnostic branch `diagnostic/android-vulkan-present-trace` applies
+`scripts/apply-angle-present-trace.py` to the fetched ANGLE source before GN
+generation. It instruments the final Vulkan queue handoff in
+`src/libANGLE/renderer/vulkan/CommandQueue.cpp`:
+
+`WindowSurfaceVk::present` → `Renderer::queuePresent` →
+`CommandQueue::queuePresent` → `vkQueuePresentKHR`.
+
+The trace emits `FALKANA_VK_PRESENT` for the first four present requests and
+then every 120 requests; failures are always logged. Each record includes the
+sequence, VkResult, swapchain count, image index and wait-semaphore count.
+It does not add GPU waits, readbacks, buffer operations, queue submissions or
+synchronization changes.
+
+Interpretation:
+- `VK_SUCCESS`: the Vulkan presentation request was accepted by the
+  presentation engine. This is stronger evidence than a successful
+  `eglSwapBuffers`, but is not proof that SurfaceFlinger composed the frame
+  or that the panel displayed it.
+- `VK_ERROR_OUT_OF_DATE_KHR`, `VK_SUBOPTIMAL_KHR`,
+  `VK_ERROR_SURFACE_LOST_KHR`, or another error: inspect swapchain
+  recreation, Android surface lifetime and the native-window consumer path.
+- No `FALKANA_VK_PRESENT` records while ANGLE EGL swaps continue: the
+  application is not reaching this ANGLE Vulkan queue-present path, or the
+  built runtime is not the patched binary.
+
+The patch is diagnostic-only and remains unbuilt/unvalidated until the
+Android ARM64 ANGLE workflow produces a new artifact and the device log is
+captured. It does not claim SurfaceFlinger delivery.

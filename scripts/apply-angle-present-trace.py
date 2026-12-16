@@ -25,7 +25,7 @@ if marker in text:
 include_anchor = "#include <algorithm>\n"
 if text.count(include_anchor) != 1:
     raise SystemExit("ANGLE CommandQueue.cpp include anchor changed; refusing unsafe patch")
-text = text.replace(include_anchor, include_anchor + "#include <atomic>\n", 1)
+text = text.replace(include_anchor, include_anchor + "#include <atomic>\n#include <cstdint>\n", 1)
 
 debug_anchor = '#include "common/system_utils.h"\n'
 if text.count(debug_anchor) != 1:

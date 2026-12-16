@@ -1,0 +1,102 @@
+name: Falkana 20-way parallel Core build gates
+
+on:
+  pull_request:
+    paths:
+      - 'Core/**'
+      - 'EngineAdapter/**'
+      - '.github/workflows/parallel-20-build-gates.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-shards:
+    name: Core shard ${{ matrix.shard }} / 20
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - shard: "01"
+            targets: "falkana_core_tests gd_render_batch_planner_tests gd22_native_update_callsite_manifest_tests gd22081_autorelease_pool_tests"
+            tests: "falkana_core_tests|gd_render_batch_planner_tests|gd22_native_update_callsite_manifest_tests|gd22081_autorelease_pool_tests"
+          - shard: "02"
+            targets: "gd22081_original_binary_contract_tests texture_format_policy_tests gd22_native_function_manifest_tests gd22081_ccarray_symbol_manifest_tests"
+            tests: "gd22081_original_binary_contract_tests|texture_format_policy_tests|gd22_native_function_manifest_tests|gd22081_ccarray_symbol_manifest_tests"
+          - shard: "03"
+            targets: "gd22081_motion_depth_storage_policy_tests texture_asset_variant_tests gd22_hit_ground_no_jump_tests gd22081_ccarray_abi_tests"
+            tests: "gd22081_motion_depth_storage_policy_tests|texture_asset_variant_tests|gd22_hit_ground_no_jump_tests|gd22081_ccarray_abi_tests"
+          - shard: "04"
+            targets: "gd22081_gl_object_name_registry_tests mod_registry_tests gd22_reset_collision_values_tests gd22081_ccarray_storage_ops_tests"
+            tests: "gd22081_gl_object_name_registry_tests|mod_registry_tests|gd22_reset_collision_values_tests|gd22081_ccarray_storage_ops_tests"
+          - shard: "05"
+            targets: "gd22081_graphics_command_bridge_tests gd_level_codec_tests gd22_reset_collision_log_tests gd22081_ccarray_abi_view_tests"
+            tests: "gd22081_graphics_command_bridge_tests|gd_level_codec_tests|gd22_reset_collision_log_tests|gd22081_ccarray_abi_view_tests"
+          - shard: "06"
+            targets: "gd22081_shader_program_manifest_tests gd_object_sprite_catalog_tests gd22_update_time_mod_tests gd22081_shader_translation_contract_tests"
+            tests: "gd22081_shader_program_manifest_tests|gd_object_sprite_catalog_tests|gd22_update_time_mod_tests|gd22081_shader_translation_contract_tests"
+          - shard: "07"
+            targets: "gd22081_gl_buffer_api_tests gd22_original_predicates_tests gd22_process_move_actions_step_tests"
+            tests: "gd22081_gl_buffer_api_tests|gd22_original_predicates_tests|gd22_process_move_actions_step_tests"
+          - shard: "08"
+            targets: "gd22081_ccnode_abi_tests gd22_verified_physics_tests gd22_player_manager_dispatch_tests"
+            tests: "gd22081_ccnode_abi_tests|gd22_verified_physics_tests|gd22_player_manager_dispatch_tests"
+          - shard: "09"
+            targets: "gd22_step_plan_tests gd22_visual_effect_manifest_tests gd22_stop_rotation_tests"
+            tests: "gd22_step_plan_tests|gd22_visual_effect_manifest_tests|gd22_stop_rotation_tests"
+          - shard: "10"
+            targets: "gd22_pipeline_tests gd22_triggered_id_registry_tests gd22_deactivate_streak_tests"
+            tests: "gd22_pipeline_tests|gd22_triggered_id_registry_tests|gd22_deactivate_streak_tests"
+          - shard: "11"
+            targets: "gd22_ground_jump_tests gd22_jump_variable_snapshot_tests gd22_activate_streak_tests"
+            tests: "gd22_ground_jump_tests|gd22_jump_variable_snapshot_tests|gd22_activate_streak_tests"
+          - shard: "12"
+            targets: "object_section_index_tests gd22_countdown_state_tests gd22_update_special_tests"
+            tests: "object_section_index_tests|gd22_countdown_state_tests|gd22_update_special_tests"
+          - shard: "13"
+            targets: "gd22_velocity_quantization_tests gd22_power_on_object_tests gd22_flip_gravity_manifest_tests"
+            tests: "gd22_velocity_quantization_tests|gd22_power_on_object_tests|gd22_flip_gravity_manifest_tests"
+          - shard: "14"
+            targets: "gd22_slope_velocity_tests gd22_obb_projection_tests portal_transition_scaffold_tests"
+            tests: "gd22_slope_velocity_tests|gd22_obb_projection_tests|portal_transition_scaffold_tests"
+          - shard: "15"
+            targets: "motion_depth_provider_tests gd22_spawn_trigger_action_tests trigger_dispatcher_scaffold_tests"
+            tests: "motion_depth_provider_tests|gd22_spawn_trigger_action_tests|trigger_dispatcher_scaffold_tests"
+          - shard: "16"
+            targets: "temporal_auxiliary_encoding_tests gd22_ring_touch_dispatch_tests collision_pass_scaffold_tests"
+            tests: "temporal_auxiliary_encoding_tests|gd22_ring_touch_dispatch_tests|collision_pass_scaffold_tests"
+          - shard: "17"
+            targets: "gd_level_object_stream_tests gd22_obb_candidate_tests gd22_live_player_state_adapter_tests"
+            tests: "gd_level_object_stream_tests|gd22_obb_candidate_tests|gd22_live_player_state_adapter_tests"
+          - shard: "18"
+            targets: "level_section_window_tests gd22_collision_vtable_contract_tests gd22_sandbox_simulation_tests"
+            tests: "level_section_window_tests|gd22_collision_vtable_contract_tests|gd22_sandbox_simulation_tests"
+          - shard: "19"
+            targets: "gd_level_spatial_index_tests gd22_player_touched_trigger_manifest_tests temporal_gpu_budget_tests"
+            tests: "gd_level_spatial_index_tests|gd22_player_touched_trigger_manifest_tests|temporal_gpu_budget_tests"
+          - shard: "20"
+            targets: "gd_render_object_transform_tests gd22_update_callsite_manifest_tests gd22081_cocos_object_abi_tests"
+            tests: "gd_render_object_transform_tests|gd22_update_callsite_manifest_tests|gd22081_cocos_object_abi_tests"
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultObjectFormat
+          GIT_CONFIG_VALUE_0: sha256
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+      - name: Configure isolated Core build
+        run: cmake -S Core -B "build/core-${{ matrix.shard }}" -DCMAKE_BUILD_TYPE=Release
+      - name: Build this shard's independent targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in ${{ matrix.targets }}; do
+            cmake --build "build/core-${{ matrix.shard }}" --target "$target" --parallel 2
+          done
+      - name: Run this shard's tests
+        if: ${{ matrix.tests != '__no_tests__' }}
+        run: ctest --test-dir "build/core-${{ matrix.shard }}" --output-on-failure -R '^(${{ matrix.tests }})$'

@@ -385,9 +385,6 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     auto original = gOriginalCreateWindowSurface;
     if (!original) return EGL_NO_SURFACE;
 
-    // Preserve the system EGL call and its exact arguments/result. This observer
-    // does not substitute displays, surfaces, contexts, or GLES dispatch.
-    EGLSurface surface = original(display, config, window, attributes);
     const unsigned count = gWindowSurfaceObservationCount.fetch_add(1) + 1;
     const auto threadName = currentThreadName();
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
@@ -395,18 +392,6 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     int nw = 0, nh = 0, nf = 0, sw = 0, sh = 0;
     int red = 0, green = 0, blue = 0, alpha = 0, depth = 0, stencil = 0;
     EGLint value = 0;
-    if (surface != EGL_NO_SURFACE) {
-        (void)eglQuerySurface(display, surface, EGL_WIDTH, &sw);
-        (void)eglQuerySurface(display, surface, EGL_HEIGHT, &sh);
-    }
-    if (config) {
-        if (eglGetConfigAttrib(display, config, EGL_RED_SIZE, &value)) red = value;
-        if (eglGetConfigAttrib(display, config, EGL_GREEN_SIZE, &value)) green = value;
-        if (eglGetConfigAttrib(display, config, EGL_BLUE_SIZE, &value)) blue = value;
-        if (eglGetConfigAttrib(display, config, EGL_ALPHA_SIZE, &value)) alpha = value;
-        if (eglGetConfigAttrib(display, config, EGL_DEPTH_SIZE, &value)) depth = value;
-        if (eglGetConfigAttrib(display, config, EGL_STENCIL_SIZE, &value)) stencil = value;
-    }
 #if defined(GEODE_IS_ANDROID64)
     if (window) {
         auto* nativeWindow = reinterpret_cast<ANativeWindow*>(window);
@@ -415,6 +400,92 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         nf = ANativeWindow_getFormat(nativeWindow);
     }
 #endif
+    if (config) {
+        if (eglGetConfigAttrib(display, config, EGL_RED_SIZE, &value)) red = value;
+        if (eglGetConfigAttrib(display, config, EGL_GREEN_SIZE, &value)) green = value;
+        if (eglGetConfigAttrib(display, config, EGL_BLUE_SIZE, &value)) blue = value;
+        if (eglGetConfigAttrib(display, config, EGL_ALPHA_SIZE, &value)) alpha = value;
+        if (eglGetConfigAttrib(display, config, EGL_DEPTH_SIZE, &value)) depth = value;
+        if (eglGetConfigAttrib(display, config, EGL_STENCIL_SIZE, &value)) stencil = value;
+    }
+
+    EGLSurface surface = EGL_NO_SURFACE;
+    bool usedPbuffer = false;
+    const bool takeoverSetting = glThreadCandidate &&
+        Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
+    auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
+    const bool startupRequested = requested && requested() == 1;
+
+    // Experimental ownership transfer: Vulkan connects to the real Android
+    // window first. Cocos receives a same-size EGL pbuffer so its update,
+    // scheduler, and CPU-side scene traversal can continue without competing
+    // with Vulkan for the window's BufferQueue.
+    if (takeoverSetting && startupRequested && window && nw > 0 && nh > 0) {
+        EGLint surfaceBits = 0;
+        const bool pbufferSupported =
+            eglGetConfigAttrib(display, config, EGL_SURFACE_TYPE, &surfaceBits) &&
+            (surfaceBits & EGL_PBUFFER_BIT) != 0;
+        if (pbufferSupported) {
+            bool vkSurfaceReady = false;
+            if (!gVulkanSurfaceStarted.load(std::memory_order_acquire)) {
+                auto start = reinterpret_cast<int (*)(void*, std::uint32_t, std::uint32_t)>(
+                    dlsym(RTLD_DEFAULT, "falkana_vk_start_v1"));
+                vkSurfaceReady = start &&
+                    start(reinterpret_cast<void*>(window), static_cast<std::uint32_t>(nw),
+                          static_cast<std::uint32_t>(nh)) == 1;
+                if (vkSurfaceReady) gVulkanSurfaceStarted.store(true, std::memory_order_release);
+            } else {
+                auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(
+                    dlsym(RTLD_DEFAULT, "falkana_vk_surface_changed_v1"));
+                if (surfaceChanged) {
+                    surfaceChanged(reinterpret_cast<void*>(window),
+                        static_cast<std::uint32_t>(nw), static_cast<std::uint32_t>(nh));
+                    vkSurfaceReady = true;
+                }
+            }
+
+            if (vkSurfaceReady) {
+                const EGLint pbufferAttributes[] = {
+                    EGL_WIDTH, nw, EGL_HEIGHT, nh, EGL_NONE
+                };
+                surface = eglCreatePbufferSurface(display, config, pbufferAttributes);
+                if (surface != EGL_NO_SURFACE) {
+                    usedPbuffer = true;
+                    gVulkanPbufferSurface.store(reinterpret_cast<std::uintptr_t>(surface),
+                        std::memory_order_release);
+                    gVulkanTakeoverActive.store(true, std::memory_order_release);
+                    uploadPendingRgba8Textures();
+                    log::warn("FALKANA_VK_WINDOW_TAKEOVER status=ACTIVE mode=VULKAN_WINDOW_PLUS_EGL_PBUFFER native_size={}x{} pbuffer_size={}x{} safety=EXPERIMENTAL_SCENE_COVERAGE_NOT_YET_PROVEN",
+                        nw, nh, nw, nh);
+                } else {
+                    auto stop = reinterpret_cast<void (*)()>(
+                        dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
+                    if (stop) stop();
+                    gVulkanSurfaceStarted.store(false, std::memory_order_release);
+                    gVulkanTakeoverActive.store(false, std::memory_order_release);
+                    gVulkanPbufferSurface.store(0, std::memory_order_release);
+                    log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=EGL_PBUFFER_CREATE_FAILED egl_error=0x{:x}",
+                        eglGetError());
+                }
+            } else {
+                log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=VULKAN_SURFACE_START_FAILED");
+            }
+        } else {
+            log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=CONFIG_WITHOUT_EGL_PBUFFER_BIT surface_bits=0x{:x}",
+                surfaceBits);
+        }
+    }
+
+    if (surface == EGL_NO_SURFACE) {
+        // Normal safe path: preserve the original system EGL window surface.
+        surface = original(display, config, window, attributes);
+    }
+
+    if (surface != EGL_NO_SURFACE) {
+        (void)eglQuerySurface(display, surface, EGL_WIDTH, &sw);
+        (void)eglQuerySurface(display, surface, EGL_HEIGHT, &sh);
+    }
     const auto currentContext = eglGetCurrentContext();
     if (glThreadCandidate) {
         gGlThreadWindowCount.fetch_add(1);
@@ -447,10 +518,11 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         gLastRed.store(red); gLastGreen.store(green); gLastBlue.store(blue);
         gLastAlpha.store(alpha); gLastDepth.store(depth); gLastStencil.store(stencil);
     }
-    // If Android recreated the GLSurfaceView window after the initial Vulkan
-    // surface setup, rebuild only the Vulkan swapchain on the validated GL thread.
-    // The real EGL surface creation above remains untouched.
-    if (glThreadCandidate && tid == gGlThreadTid.load(std::memory_order_acquire) &&
+
+    // Non-takeover recreation remains passive. The experimental path already
+    // recreated the Vulkan surface before creating the replacement pbuffer.
+    if (!usedPbuffer && glThreadCandidate &&
+        tid == gGlThreadTid.load(std::memory_order_acquire) &&
         surface != EGL_NO_SURFACE &&
         gCocosThreadCorrelationValidated.load(std::memory_order_acquire) &&
         gVulkanSurfaceStarted.load(std::memory_order_acquire) && window) {
@@ -470,18 +542,18 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     if (count <= 16 || glThreadCandidate) {
         const char* eglVendor = eglQueryString(display, EGL_VENDOR);
         const char* eglVersion = eglQueryString(display, EGL_VERSION);
-        log::info("FALKANA_EGL_WINDOW_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} display={} config={} native_window={} native_size={}x{} native_format={} surface={} surface_size={}x{} current_context={}",
+        log::info("FALKANA_EGL_WINDOW_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} display={} config={} native_window={} native_size={}x{} native_format={} surface={} surface_size={}x{} current_context={} surface_kind={}",
             count, surface != EGL_NO_SURFACE ? "yes" : "no", tid, threadName,
             glThreadCandidate ? "yes" : "no", static_cast<void*>(display),
             static_cast<void*>(config), static_cast<void*>(window), nw, nh, nf,
-            static_cast<void*>(surface), sw, sh, static_cast<void*>(currentContext));
+            static_cast<void*>(surface), sw, sh, static_cast<void*>(currentContext),
+            usedPbuffer ? "PBUFFER_TAKEOVER" : "SYSTEM_WINDOW");
         log::info("FALKANA_EGL_WINDOW_CONFIG event={} rgba={}/{}/{}/{} depth={} stencil={} egl_vendor={} egl_version={}",
             count, red, green, blue, alpha, depth, stencil,
             eglVendor ? eglVendor : "unknown", eglVersion ? eglVersion : "unknown");
     }
     return surface;
 }
-
 
 EGLBoolean EGLAPIENTRY observeEglChooseConfig(
     EGLDisplay display, const EGLint* attributes, EGLConfig* configs,

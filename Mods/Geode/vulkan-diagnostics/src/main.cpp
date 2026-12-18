@@ -470,8 +470,11 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                 auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(
                     dlsym(RTLD_DEFAULT, "falkana_vk_surface_changed_v1"));
                 if (surfaceChanged) {
-                    surfaceChanged(reinterpret_cast<void*>(window),
+                    auto* nativeWindow = reinterpret_cast<ANativeWindow*>(window);
+                    ANativeWindow_acquire(nativeWindow);
+                    surfaceChanged(nativeWindow,
                         static_cast<std::uint32_t>(nw), static_cast<std::uint32_t>(nh));
+                    ANativeWindow_release(nativeWindow);
                     vkSurfaceReady = true;
                 }
             }

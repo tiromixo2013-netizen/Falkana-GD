@@ -3046,10 +3046,6 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto motionStreakSegmentsThisFrame =
         gObservedMotionStreakSegments.load(std::memory_order_relaxed) -
         gFrameStartMotionStreakSegments.load(std::memory_order_relaxed);
-    const auto unsupportedDrawables = batchDrawsThisFrame + particleDrawsThisFrame +
-        particleBatchDrawsThisFrame + drawNodeTrianglesThisFrame +
-        layerColorDrawsThisFrame + progressTimerTrianglesThisFrame +
-        motionStreakSegmentsThisFrame;
     const auto batchQuadsThisFrame =
         gObservedBatchQuads.load(std::memory_order_relaxed) -
         gFrameStartBatchQuads.load(std::memory_order_relaxed);

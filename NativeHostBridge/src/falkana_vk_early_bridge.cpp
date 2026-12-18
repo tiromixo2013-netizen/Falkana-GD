@@ -18,7 +18,7 @@ using BackendGetFn = const FalkanaVkDiagnosticsV1* (*)();
 using PrepareDeviceFn = int (*)();
 using StartFn = int (*)(void*, std::uint32_t, std::uint32_t);
 using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
-using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
+using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);\nusing LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);
 using VoidFn = void (*)();
 
 FalkanaVkDiagnosticsV1 gDiag{
@@ -31,7 +31,7 @@ BackendGetFn gBackendGet = nullptr;
 PrepareDeviceFn gPrepareDevice = nullptr;
 StartFn gStart = nullptr;
 SurfaceFn gSurfaceChanged = nullptr;
-UploadTextureFn gUploadTexture = nullptr;
+UploadTextureFn gUploadTexture = nullptr;\nLoadSpriteShadersFn gLoadSpriteShaders = nullptr;
 VoidFn gPause = nullptr;
 VoidFn gResume = nullptr;
 VoidFn gStop = nullptr;
@@ -118,7 +118,7 @@ bool loadBackend() {
         !resolve(gPrepareDevice, "falkana_vk_backend_prepare_device_v1") ||
         !resolve(gStart, "falkana_vk_backend_start_v1") ||
         !resolve(gSurfaceChanged, "falkana_vk_backend_surface_changed_v1") ||
-        !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||
+        !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||\n        !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||
         !resolve(gPause, "falkana_vk_backend_pause_v1") ||
         !resolve(gResume, "falkana_vk_backend_resume_v1") ||
         !resolve(gStop, "falkana_vk_backend_stop_v1")) {
@@ -191,6 +191,13 @@ int falkana_vk_start_v1(void* window, std::uint32_t width, std::uint32_t height)
 extern "C" __attribute__((visibility("default")))
 void falkana_vk_surface_changed_v1(void* window, std::uint32_t width, std::uint32_t height) {
     if (gSurfaceChanged) gSurfaceChanged(window, width, height);
+}
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_load_sprite_shaders_v1(const void* vertexBytes, std::size_t vertexSize,
+    const void* fragmentBytes, std::size_t fragmentSize) {
+    if (!gRequested.load(std::memory_order_acquire) || !gLoadSpriteShaders) return 0;
+    return gLoadSpriteShaders(vertexBytes, vertexSize, fragmentBytes, fragmentSize);
 }
 
 extern "C" __attribute__((visibility("default")))

@@ -117,7 +117,12 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     if(extent.width==UINT32_MAX){extent.width=std::clamp<std::uint32_t>(ANativeWindow_getWidth(window),caps.minImageExtent.width,caps.maxImageExtent.width);extent.height=std::clamp<std::uint32_t>(ANativeWindow_getHeight(window),caps.minImageExtent.height,caps.maxImageExtent.height);}
     gExtent=extent;
     std::uint32_t imageCount=std::max(caps.minImageCount+1,2u);if(caps.maxImageCount&&imageCount>caps.maxImageCount)imageCount=caps.maxImageCount;
-    VkSwapchainCreateInfoKHR si{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};si.surface=gSurface;si.minImageCount=imageCount;si.imageFormat=gFormat;si.imageColorSpace=chosen.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=caps.currentTransform;si.compositeAlpha=VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
+    VkCompositeAlphaFlagBitsKHR composite=VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    const VkCompositeAlphaFlagBitsKHR alphaModes[]={VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR};
+    for(auto mode:alphaModes)if(caps.supportedCompositeAlpha&mode){composite=mode;break;}
+    VkImageUsageFlags usage=VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if(!(caps.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_DST_BIT)){error("surface does not support transfer-destination swapchain images",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
+    VkSwapchainCreateInfoKHR si{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};si.surface=gSurface;si.minImageCount=imageCount;si.imageFormat=gFormat;si.imageColorSpace=chosen.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=usage;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=caps.currentTransform;si.compositeAlpha=composite;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
     r=vkCreateSwapchainKHR(gDevice,&si,nullptr,&gSwapchain);if(r!=VK_SUCCESS){error("vkCreateSwapchainKHR",r);return false;}
     vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,nullptr);gImages.resize(imageCount);vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,gImages.data());
     VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pi.queueFamilyIndex=gQueueFamily;pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;

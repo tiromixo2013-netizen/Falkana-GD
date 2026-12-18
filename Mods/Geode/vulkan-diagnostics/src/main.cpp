@@ -645,6 +645,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         tid == gGlThreadTid.load(std::memory_order_acquire) &&
         surface != EGL_NO_SURFACE &&
         gCocosThreadCorrelationValidated.load(std::memory_order_acquire) &&
+        gVulkanTakeoverActive.load(std::memory_order_acquire) &&
         gVulkanSurfaceStarted.load(std::memory_order_acquire) && window) {
         auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(
             dlsym(RTLD_DEFAULT, "falkana_vk_surface_changed_v1"));

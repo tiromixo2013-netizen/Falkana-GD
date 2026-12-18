@@ -1,0 +1,53 @@
+name: Build Falkana native Vulkan 1.1 Geode bring-up (Android64)
+on:
+  push:
+    branches:
+      - native-vulkan11-geode-bringup
+    paths:
+      - "Mods/Geode/angle-diagnostics/**"
+      - ".github/workflows/build-native-vulkan-geode.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-android64:
+    name: Build native Vulkan Geode bring-up mod for Android ARM64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Build Geode package
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          target: Android64
+          path: Mods/Geode/angle-diagnostics
+          sdk: given
+          build-config: Release
+          android-min-sdk: "23"
+      - name: Verify native Vulkan loader symbols are dynamically resolved
+        shell: bash
+        env:
+          BUILD_OUTPUT: ${{ steps.build.outputs.build-output }}
+        run: |
+          set -euo pipefail
+          PACKAGE="$(find "$BUILD_OUTPUT" -maxdepth 2 -type f -name '*.geode' -print -quit)"
+          test -n "$PACKAGE"
+          TMP="$(mktemp -d)"
+          unzip -q "$PACKAGE" -d "$TMP"
+          SO="$(find "$TMP" -type f -name '*.so' -print -quit)"
+          test -n "$SO"
+          readelf -d "$SO" | tee "$TMP/dynamic.txt"
+          ! grep -E 'libEGL_angle|libGLESv2_angle' "$TMP/dynamic.txt"
+          echo "FALKANA_NATIVE_VULKAN_GEODE_PACKAGE=PASS"
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-Native-Vulkan11-Geode-Android64-Bringup
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+          if-no-files-found: error
+          retention-days: 14

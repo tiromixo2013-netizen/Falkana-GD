@@ -912,10 +912,10 @@ void runNativeVulkan11Probe() {
             [name](const VkExtensionProperties& ext) { return std::strcmp(ext.extensionName, name) == 0; });
     };
     if (!hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ||
-        !hasInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) {
+        !hasInstanceExtension("VK_KHR_android_surface")) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=ANDROID_SURFACE_EXTENSIONS surface={} android_surface={}",
                    hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ? "yes" : "no",
-                   hasInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME) ? "yes" : "no");
+                   hasInstanceExtension("VK_KHR_android_surface") ? "yes" : "no");
         dlclose(loader);
         return;
     }
@@ -1022,8 +1022,9 @@ void runNativeVulkan11Probe() {
             log::error("FALKANA_NATIVE_VULKAN candidate_rejected device={} result={}", properties.deviceName, static_cast<int>(result));
             continue;
         }
-        auto destroyDevice = reinterpret_cast<PFN_vkDestroyDevice>(getInstanceProcAddr(instance, "vkDestroyDevice"));
-        auto getDeviceQueue = reinterpret_cast<PFN_vkGetDeviceQueue>(getInstanceProcAddr(instance, "vkGetDeviceQueue"));
+        auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getInstanceProcAddr(instance, "vkGetDeviceProcAddr"));
+        auto destroyDevice = getDeviceProcAddr ? getDeviceProcAddr(device, "vkDestroyDevice") : nullptr;
+        auto getDeviceQueue = getDeviceProcAddr ? reinterpret_cast<PFN_vkGetDeviceQueue>(getDeviceProcAddr(device, "vkGetDeviceQueue")) : nullptr;
         VkQueue queue = VK_NULL_HANDLE;
         if (getDeviceQueue) getDeviceQueue(device, graphicsQueue, 0, &queue);
         deviceReady = queue != VK_NULL_HANDLE;

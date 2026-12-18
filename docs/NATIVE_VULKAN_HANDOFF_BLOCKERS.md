@@ -15,12 +15,12 @@ The uploaded log does not itself contain successful Vulkan API calls such as `vk
 
 ## Blocking engineering work
 
-1. **Native bootstrap availability:** the early bridge DSO is not visible to Geode. A Geode early-load mod is not automatically a pre-Cocos native loader. Identify a verified, APK-free mechanism that loads the bridge before `libcocos2dcpp.so`. If none exists, stop rather than implying that the bridge is active.
-2. **Surface ownership:** the game EGL surface is still owned by the original EGL path. Do not create a Vulkan Android surface on that same window while EGL owns it; do not force-destroy EGL resources from a different thread.
-3. **Cocos GLES translation:** implement the GLES semantics required by the 85 audited imports, including state, shaders/programs, buffers, textures, framebuffers, synchronization, and error behavior. A Vulkan swapchain alone is not a renderer.
+1. **Geode resource bootstrap:** the current branch now packages `libfalkana_vk_early_bridge.so` and `libfalkana_vulkan_backend.so` inside the `.geode`, stages them into Geode's per-mod temp directory, loads the bridge with `dlopen(RTLD_GLOBAL)`, and explicitly calls `falkana_vk_bootstrap_init_v1`. This avoids relying on host `JNI_OnLoad` or APK changes. Device logs must still prove the mod performs this before the first EGL window-surface creation.
+2. **Surface ownership and EGL facade:** the Vulkan surface must be created from the game `ANativeWindow` before the original `eglCreateWindowSurface` claims it, or the original EGL surface must be released on its owning GLThread. The next implementation must intercept the EGL window-surface boundary and provide the Cocos-required lifecycle facade without creating a competing system EGL surface. Never force-destroy EGL resources from another thread.
+3. **Cocos GLES translation:** the existing Geode GOT relocation patcher can transactionally redirect Cocos GLES import slots before the first EGL call, but its current targets are ANGLE-specific and Native Vulkan does not yet provide a complete 85-slot thunk table. Implement the exact GLES semantics required by the audited imports, including state, shaders/programs, buffers, textures, framebuffers, synchronization, and error behavior. Do not patch slots to incomplete stubs.
 4. **Frame proof:** only claim success after actual Geometry Dash scene frames are submitted and presented through Vulkan, with correct synchronization and swapchain recreation.
 5. **Regression proof:** verify gameplay physics/collisions, touch, audio, pause/resume, menus, and level transitions.
 
 ## Delivery boundary
 
-The user-facing deliverable remains a Geode `.geode` mod. Do not switch to APK repackaging. Native DSOs may be used only if a supported Geode-compatible loading mechanism is demonstrated and packaged without altering the retail APK.
+The user-facing deliverable remains a Geode `.geode` mod. The Vulkan bridge/backend DSOs are now intended to be embedded as `.geode` resources and loaded by the mod at runtime; do not switch to APK repackaging.

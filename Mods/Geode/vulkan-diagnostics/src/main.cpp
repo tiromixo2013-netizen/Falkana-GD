@@ -2510,7 +2510,12 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 // and pointer reuse without dereferencing stale pointers on the render path.
 std::mutex gTextureGenerationMutex;
 std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
-std::unordered_map<std::uint64_t, std::uint8_t> gTextureReadbackAttempts;
+struct TextureReadbackAttemptState {
+    std::uint8_t attempts = 0;
+    std::uint64_t lastFrame = 0;
+};
+std::unordered_map<std::uint64_t, TextureReadbackAttemptState> gTextureReadbackAttempts;
+std::atomic<std::uint64_t> gTextureRetryFrame{0};
 constexpr std::uint8_t kTextureReadbackMaxAttempts = 4;
 std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textures;
 std::unordered_map<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> gCapturedRgba8Dimensions;
@@ -2539,11 +2544,14 @@ std::uint64_t findOrRegisterTextureGeneration(CCTexture2D* texture) {
 
 bool claimTextureReadbackAttempt(std::uint64_t generation) {
     if (!generation) return false;
+    const auto frame = gTextureRetryFrame.load(std::memory_order_acquire);
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     try {
-        auto& attempts = gTextureReadbackAttempts[generation];
-        if (attempts >= kTextureReadbackMaxAttempts) return false;
-        ++attempts;
+        auto& state = gTextureReadbackAttempts[generation];
+        if (state.lastFrame == frame || state.attempts >= kTextureReadbackMaxAttempts)
+            return false;
+        state.lastFrame = frame;
+        ++state.attempts;
         return true;
     } catch (...) {
         return false;
@@ -3316,7 +3324,7 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
         const auto textureName = static_cast<unsigned int>(texture->getName());
         const auto width = texture->getPixelsWide();
         const auto height = texture->getPixelsHigh();
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
         const auto blend = getBlendFunc();
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -4357,6 +4365,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                 gVulkanSurfaceStarted.load() ? "CONNECTED" : "NOT_CONNECTED",
                 gVulkanTakeoverActive.load() ? "VULKAN_NATIVE_WINDOW_PLUS_EGL_PBUFFER" : "SYSTEM_EGL");
         }
+        gTextureRetryFrame.fetch_add(1, std::memory_order_acq_rel);
         CCDirector::drawScene();
         validateCapturedSpriteFrame(frameFirstSpriteSequence);
         tryStartVulkanSurfaceAfterThreadValidation();

@@ -4000,6 +4000,190 @@ const char* texturePixelFormatName(CCTexture2DPixelFormat format) {
 }
 }
 
+// Sample compressed PVRTC/ETC textures into a renderable RGBA target.
+// Compressed textures can be sampled by GLES but cannot be attached directly
+// to an FBO; this lets the driver decompress them without a CPU codec.
+bool renderGlTextureToRgba8(GLuint textureName, unsigned int width,
+                            unsigned int height, std::vector<std::uint8_t>& output,
+                            GLenum& framebufferStatus) {
+    framebufferStatus = 0;
+    if (!textureName || !width || !height ||
+        width > static_cast<unsigned int>(std::numeric_limits<GLsizei>::max()) ||
+        height > static_cast<unsigned int>(std::numeric_limits<GLsizei>::max()) ||
+        static_cast<std::size_t>(width) >
+            std::numeric_limits<std::size_t>::max() / 4u / height) return false;
+    const auto byteCount = static_cast<std::size_t>(width) * height * 4u;
+    if (byteCount > kTextureCaptureMaxSingleBytes) return false;
+    {
+        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+        if (byteCount > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) return false;
+    }
+
+    const char* vertexSource =
+        "attribute vec2 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord;"
+        "void main(){ gl_Position=vec4(aPosition,0.0,1.0); vTexCoord=aTexCoord; }";
+    const char* fragmentSource =
+        "precision mediump float; uniform sampler2D uTexture; varying vec2 vTexCoord;"
+        "void main(){ gl_FragColor=texture2D(uTexture,vTexCoord); }";
+    auto compileShader = [](GLenum type, const char* source) -> GLuint {
+        const GLuint shader = glCreateShader(type);
+        if (!shader) return 0;
+        glShaderSource(shader, 1, &source, nullptr);
+        glCompileShader(shader);
+        GLint compiled = GL_FALSE;
+        glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+        if (compiled != GL_TRUE) { glDeleteShader(shader); return 0; }
+        return shader;
+    };
+
+    GLint previousFramebuffer = 0, previousViewport[4]{};
+    GLint previousProgram = 0, previousArrayBuffer = 0;
+    GLint previousActiveTexture = GL_TEXTURE0, previousTexture0 = 0;
+    GLint previousPackAlignment = 4;
+    GLfloat previousClearColor[4]{};
+    GLboolean previousColorMask[4]{};
+    const GLboolean blendWasEnabled = glIsEnabled(GL_BLEND);
+    const GLboolean depthWasEnabled = glIsEnabled(GL_DEPTH_TEST);
+    const GLboolean stencilWasEnabled = glIsEnabled(GL_STENCIL_TEST);
+    const GLboolean scissorWasEnabled = glIsEnabled(GL_SCISSOR_TEST);
+    const GLboolean cullWasEnabled = glIsEnabled(GL_CULL_FACE);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
+    glGetIntegerv(GL_VIEWPORT, previousViewport);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousArrayBuffer);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActiveTexture);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &previousPackAlignment);
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, previousClearColor);
+    glGetBooleanv(GL_COLOR_WRITEMASK, previousColorMask);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture0);
+
+    GLuint framebuffer = 0, targetTexture = 0, vertexBuffer = 0;
+    GLuint vertexShader = 0, fragmentShader = 0, program = 0;
+    GLint positionLocation = -1, texCoordLocation = -1, samplerLocation = -1;
+    struct AttributeState {
+        GLint enabled = 0, size = 4, type = GL_FLOAT, normalized = GL_FALSE;
+        GLint stride = 0, buffer = 0;
+        void* pointer = nullptr;
+    } positionState, texCoordState;
+    bool attributesSaved = false;
+    auto saveAttribute = [](GLuint index, AttributeState& state) {
+        glGetVertexAttribiv(index, GL_VERTEX_ATTRIB_ARRAY_ENABLED, &state.enabled);
+        glGetVertexAttribiv(index, GL_VERTEX_ATTRIB_ARRAY_SIZE, &state.size);
+        glGetVertexAttribiv(index, GL_VERTEX_ATTRIB_ARRAY_TYPE, &state.type);
+        glGetVertexAttribiv(index, GL_VERTEX_ATTRIB_ARRAY_NORMALIZED, &state.normalized);
+        glGetVertexAttribiv(index, GL_VERTEX_ATTRIB_ARRAY_STRIDE, &state.stride);
+        glGetVertexAttribiv(index, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &state.buffer);
+        glGetVertexAttribPointerv(index, GL_VERTEX_ATTRIB_ARRAY_POINTER, &state.pointer);
+    };
+    auto restoreAttribute = [](GLuint index, const AttributeState& state) {
+        glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(state.buffer));
+        glVertexAttribPointer(index, state.size, static_cast<GLenum>(state.type),
+            static_cast<GLboolean>(state.normalized), state.stride, state.pointer);
+        if (state.enabled) glEnableVertexAttribArray(index);
+        else glDisableVertexAttribArray(index);
+    };
+
+    bool success = false;
+    do {
+        try { output.resize(byteCount); } catch (...) { break; }
+        vertexShader = compileShader(GL_VERTEX_SHADER, vertexSource);
+        fragmentShader = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
+        if (!vertexShader || !fragmentShader) break;
+        program = glCreateProgram();
+        if (!program) break;
+        glAttachShader(program, vertexShader);
+        glAttachShader(program, fragmentShader);
+        glBindAttribLocation(program, 0, "aPosition");
+        glBindAttribLocation(program, 1, "aTexCoord");
+        glLinkProgram(program);
+        GLint linked = GL_FALSE;
+        glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        if (linked != GL_TRUE) break;
+        positionLocation = glGetAttribLocation(program, "aPosition");
+        texCoordLocation = glGetAttribLocation(program, "aTexCoord");
+        samplerLocation = glGetUniformLocation(program, "uTexture");
+        if (positionLocation < 0 || texCoordLocation < 0 || samplerLocation < 0) break;
+
+        saveAttribute(static_cast<GLuint>(positionLocation), positionState);
+        saveAttribute(static_cast<GLuint>(texCoordLocation), texCoordState);
+        attributesSaved = true;
+        glGenFramebuffers(1, &framebuffer);
+        glGenTextures(1, &targetTexture);
+        glGenBuffers(1, &vertexBuffer);
+        if (!framebuffer || !targetTexture || !vertexBuffer) break;
+
+        glBindTexture(GL_TEXTURE_2D, targetTexture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(width),
+            static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+            GL_TEXTURE_2D, targetTexture, 0);
+        framebufferStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        if (framebufferStatus != GL_FRAMEBUFFER_COMPLETE) break;
+
+        const GLfloat vertices[] = {
+            -1.f,-1.f, 0.f,0.f,  1.f,-1.f, 1.f,0.f,
+            -1.f, 1.f, 0.f,1.f,  1.f, 1.f, 1.f,1.f
+        };
+        glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+        glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+        glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glDisable(GL_STENCIL_TEST);
+        glDisable(GL_SCISSOR_TEST); glDisable(GL_CULL_FACE);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glUseProgram(program);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, textureName);
+        glUniform1i(samplerLocation, 0);
+        glEnableVertexAttribArray(static_cast<GLuint>(positionLocation));
+        glEnableVertexAttribArray(static_cast<GLuint>(texCoordLocation));
+        glVertexAttribPointer(static_cast<GLuint>(positionLocation), 2, GL_FLOAT,
+            GL_FALSE, 4 * sizeof(GLfloat), reinterpret_cast<const void*>(0));
+        glVertexAttribPointer(static_cast<GLuint>(texCoordLocation), 2, GL_FLOAT,
+            GL_FALSE, 4 * sizeof(GLfloat), reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        if (glGetError() != GL_NO_ERROR) break;
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height),
+            GL_RGBA, GL_UNSIGNED_BYTE, output.data());
+        success = glGetError() == GL_NO_ERROR;
+    } while (false);
+
+    if (attributesSaved) {
+        restoreAttribute(static_cast<GLuint>(positionLocation), positionState);
+        restoreAttribute(static_cast<GLuint>(texCoordLocation), texCoordState);
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(previousArrayBuffer));
+    glUseProgram(static_cast<GLuint>(previousProgram));
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previousFramebuffer));
+    glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
+    glPixelStorei(GL_PACK_ALIGNMENT, previousPackAlignment);
+    glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]);
+    glClearColor(previousClearColor[0], previousClearColor[1], previousClearColor[2], previousClearColor[3]);
+    if (blendWasEnabled) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+    if (depthWasEnabled) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (stencilWasEnabled) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
+    if (scissorWasEnabled) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (cullWasEnabled) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture0));
+    glActiveTexture(static_cast<GLenum>(previousActiveTexture));
+
+    if (vertexBuffer) glDeleteBuffers(1, &vertexBuffer);
+    if (targetTexture) glDeleteTextures(1, &targetTexture);
+    if (framebuffer) glDeleteFramebuffers(1, &framebuffer);
+    if (program) glDeleteProgram(program);
+    if (vertexShader) glDeleteShader(vertexShader);
+    if (fragmentShader) glDeleteShader(fragmentShader);
+    if (!success) output.clear();
+    return success;
+}
+
 // Some retail Cocos image/PVR/ETC loaders create the GL texture internally and
 // never expose their decoded pixels through initWithData. For renderable GLES
 // 2D textures, snapshot the texture through a temporary FBO so the Vulkan
@@ -4038,23 +4222,10 @@ bool readRenderableGlTextureAsRgba8(GLuint textureName, unsigned int width,
         return false;
     }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                           GL_TEXTURE_2D, textureName, 0);
-    framebufferStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-    if (framebufferStatus == GL_FRAMEBUFFER_COMPLETE) {
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, static_cast<GLsizei>(width),
-                     static_cast<GLsizei>(height), GL_RGBA,
-                     GL_UNSIGNED_BYTE, output.data());
-        success = glGetError() == GL_NO_ERROR;
-    }
-
-    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previousFramebuffer));
-    glPixelStorei(GL_PACK_ALIGNMENT, previousPackAlignment);
     glDeleteFramebuffers(1, &framebuffer);
-    if (!success) output.clear();
-    return success;
+    output.clear();
+    // The compressed source is sampled, never attached to the temporary FBO.
+    return renderGlTextureToRgba8(textureName, width, height, output, framebufferStatus);
 }
 
 bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,

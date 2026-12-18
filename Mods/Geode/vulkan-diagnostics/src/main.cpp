@@ -229,6 +229,10 @@ std::atomic<unsigned> gObservedDestroySurfaceCount{0};
 std::atomic<bool> gGameEglContextUnbound{false};
 std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
+// Full-scene Vulkan coverage is not yet proven on-device. Keep the
+// experimental window takeover fail-closed until every drawable class,
+// texture, blend mode, and orientation is validated.
+constexpr bool kVulkanSceneCoverageVerifiedForTakeover = false;
 std::atomic<bool> gVulkanTakeoverActive{false};
 std::atomic<bool> gVulkanCaptureEnabled{false};
 std::atomic<bool> gVulkanShadersReady{false};
@@ -359,7 +363,11 @@ std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{
 EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface surface) {
     auto original = gOriginalDestroySurface;
     if (!original) return EGL_FALSE;
-    const bool isGameSurface = reinterpret_cast<std::uintptr_t>(surface) == gLastGlSurface.load();
+    const auto surfaceKey = reinterpret_cast<std::uintptr_t>(surface);
+    const auto displayKey = reinterpret_cast<std::uintptr_t>(display);
+    const bool isGameSurface = surfaceKey != 0 &&
+        surfaceKey == gLastGlSurface.load(std::memory_order_acquire) &&
+        displayKey == gLastGlDisplay.load(std::memory_order_acquire);
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const auto threadName = currentThreadName();
     const EGLBoolean result = original(display, surface);
@@ -372,19 +380,32 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
         gVulkanTakeoverActive.store(false, std::memory_order_release);
         gVulkanPbufferSurface.store(0, std::memory_order_release);
     }
+    const auto currentDrawAfterDestroy = eglGetCurrentSurface(EGL_DRAW);
+    const auto currentReadAfterDestroy = eglGetCurrentSurface(EGL_READ);
+    const auto currentContextAfterDestroy = eglGetCurrentContext();
+    const bool currentBindingReleased = currentDrawAfterDestroy != surface &&
+        currentReadAfterDestroy != surface && currentContextAfterDestroy == EGL_NO_CONTEXT;
     const bool releasedGameSurface = result == EGL_TRUE && isGameSurface &&
-        tid != 0 && tid == gGlThreadTid.load() && gGameEglContextUnbound.load();
+        tid != 0 && tid == gGlThreadTid.load(std::memory_order_acquire) &&
+        gGameEglContextUnbound.load(std::memory_order_acquire) && currentBindingReleased;
     if (releasedGameSurface) {
-        gGameEglSurfaceDestroyed.store(true);
-        log::info("FALKANA_EGL_RELEASE_STATE status=GAME_SURFACE_DESTROYED tid={} display={} surface={} context_unbound=yes next_step=ALLOW_NATIVE_VULKAN_SURFACE",
+        gGameEglSurfaceDestroyed.store(true, std::memory_order_release);
+        // A prior vkCreateAndroidSurfaceKHR may have raced a transient EGL
+        // owner (for example RenderThread during SurfaceView recreation).
+        // Retry only after this exact game surface has been unbound and
+        // destroyed on its owning GLThread; never steal the BufferQueue from
+        // another live EGL surface.
+        gVulkanTakeoverFailed.store(false, std::memory_order_release);
+        gVulkanSurfaceOwnershipBlockerReported.store(false, std::memory_order_release);
+        log::info("FALKANA_EGL_RELEASE_STATE status=GAME_SURFACE_DESTROYED tid={} display={} surface={} context_unbound=yes retry_vulkan_surface=ARMED other_egl_owners_still_checked=yes",
             tid, static_cast<void*>(display), static_cast<void*>(surface));
     }
     log::info("FALKANA_EGL_DESTROY_SURFACE event={} success={} game_surface={} tid={} thread={} display={} surface={} current_draw={} current_read={} current_context={} policy=OBSERVE_ONLY",
         count, result == EGL_TRUE ? "yes" : "no", isGameSurface ? "yes" : "no",
         tid, threadName, static_cast<void*>(display), static_cast<void*>(surface),
-        static_cast<void*>(eglGetCurrentSurface(EGL_DRAW)),
-        static_cast<void*>(eglGetCurrentSurface(EGL_READ)),
-        static_cast<void*>(eglGetCurrentContext()));
+        static_cast<void*>(currentDrawAfterDestroy),
+        static_cast<void*>(currentReadAfterDestroy),
+        static_cast<void*>(currentContextAfterDestroy));
     return result;
 }
 
@@ -438,10 +459,16 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    const bool takeoverSetting = glThreadCandidate && tid != 0 &&
-        tid == gGlThreadTid.load(std::memory_order_acquire) &&
-        tid == gFirstGlThreadTid.load(std::memory_order_acquire) &&
+    const bool takeoverRequested =
         Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
+    const bool takeoverSetting = takeoverRequested &&
+        kVulkanSceneCoverageVerifiedForTakeover &&
+        glThreadCandidate && tid != 0 &&
+        tid == gGlThreadTid.load(std::memory_order_acquire) &&
+        tid == gFirstGlThreadTid.load(std::memory_order_acquire);
+    if (takeoverRequested && !kVulkanSceneCoverageVerifiedForTakeover) {
+        log::warn("FALKANA_VK_WINDOW_TAKEOVER status=BLOCKED reason=SCENE_COVERAGE_NOT_PROVEN fallback=ORIGINAL_EGL_GLES");
+    }
     if (glThreadCandidate) {
         gVulkanTakeoverActive.store(false, std::memory_order_release);
         gVulkanPbufferSurface.store(0, std::memory_order_release);
@@ -514,6 +541,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                     gVulkanPbufferSurface.store(reinterpret_cast<std::uintptr_t>(surface),
                         std::memory_order_release);
                     gVulkanTakeoverActive.store(true, std::memory_order_release);
+                    gVulkanCaptureEnabled.store(true, std::memory_order_release);
                     uploadPendingRgba8Textures();
                     log::warn("FALKANA_VK_WINDOW_TAKEOVER status=ACTIVE mode=VULKAN_WINDOW_PLUS_EGL_PBUFFER native_size={}x{} pbuffer_size={}x{} safety=EXPERIMENTAL_SCENE_COVERAGE_NOT_YET_PROVEN",
                         nw, nh, nw, nh);
@@ -536,11 +564,13 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                         dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
                     if (stop) stop();
                     gVulkanSurfaceStarted.store(false, std::memory_order_release);
-                    gVulkanShadersReady.store(false, std::memory_order_release);
-                    gVulkanCaptureEnabled.store(false, std::memory_order_release);
                 }
+                // Keep prepared shaders and CPU-side capture enabled. The
+                // failed native-window connection is retried only after the
+                // GLThread destroys its exact EGL window surface; until then
+                // the original EGL path remains active and owns presentation.
                 gVulkanTakeoverFailed.store(true, std::memory_order_release);
-                log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=VULKAN_SURFACE_START_OR_RECREATE_FAILED");
+                log::error("FALKANA_VK_WINDOW_TAKEOVER status=RETRY_ARMED reason=VULKAN_SURFACE_START_OR_RECREATE_FAILED retry=AFTER_GLTHREAD_EGL_SURFACE_DESTROY fallback=ORIGINAL_EGL_GLES");
             }
         } else {
             if (gVulkanSurfaceStarted.load(std::memory_order_acquire)) {
@@ -635,6 +665,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         tid == gGlThreadTid.load(std::memory_order_acquire) &&
         surface != EGL_NO_SURFACE &&
         gCocosThreadCorrelationValidated.load(std::memory_order_acquire) &&
+        gVulkanTakeoverActive.load(std::memory_order_acquire) &&
         gVulkanSurfaceStarted.load(std::memory_order_acquire) && window) {
         auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(
             dlsym(RTLD_DEFAULT, "falkana_vk_surface_changed_v1"));
@@ -2650,6 +2681,21 @@ std::atomic<std::uint64_t> gObservedDrawNodeTriangles{0};
 std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
 std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
 std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
+// Monotonic counter snapshots at the start of each Cocos frame. Validation
+// reconciles per-frame draw/record deltas and does not carry stale failures
+// from an earlier scene into later frames.
+std::atomic<std::uint64_t> gFrameStartSpriteDraws{0};
+std::atomic<std::uint64_t> gFrameStartSpriteNullTextures{0};
+std::atomic<std::uint64_t> gFrameStartBatchDraws{0};
+std::atomic<std::uint64_t> gFrameStartBatchQuads{0};
+std::atomic<std::uint64_t> gFrameStartParticleQuads{0};
+std::atomic<std::uint64_t> gFrameStartParticleBatchQuads{0};
+std::atomic<std::uint64_t> gFrameStartParticleDraws{0};
+std::atomic<std::uint64_t> gFrameStartParticleBatchDraws{0};
+std::atomic<std::uint64_t> gFrameStartDrawNodeTriangles{0};
+std::atomic<std::uint64_t> gFrameStartLayerColorDraws{0};
+std::atomic<std::uint64_t> gFrameStartProgressTimerTriangles{0};
+std::atomic<std::uint64_t> gFrameStartMotionStreakSegments{0};
 std::atomic<std::uint64_t> gVulkanSuppressedGlesDraws{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
@@ -2849,7 +2895,12 @@ std::atomic<bool> gVulkanSurfaceOwnershipBlockerReported{false};
 // EGL context and EGL surface have been correlated. This does not submit or
 // present a Vulkan frame; GLES remains the live presentation owner.
 void tryStartVulkanSurfaceAfterThreadValidation() {
-    if (!gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
+    // This legacy retry path runs after EGL surface destruction. It must not
+    // race a still-connected Android BufferQueue or recreate a second
+    // VkAndroidSurface for a window already used by the takeover path.
+    // Surface creation is owned exclusively by the guarded takeover path.
+    if (!gVulkanTakeoverActive.load(std::memory_order_acquire) ||
+        !gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
         gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
         gVulkanSurfaceStartAttempts.load(std::memory_order_acquire) >= 3) return;
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
@@ -2990,29 +3041,91 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     }
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
+    // All drawable hooks below normalize their source geometry into the same
+    // ordered four-vertex record: atlas quads, particle quads, DrawNode triangles
+    // (degenerate quad), LayerColor quads, ProgressTimer triangles and
+    // MotionStreak segments. The Vulkan sprite ABI can submit each record using
+    // its texture generation and blend factors, so their draw-call counters are
+    // diagnostics, not a reason to reject already-captured geometry.
+    const auto batchDrawsThisFrame =
+        gObservedBatchDraws.load(std::memory_order_relaxed) -
+        gFrameStartBatchDraws.load(std::memory_order_relaxed);
+    const auto particleDrawsThisFrame =
+        gObservedParticleDraws.load(std::memory_order_relaxed) -
+        gFrameStartParticleDraws.load(std::memory_order_relaxed);
+    const auto particleBatchDrawsThisFrame =
+        gObservedParticleBatchDraws.load(std::memory_order_relaxed) -
+        gFrameStartParticleBatchDraws.load(std::memory_order_relaxed);
+    const auto drawNodeTrianglesThisFrame =
+        gObservedDrawNodeTriangles.load(std::memory_order_relaxed) -
+        gFrameStartDrawNodeTriangles.load(std::memory_order_relaxed);
+    const auto layerColorDrawsThisFrame =
+        gObservedLayerColorDraws.load(std::memory_order_relaxed) -
+        gFrameStartLayerColorDraws.load(std::memory_order_relaxed);
+    const auto progressTimerTrianglesThisFrame =
+        gObservedProgressTimerTriangles.load(std::memory_order_relaxed) -
+        gFrameStartProgressTimerTriangles.load(std::memory_order_relaxed);
+    const auto motionStreakSegmentsThisFrame =
+        gObservedMotionStreakSegments.load(std::memory_order_relaxed) -
+        gFrameStartMotionStreakSegments.load(std::memory_order_relaxed);
+    const auto batchQuadsThisFrame =
+        gObservedBatchQuads.load(std::memory_order_relaxed) -
+        gFrameStartBatchQuads.load(std::memory_order_relaxed);
+    const auto particleQuadsThisFrame =
+        gObservedParticleQuads.load(std::memory_order_relaxed) -
+        gFrameStartParticleQuads.load(std::memory_order_relaxed);
+    const auto particleBatchQuadsThisFrame =
+        gObservedParticleBatchQuads.load(std::memory_order_relaxed) -
+        gFrameStartParticleBatchQuads.load(std::memory_order_relaxed);
+    const auto capturedNonSpriteRecords = batchQuadsThisFrame + particleQuadsThisFrame +
+        particleBatchQuadsThisFrame + drawNodeTrianglesThisFrame + layerColorDrawsThisFrame +
+        progressTimerTrianglesThisFrame + motionStreakSegmentsThisFrame;
+    // Every supported drawable hook publishes its normalized quad/triangle
+    // record into this same sequence ring. Prove that the per-frame record
+    // count matches the actual sprite draws (excluding null-texture sprites)
+    // plus all captured non-sprite geometry; counters alone never establish
+    // completeness unless they reconcile exactly with the ring sequence.
+    const auto spriteDrawsThisFrame =
+        gObservedSpriteDraws.load(std::memory_order_relaxed) -
+        gFrameStartSpriteDraws.load(std::memory_order_relaxed);
+    const auto spriteNullTexturesThisFrame =
+        gObservedSpriteNullTextures.load(std::memory_order_relaxed) -
+        gFrameStartSpriteNullTextures.load(std::memory_order_relaxed);
+    const auto expectedSnapshotRecords =
+        (spriteDrawsThisFrame >= spriteNullTexturesThisFrame
+            ? spriteDrawsThisFrame - spriteNullTexturesThisFrame : 0) +
+        capturedNonSpriteRecords;
+    const bool recordAccountingValid = expectedSnapshotRecords == count;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
-        unsupportedBlend == 0 && batch.size() == count;
+        unsupportedBlend == 0 && recordAccountingValid && batch.size() == count;
     if (completeSnapshot && !batch.empty()) {
         std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
         gPendingVulkanFrame.swap(batch);
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={}",
-                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend,
-                  completeSnapshot ? "yes" : "no",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} non_sprite_records={} expected_records={} record_accounting={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={} frame_batch_quads={} frame_particle_quads={} frame_particle_batch_quads={}",
+                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend, capturedNonSpriteRecords, expectedSnapshotRecords,
+                  recordAccountingValid ? "valid" : "mismatch", completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
                   gObservedParticleDraws.load(), gObservedParticleQuads.load(),
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
                   gVulkanSuppressedGlesDraws.load(),
-                  gVulkanTakeoverActive.load() ? "READY_FOR_SWAP" : "DISABLED");
+                  gVulkanTakeoverActive.load() ? "READY_FOR_SWAP" : "DISABLED",
+                  batchDrawsThisFrame, particleDrawsThisFrame, particleBatchDrawsThisFrame,
+                  drawNodeTrianglesThisFrame, layerColorDrawsThisFrame,
+                  progressTimerTrianglesThisFrame, motionStreakSegmentsThisFrame,
+                  batchQuadsThisFrame, particleQuadsThisFrame, particleBatchQuadsThisFrame);
     }
 }
 
 void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
-    if (!gVulkanTakeoverActive.load(std::memory_order_acquire) ||
+    // Defense in depth: no Vulkan presentation is permitted until the full
+    // Cocos scene coverage gate is explicitly verified in a tested build.
+    if (!kVulkanSceneCoverageVerifiedForTakeover ||
+        !gVulkanTakeoverActive.load(std::memory_order_acquire) ||
         !gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
         reinterpret_cast<std::uintptr_t>(surface) !=
             gVulkanPbufferSurface.load(std::memory_order_acquire)) return;
@@ -4061,6 +4174,21 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         const auto frameFirstSpriteSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+        // Capture cumulative drawable counters before Cocos traverses this frame.
+        // Per-frame deltas are used below to prove that every observed draw
+        // produced a record in the shared ordered Vulkan snapshot ring.
+        gFrameStartSpriteDraws.store(gObservedSpriteDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartSpriteNullTextures.store(gObservedSpriteNullTextures.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartBatchDraws.store(gObservedBatchDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartBatchQuads.store(gObservedBatchQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleQuads.store(gObservedParticleQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleBatchQuads.store(gObservedParticleBatchQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleDraws.store(gObservedParticleDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleBatchDraws.store(gObservedParticleBatchDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartDrawNodeTriangles.store(gObservedDrawNodeTriangles.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartLayerColorDraws.store(gObservedLayerColorDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartProgressTimerTriangles.store(gObservedProgressTimerTriangles.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartMotionStreakSegments.store(gObservedMotionStreakSegments.load(std::memory_order_relaxed), std::memory_order_relaxed);
         static std::atomic<bool> reported{false};        if (!reported.exchange(true)) {
             if (gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
                 rollbackAngleEglHooks();

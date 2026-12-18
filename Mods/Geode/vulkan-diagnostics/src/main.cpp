@@ -53,6 +53,7 @@ using FalkanaVkStartupRequestedFn = int (*)();
 using FalkanaVkSetStartupRequestFn = int (*)(std::uint32_t);
 using FalkanaVkPrepareDeviceFn = int (*)();
 using FalkanaVkUploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
+using FalkanaVkRenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
 
 bool persistVulkanStartupRequestFromGeode(bool enabled) {
     FILE* cmdline = std::fopen("/proc/self/cmdline", "rb");
@@ -226,6 +227,8 @@ DestroySurfaceFn gOriginalDestroySurface = nullptr;
 std::atomic<unsigned> gObservedDestroySurfaceCount{0};
 std::atomic<bool> gGameEglContextUnbound{false};
 std::atomic<bool> gGameEglSurfaceDestroyed{false};
+std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
+std::atomic<bool> gVulkanTakeoverActive{false};
 std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
 // Kept separate from gGlThreadTid, which is updated later at window-surface creation.
@@ -332,6 +335,7 @@ EGLBoolean EGLAPIENTRY observeEglDestroyContext(EGLDisplay display, EGLContext c
 using ChooseConfigFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*);
 using MakeCurrentFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 using SwapBuffersFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface);
+void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface);
 ChooseConfigFn gOriginalChooseConfig = nullptr;
 std::atomic<unsigned> gObservedChooseConfigCount{0};
 MakeCurrentFn gOriginalMakeCurrent = nullptr;
@@ -570,6 +574,7 @@ EGLBoolean EGLAPIENTRY observeEglSwapBuffers(EGLDisplay display, EGLSurface surf
     auto original = gOriginalSwapBuffers;
     if (!original) return EGL_FALSE;
     const EGLBoolean result = original(display, surface);
+    if (result == EGL_TRUE) renderValidatedVulkanFrameAfterEglSwap(surface);
     const unsigned count = gObservedSwapCount.fetch_add(1) + 1;
     const auto threadName = currentThreadName();
     const auto tid = static_cast<long long>(syscall(SYS_gettid));

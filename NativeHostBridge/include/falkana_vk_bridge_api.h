@@ -36,6 +36,8 @@ struct FalkanaVkSpriteV1 {
     std::uint32_t blend_dst;
     FalkanaVkVertexV1 vertices[4];
 };
+static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
+static_assert(sizeof(FalkanaVkSpriteV1) == 96, "FalkanaVkSpriteV1 ABI size changed");
 
 extern "C" {
 __attribute__((visibility("default")))

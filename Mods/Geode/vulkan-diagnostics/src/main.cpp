@@ -2538,6 +2538,63 @@ std::mutex gSpriteSnapshotMutex;
 std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
 std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};
 std::atomic<std::uint64_t> gSpriteSnapshotsWithoutTextureGeneration{0};
+std::atomic<std::uint64_t> gValidatedSpriteFrames{0};
+
+// Build an ordered ABI batch from one original Cocos drawScene call.
+// This is staging/validation only; presentation stays on GLES until the
+// complete scene and surface ownership are verified on the device.
+void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
+    const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+    if (endSequence <= firstSequence) return;
+    const auto count = endSequence - firstSequence;
+    if (count > kSpriteSnapshotCapacity) {
+        log::warn("FALKANA_VK_FRAME_STAGE status=INCOMPLETE reason=SNAPSHOT_RING_OVERFLOW count={} capacity={}",
+                  count, kSpriteSnapshotCapacity);
+        return;
+    }
+
+    std::size_t missingGeneration = 0;
+    std::size_t invalidTransform = 0;
+    std::vector<FalkanaVkSpriteV1> batch;
+    batch.reserve(static_cast<std::size_t>(count));
+    {
+        std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+        for (std::uint64_t sequence = firstSequence; sequence < endSequence; ++sequence) {
+            const auto& snapshot = gSpriteDrawSnapshots[
+                static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity)];
+            if (!snapshot.textureGeneration) {
+                ++missingGeneration;
+                continue;
+            }
+            if (!snapshot.transformValid) {
+                ++invalidTransform;
+                continue;
+            }
+            FalkanaVkSpriteV1 sprite{};
+            sprite.texture_generation = snapshot.textureGeneration;
+            for (std::size_t vertex = 0; vertex < 4; ++vertex) {
+                const auto& source = snapshot.vertices[vertex];
+                auto& target = sprite.vertices[vertex];
+                target.x = source.x;
+                target.y = source.y;
+                target.u = source.u;
+                target.v = source.v;
+                target.r = source.red;
+                target.g = source.green;
+                target.b = source.blue;
+                target.a = source.alpha;
+            }
+            batch.emplace_back(sprite);
+        }
+    }
+
+    const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (frame <= 8 || frame % 120 == 0) {
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_sprites={} staged={} missing_texture_generation={} invalid_transform={} submit=DISABLED reason=SCENE_COVERAGE_AND_SWAPCHAIN_HANDOFF_NOT_VERIFIED",
+                  frame, count, batch.size(), missingGeneration, invalidTransform);
+    }
+}
+
 }
 
 class $modify(FalkanaProbeSprite, CCSprite) {
@@ -2864,6 +2921,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
 class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
+        const auto frameFirstSpriteSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
         static std::atomic<bool> reported{false};        if (!reported.exchange(true)) {
             if (gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
                 rollbackAngleEglHooks();
@@ -2935,6 +2993,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             log::info("FALKANA_NATIVE_VULKAN_HANDOFF_FEASIBILITY status=BLOCKED reason=NO_NATIVE_SCENE_RENDERER_OR_UPDATE_RENDER_SPLIT bridge_staged_by_geode=yes backend_surface_start_from_mod=NOT_CONNECTED cocos_draw_scene=ORIGINAL egl_surface_owner=SYSTEM_EGL cocos_gles_dispatch=SYSTEM_GLES");
         }
         CCDirector::drawScene();
+        validateCapturedSpriteFrame(frameFirstSpriteSequence);
     }
 };
 

@@ -350,6 +350,12 @@ bool createDevice() {
     pi.queueFamilyIndex=gQueueFamily;
     pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){error("vkCreateCommandPool(device)",r);return false;}
+    const std::uint8_t solidWhitePixel[4] = {255, 255, 255, 255};
+    if (!uploadRgba8Texture(FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1,
+            1, 1, solidWhitePixel, sizeof(solidWhitePixel))) {
+        error("upload reserved solid-white texture", VK_ERROR_OUT_OF_HOST_MEMORY);
+        return false;
+    }
     gDiag.flags|=FALKANA_VK_DEVICE_READY;return true;
 }
 bool mapCocosBlendFactor(std::uint32_t factor, VkBlendFactor& mapped) {

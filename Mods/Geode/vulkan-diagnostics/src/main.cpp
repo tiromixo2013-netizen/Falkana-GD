@@ -230,6 +230,8 @@ std::atomic<bool> gGameEglContextUnbound{false};
 std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
+std::mutex gEglWindowOwnershipMutex;
+std::unordered_map<std::uintptr_t, std::uintptr_t> gEglWindowSurfaceOwners;
 std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
 // Kept separate from gGlThreadTid, which is updated later at window-surface creation.
@@ -356,6 +358,10 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const auto threadName = currentThreadName();
     const EGLBoolean result = original(display, surface);
+    if (result == EGL_TRUE) {
+        std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
+        gEglWindowSurfaceOwners.erase(reinterpret_cast<std::uintptr_t>(surface));
+    }
     const unsigned count = gObservedDestroySurfaceCount.fetch_add(1) + 1;
     if (result == EGL_TRUE && isGameSurface && gVulkanTakeoverActive.load(std::memory_order_acquire)) {
         gVulkanTakeoverActive.store(false, std::memory_order_release);
@@ -426,12 +432,23 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
+    bool nativeWindowAlreadyEglOwned = false;
+    if (window) {
+        const auto nativeWindowKey = reinterpret_cast<std::uintptr_t>(window);
+        std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
+        for (const auto& owner : gEglWindowSurfaceOwners) {
+            if (owner.second == nativeWindowKey) {
+                nativeWindowAlreadyEglOwned = true;
+                break;
+            }
+        }
+    }
 
     // Experimental ownership transfer: Vulkan connects to the real Android
     // window first. Cocos receives a same-size EGL pbuffer so its update,
     // scheduler, and CPU-side scene traversal can continue without competing
     // with Vulkan for the window's BufferQueue.
-    if (takeoverSetting && startupRequested && window && nw > 0 && nh > 0) {
+    if (takeoverSetting && startupRequested && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
         EGLint surfaceBits = 0;
         const bool pbufferSupported =
             eglGetConfigAttrib(display, config, EGL_SURFACE_TYPE, &surfaceBits) &&
@@ -499,11 +516,19 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         }
     }
 
+    if (takeoverSetting && startupRequested && nativeWindowAlreadyEglOwned) {
+        log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=NATIVE_WINDOW_ALREADY_CONNECTED_BY_EGL");
+    }
     if (surface == EGL_NO_SURFACE) {
         // Normal safe path: preserve the original system EGL window surface.
         surface = original(display, config, window, attributes);
     }
 
+    if (surface != EGL_NO_SURFACE && window && !usedPbuffer) {
+        std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
+        gEglWindowSurfaceOwners[reinterpret_cast<std::uintptr_t>(surface)] =
+            reinterpret_cast<std::uintptr_t>(window);
+    }
     if (surface != EGL_NO_SURFACE) {
         (void)eglQuerySurface(display, surface, EGL_WIDTH, &sw);
         (void)eglQuerySurface(display, surface, EGL_HEIGHT, &sh);

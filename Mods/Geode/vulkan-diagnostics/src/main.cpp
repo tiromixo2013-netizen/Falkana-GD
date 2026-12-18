@@ -9,6 +9,7 @@
 #include <Geode/modify/CCDrawNode.hpp>
 #include <Geode/modify/CCLayer.hpp>
 #include <Geode/modify/CCLayerColor.hpp>
+#include <Geode/modify/CCLayerGradient.hpp>
 #include <Geode/modify/CCProgressTimer.hpp>
 #include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCTexture2D.hpp>
@@ -3482,6 +3483,71 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto blend = getBlendFunc();
 
+        FalkanaSpriteDrawRecord snapshot{};
+        snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+        snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;
+        snapshot.textureWidth = 1;
+        snapshot.textureHeight = 1;
+        snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
+        snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
+
+        const auto toByte = [](float value) {
+            return static_cast<std::uint8_t>(std::clamp(value * 255.f, 0.f, 255.f));
+        };
+        for (std::size_t i = 0; i < 4; ++i) {
+            const auto& position = m_pSquareVertices[i];
+            const auto& color = m_pSquareColors[i];
+            auto& out = snapshot.vertices[i];
+            if (canProject) {
+                const auto world = convertToWorldSpace(cocos2d::CCPoint(position.x, position.y));
+                out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                snapshot.transformValid = 1;
+            } else {
+                out.x = position.x;
+                out.y = position.y;
+            }
+            out.z = 0.f;
+            out.red = toByte(color.r);
+            out.green = toByte(color.g);
+            out.blue = toByte(color.b);
+            out.alpha = toByte(color.a);
+            out.u = 0.5f;
+            out.v = 0.5f;
+        }
+        snapshot.vertexZ = 0.f;
+        snapshot.red = snapshot.vertices[0].red;
+        snapshot.green = snapshot.vertices[0].green;
+        snapshot.blue = snapshot.vertices[0].blue;
+        snapshot.opacity = snapshot.vertices[0].alpha;
+
+        std::uint64_t sequence = 0;
+        {
+            std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+            sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+            const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
+            gSpriteDrawSnapshots[slot] = snapshot;
+        }
+        if (sequence >= kSpriteSnapshotCapacity)
+            gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
+        gObservedLayerColorDraws.fetch_add(1, std::memory_order_relaxed);
+    }
+};
+
+// CCLayerGradient overrides CCLayerColor::draw(), so it needs its own capture
+// hook. Preserve all four per-corner gradient colors using the Vulkan white texel.
+class $modify(FalkanaProbeLayerGradient, CCLayerGradient) {
+    void draw() {
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCLayerGradient::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+
+        auto* director = CCDirector::sharedDirector();
+        const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+        const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
+        const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
+        const auto blend = getBlendFunc();
         FalkanaSpriteDrawRecord snapshot{};
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
         snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;

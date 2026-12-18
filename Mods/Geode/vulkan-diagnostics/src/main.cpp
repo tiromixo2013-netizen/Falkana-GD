@@ -453,10 +453,25 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
+    // Never attach Vulkan WSI to a native window while its previous EGL
+    // window surface/context is still live. Wait for the GLThread to unbind
+    // its context and destroy the exact game EGLSurface, then take ownership
+    // on the next SurfaceView surface-create callback.
+    const bool eglWindowReleasedForVulkan =
+        gGameEglContextUnbound.load(std::memory_order_acquire) &&
+        gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
     const bool takeoverSetting = startupRequested &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
         gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
-        !gVulkanTakeoverFailed.load(std::memory_order_acquire);
+        !gVulkanTakeoverFailed.load(std::memory_order_acquire) &&
+        eglWindowReleasedForVulkan;
+    if (glThreadCandidate && startupRequested &&
+        gVulkanShadersReady.load(std::memory_order_acquire) &&
+        !eglWindowReleasedForVulkan) {
+        log::warn("FALKANA_VK_WINDOW_TAKEOVER status=DEFERRED reason=WAITING_FOR_REAL_EGL_WINDOW_RELEASE context_unbound={} game_surface_destroyed={} action=KEEP_NATIVE_VULKAN_REQUEST_PENDING",
+            gGameEglContextUnbound.load(std::memory_order_acquire) ? "yes" : "no",
+            gGameEglSurfaceDestroyed.load(std::memory_order_acquire) ? "yes" : "no");
+    }
     bool nativeWindowAlreadyEglOwned =
         gEglWindowOwnershipTrackingFailed.load(std::memory_order_acquire);
     if (window && !nativeWindowAlreadyEglOwned) {

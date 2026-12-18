@@ -2631,6 +2631,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
 
     std::size_t missingGeneration = 0;
     std::size_t invalidTransform = 0;
+    std::size_t unsupportedBlend = 0;
     std::vector<FalkanaVkSpriteV1> batch;
     batch.reserve(static_cast<std::size_t>(count));
     {
@@ -2644,6 +2645,12 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
             }
             if (!snapshot.transformValid) {
                 ++invalidTransform;
+                continue;
+            }
+            // Current Vulkan pipeline implements Cocos premultiplied-alpha
+            // blending only. Do not silently misrender additive/custom sprites.
+            if (snapshot.blendSrc != 1u || snapshot.blendDst != 0x0303u) {
+                ++unsupportedBlend;
                 continue;
             }
             FalkanaVkSpriteV1 sprite{};
@@ -2666,8 +2673,8 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_sprites={} staged={} missing_texture_generation={} invalid_transform={} submit=DISABLED reason=SCENE_COVERAGE_AND_SWAPCHAIN_HANDOFF_NOT_VERIFIED",
-                  frame, count, batch.size(), missingGeneration, invalidTransform);
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_sprites={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} submit=DISABLED reason=SCENE_COVERAGE_AND_SWAPCHAIN_HANDOFF_NOT_VERIFIED",
+                  frame, count, batch.size(), missingGeneration, invalidTransform, unsupportedBlend);
     }
 }
 

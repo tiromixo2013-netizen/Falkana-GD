@@ -569,12 +569,13 @@ bool mapCocosBlendFactor(std::uint32_t factor, VkBlendFactor& mapped) {
     }
 }
 
-std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destination) {
-    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(source)) << 32u) |
+std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destination, std::uint32_t stencilMode) {
+    return (static_cast<std::uint64_t>(stencilMode) << 48u) |
+        (static_cast<std::uint64_t>(static_cast<std::uint32_t>(source)) << 32u) |
         static_cast<std::uint32_t>(destination);
 }
 
-VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination) {
+VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination, std::uint32_t stencilMode, std::uint32_t compareOpGl) {
     if (!gDevice || !gSpriteRenderPass || !gSpritePipelineLayout ||
         !gSpriteVertexShader || !gSpriteFragmentShader) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo stages[2]{};
@@ -621,13 +622,31 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination)
     attachment.alphaBlendOp = VK_BLEND_OP_ADD;
     attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
         VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    if (stencilMode == 1u) attachment.colorWriteMask = 0;
     VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
     blend.attachmentCount = 1;
     blend.pAttachments = &attachment;
 
-    VkDynamicState dynamicStates[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkPipelineDepthStencilStateCreateInfo depthStencil{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+    if (stencilMode != 0u) {
+        depthStencil.stencilTestEnable = VK_TRUE;
+        VkStencilOpState stencil{};
+        stencil.failOp = stencilMode == 1u ? VK_STENCIL_OP_INVERT : VK_STENCIL_OP_KEEP;
+        stencil.passOp = VK_STENCIL_OP_KEEP;
+        stencil.depthFailOp = VK_STENCIL_OP_KEEP;
+        stencil.compareOp = stencilMode == 1u ? VK_COMPARE_OP_NEVER :
+            (compareOpGl == 0x0205u ? VK_COMPARE_OP_NOT_EQUAL : VK_COMPARE_OP_EQUAL);
+        stencil.compareMask = 0xffu;
+        stencil.writeMask = stencilMode == 1u ? 0xffu : 0u;
+        stencil.reference = 1u;
+        depthStencil.front = stencil;
+        depthStencil.back = stencil;
+    }
+    VkDynamicState dynamicStates[5] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR,
+        VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK,
+        VK_DYNAMIC_STATE_STENCIL_WRITE_MASK};
     VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-    dynamic.dynamicStateCount = 2;
+    dynamic.dynamicStateCount = 5;
     dynamic.pDynamicStates = dynamicStates;
 
     VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
@@ -638,6 +657,7 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination)
     info.pViewportState = &vp;
     info.pRasterizationState = &rs;
     info.pMultisampleState = &ms;
+    info.pDepthStencilState = &depthStencil;
     info.pColorBlendState = &blend;
     info.pDynamicState = &dynamic;
     info.layout = gSpritePipelineLayout;
@@ -653,14 +673,16 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination)
     return pipeline;
 }
 
-VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinationGl) {
+VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinationGl, std::uint32_t stencilMode = 0u, std::uint32_t compareOpGl = 0x0202u) {
     VkBlendFactor source{}, destination{};
     if (!mapCocosBlendFactor(sourceGl, source) ||
         !mapCocosBlendFactor(destinationGl, destination)) return VK_NULL_HANDLE;
-    const auto key = spriteBlendPipelineKey(source, destination);
+    if (stencilMode > 2u) return VK_NULL_HANDLE;
+    if (stencilMode == 2u && compareOpGl != 0x0202u && compareOpGl != 0x0205u) return VK_NULL_HANDLE;
+    const auto key = spriteBlendPipelineKey(source, destination, stencilMode ^ (compareOpGl == 0x0205u ? 4u : 0u));
     const auto found = gSpritePipelines.find(key);
     if (found != gSpritePipelines.end()) return found->second;
-    const auto pipeline = createSpritePipeline(source, destination);
+    const auto pipeline = createSpritePipeline(source, destination, stencilMode, compareOpGl);
     if (!pipeline) return VK_NULL_HANDLE;
     try {
         gSpritePipelines.emplace(key, pipeline);
@@ -1125,7 +1147,7 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     for (std::size_t i = 0; i < spriteCount; ++i) {
         const auto it = gTextures.find(sprites[i].texture_generation);
         if (it == gTextures.end() || !it->second.descriptor) return 0;
-        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst)) return 0;
+        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op)) return 0;
     }
 
     // Wait only before reusing the single-frame command buffer and mapped
@@ -1190,7 +1212,7 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
 
     VkPipeline activePipeline = VK_NULL_HANDLE;
     for (std::size_t i = 0; i < spriteCount; ++i) {
-        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst);
+        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op);
         if (!pipeline) {
             vkCmdEndRenderPass(cmd);
             error("sprite blend pipeline disappeared during recording", VK_ERROR_INITIALIZATION_FAILED);
@@ -1201,6 +1223,11 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
             activePipeline = pipeline;
         }
         const auto& texture = gTextures.find(sprites[i].texture_generation)->second;
+        if (sprites[i].stencil_mode != 0u) {
+            vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_reference);
+            vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_compare_mask);
+            vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_write_mask);
+        }
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipelineLayout,
             0, 1, &texture.descriptor, 0, nullptr);
         vkCmdDraw(cmd, 4, 1, static_cast<std::uint32_t>(i * 4u), 0);

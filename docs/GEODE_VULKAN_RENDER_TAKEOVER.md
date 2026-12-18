@@ -109,6 +109,12 @@ The backend also checks the result of `vkResetFences` before submitting work and
 
 These are source-level lifecycle/synchronization hardening changes. They do not add scene rendering, and no Android build or device test has been run.
 
+## Build-target separation audit (2026-12-18)
+
+The repository-root `CMakeLists.txt` still fetches, configures, and links Axmol for the separate Android shared-library/app target. That target is not the Geode mod and does not satisfy the current no-Axmol, original-Geometry-Dash-process requirement. Do not treat a successful root Android app build as proof of the Geode renderer takeover. The Geode mod has its own `Mods/Geode/vulkan-diagnostics/CMakeLists.txt`; the native backend is currently built separately and staged as ARM64 resources under `resources/vulkan`.
+
+The current Geode startup path stages and loads the bootstrap bridge, while the separate non-invasive probe checks Vulkan loader/device capability. It does not call the backend's live surface-start entry point. The feasibility log was corrected to report the actual blocker: no native Geometry Dash scene renderer and no update/render split, rather than incorrectly reporting that the early bridge is absent.
+
 ## Current blockers
 
 1. The exact 2.2081 `CCDirector::drawScene()` implementation and the scene

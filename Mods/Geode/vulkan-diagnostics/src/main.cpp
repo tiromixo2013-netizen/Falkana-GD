@@ -428,6 +428,25 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         gLastRed.store(red); gLastGreen.store(green); gLastBlue.store(blue);
         gLastAlpha.store(alpha); gLastDepth.store(depth); gLastStencil.store(stencil);
     }
+    // If Android recreated the GLSurfaceView window after the initial Vulkan
+    // surface setup, rebuild only the Vulkan swapchain on the validated GL thread.
+    // The real EGL surface creation above remains untouched.
+    if (glThreadCandidate && surface != EGL_NO_SURFACE &&
+        gCocosThreadCorrelationValidated.load(std::memory_order_acquire) &&
+        gVulkanSurfaceStarted.load(std::memory_order_acquire) && window) {
+        auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_surface_changed_v1"));
+        if (surfaceChanged) {
+            auto* nativeWindow = reinterpret_cast<ANativeWindow*>(window);
+            ANativeWindow_acquire(nativeWindow);
+            surfaceChanged(nativeWindow,
+                static_cast<std::uint32_t>(std::max(sw, 0)),
+                static_cast<std::uint32_t>(std::max(sh, 0)));
+            ANativeWindow_release(nativeWindow);
+            log::info("FALKANA_VK_SURFACE_RECREATE status=REQUESTED egl_surface=UNCHANGED frame_presented=NO");
+        }
+    }
+
     if (count <= 16 || glThreadCandidate) {
         const char* eglVendor = eglQueryString(display, EGL_VENDOR);
         const char* eglVersion = eglQueryString(display, EGL_VERSION);

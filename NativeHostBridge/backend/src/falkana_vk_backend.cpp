@@ -19,6 +19,7 @@ VkPhysicalDevice gPhysical=VK_NULL_HANDLE;
 VkDevice gDevice=VK_NULL_HANDLE;
 VkQueue gQueue=VK_NULL_HANDLE;
 std::uint32_t gQueueFamily=UINT32_MAX;
+std::vector<std::uint32_t> gGraphicsQueueFamilies;
 VkSurfaceKHR gSurface=VK_NULL_HANDLE;
 VkSwapchainKHR gSwapchain=VK_NULL_HANDLE;
 VkFormat gFormat=VK_FORMAT_UNDEFINED;
@@ -422,29 +423,59 @@ bool chooseDevice() {
     std::vector<VkPhysicalDevice> ds(n);
     r=vkEnumeratePhysicalDevices(gInstance,&n,ds.data());
     if(r!=VK_SUCCESS){error("vkEnumeratePhysicalDevices(list)",r);return false;}
+
     for(auto p:ds){
         if(!hasExtension(p,VK_KHR_SWAPCHAIN_EXTENSION_NAME))continue;
-        std::uint32_t qn=0;vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
+        VkPhysicalDeviceProperties props{};
+        vkGetPhysicalDeviceProperties(p,&props);
+        if(props.apiVersion < VK_API_VERSION_1_1)continue;
+
+        std::uint32_t qn=0;
+        vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
         if(!qn)continue;
         std::vector<VkQueueFamilyProperties> qs(qn);
         vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,qs.data());
+
+        std::vector<std::uint32_t> graphicsFamilies;
         for(std::uint32_t i=0;i<qn;++i){
-            if(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT){gPhysical=p;gQueueFamily=i;break;}
+            if((qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT) && qs[i].queueCount>0)
+                graphicsFamilies.push_back(i);
         }
-        if(gPhysical)break;
+        if(graphicsFamilies.empty())continue;
+
+        gPhysical=p;
+        gGraphicsQueueFamilies=std::move(graphicsFamilies);
+        gQueueFamily=gGraphicsQueueFamilies.front();
+        std::snprintf(gDiag.physical_device,sizeof(gDiag.physical_device),"%s",props.deviceName);
+        return true;
     }
-    if(!gPhysical){error("no graphics queue family with VK_KHR_swapchain",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
-    VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(gPhysical,&props);
-    std::snprintf(gDiag.physical_device,sizeof(gDiag.physical_device),"%s",props.deviceName);
-    return true;
+    error("no Vulkan 1.1 physical device with VK_KHR_swapchain and a graphics queue",
+          VK_ERROR_FEATURE_NOT_PRESENT);
+    return false;
 }
 bool createDevice() {
-    float priority=1.f;VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
-    qi.queueFamilyIndex=gQueueFamily;qi.queueCount=1;qi.pQueuePriorities=&priority;
+    if(gGraphicsQueueFamilies.empty()){
+        error("device creation has no enumerated graphics queue families",VK_ERROR_INITIALIZATION_FAILED);
+        return false;
+    }
+    float priority=1.f;
+    std::vector<VkDeviceQueueCreateInfo> queueInfos;
+    queueInfos.reserve(gGraphicsQueueFamilies.size());
+    for(const auto family:gGraphicsQueueFamilies){
+        VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+        qi.queueFamilyIndex=family;
+        qi.queueCount=1;
+        qi.pQueuePriorities=&priority;
+        queueInfos.push_back(qi);
+    }
     const char* exts[]={VK_KHR_SWAPCHAIN_EXTENSION_NAME};
-    VkDeviceCreateInfo ci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};ci.queueCreateInfoCount=1;ci.pQueueCreateInfos=&qi;
-    ci.enabledExtensionCount=1;ci.ppEnabledExtensionNames=exts;
-    VkResult r=vkCreateDevice(gPhysical,&ci,nullptr,&gDevice);if(r!=VK_SUCCESS){error("vkCreateDevice",r);return false;}
+    VkDeviceCreateInfo ci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+    ci.queueCreateInfoCount=static_cast<std::uint32_t>(queueInfos.size());
+    ci.pQueueCreateInfos=queueInfos.data();
+    ci.enabledExtensionCount=1;
+    ci.ppEnabledExtensionNames=exts;
+    VkResult r=vkCreateDevice(gPhysical,&ci,nullptr,&gDevice);
+    if(r!=VK_SUCCESS){error("vkCreateDevice",r);return false;}
     vkGetDeviceQueue(gDevice,gQueueFamily,0,&gQueue);
     VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     if((r=vkCreateSemaphore(gDevice,&si,nullptr,&gAcquire))!=VK_SUCCESS){error("vkCreateSemaphore(acquire)",r);return false;}
@@ -661,9 +692,45 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
         surfaceInfo.window=window;
         r=vkCreateAndroidSurfaceKHR(gInstance,&surfaceInfo,nullptr,&gSurface);
         if(r!=VK_SUCCESS){error("vkCreateAndroidSurfaceKHR(surface rebuild)",r);return false;}
+    }
+    // A device can expose multiple graphics queues, and not every graphics
+    // family is guaranteed to support Android presentation. All graphics
+    // families were enabled at device creation; select the first family that
+    // can both render and present this concrete Android surface.
+    std::uint32_t presentFamily=UINT32_MAX;
+    for(const auto family:gGraphicsQueueFamilies){
         VkBool32 canPresent=VK_FALSE;
-        r=vkGetPhysicalDeviceSurfaceSupportKHR(gPhysical,gQueueFamily,gSurface,&canPresent);
-        if(r!=VK_SUCCESS||!canPresent){error("existing graphics queue cannot present to rebuilt Android surface",r==VK_SUCCESS?VK_ERROR_FEATURE_NOT_PRESENT:r);return false;}
+        r=vkGetPhysicalDeviceSurfaceSupportKHR(gPhysical,family,gSurface,&canPresent);
+        if(r==VK_SUCCESS && canPresent){presentFamily=family;break;}
+    }
+    if(presentFamily==UINT32_MAX){
+        error("no enabled Vulkan graphics queue family can present to the Android surface",
+              VK_ERROR_FEATURE_NOT_PRESENT);
+        return false;
+    }
+    if(presentFamily!=gQueueFamily){
+        if(vkDeviceWaitIdle(gDevice)!=VK_SUCCESS){
+            error("vkDeviceWaitIdle before selecting Android present queue",VK_ERROR_DEVICE_LOST);
+            return false;
+        }
+        // The upload command pool is family-specific. Swapchain command buffers
+        // have already been released by destroySwapchain() on recreation.
+        if(gCommandPool){
+            if(!gCommands.empty()){
+                error("cannot switch present queue while swapchain command buffers remain allocated",
+                      VK_ERROR_INITIALIZATION_FAILED);
+                return false;
+            }
+            vkDestroyCommandPool(gDevice,gCommandPool,nullptr);
+            gCommandPool=VK_NULL_HANDLE;
+        }
+        gQueueFamily=presentFamily;
+        vkGetDeviceQueue(gDevice,gQueueFamily,0,&gQueue);
+        VkCommandPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+        poolInfo.queueFamilyIndex=gQueueFamily;
+        poolInfo.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        r=vkCreateCommandPool(gDevice,&poolInfo,nullptr,&gCommandPool);
+        if(r!=VK_SUCCESS){error("vkCreateCommandPool(selected present queue)",r);return false;}
     }
     VkSurfaceCapabilitiesKHR caps{};r=vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gPhysical,gSurface,&caps);
     if(r!=VK_SUCCESS){error("vkGetPhysicalDeviceSurfaceCapabilitiesKHR",r);return false;}

@@ -38,6 +38,7 @@ VkDescriptorSetLayout gSpriteDescriptorLayout=VK_NULL_HANDLE;
 VkDescriptorPool gSpriteDescriptorPool=VK_NULL_HANDLE;
 VkPipelineLayout gSpritePipelineLayout=VK_NULL_HANDLE;
 VkPipeline gSpritePipeline=VK_NULL_HANDLE;
+std::unordered_map<std::uint64_t, VkPipeline> gSpritePipelines;
 bool gSwapchainColorAttachment=false;
 struct SpriteGpuVertex { float x, y, u, v; std::uint8_t r, g, b, a; };
 ANativeWindow* gWindow=nullptr;
@@ -257,7 +258,10 @@ void destroySpriteRenderObjects() {
     if (!gDevice) return;
     for (auto fb : gSpriteFramebuffers) if (fb) vkDestroyFramebuffer(gDevice, fb, nullptr);
     gSpriteFramebuffers.clear();
-    if (gSpritePipeline) vkDestroyPipeline(gDevice, gSpritePipeline, nullptr);
+    for (const auto& entry : gSpritePipelines) {
+        if (entry.second) vkDestroyPipeline(gDevice, entry.second, nullptr);
+    }
+    gSpritePipelines.clear();
     gSpritePipeline = VK_NULL_HANDLE;
     if (gSpriteDescriptorPool) vkDestroyDescriptorPool(gDevice, gSpriteDescriptorPool, nullptr);
     gSpriteDescriptorPool = VK_NULL_HANDLE;
@@ -348,6 +352,124 @@ bool createDevice() {
     if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){error("vkCreateCommandPool(device)",r);return false;}
     gDiag.flags|=FALKANA_VK_DEVICE_READY;return true;
 }
+bool mapCocosBlendFactor(std::uint32_t factor, VkBlendFactor& mapped) {
+    switch (factor) {
+        case 0x0000u: mapped = VK_BLEND_FACTOR_ZERO; return true; // GL_ZERO
+        case 0x0001u: mapped = VK_BLEND_FACTOR_ONE; return true; // GL_ONE
+        case 0x0300u: mapped = VK_BLEND_FACTOR_SRC_COLOR; return true;
+        case 0x0301u: mapped = VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR; return true;
+        case 0x0302u: mapped = VK_BLEND_FACTOR_SRC_ALPHA; return true;
+        case 0x0303u: mapped = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; return true;
+        case 0x0304u: mapped = VK_BLEND_FACTOR_DST_ALPHA; return true;
+        case 0x0305u: mapped = VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA; return true;
+        case 0x0306u: mapped = VK_BLEND_FACTOR_DST_COLOR; return true;
+        case 0x0307u: mapped = VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR; return true;
+        default: return false;
+    }
+}
+
+std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destination) {
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(source)) << 32u) |
+        static_cast<std::uint32_t>(destination);
+}
+
+VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination) {
+    if (!gDevice || !gSpriteRenderPass || !gSpritePipelineLayout ||
+        !gSpriteVertexShader || !gSpriteFragmentShader) return VK_NULL_HANDLE;
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    stages[0].module = gSpriteVertexShader;
+    stages[0].pName = "main";
+    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    stages[1].module = gSpriteFragmentShader;
+    stages[1].pName = "main";
+
+    VkVertexInputBindingDescription binding{0, sizeof(SpriteGpuVertex), VK_VERTEX_INPUT_RATE_VERTEX};
+    VkVertexInputAttributeDescription attrs[3]{};
+    attrs[0] = {0, 0, VK_FORMAT_R32G32_SFLOAT, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, x))};
+    attrs[1] = {1, 0, VK_FORMAT_R32G32_SFLOAT, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, u))};
+    attrs[2] = {2, 0, VK_FORMAT_R8G8B8A8_UNORM, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, r))};
+    VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+    vi.vertexBindingDescriptionCount = 1;
+    vi.pVertexBindingDescriptions = &binding;
+    vi.vertexAttributeDescriptionCount = 3;
+    vi.pVertexAttributeDescriptions = attrs;
+
+    VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+    vp.viewportCount = 1;
+    vp.scissorCount = 1;
+    VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+    rs.polygonMode = VK_POLYGON_MODE_FILL;
+    rs.cullMode = VK_CULL_MODE_NONE;
+    rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rs.lineWidth = 1.0f;
+    VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    VkPipelineColorBlendAttachmentState attachment{};
+    attachment.blendEnable = VK_TRUE;
+    attachment.srcColorBlendFactor = source;
+    attachment.dstColorBlendFactor = destination;
+    attachment.colorBlendOp = VK_BLEND_OP_ADD;
+    attachment.srcAlphaBlendFactor = source;
+    attachment.dstAlphaBlendFactor = destination;
+    attachment.alphaBlendOp = VK_BLEND_OP_ADD;
+    attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+        VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+    blend.attachmentCount = 1;
+    blend.pAttachments = &attachment;
+
+    VkDynamicState dynamicStates[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
+    dynamic.dynamicStateCount = 2;
+    dynamic.pDynamicStates = dynamicStates;
+
+    VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+    info.stageCount = 2;
+    info.pStages = stages;
+    info.pVertexInputState = &vi;
+    info.pInputAssemblyState = &ia;
+    info.pViewportState = &vp;
+    info.pRasterizationState = &rs;
+    info.pMultisampleState = &ms;
+    info.pColorBlendState = &blend;
+    info.pDynamicState = &dynamic;
+    info.layout = gSpritePipelineLayout;
+    info.renderPass = gSpriteRenderPass;
+    info.subpass = 0;
+
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    const VkResult result = vkCreateGraphicsPipelines(gDevice, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
+    if (result != VK_SUCCESS) {
+        error("vkCreateGraphicsPipelines(sprite blend variant)", result);
+        return VK_NULL_HANDLE;
+    }
+    return pipeline;
+}
+
+VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinationGl) {
+    VkBlendFactor source{}, destination{};
+    if (!mapCocosBlendFactor(sourceGl, source) ||
+        !mapCocosBlendFactor(destinationGl, destination)) return VK_NULL_HANDLE;
+    const auto key = spriteBlendPipelineKey(source, destination);
+    const auto found = gSpritePipelines.find(key);
+    if (found != gSpritePipelines.end()) return found->second;
+    const auto pipeline = createSpritePipeline(source, destination);
+    if (!pipeline) return VK_NULL_HANDLE;
+    try {
+        gSpritePipelines.emplace(key, pipeline);
+    } catch (...) {
+        vkDestroyPipeline(gDevice, pipeline, nullptr);
+        return VK_NULL_HANDLE;
+    }
+    return pipeline;
+}
+
 bool createSpriteRenderObjects() {
     if (!gDevice || !gSwapchainColorAttachment || gViews.empty()) return false;
     VkAttachmentDescription color{};
@@ -405,46 +527,19 @@ bool createSpriteRenderObjects() {
     }
 
     if (!gSpriteVertexShader || !gSpriteFragmentShader) return true;
-    VkPipelineShaderStageCreateInfo stages[2]{};
-    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT; stages[0].module = gSpriteVertexShader; stages[0].pName = "main";
-    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT; stages[1].module = gSpriteFragmentShader; stages[1].pName = "main";
-    VkVertexInputBindingDescription binding{0, sizeof(SpriteGpuVertex), VK_VERTEX_INPUT_RATE_VERTEX};
-    VkVertexInputAttributeDescription attrs[3]{};
-    attrs[0] = {0, 0, VK_FORMAT_R32G32_SFLOAT, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, x))};
-    attrs[1] = {1, 0, VK_FORMAT_R32G32_SFLOAT, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, u))};
-    attrs[2] = {2, 0, VK_FORMAT_R8G8B8A8_UNORM, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, r))};
-    VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-    vi.vertexBindingDescriptionCount = 1; vi.pVertexBindingDescriptions = &binding;
-    vi.vertexAttributeDescriptionCount = 3; vi.pVertexAttributeDescriptions = attrs;
-    VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
-    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-    VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
-    vp.viewportCount = 1; vp.scissorCount = 1;
-    VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
-    rs.polygonMode = VK_POLYGON_MODE_FILL; rs.cullMode = VK_CULL_MODE_NONE;
-    rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; rs.lineWidth = 1.0f;
-    VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-    VkPipelineColorBlendAttachmentState ba{};
-    ba.blendEnable = VK_TRUE; ba.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
-    ba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; ba.colorBlendOp = VK_BLEND_OP_ADD;
-    ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    ba.alphaBlendOp = VK_BLEND_OP_ADD;
-    ba.colorWriteMask = VK_COLOR_COMPONENT_R_BIT|VK_COLOR_COMPONENT_G_BIT|VK_COLOR_COMPONENT_B_BIT|VK_COLOR_COMPONENT_A_BIT;
-    VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
-    bs.attachmentCount = 1; bs.pAttachments = &ba;
-    VkDynamicState dynStates[2]={VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR};
-    VkPipelineDynamicStateCreateInfo dyn{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-    dyn.dynamicStateCount=2; dyn.pDynamicStates=dynStates;
-    VkGraphicsPipelineCreateInfo pi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
-    pi.stageCount=2; pi.pStages=stages; pi.pVertexInputState=&vi; pi.pInputAssemblyState=&ia;
-    pi.pViewportState=&vp; pi.pRasterizationState=&rs; pi.pMultisampleState=&ms;
-    pi.pColorBlendState=&bs; pi.pDynamicState=&dyn; pi.layout=gSpritePipelineLayout;
-    pi.renderPass=gSpriteRenderPass; pi.subpass=0;
-    vr=vkCreateGraphicsPipelines(gDevice,VK_NULL_HANDLE,1,&pi,nullptr,&gSpritePipeline);
-    if(vr!=VK_SUCCESS){error("vkCreateGraphicsPipelines(sprite)",vr);return false;}
+    const auto defaultPipeline = createSpritePipeline(
+        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);
+    if (!defaultPipeline) return false;
+    const auto defaultKey = spriteBlendPipelineKey(
+        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);
+    try {
+        gSpritePipelines.emplace(defaultKey, defaultPipeline);
+    } catch (...) {
+        vkDestroyPipeline(gDevice, defaultPipeline, nullptr);
+        error("tracking default sprite blend pipeline", VK_ERROR_OUT_OF_HOST_MEMORY);
+        return false;
+    }
+    gSpritePipeline = defaultPipeline;
     return true;
 }
 
@@ -662,6 +757,7 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     for (std::size_t i = 0; i < spriteCount; ++i) {
         const auto it = gTextures.find(sprites[i].texture_generation);
         if (it == gTextures.end() || !it->second.descriptor) return 0;
+        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst)) return 0;
     }
     VkResult result = vkWaitForFences(gDevice, 1, &gFence, VK_TRUE, UINT64_MAX);
     if (result != VK_SUCCESS) { error("vkWaitForFences(sprite)", result); return 0; }
@@ -736,10 +832,20 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     VkRect2D scissor{}; scissor.extent = gExtent;
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipeline);
     VkDeviceSize vertexOffset = 0;
     vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer, &vertexOffset);
+    VkPipeline activePipeline = VK_NULL_HANDLE;
     for (std::size_t i = 0; i < spriteCount; ++i) {
+        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst);
+        if (!pipeline) {
+            vkCmdEndRenderPass(cmd);
+            cleanupBuffer();
+            return 0;
+        }
+        if (pipeline != activePipeline) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            activePipeline = pipeline;
+        }
         const auto& texture = gTextures.find(sprites[i].texture_generation)->second;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipelineLayout,
             0, 1, &texture.descriptor, 0, nullptr);

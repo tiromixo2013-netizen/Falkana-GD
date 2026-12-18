@@ -17,9 +17,4 @@
       "default": true
     }
   },
-  "resources": {
-    "folders": [
-      "resources/angle"
-    ]
-  }
 }

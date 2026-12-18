@@ -15,6 +15,7 @@
 
 namespace {
 using BackendGetFn = const FalkanaVkDiagnosticsV1* (*)();
+using PrepareDeviceFn = int (*)();
 using StartFn = int (*)(void*, std::uint32_t, std::uint32_t);
 using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
 using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
@@ -27,6 +28,7 @@ std::atomic<bool> gRequested{false};
 std::atomic<bool> gInitialized{false};
 void* gBackendHandle = nullptr;
 BackendGetFn gBackendGet = nullptr;
+PrepareDeviceFn gPrepareDevice = nullptr;
 StartFn gStart = nullptr;
 SurfaceFn gSurfaceChanged = nullptr;
 UploadTextureFn gUploadTexture = nullptr;
@@ -113,6 +115,7 @@ bool loadBackend() {
     }
     std::snprintf(gDiag.backend_path, sizeof(gDiag.backend_path), "%s", path.c_str());
     if (!resolve(gBackendGet, "falkana_vk_get_diagnostics_v1") ||
+        !resolve(gPrepareDevice, "falkana_vk_backend_prepare_device_v1") ||
         !resolve(gStart, "falkana_vk_backend_start_v1") ||
         !resolve(gSurfaceChanged, "falkana_vk_backend_surface_changed_v1") ||
         !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||
@@ -171,6 +174,12 @@ int falkana_vk_set_startup_request_v1(std::uint32_t enabled) {
 extern "C" __attribute__((visibility("default")))
 int falkana_vk_startup_requested_v1() {
     return gRequested.load(std::memory_order_acquire) ? 1 : 0;
+}
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_prepare_device_v1() {
+    if (!gRequested.load(std::memory_order_acquire) || !gPrepareDevice) return 0;
+    return gPrepareDevice();
 }
 
 extern "C" __attribute__((visibility("default")))

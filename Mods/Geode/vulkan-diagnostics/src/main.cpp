@@ -3108,16 +3108,20 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
         snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
         snapshot.textureGeneration = findTextureGeneration(texture);
-        if (!snapshot.textureGeneration) {
-            // Some retail loaders bypass the hooked CCTexture2D init overloads.
-            // Recover a stable generation at first sprite use, then snapshot the
-            // already-created GL texture while this draw callback owns a live
-            // EGL context. The readback remains bounded by the existing 64 MiB
-            // capture budget and is attempted at most once per generation.
+        if (!snapshot.textureGeneration)
             snapshot.textureGeneration = findOrRegisterTextureGeneration(texture);
+
+        // A generation can be known even when its original loader path did not
+        // provide Vulkan pixels (e.g. initWithImage/ETC/PVR FBO readback failed).
+        // Retry once at first actual sprite draw, where the GL object is known
+        // to be live and the game EGL context should be current. Do not gate this
+        // on a missing generation: that was silently skipping all registered-
+        // but-not-uploaded textures and caused large holes in the scene.
+        if (snapshot.textureGeneration &&
+            !isVulkanTextureUploaded(snapshot.textureGeneration)) {
             const auto currentContext = eglGetCurrentContext();
             const auto currentSurface = eglGetCurrentSurface(EGL_DRAW);
-            if (snapshot.textureGeneration && currentContext != EGL_NO_CONTEXT &&
+            if (currentContext != EGL_NO_CONTEXT &&
                 currentSurface != EGL_NO_SURFACE &&
                 claimTextureReadbackAttempt(snapshot.textureGeneration)) {
                 GLenum fallbackFramebufferStatus = 0;

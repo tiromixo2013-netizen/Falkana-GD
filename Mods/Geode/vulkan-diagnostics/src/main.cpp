@@ -3071,7 +3071,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     }
     if (frame <= 8 || frame % 120 == 0) {
         log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} non_sprite_records={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={} frame_batch_quads={} frame_particle_quads={} frame_particle_batch_quads={}",
-                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend, unsupportedDrawables,
+                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend, capturedNonSpriteRecords,
                   completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
                   gObservedParticleDraws.load(), gObservedParticleQuads.load(),

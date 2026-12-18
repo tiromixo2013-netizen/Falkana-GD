@@ -31,6 +31,8 @@ struct FalkanaVkVertexV1 {
 };
 struct FalkanaVkSpriteV1 {
     std::uint64_t texture_generation;
+    std::uint32_t blend_src;
+    std::uint32_t blend_dst;
     FalkanaVkVertexV1 vertices[4];
 };
 

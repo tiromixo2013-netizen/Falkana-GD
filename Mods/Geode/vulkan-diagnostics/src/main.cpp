@@ -2482,6 +2482,73 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         }
         return true;
     }
+
+    // The retail loader has independent image/PVR/ETC entry points. Observe
+    // their resulting CCTexture2D metadata as well; do not copy encoded files
+    // or assume that these paths expose linear RGBA source bytes.
+    bool initWithImage(CCImage* image) {
+        const bool initialized = CCTexture2D::initWithImage(image);
+        if (initialized) {
+            const auto format = getPixelFormat();
+            log::info(
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage gl_name={} format={} bpp={} size={}x{} capture=METADATA_ONLY",
+                getName(), static_cast<unsigned int>(format),
+                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
+            );
+        } else {
+            log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initWithImage");
+        }
+        return initialized;
+    }
+
+    bool initWithETCFile(const char* file) {
+        const bool initialized = CCTexture2D::initWithETCFile(file);
+        if (initialized) {
+            const auto format = getPixelFormat();
+            log::info(
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithETCFile gl_name={} format={} bpp={} size={}x{} capture=METADATA_ONLY",
+                getName(), static_cast<unsigned int>(format),
+                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
+            );
+        } else {
+            log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initWithETCFile");
+        }
+        return initialized;
+    }
+
+    bool initWithPVRFile(const char* file) {
+        const bool initialized = CCTexture2D::initWithPVRFile(file);
+        if (initialized) {
+            const auto format = getPixelFormat();
+            log::info(
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithPVRFile gl_name={} format={} bpp={} size={}x{} capture=METADATA_ONLY",
+                getName(), static_cast<unsigned int>(format),
+                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
+            );
+        } else {
+            log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initWithPVRFile");
+        }
+        return initialized;
+    }
+
+    bool initPremultipliedATextureWithImage(
+        CCImage* image, unsigned int width, unsigned int height
+    ) {
+        const bool initialized = CCTexture2D::initPremultipliedATextureWithImage(
+            image, width, height
+        );
+        if (initialized) {
+            const auto format = getPixelFormat();
+            log::info(
+                "FALKANA_TEXTURE_SOURCE result=OK source=initPremultipliedATextureWithImage gl_name={} format={} bpp={} size={}x{} capture=METADATA_ONLY",
+                getName(), static_cast<unsigned int>(format),
+                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
+            );
+        } else {
+            log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initPremultipliedATextureWithImage");
+        }
+        return initialized;
+    }
 };
 
 class $modify(FalkanaProbeDirector, CCDirector) {

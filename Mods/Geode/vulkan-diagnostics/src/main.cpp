@@ -229,6 +229,10 @@ std::atomic<unsigned> gObservedDestroySurfaceCount{0};
 std::atomic<bool> gGameEglContextUnbound{false};
 std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
+// Full-scene Vulkan coverage is not yet proven on-device. Keep the
+// experimental window takeover fail-closed until every drawable class,
+// texture, blend mode, and orientation is validated.
+constexpr bool kVulkanSceneCoverageVerifiedForTakeover = false;
 std::atomic<bool> gVulkanTakeoverActive{false};
 std::atomic<bool> gVulkanCaptureEnabled{false};
 std::atomic<bool> gVulkanShadersReady{false};
@@ -438,10 +442,16 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    const bool takeoverSetting = glThreadCandidate && tid != 0 &&
-        tid == gGlThreadTid.load(std::memory_order_acquire) &&
-        tid == gFirstGlThreadTid.load(std::memory_order_acquire) &&
+    const bool takeoverRequested =
         Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
+    const bool takeoverSetting = takeoverRequested &&
+        kVulkanSceneCoverageVerifiedForTakeover &&
+        glThreadCandidate && tid != 0 &&
+        tid == gGlThreadTid.load(std::memory_order_acquire) &&
+        tid == gFirstGlThreadTid.load(std::memory_order_acquire);
+    if (takeoverRequested && !kVulkanSceneCoverageVerifiedForTakeover) {
+        log::warn("FALKANA_VK_WINDOW_TAKEOVER status=BLOCKED reason=SCENE_COVERAGE_NOT_PROVEN fallback=ORIGINAL_EGL_GLES");
+    }
     if (glThreadCandidate) {
         gVulkanTakeoverActive.store(false, std::memory_order_release);
         gVulkanPbufferSurface.store(0, std::memory_order_release);
@@ -2849,7 +2859,12 @@ std::atomic<bool> gVulkanSurfaceOwnershipBlockerReported{false};
 // EGL context and EGL surface have been correlated. This does not submit or
 // present a Vulkan frame; GLES remains the live presentation owner.
 void tryStartVulkanSurfaceAfterThreadValidation() {
-    if (!gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
+    // This legacy retry path runs after EGL surface destruction. It must not
+    // race a still-connected Android BufferQueue or recreate a second
+    // VkAndroidSurface for a window already used by the takeover path.
+    // Surface creation is owned exclusively by the guarded takeover path.
+    if (!gVulkanTakeoverActive.load(std::memory_order_acquire) ||
+        !gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
         gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
         gVulkanSurfaceStartAttempts.load(std::memory_order_acquire) >= 3) return;
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(

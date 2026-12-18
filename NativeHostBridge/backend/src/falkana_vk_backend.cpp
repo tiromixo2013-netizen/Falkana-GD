@@ -793,12 +793,49 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v
         "surface/swapchain ready; no frame presented; original GLES remains presentation owner");
     return 1;
 }
-extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surface_changed_v1(void* w,std::uint32_t,std::uint32_t){
-    std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(w);if(!window||!gDevice)return;
-    destroySwapchain();if(gWindow)ANativeWindow_release(gWindow);ANativeWindow_acquire(window);gWindow=window;
-    if(createSurfaceAndSwapchain(window)) {
+extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surface_changed_v1(
+    void* w, std::uint32_t callbackWidth, std::uint32_t callbackHeight) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    auto* window = static_cast<ANativeWindow*>(w);
+    if (!window || !gDevice) return;
+
+    // Android can deliver a transient zero-sized surface while the Activity
+    // changes orientation or recreates its window. Do not tear down a valid
+    // swapchain until a usable size is available.
+    if (callbackWidth == 0 || callbackHeight == 0) {
         std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
-            "surface/swapchain recreated without presenting; original GLES remains presentation owner");
+            "ignored transient zero-size surface callback (%u x %u); keeping current swapchain",
+            callbackWidth, callbackHeight);
+        return;
+    }
+
+    const int windowWidth = ANativeWindow_getWidth(window);
+    const int windowHeight = ANativeWindow_getHeight(window);
+    if (windowWidth <= 0 || windowHeight <= 0) {
+        std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+            "ignored surface callback (%u x %u): ANativeWindow size is not ready (%d x %d)",
+            callbackWidth, callbackHeight, windowWidth, windowHeight);
+        return;
+    }
+
+    // A non-zero callback is the point at which it is safe to replace the
+    // previous surface. destroySwapchain waits for device idle before freeing
+    // framebuffers, command buffers, semaphores, views, and the old surface.
+    destroySwapchain();
+    if (gWindow) ANativeWindow_release(gWindow);
+    ANativeWindow_acquire(window);
+    gWindow = window;
+
+    if (createSurfaceAndSwapchain(window)) {
+        std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+            "surface recreated: callback=%u x %u native=%d x %d swapchain=%u x %u; "
+            "original GLES remains presentation owner",
+            callbackWidth, callbackHeight, windowWidth, windowHeight,
+            gExtent.width, gExtent.height);
+    } else {
+        std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+            "surface recreation failed: callback=%u x %u native=%d x %d",
+            callbackWidth, callbackHeight, windowWidth, windowHeight);
     }
 }
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_pause_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=true;if(gDevice)vkDeviceWaitIdle(gDevice);}

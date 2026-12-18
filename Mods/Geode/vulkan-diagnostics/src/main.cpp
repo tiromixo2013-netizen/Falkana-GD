@@ -3,6 +3,7 @@
 #include <Geode/utils/AndroidEvent.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCSprite.hpp>
+#include <Geode/modify/CCSpriteBatchNode.hpp>
 #include <Geode/modify/CCTexture2D.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
@@ -2440,6 +2441,8 @@ void installTouchSafetyGuard() {
 namespace {
 std::atomic<std::uint64_t> gObservedSpriteDraws{0};
 std::atomic<std::uint64_t> gObservedSpriteNullTextures{0};
+std::atomic<std::uint64_t> gObservedBatchDraws{0};
+std::atomic<std::uint64_t> gObservedBatchQuads{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
 constexpr std::size_t kMaxLoggedSpriteTextures = 32;
@@ -2897,7 +2900,101 @@ class $modify(FalkanaProbeSprite, CCSprite) {
     }
 };
 
-// Observe the raw-data upload entry point. The hook deliberately forwards the
+// CCSpriteBatchNode bypasses CCSprite::draw() for its descendants and submits
+// the TextureAtlas quad array in one draw. Capture those exact quads after the
+// stock GLES draw so the Vulkan scene inventory does not silently omit levels'
+ // most heavily batched geometry.
+class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
+    void draw() {
+        CCSpriteBatchNode::draw();
+
+        const auto batchNumber = gObservedBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
+        auto* atlas = getTextureAtlas();
+        auto* texture = getTexture();
+        if (!atlas || !texture) return;
+
+        const auto totalQuads = atlas->getTotalQuads();
+        const auto* quads = atlas->getQuads();
+        if (!quads || totalQuads == 0) return;
+
+        const auto textureName = static_cast<unsigned int>(texture->getName());
+        const auto width = texture->getPixelsWide();
+        const auto height = texture->getPixelsHigh();
+        const auto generation = findTextureGeneration(texture);
+        const auto blend = getBlendFunc();
+        auto* director = CCDirector::sharedDirector();
+        const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+        const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
+        const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
+        auto* descendants = getDescendants();
+
+        for (unsigned int index = 0; index < totalQuads; ++index) {
+            const auto& quad = quads[index];
+            FalkanaSpriteDrawRecord snapshot{};
+            snapshot.sprite = descendants && index < descendants->count()
+                ? reinterpret_cast<std::uintptr_t>(descendants->objectAtIndex(index))
+                : reinterpret_cast<std::uintptr_t>(this);
+            snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
+            snapshot.textureGeneration = generation;
+            snapshot.glTexture = textureName;
+            snapshot.textureWidth = width;
+            snapshot.textureHeight = height;
+            snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
+            snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
+            snapshot.zOrder = index;
+
+            const auto copyVertex = [&](FalkanaSpriteVertex& out, const ccVertex3F& position,
+                                        const ccColor4B& color, const ccTex2F& uv) {
+                out.z = position.z;
+                if (canProject) {
+                    const auto world = convertToWorldSpace(cocos2d::CCPoint(position.x, position.y));
+                    out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                    out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                    snapshot.transformValid = 1;
+                } else {
+                    out.x = position.x;
+                    out.y = position.y;
+                }
+                out.red = color.r;
+                out.green = color.g;
+                out.blue = color.b;
+                out.alpha = color.a;
+                out.u = uv.u;
+                out.v = uv.v;
+            };
+            copyVertex(snapshot.vertices[0], quad.tl.vertices, quad.tl.colors, quad.tl.texCoords);
+            copyVertex(snapshot.vertices[1], quad.bl.vertices, quad.bl.colors, quad.bl.texCoords);
+            copyVertex(snapshot.vertices[2], quad.tr.vertices, quad.tr.colors, quad.tr.texCoords);
+            copyVertex(snapshot.vertices[3], quad.br.vertices, quad.br.colors, quad.br.texCoords);
+            snapshot.vertexZ = quad.tl.vertices.z;
+            snapshot.red = quad.tl.colors.r;
+            snapshot.green = quad.tl.colors.g;
+            snapshot.blue = quad.tl.colors.b;
+            snapshot.opacity = quad.tl.colors.a;
+
+            std::uint64_t sequence = 0;
+            {
+                std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+                sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+                const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
+                gSpriteDrawSnapshots[slot] = snapshot;
+            }
+            if (generation == 0)
+                gSpriteSnapshotsWithoutTextureGeneration.fetch_add(1, std::memory_order_relaxed);
+            if (sequence >= kSpriteSnapshotCapacity)
+                gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
+            gObservedBatchQuads.fetch_add(1, std::memory_order_relaxed);
+        }
+
+        if (batchNumber <= 8 || batchNumber % 120 == 0) {
+            log::info("FALKANA_BATCH_SNAPSHOT batch={} quads={} texture_generation={} texture={}x{} blend=({}, {}) policy=STOCK_GLES_PRESERVED",
+                batchNumber, totalQuads, generation, width, height,
+                static_cast<std::uint32_t>(blend.src), static_cast<std::uint32_t>(blend.dst));
+        }
+    }
+};
+
+// Observe the raw-data upload entry point. The hook deliberately forwards the original pointer unchanged.
 // original pointer unchanged and does not retain/copy it yet: Cocos upload
 // formats include packed and compressed paths whose byte layout must be
 // classified before any safe bounded copy can be made.

@@ -2702,6 +2702,17 @@ void tryStartVulkanSurfaceAfterThreadValidation() {
     gVulkanSurfaceStartInProgress.store(false, std::memory_order_release);
 }
 
+bool isSupportedCocosBlendFactor(std::uint32_t factor) {
+    switch (factor) {
+        case 0x0000u: case 0x0001u:
+        case 0x0300u: case 0x0301u: case 0x0302u: case 0x0303u:
+        case 0x0304u: case 0x0305u: case 0x0306u: case 0x0307u:
+            return true;
+        default:
+            return false;
+    }
+}
+
 // Build an ordered ABI batch from one original Cocos drawScene call.
 // This is staging/validation only; presentation stays on GLES until the
 // complete scene and surface ownership are verified on the device.
@@ -2738,14 +2749,18 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
                 ++invalidTransform;
                 continue;
             }
-            // Current Vulkan pipeline implements Cocos premultiplied-alpha
-            // blending only. Do not silently misrender additive/custom sprites.
-            if (snapshot.blendSrc != 1u || snapshot.blendDst != 0x0303u) {
+            // Common Cocos blend factors are mapped to cached Vulkan
+            // graphics-pipeline variants. Unsupported extension/constant
+            // factors remain excluded rather than being rendered incorrectly.
+            if (!isSupportedCocosBlendFactor(snapshot.blendSrc) ||
+                !isSupportedCocosBlendFactor(snapshot.blendDst)) {
                 ++unsupportedBlend;
                 continue;
             }
             FalkanaVkSpriteV1 sprite{};
             sprite.texture_generation = snapshot.textureGeneration;
+            sprite.blend_src = snapshot.blendSrc;
+            sprite.blend_dst = snapshot.blendDst;
             for (std::size_t vertex = 0; vertex < 4; ++vertex) {
                 const auto& source = snapshot.vertices[vertex];
                 auto& target = sprite.vertices[vertex];

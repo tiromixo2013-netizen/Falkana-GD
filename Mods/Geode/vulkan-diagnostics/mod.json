@@ -1,0 +1,20 @@
+{
+  "geode": "5.11.2",
+  "gd": {
+    "android": "2.2081"
+  },
+  "id": "falkana.vulkan-diagnostics",
+  "name": "Falkana Native Vulkan 1.1 Diagnostics",
+  "version": "v1.1.0",
+  "developer": "tiromixo2013-netizen",
+  "description": "Native Vulkan 1.1 diagnostics for Geometry Dash Android through Geode. Observes the original EGL lifecycle without redirecting it, probes the Android Vulkan loader/device path, and reports whether the early bridge is visible. This is a diagnostic probe only: it does not replace Cocos GLES rendering or claim that Geometry Dash frames are rendered by Vulkan. No ANGLE runtime, no APK replacement.",
+  "early-load": true,
+  "settings": {
+    "diagnostic-report": {
+      "name": "Enable consolidated graphics report",
+      "description": "Emits one consolidated report in the Geode log on launch; upload the complete log after one game start.",
+      "type": "bool",
+      "default": true
+    }
+  }
+}

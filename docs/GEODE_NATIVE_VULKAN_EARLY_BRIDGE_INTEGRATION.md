@@ -1,38 +1,31 @@
-# Geode + existing early bridge: native Vulkan integration
+# Native Vulkan bootstrap inside the Geode package
 
-The project target remains a Geode `.geode` mod. No APK repackaging workflow is part of this target.
+## Implemented in this branch
 
-## Existing early bridge reuse
-The repository already contains an early Android bootstrap experiment in the historical ANGLE branch. Its useful architectural property is that the host loads the bridge before `libcocos2dcpp.so`. Its implementation is ANGLE-specific and must not be reused as a GLES forwarding path.
+1. The build workflow compiles the Android ARM64 Vulkan backend and early bridge.
+2. CI copies both DSOs into `Mods/Geode/vulkan-diagnostics/resources/vulkan/` before the Geode package step.
+3. `mod.json` includes the `resources/vulkan` folder, so both DSOs are shipped inside the `.geode` artifact.
+4. At Geode mod load, `stageAndLoadNativeVulkanBridge()` copies the resource files into the mod's private temp directory and validates each as an AArch64 ELF.
+5. Geode opens `libfalkana_vk_early_bridge.so` with `RTLD_GLOBAL` and calls `falkana_vk_bootstrap_init_v1` explicitly. This does not depend on Java invoking `JNI_OnLoad` for a DSO loaded with native `dlopen`.
+6. The bridge reads `files/falkana-vulkan-startup-request`; if enabled, it loads `libfalkana_vulkan_backend.so` from the same directory.
+7. The Geode setting writes the next-launch request and remains restart-gated.
 
-The native Vulkan branch now defines a separate ABI:
-- `NativeHostBridge/include/falkana_vk_bridge_api.h`
-- `NativeHostBridge/src/falkana_vk_early_bridge.cpp`
+## Why this fits the existing Cocos boundary
 
-The new bootstrap only loads `libfalkana_vulkan_backend.so` when the app-private startup request is enabled. It exports a small diagnostics/lifecycle ABI that a Geode mod can consume later. It does not load ANGLE, EGL, or system GLES as a fallback renderer.
+The earlier Geode renderer experiments already contain a transactional Cocos GOT relocation patcher and EGL hooks. That mechanism can patch Cocos GLES import slots before the first EGL window-surface call, even though `libcocos2dcpp.so` has already been loaded. The patcher in this branch is not yet connected to Native Vulkan targets; its existing dispatch targets are legacy ANGLE-specific and must not be enabled for this Vulkan-only path.
 
-## Intended ownership
-- Early bridge: loaded by the already-existing pre-Cocos host mechanism; initializes the Vulkan backend before the Cocos library is loaded.
-- Vulkan backend DSO: owns Vulkan instance/device/surface/swapchain and the GLES-semantics translation implementation.
-- Geode `.geode`: user-facing toggle, status, diagnostics, and supported settings. It must not pretend to create the early bootstrap after Cocos has already loaded.
-- Original Cocos/gameplay: unchanged initially.
+## Remaining work to render Geometry Dash through Vulkan
 
-## Packaging boundary
-The final user-facing deliverable is the Geode mod. The early bridge and Vulkan backend must be supplied through the already-existing early-bridge delivery mechanism or a loader-supported native dependency mechanism. Do not modify or rebuild the retail APK as part of this workflow. Before claiming this works, verify on-device that the existing bridge really loads these two DSOs before the Cocos DSO and that Geode can query the exported ABI.
+- Implement a complete, ABI-correct Vulkan-backed thunk for every required Cocos GLES import slot (85 relocation slots in the device audit; 84 unique names in the static manifest).
+- Implement the EGL host facade so the original Cocos lifecycle can obtain the required display/config/context/surface semantics while the Vulkan backend owns the Android window. The Vulkan surface must be created before the original EGL path claims the window, or after a real GLThread-owned release.
+- Route `eglSwapBuffers`/Cocos frame boundaries into Vulkan queue submission and presentation.
+- Validate shaders, buffer/texture uploads, vertex input, draw calls, blend/scissor/viewport, framebuffer operations, readback/query behavior, synchronization and GLES error semantics.
+- Prove actual Geometry Dash scene frames are presented through Vulkan on the Galaxy M14. A loaded DSO, Vulkan device, or swapchain alone is not sufficient.
 
-If the current early-bridge mechanism cannot provide native DSOs to the process without APK modification, stop and report that precise limitation rather than quietly changing the delivery target.
+## Safety invariants
 
-## Current status
-- ABI header added.
-- Early Vulkan bootstrap source added.
-- Backend implementation does not exist yet.
-- No build-system target currently proves these new files compile or are packaged.
-- No Geode consumer wiring is implemented yet.
-- No Vulkan surface, swapchain, submit/present, GLES translation, or Cocos frame has passed on device.
-
-## Next implementation unit
-1. Add an Android ARM64 CMake target for the early bridge and backend, independent of Axmol/ANGLE.
-2. Implement the backend's Android Vulkan 1.1 host and surface lifecycle.
-3. Wire the existing early bridge to load the backend before Cocos using the already-established mechanism.
-4. Add Geode-side ABI consumption and status controls.
-5. Only then implement GLES semantics and connect original Cocos callbacks.
+- No APK modification or repackaging; the `.geode` carries the native resources.
+- No ANGLE runtime or GLES fallback in the final Native Vulkan path.
+- Never create a Vulkan Android surface while EGL still owns the same `ANativeWindow`.
+- Do not redirect Cocos GLES GOT slots to placeholder stubs.
+- Keep original Geometry Dash gameplay, physics, collision order, touch, FMOD, saves and update sequence intact.

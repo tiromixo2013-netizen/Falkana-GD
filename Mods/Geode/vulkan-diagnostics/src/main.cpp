@@ -3935,6 +3935,76 @@ const char* texturePixelFormatName(CCTexture2DPixelFormat format) {
 }
 }
 
+// Some retail Cocos image/PVR/ETC loaders create the GL texture internally and
+// never expose their decoded pixels through initWithData. For renderable GLES
+// 2D textures, snapshot the texture through a temporary FBO so the Vulkan
+// backend receives the exact texel values rather than metadata-only entries.
+// Compressed/non-renderable textures safely remain unsupported by this path.
+bool readRenderableGlTextureAsRgba8(GLuint textureName, unsigned int width,
+                                    unsigned int height,
+                                    std::vector<std::uint8_t>& output,
+                                    GLenum& framebufferStatus) {
+    framebufferStatus = 0;
+    if (!textureName || !width || !height ||
+        static_cast<std::size_t>(width) >
+            std::numeric_limits<std::size_t>::max() / 4u / height) return false;
+    const auto byteCount = static_cast<std::size_t>(width) * height * 4u;
+    if (byteCount > kTextureCaptureMaxSingleBytes) return false;
+    {
+        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+        if (byteCount > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) return false;
+    }
+
+    GLint previousFramebuffer = 0;
+    GLint previousPackAlignment = 4;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &previousPackAlignment);
+
+    GLuint framebuffer = 0;
+    glGenFramebuffers(1, &framebuffer);
+    if (!framebuffer) return false;
+
+    bool success = false;
+    try {
+        output.resize(byteCount);
+    } catch (...) {
+        glDeleteFramebuffers(1, &framebuffer);
+        output.clear();
+        return false;
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, textureName, 0);
+    framebufferStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (framebufferStatus == GL_FRAMEBUFFER_COMPLETE) {
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, static_cast<GLsizei>(width),
+                     static_cast<GLsizei>(height), GL_RGBA,
+                     GL_UNSIGNED_BYTE, output.data());
+        success = glGetError() == GL_NO_ERROR;
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previousFramebuffer));
+    glPixelStorei(GL_PACK_ALIGNMENT, previousPackAlignment);
+    glDeleteFramebuffers(1, &framebuffer);
+    if (!success) output.clear();
+    return success;
+}
+
+bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
+                               unsigned int width, unsigned int height,
+                               GLenum& framebufferStatus) {
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) ||
+        isVulkanTextureUploaded(generation)) return isVulkanTextureUploaded(generation);
+    std::vector<std::uint8_t> rgba8;
+    if (!readRenderableGlTextureAsRgba8(textureName, width, height, rgba8,
+                                        framebufferStatus)) return false;
+    if (!retainRgba8Texture(generation, width, height, std::move(rgba8))) return false;
+    return uploadRetainedRgba8Texture(generation, width, height);
+}
+
+
 class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithData(
         const void* data,
@@ -4034,12 +4104,17 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
             const bool generationReused = textureGeneration != 0;
             if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
+            GLenum framebufferStatus = 0;
+            const bool readbackUploaded = !isVulkanTextureUploaded(textureGeneration) &&
+                captureAndUploadGlTexture(textureGeneration, getName(), getPixelsWide(),
+                                          getPixelsHigh(), framebufferStatus);
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{}",
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{} readback_upload={} fbo_status=0x{:x}",
                 textureGeneration, generationReused ? "yes" : "no",
                 isVulkanTextureUploaded(textureGeneration) ? "yes" : "no",
                 getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
-                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
+                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh(),
+                readbackUploaded ? "yes" : "no", framebufferStatus
             );
         } else {
             log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initWithImage");
@@ -4054,12 +4129,17 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
             const bool generationReused = textureGeneration != 0;
             if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
+            GLenum framebufferStatus = 0;
+            const bool readbackUploaded = !isVulkanTextureUploaded(textureGeneration) &&
+                captureAndUploadGlTexture(textureGeneration, getName(), getPixelsWide(),
+                                          getPixelsHigh(), framebufferStatus);
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithETCFile generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{}",
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithETCFile generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{} readback_upload={} fbo_status=0x{:x}",
                 textureGeneration, generationReused ? "yes" : "no",
                 isVulkanTextureUploaded(textureGeneration) ? "yes" : "no",
                 getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
-                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
+                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh(),
+                readbackUploaded ? "yes" : "no", framebufferStatus
             );
         } else {
             log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initWithETCFile");
@@ -4074,12 +4154,17 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
             const bool generationReused = textureGeneration != 0;
             if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
+            GLenum framebufferStatus = 0;
+            const bool readbackUploaded = !isVulkanTextureUploaded(textureGeneration) &&
+                captureAndUploadGlTexture(textureGeneration, getName(), getPixelsWide(),
+                                          getPixelsHigh(), framebufferStatus);
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithPVRFile generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{}",
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithPVRFile generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{} readback_upload={} fbo_status=0x{:x}",
                 textureGeneration, generationReused ? "yes" : "no",
                 isVulkanTextureUploaded(textureGeneration) ? "yes" : "no",
                 getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
-                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
+                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh(),
+                readbackUploaded ? "yes" : "no", framebufferStatus
             );
         } else {
             log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initWithPVRFile");

@@ -333,8 +333,17 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
         r=vkCreateSemaphore(gDevice,&semaphoreInfo,nullptr,&gCompletePerImage[i]);
         if(r!=VK_SUCCESS){error("vkCreateSemaphore(present-per-image)",r);return false;}
     }
-    VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pi.queueFamilyIndex=gQueueFamily;pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){error("vkCreateCommandPool",r);return false;}
+    // Device preparation already creates the command pool used by texture uploads.
+    // Keep that pool alive across surface/swapchain creation and recreation.
+    if(!gCommandPool){
+        VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+        pi.queueFamilyIndex=gQueueFamily;
+        pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){
+            error("vkCreateCommandPool(swapchain)",r);
+            return false;
+        }
+    }
     VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};cai.commandPool=gCommandPool;cai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;cai.commandBufferCount=1;
     VkCommandBuffer cmd{};if((r=vkAllocateCommandBuffers(gDevice,&cai,&cmd))!=VK_SUCCESS){error("vkAllocateCommandBuffers",r);return false;}gCommands.push_back(cmd);
     gDiag.flags|=FALKANA_VK_SWAPCHAIN_READY;return true;

@@ -2528,6 +2528,7 @@ struct FalkanaSpriteDrawRecord {
     std::uint32_t zOrder = 0;
     std::uint8_t red = 255, green = 255, blue = 255, opacity = 255;
     std::uint8_t flipX = 0, flipY = 0;
+    std::uint8_t transformValid = 0;
 };
 constexpr std::size_t kSpriteSnapshotCapacity = 4096;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
@@ -2589,10 +2590,24 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         // CCSprite::getQuad() exposes the actual four vertices submitted by
         // Cocos, including per-corner color and normalized texture coordinates.
         const auto quad = getQuad();
-        const auto copyVertex = [](FalkanaSpriteVertex& out, const ccV3F_C4B_T2F& in) {
-            out.x = in.vertices.x;
-            out.y = in.vertices.y;
+        auto* director = CCDirector::sharedDirector();
+        const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+        const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
+        const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
+        const auto copyVertex = [&](FalkanaSpriteVertex& out, const ccV3F_C4B_T2F& in) {
             out.z = in.vertices.z;
+            if (canProject) {
+                // Cocos quad vertices are node-local. Convert through the full
+                // parent chain before mapping the visible design rect to Vulkan NDC.
+                const auto world = convertToWorldSpace(cocos2d::CCPoint(in.vertices.x, in.vertices.y));
+                out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                // Positive Vulkan viewport height flips the framebuffer Y axis.
+                out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                snapshot.transformValid = 1;
+            } else {
+                out.x = in.vertices.x;
+                out.y = in.vertices.y;
+            }
             out.red = in.colors.r;
             out.green = in.colors.g;
             out.blue = in.colors.b;

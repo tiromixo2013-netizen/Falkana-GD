@@ -379,8 +379,15 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
     const bool releasedGameSurface = result == EGL_TRUE && isGameSurface &&
         tid != 0 && tid == gGlThreadTid.load() && gGameEglContextUnbound.load();
     if (releasedGameSurface) {
-        gGameEglSurfaceDestroyed.store(true);
-        log::info("FALKANA_EGL_RELEASE_STATE status=GAME_SURFACE_DESTROYED tid={} display={} surface={} context_unbound=yes next_step=ALLOW_NATIVE_VULKAN_SURFACE",
+        gGameEglSurfaceDestroyed.store(true, std::memory_order_release);
+        // A prior vkCreateAndroidSurfaceKHR may have raced a transient EGL
+        // owner (for example RenderThread during SurfaceView recreation).
+        // Retry only after this exact game surface has been unbound and
+        // destroyed on its owning GLThread; never steal the BufferQueue from
+        // another live EGL surface.
+        gVulkanTakeoverFailed.store(false, std::memory_order_release);
+        gVulkanSurfaceOwnershipBlockerReported.store(false, std::memory_order_release);
+        log::info("FALKANA_EGL_RELEASE_STATE status=GAME_SURFACE_DESTROYED tid={} display={} surface={} context_unbound=yes retry_vulkan_surface=ARMED other_egl_owners_still_checked=yes",
             tid, static_cast<void*>(display), static_cast<void*>(surface));
     }
     log::info("FALKANA_EGL_DESTROY_SURFACE event={} success={} game_surface={} tid={} thread={} display={} surface={} current_draw={} current_read={} current_context={} policy=OBSERVE_ONLY",
@@ -524,6 +531,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                     gVulkanPbufferSurface.store(reinterpret_cast<std::uintptr_t>(surface),
                         std::memory_order_release);
                     gVulkanTakeoverActive.store(true, std::memory_order_release);
+                    gVulkanCaptureEnabled.store(true, std::memory_order_release);
                     uploadPendingRgba8Textures();
                     log::warn("FALKANA_VK_WINDOW_TAKEOVER status=ACTIVE mode=VULKAN_WINDOW_PLUS_EGL_PBUFFER native_size={}x{} pbuffer_size={}x{} safety=EXPERIMENTAL_SCENE_COVERAGE_NOT_YET_PROVEN",
                         nw, nh, nw, nh);
@@ -546,11 +554,13 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                         dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
                     if (stop) stop();
                     gVulkanSurfaceStarted.store(false, std::memory_order_release);
-                    gVulkanShadersReady.store(false, std::memory_order_release);
-                    gVulkanCaptureEnabled.store(false, std::memory_order_release);
                 }
+                // Keep prepared shaders and CPU-side capture enabled. The
+                // failed native-window connection is retried only after the
+                // GLThread destroys its exact EGL window surface; until then
+                // the original EGL path remains active and owns presentation.
                 gVulkanTakeoverFailed.store(true, std::memory_order_release);
-                log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=VULKAN_SURFACE_START_OR_RECREATE_FAILED");
+                log::error("FALKANA_VK_WINDOW_TAKEOVER status=RETRY_ARMED reason=VULKAN_SURFACE_START_OR_RECREATE_FAILED retry=AFTER_GLTHREAD_EGL_SURFACE_DESTROY fallback=ORIGINAL_EGL_GLES");
             }
         } else {
             if (gVulkanSurfaceStarted.load(std::memory_order_acquire)) {

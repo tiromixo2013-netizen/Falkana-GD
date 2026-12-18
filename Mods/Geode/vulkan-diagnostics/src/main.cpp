@@ -2661,6 +2661,16 @@ std::atomic<std::uint64_t> gObservedDrawNodeTriangles{0};
 std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
 std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
 std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
+// Monotonic counter snapshots at the start of each Cocos frame. Validation
+// compares deltas so one unsupported drawable in an earlier scene does not
+// permanently poison every later frame.
+std::atomic<std::uint64_t> gFrameStartBatchDraws{0};
+std::atomic<std::uint64_t> gFrameStartParticleDraws{0};
+std::atomic<std::uint64_t> gFrameStartParticleBatchDraws{0};
+std::atomic<std::uint64_t> gFrameStartDrawNodeTriangles{0};
+std::atomic<std::uint64_t> gFrameStartLayerColorDraws{0};
+std::atomic<std::uint64_t> gFrameStartProgressTimerTriangles{0};
+std::atomic<std::uint64_t> gFrameStartMotionStreakSegments{0};
 std::atomic<std::uint64_t> gVulkanSuppressedGlesDraws{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
@@ -3013,13 +3023,13 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     // this fail-closed across scene transitions rather than silently omitting
     // particles, batch nodes, draw nodes, progress timers, layers, or streaks.
     const auto unsupportedDrawables =
-        gObservedBatchDraws.load(std::memory_order_relaxed) +
-        gObservedParticleDraws.load(std::memory_order_relaxed) +
-        gObservedParticleBatchDraws.load(std::memory_order_relaxed) +
-        gObservedDrawNodeTriangles.load(std::memory_order_relaxed) +
-        gObservedLayerColorDraws.load(std::memory_order_relaxed) +
-        gObservedProgressTimerTriangles.load(std::memory_order_relaxed) +
-        gObservedMotionStreakSegments.load(std::memory_order_relaxed);
+        (gObservedBatchDraws.load(std::memory_order_relaxed) - gFrameStartBatchDraws.load(std::memory_order_relaxed)) +
+        (gObservedParticleDraws.load(std::memory_order_relaxed) - gFrameStartParticleDraws.load(std::memory_order_relaxed)) +
+        (gObservedParticleBatchDraws.load(std::memory_order_relaxed) - gFrameStartParticleBatchDraws.load(std::memory_order_relaxed)) +
+        (gObservedDrawNodeTriangles.load(std::memory_order_relaxed) - gFrameStartDrawNodeTriangles.load(std::memory_order_relaxed)) +
+        (gObservedLayerColorDraws.load(std::memory_order_relaxed) - gFrameStartLayerColorDraws.load(std::memory_order_relaxed)) +
+        (gObservedProgressTimerTriangles.load(std::memory_order_relaxed) - gFrameStartProgressTimerTriangles.load(std::memory_order_relaxed)) +
+        (gObservedMotionStreakSegments.load(std::memory_order_relaxed) - gFrameStartMotionStreakSegments.load(std::memory_order_relaxed));
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
         unsupportedBlend == 0 && unsupportedDrawables == 0 && batch.size() == count;
     if (completeSnapshot && !batch.empty()) {
@@ -4094,6 +4104,16 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         const auto frameFirstSpriteSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+        // Capture cumulative drawable counters before Cocos traverses this frame.
+        // The validator below can then reject only frames that actually contain
+        // unsupported drawable types, without poisoning future scenes forever.
+        gFrameStartBatchDraws.store(gObservedBatchDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleDraws.store(gObservedParticleDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleBatchDraws.store(gObservedParticleBatchDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartDrawNodeTriangles.store(gObservedDrawNodeTriangles.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartLayerColorDraws.store(gObservedLayerColorDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartProgressTimerTriangles.store(gObservedProgressTimerTriangles.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartMotionStreakSegments.store(gObservedMotionStreakSegments.load(std::memory_order_relaxed), std::memory_order_relaxed);
         static std::atomic<bool> reported{false};        if (!reported.exchange(true)) {
             if (gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
                 rollbackAngleEglHooks();

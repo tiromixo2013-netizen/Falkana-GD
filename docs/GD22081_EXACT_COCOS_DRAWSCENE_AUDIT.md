@@ -52,11 +52,14 @@ The 256-byte function at `0xad7590` has this observed sequence:
 12. If the byte at `this + 0xd1` is nonzero, tail-branches to
     `CCDirector::calculateMPF()`; otherwise returns.
 
-Important: this list records the observed branch structure. The meaning of
-unresolved director fields and the concrete runtime types behind indirect
-calls must be mapped from the exact class layout/vtables before writing a
-replacement. Do not label the `+0xb8` callbacks or the `+0xf8` flag from
-offset intuition alone.
+The getter symbols independently confirm `CCDirector::getScheduler()` reads
+`this + 0x68`, `getDeltaTime()` reads the float at `this + 0xa0`, and
+`getNotificationNode()` reads `this + 0x150`. Thus the `+0x68` branch is
+confirmed as `CCScheduler::update(delta)`. The `+0x108` pointer is the
+running-scene slot used by this function, while `+0x150` is the confirmed
+notification node. The concrete object type and purpose of `this + 0xb8`,
+and the meaning of the `+0xf8` flag, still require constructor/field and
+vtable cross-checks; do not label them from offset intuition alone.
 
 ## Exact scene traversal boundary
 

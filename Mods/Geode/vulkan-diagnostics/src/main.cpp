@@ -2443,11 +2443,13 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 };
 
 $on_mod(Loaded) {
+    // Persist the Geode setting before bootstrap init reads the request file.
+    // Otherwise a newly enabled request would take two full launches to apply.
+    const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
+    syncVulkanStartupPreference(requestNativeVulkan);
     const bool bridgeReady = stageAndLoadNativeVulkanBridge();
     log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} next=EGL_OBSERVER_INSTALL",
               bridgeReady ? "READY" : "NOT_READY");
-    const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
-    syncVulkanStartupPreference(requestNativeVulkan);
     listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {
         syncVulkanStartupPreference(enabled);
         log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");

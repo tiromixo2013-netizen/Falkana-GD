@@ -411,17 +411,15 @@ EGLBoolean EGLAPIENTRY observeEglMakeCurrent(
     if (!original) return EGL_FALSE;
     const EGLBoolean result = original(display, draw, read, context);
     const unsigned count = gObservedMakeCurrentCount.fetch_add(1) + 1;
+    const auto threadName = currentThreadName();
+    const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const bool releasedGameBinding = result == EGL_TRUE &&
-        reinterpret_cast<std::uintptr_t>(draw) == 0 &&
-        reinterpret_cast<std::uintptr_t>(read) == 0 &&
-        reinterpret_cast<std::uintptr_t>(context) == 0 &&
-        tid == gGlThreadTid.load() && tid != 0;
+        draw == EGL_NO_SURFACE && read == EGL_NO_SURFACE &&
+        context == EGL_NO_CONTEXT && tid == gGlThreadTid.load() && tid != 0;
     if (releasedGameBinding) {
         log::info("FALKANA_EGL_RELEASE_STATE status=GAME_CONTEXT_UNBOUND tid={} display={} egl_draw={} egl_read={} egl_context={} next_step=WAIT_FOR_GAME_SURFACE_DESTROY",
             tid, static_cast<void*>(display), static_cast<void*>(draw), static_cast<void*>(read), static_cast<void*>(context));
     }
-    const auto threadName = currentThreadName();
-    const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const bool glThread = isGlSurfaceViewThreadName(threadName);
     const bool sameCocosTid = tid == gGlThreadTid.load() && tid != 0;
     if (result == EGL_TRUE && context != EGL_NO_CONTEXT && (glThread || sameCocosTid)) {

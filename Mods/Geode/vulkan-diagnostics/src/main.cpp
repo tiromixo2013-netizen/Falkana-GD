@@ -2716,6 +2716,11 @@ struct FalkanaSpriteDrawRecord {
     std::uint8_t red = 255, green = 255, blue = 255, opacity = 255;
     std::uint8_t flipX = 0, flipY = 0;
     std::uint8_t transformValid = 0;
+    std::uint32_t stencilMode = 0;
+    std::uint32_t stencilReference = 0;
+    std::uint32_t stencilCompareMask = 0xffu;
+    std::uint32_t stencilWriteMask = 0xffu;
+    std::uint32_t stencilCompareOp = GL_EQUAL;
 };
 constexpr std::size_t kSpriteSnapshotCapacity = 16384;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
@@ -2955,6 +2960,35 @@ bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
                                GLenum& framebufferStatus);
 std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture);
 
+
+// Capture the Cocos GL stencil state after the original draw. Cocos' standard
+// ClippingNode mask pass disables color writes and uses GL_INVERT on stencil
+// failure; the following child pass uses GL_EQUAL/GL_NOTEQUAL with color writes.
+void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
+    if (!glIsEnabled(GL_STENCIL_TEST)) return;
+    GLboolean colorMask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
+    GLint stencilFail = GL_KEEP, stencilPass = GL_KEEP, stencilFunc = GL_ALWAYS;
+    GLint reference = 0, compareMask = 0xff, writeMask = 0xff;
+    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+    glGetIntegerv(GL_STENCIL_FAIL, &stencilFail);
+    glGetIntegerv(GL_STENCIL_PASS_DEPTH_PASS, &stencilPass);
+    glGetIntegerv(GL_STENCIL_FUNC, &stencilFunc);
+    glGetIntegerv(GL_STENCIL_REF, &reference);
+    glGetIntegerv(GL_STENCIL_VALUE_MASK, &compareMask);
+    glGetIntegerv(GL_STENCIL_WRITEMASK, &writeMask);
+    const bool colorDisabled = colorMask[0] == GL_FALSE && colorMask[1] == GL_FALSE &&
+        colorMask[2] == GL_FALSE && colorMask[3] == GL_FALSE;
+    if (colorDisabled && (stencilFail == GL_INVERT || stencilPass == GL_INVERT)) {
+        snapshot.stencilMode = 1u;
+    } else if (stencilFunc == GL_EQUAL || stencilFunc == GL_NOTEQUAL) {
+        snapshot.stencilMode = 2u;
+        snapshot.stencilCompareOp = static_cast<std::uint32_t>(stencilFunc);
+    }
+    snapshot.stencilReference = static_cast<std::uint32_t>(reference);
+    snapshot.stencilCompareMask = static_cast<std::uint32_t>(compareMask);
+    snapshot.stencilWriteMask = static_cast<std::uint32_t>(writeMask);
+}
+
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {
         const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
@@ -3045,6 +3079,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.opacity = getDisplayedOpacity();
         snapshot.flipX = isFlipX() ? 1u : 0u;
         snapshot.flipY = isFlipY() ? 1u : 0u;
+        captureVulkanStencilState(snapshot);
         std::uint64_t sequence = 0;
         // Sequence allocation and slot publication share one lock so concurrent
         // draw callbacks cannot publish records out of sequence or race readers.
@@ -3187,7 +3222,8 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
             snapshot.red = quad.tl.colors.r;
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
-            snapshot.opacity = quad.tl.colors.a;
+            snapshot.opacity = quadcaptureVulkanStencilState(snapshot);
+            .tl.colors.a;
 
             std::uint64_t sequence = 0;
             {
@@ -3283,7 +3319,8 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
             snapshot.red = quad.tl.colors.r;
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
-            snapshot.opacity = quad.tl.colors.a;
+            snapshot.opacity = quadcaptureVulkanStencilState(snapshot);
+            .tl.colors.a;
 
             std::uint64_t sequence = 0;
             {
@@ -3375,7 +3412,8 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
             snapshot.red = quad.tl.colors.r;
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
-            snapshot.opacity = quad.tl.colors.a;
+            snapshot.opacity = quadcaptureVulkanStencilState(snapshot);
+            .tl.colors.a;
 
             std::uint64_t sequence = 0;
             {
@@ -3452,7 +3490,8 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
             copyVertex(snapshot.vertices[1], m_pBuffer[base + 1u]);
             copyVertex(snapshot.vertices[2], m_pBuffer[base + 2u]);
             snapshot.vertices[3] = snapshot.vertices[2];
-            snapshot.vertexZ = 0.f;
+            snapshot.vcaptureVulkanStencilState(snapshot);
+            ertexZ = 0.f;
 
             std::uint64_t sequence = 0;
             {
@@ -3518,7 +3557,8 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         snapshot.red = snapshot.vertices[0].red;
         snapshot.green = snapshot.vertices[0].green;
         snapshot.blue = snapshot.vertices[0].blue;
-        snapshot.opacity = snapshot.vertices[0].alpha;
+        snapshot.opacity = snapshot.vcaptureVulkanStencilState(snapshot);
+            ertices[0].alpha;
 
         std::uint64_t sequence = 0;
         {
@@ -3589,7 +3629,8 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
             copyVertex(snapshot.vertices[1], m_pVertexData[triangle + 1u]);
             copyVertex(snapshot.vertices[2], m_pVertexData[triangle + 2u]);
             snapshot.vertices[3] = snapshot.vertices[2];
-            snapshot.vertexZ = 0.f;
+            snapshot.vcaptureVulkanStencilState(snapshot);
+            ertexZ = 0.f;
 
             std::uint64_t sequence = 0;
             {
@@ -3664,7 +3705,8 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
             copyVertex(snapshot.vertices[1], base + 1u);
             copyVertex(snapshot.vertices[2], base + 2u);
             copyVertex(snapshot.vertices[3], base + 3u);
-            snapshot.vertexZ = 0.f;
+            snapshot.vcaptureVulkanStencilState(snapshot);
+            ertexZ = 0.f;
 
             std::uint64_t sequence = 0;
             {

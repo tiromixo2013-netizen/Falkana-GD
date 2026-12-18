@@ -8,6 +8,8 @@
 #include <Geode/modify/CCParticleBatchNode.hpp>
 #include <Geode/modify/CCDrawNode.hpp>
 #include <Geode/modify/CCLayer.hpp>
+#include <Geode/modify/CCProgressTimer.hpp>
+#include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCTexture2D.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
@@ -2459,6 +2461,8 @@ std::atomic<std::uint64_t> gObservedParticleBatchDraws{0};
 std::atomic<std::uint64_t> gObservedParticleBatchQuads{0};
 std::atomic<std::uint64_t> gObservedDrawNodeTriangles{0};
 std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
+std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
+std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
 constexpr std::size_t kMaxLoggedSpriteTextures = 32;
@@ -3349,6 +3353,148 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         if (sequence >= kSpriteSnapshotCapacity)
             gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
         gObservedLayerColorDraws.fetch_add(1, std::memory_order_relaxed);
+    }
+};
+
+// ProgressTimer can draw either a radial fan or a bar strip. Triangulating
+// the generated vertex fan covers both forms while retaining the sprite atlas.
+class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
+    void draw() {
+        CCProgressTimer::draw();
+        if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
+        auto* texture = m_pSprite->getTexture();
+        if (!texture) return;
+
+        auto* director = CCDirector::sharedDirector();
+        const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+        const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
+        const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
+        const auto blend = m_pSprite->getBlendFunc();
+        const auto triangleCount = static_cast<unsigned int>(m_nVertexDataCount - 2);
+
+        for (unsigned int triangle = 0; triangle < triangleCount; ++triangle) {
+            FalkanaSpriteDrawRecord snapshot{};
+            snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
+            snapshot.textureGeneration = findTextureGeneration(texture);
+            snapshot.glTexture = static_cast<unsigned int>(texture->getName());
+            snapshot.textureWidth = texture->getPixelsWide();
+            snapshot.textureHeight = texture->getPixelsHigh();
+            snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
+            snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
+            snapshot.zOrder = triangle;
+
+            const auto copyVertex = [&](FalkanaSpriteVertex& out, const ccV2F_C4B_T2F& source) {
+                if (canProject) {
+                    const auto world = convertToWorldSpace(cocos2d::CCPoint(
+                        source.vertices.x, source.vertices.y));
+                    out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                    out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                    snapshot.transformValid = 1;
+                } else {
+                    out.x = source.vertices.x;
+                    out.y = source.vertices.y;
+                }
+                out.z = 0.f;
+                out.red = source.colors.r;
+                out.green = source.colors.g;
+                out.blue = source.colors.b;
+                out.alpha = source.colors.a;
+                out.u = source.texCoords.u;
+                out.v = source.texCoords.v;
+            };
+
+            copyVertex(snapshot.vertices[0], m_pVertexData[0]);
+            copyVertex(snapshot.vertices[1], m_pVertexData[triangle + 1u]);
+            copyVertex(snapshot.vertices[2], m_pVertexData[triangle + 2u]);
+            snapshot.vertices[3] = snapshot.vertices[2];
+            snapshot.vertexZ = 0.f;
+
+            std::uint64_t sequence = 0;
+            {
+                std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+                sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+                const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
+                gSpriteDrawSnapshots[slot] = snapshot;
+            }
+            if (!snapshot.textureGeneration)
+                gSpriteSnapshotsWithoutTextureGeneration.fetch_add(1, std::memory_order_relaxed);
+            if (sequence >= kSpriteSnapshotCapacity)
+                gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
+            gObservedProgressTimerTriangles.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+};
+
+// MotionStreak submits two vertices per point as one triangle strip. Capture
+// each adjacent segment as a quad with its own color and texture coordinates.
+class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
+    void draw() {
+        CCMotionStreak::draw();
+        if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;
+
+        auto* texture = m_pTexture;
+        auto* director = CCDirector::sharedDirector();
+        const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+        const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
+        const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
+        const auto blend = m_tBlendFunc;
+        const auto generation = findTextureGeneration(texture);
+
+        for (unsigned int segment = 0; segment + 1u < m_uNuPoints; ++segment) {
+            FalkanaSpriteDrawRecord snapshot{};
+            snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
+            snapshot.textureGeneration = generation;
+            snapshot.glTexture = static_cast<unsigned int>(texture->getName());
+            snapshot.textureWidth = texture->getPixelsWide();
+            snapshot.textureHeight = texture->getPixelsHigh();
+            snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
+            snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
+            snapshot.zOrder = segment;
+
+            const auto copyVertex = [&](FalkanaSpriteVertex& out, unsigned int index) {
+                const auto& position = m_pVertices[index];
+                const auto* color = m_pColorPointer + static_cast<std::size_t>(index) * 4u;
+                const auto& uv = m_pTexCoords[index];
+                if (canProject) {
+                    const auto world = convertToWorldSpace(cocos2d::CCPoint(position.x, position.y));
+                    out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                    out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                    snapshot.transformValid = 1;
+                } else {
+                    out.x = position.x;
+                    out.y = position.y;
+                }
+                out.z = 0.f;
+                out.red = color[0];
+                out.green = color[1];
+                out.blue = color[2];
+                out.alpha = color[3];
+                out.u = uv.u;
+                out.v = uv.v;
+            };
+
+            const unsigned int base = segment * 2u;
+            copyVertex(snapshot.vertices[0], base);
+            copyVertex(snapshot.vertices[1], base + 1u);
+            copyVertex(snapshot.vertices[2], base + 2u);
+            copyVertex(snapshot.vertices[3], base + 3u);
+            snapshot.vertexZ = 0.f;
+
+            std::uint64_t sequence = 0;
+            {
+                std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+                sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+                const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
+                gSpriteDrawSnapshots[slot] = snapshot;
+            }
+            if (!generation)
+                gSpriteSnapshotsWithoutTextureGeneration.fetch_add(1, std::memory_order_relaxed);
+            if (sequence >= kSpriteSnapshotCapacity)
+                gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
+            gObservedMotionStreakSegments.fetch_add(1, std::memory_order_relaxed);
+        }
     }
 };
 

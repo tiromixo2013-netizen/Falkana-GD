@@ -9,6 +9,7 @@ on:
       - native-vulkan11-geode-vulkan-diagnostics
       - native-vulkan11-geode-startup-control
       - native-vulkan-direct-renderer
+      - fix/single-owner-android-vulkan-surface-probe
     paths:
       - "Mods/Geode/vulkan-diagnostics/**"
       - "NativeHostBridge/include/**"

@@ -4094,7 +4094,6 @@ $on_mod(Loaded) {
     const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
     const bool requestPbufferTakeover =
         Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
-    gVulkanCaptureEnabled.store(requestNativeVulkan, std::memory_order_release);
     syncVulkanStartupPreference(requestNativeVulkan);
     log::info("FALKANA_VK_TAKEOVER_SETTING requested={} native_vulkan_startup={} active_only_after_full_restart=yes",
         requestPbufferTakeover ? "ON" : "OFF", requestNativeVulkan ? "ON" : "OFF");
@@ -4114,8 +4113,10 @@ $on_mod(Loaded) {
             gVulkanShadersReady.store(shadersReady, std::memory_order_release);
         }
     }
-    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} next=EGL_OBSERVER_INSTALL",
-              bridgeReady ? "READY" : "NOT_READY", devicePrepared ? "PASS" : "SKIPPED");
+    gVulkanCaptureEnabled.store(requestNativeVulkan && devicePrepared, std::memory_order_release);
+    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} scene_capture={}",
+              bridgeReady ? "READY" : "NOT_READY", devicePrepared ? "PASS" : "SKIPPED",
+              gVulkanCaptureEnabled.load() ? "ENABLED" : "DISABLED");
     listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {
         syncVulkanStartupPreference(enabled);
         log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");

@@ -41,9 +41,12 @@ struct FalkanaVkSpriteV1 {
     std::uint32_t stencil_compare_mask;
     std::uint32_t stencil_write_mask;
     std::uint32_t stencil_compare_op;
+    std::uint32_t stencil_fail_op;
+    std::uint32_t stencil_depth_fail_op;
+    std::uint32_t stencil_pass_op;
 };
 static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
-static_assert(sizeof(FalkanaVkSpriteV1) == 120, "FalkanaVkSpriteV1 ABI size changed");
+static_assert(sizeof(FalkanaVkSpriteV1) == 136, "FalkanaVkSpriteV1 ABI size changed");
 
 extern "C" {
 __attribute__((visibility("default")))

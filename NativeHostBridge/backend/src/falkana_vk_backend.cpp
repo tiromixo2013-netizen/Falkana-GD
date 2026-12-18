@@ -526,7 +526,7 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     }
     gDiag.flags|=FALKANA_VK_SWAPCHAIN_READY;return true;
 }
-bool presentClearFrame() {
+[[maybe_unused]] bool presentClearFrame() {
     if(gPaused||!gSwapchain)return false;
     VkResult r=vkWaitForFences(gDevice,1,&gFence,VK_TRUE,UINT64_MAX);if(r!=VK_SUCCESS){error("vkWaitForFences",r);return false;}
     std::uint32_t index=0;r=vkAcquireNextImageKHR(gDevice,gSwapchain,UINT64_MAX,gAcquire,VK_NULL_HANDLE,&index);
@@ -641,9 +641,10 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_load_sp
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_sprites_v1(
     const FalkanaVkSpriteV1* sprites, std::size_t spriteCount) {
     std::lock_guard<std::mutex> lock(gMutex);
-    if (!sprites || !spriteCount || !gDevice || !gSwapchain || !gSpritePipeline ||
+    if (gPaused || !sprites || !spriteCount || !gDevice || !gSwapchain || !gSpritePipeline ||
         !gSpriteRenderPass || gSpriteFramebuffers.empty() || gCommands.empty()) return 0;
-    if (spriteCount > (std::numeric_limits<std::size_t>::max() / (4u * sizeof(SpriteGpuVertex)))) return 0;
+    if (spriteCount > (std::numeric_limits<std::size_t>::max() / (4u * sizeof(SpriteGpuVertex))) ||
+        spriteCount > (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) / 4u)) return 0;
     for (std::size_t i = 0; i < spriteCount; ++i) {
         const auto it = gTextures.find(sprites[i].texture_generation);
         if (it == gTextures.end() || !it->second.descriptor) return 0;

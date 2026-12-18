@@ -3225,7 +3225,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithImage(CCImage* image) {
         const bool initialized = CCTexture2D::initWithImage(image);
         if (initialized) {
-            const auto textureGeneration = registerTextureGeneration(this);
+            auto textureGeneration = findTextureGeneration(this);
+            if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
                 "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
@@ -3241,7 +3242,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithETCFile(const char* file) {
         const bool initialized = CCTexture2D::initWithETCFile(file);
         if (initialized) {
-            const auto textureGeneration = registerTextureGeneration(this);
+            auto textureGeneration = findTextureGeneration(this);
+            if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
                 "FALKANA_TEXTURE_SOURCE result=OK source=initWithETCFile generation={} gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
@@ -3257,7 +3259,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithPVRFile(const char* file) {
         const bool initialized = CCTexture2D::initWithPVRFile(file);
         if (initialized) {
-            const auto textureGeneration = registerTextureGeneration(this);
+            auto textureGeneration = findTextureGeneration(this);
+            if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
                 "FALKANA_TEXTURE_SOURCE result=OK source=initWithPVRFile generation={} gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",

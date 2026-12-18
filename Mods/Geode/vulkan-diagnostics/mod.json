@@ -7,7 +7,7 @@
   "name": "Falkana Native Vulkan 1.1 Bootstrap & Diagnostics",
   "version": "v1.3.0",
   "developer": "tiromixo2013-netizen",
-  "description": "Geode-packaged Native Vulkan 1.1 renderer bring-up for Geometry Dash Android 2.2081. Captures sprites, batch atlases, particles, draw-node geometry, progress timers, motion streaks, and color layers. Includes an opt-in experimental Vulkan native-window takeover using an EGL pbuffer; full scene coverage and device rendering still require validation. No APK replacement or ANGLE runtime.",
+  "description": "Geometry Dash Android graphics compatibility build. Keeps the original EGL/GLES presentation path active while native Vulkan renderer coverage is incomplete; native Vulkan device and shader preparation remain optional and do not replace the game's renderer.",
   "early-load": true,
   "resources": {
     "folders": [
@@ -27,13 +27,6 @@
       "description": "Emits one consolidated report in the Geode log on launch; upload the complete log after one game start.",
       "type": "bool",
       "default": true
-    },
-    "experimental-vulkan-pbuffer-takeover": {
-      "name": "Experimental Vulkan window takeover (test only)",
-      "description": "Experimental: creates the Vulkan swapchain before EGL and gives Cocos a same-size pbuffer. Vulkan presents captured scene frames after pbuffer swaps. Enable only for testing; incomplete drawable coverage may cause missing graphics. Requires Native Vulkan startup and a full restart.",
-      "type": "bool",
-      "default": false,
-      "requires-restart": true
     }
   }
 }

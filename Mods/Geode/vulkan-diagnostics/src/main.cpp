@@ -2538,6 +2538,51 @@ std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
 std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};
 std::atomic<std::uint64_t> gSpriteSnapshotsWithoutTextureGeneration{0};
 std::atomic<std::uint64_t> gValidatedSpriteFrames{0};
+std::atomic<bool> gVulkanSurfaceStartInProgress{false};
+std::atomic<bool> gVulkanSurfaceStarted{false};
+
+// Create a Vulkan surface/swapchain only after the real Cocos draw thread,
+// EGL context and EGL surface have been correlated. This does not submit or
+// present a Vulkan frame; GLES remains the live presentation owner.
+void tryStartVulkanSurfaceAfterThreadValidation() {
+    if (!gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
+        gVulkanSurfaceStarted.load(std::memory_order_acquire)) return;
+    auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
+    if (!requested || requested() != 1) return;
+
+    bool expected = false;
+    if (!gVulkanSurfaceStartInProgress.compare_exchange_strong(
+            expected, true, std::memory_order_acq_rel)) return;
+
+    ANativeWindow* window = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(gVulkanWindowMutex);
+        window = gVulkanNativeWindow;
+        if (window) ANativeWindow_acquire(window);
+    }
+    if (!window) {
+        gVulkanSurfaceStartInProgress.store(false, std::memory_order_release);
+        return;
+    }
+
+    const int width = ANativeWindow_getWidth(window);
+    const int height = ANativeWindow_getHeight(window);
+    auto start = reinterpret_cast<int (*)(void*, std::uint32_t, std::uint32_t)>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_start_v1"));
+    const bool started = start && width > 0 && height > 0 &&
+        start(window, static_cast<std::uint32_t>(width),
+              static_cast<std::uint32_t>(height)) == 1;
+    ANativeWindow_release(window);
+    if (started) {
+        gVulkanSurfaceStarted.store(true, std::memory_order_release);
+        log::info("FALKANA_VK_SURFACE_START status=READY surface=CREATED swapchain=CREATED frame_presented=NO gles_owner=UNCHANGED");
+    } else {
+        log::warn("FALKANA_VK_SURFACE_START status=RETRYABLE_FAILURE width={} height={} start_export={} frame_presented=NO",
+                  width, height, start ? "yes" : "no");
+    }
+    gVulkanSurfaceStartInProgress.store(false, std::memory_order_release);
+}
 
 // Build an ordered ABI batch from one original Cocos drawScene call.
 // This is staging/validation only; presentation stays on GLES until the
@@ -2993,6 +3038,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
         }
         CCDirector::drawScene();
         validateCapturedSpriteFrame(frameFirstSpriteSequence);
+        tryStartVulkanSurfaceAfterThreadValidation();
     }
 };
 

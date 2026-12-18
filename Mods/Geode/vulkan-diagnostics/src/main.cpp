@@ -2830,6 +2830,9 @@ std::atomic<std::uint64_t> gValidatedSpriteFrames{0};
 std::mutex gPendingVulkanFrameMutex;
 std::vector<FalkanaVkSpriteV1> gPendingVulkanFrame;
 std::atomic<std::uint64_t> gPendingVulkanFrameNumber{0};
+std::atomic<std::uint64_t> gVulkanPresentedFrames{0};
+std::atomic<std::uint64_t> gVulkanPresentFailures{0};
+std::atomic<std::uint64_t> gVulkanNoCaptureFrames{0};
 std::atomic<bool> gVulkanSurfaceStartInProgress{false};
 std::atomic<bool> gVulkanSurfaceStarted{false};
 std::atomic<unsigned> gVulkanSurfaceStartAttempts{0};
@@ -3014,7 +3017,10 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         frameNumber = gPendingVulkanFrameNumber.exchange(0, std::memory_order_acq_rel);
     }
     if (frame.empty()) {
-        log::warn("FALKANA_VK_PRESENT status=SKIPPED reason=NO_COMPLETE_CAPTURED_FRAME");
+        const auto skipped = gVulkanNoCaptureFrames.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (skipped <= 8 || skipped % 120 == 0) {
+            log::warn("FALKANA_VK_PRESENT status=SKIPPED reason=NO_COMPLETE_CAPTURED_FRAME skipped_total={}", skipped);
+        }
         return;
     }
 
@@ -3025,8 +3031,13 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         return;
     }
     const bool presented = render(frame.data(), frame.size()) == 1;
-    log::info("FALKANA_VK_PRESENT frame={} sprites={} present_api={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
-        frameNumber, frame.size(), presented ? "PASS" : "FAIL");
+    const auto resultCount = presented
+        ? gVulkanPresentedFrames.fetch_add(1, std::memory_order_relaxed) + 1
+        : gVulkanPresentFailures.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (resultCount <= 8 || resultCount % 120 == 0 || !presented) {
+        log::info("FALKANA_VK_PRESENT frame={} sprites={} present_api={} result_count={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
+            frameNumber, frame.size(), presented ? "PASS" : "FAIL", resultCount);
+    }
 }
 
 }

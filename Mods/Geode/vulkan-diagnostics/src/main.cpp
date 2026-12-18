@@ -792,6 +792,46 @@ bool stageAndLoadNativeVulkanBridge() {
 #endif
 }
 
+
+bool loadNativeVulkanSpriteShaders() {
+#if defined(GEODE_IS_ANDROID64)
+    using LoadShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);
+    auto loadShaders = reinterpret_cast<LoadShadersFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_load_sprite_shaders_v1"));
+    if (!loadShaders) {
+        log::error("FALKANA_VK_SHADER_MODULES status=FAIL reason=BRIDGE_EXPORT_MISSING");
+        return false;
+    }
+    const auto resourceDir = Mod::get()->getResourcesDir() / "vulkan" / "shaders";
+    auto vertexResult = utils::file::readBinary(resourceDir / "sprite.vert.spv");
+    auto fragmentResult = utils::file::readBinary(resourceDir / "sprite.frag.spv");
+    if (!vertexResult || !fragmentResult) {
+        log::error("FALKANA_VK_SHADER_MODULES status=FAIL reason=SPIRV_RESOURCE_READ_FAILED path={}",
+                   resourceDir.string());
+        return false;
+    }
+    auto vertex = std::move(vertexResult).unwrap();
+    auto fragment = std::move(fragmentResult).unwrap();
+    const auto validSpirv = [](const auto& bytes) {
+        if (bytes.size() < 20 || (bytes.size() % 4u) != 0u) return false;
+        std::uint32_t magic = 0;
+        std::memcpy(&magic, bytes.data(), sizeof(magic));
+        return magic == 0x07230203u;
+    };
+    if (!validSpirv(vertex) || !validSpirv(fragment)) {
+        log::error("FALKANA_VK_SHADER_MODULES status=FAIL reason=INVALID_SPIRV_HEADER vertex_bytes={} fragment_bytes={}",
+                   vertex.size(), fragment.size());
+        return false;
+    }
+    const bool loaded = loadShaders(vertex.data(), vertex.size(), fragment.data(), fragment.size()) == 1;
+    log::info("FALKANA_VK_SHADER_MODULES status={} vertex_bytes={} fragment_bytes={} graphics_pipeline=NOT_CREATED",
+              loaded ? "PASS" : "FAIL", vertex.size(), fragment.size());
+    return loaded;
+#else
+    return false;
+#endif
+}
+
 void logAngleSymbol(void* handle, const char* library, const char* symbol) {
     void* address = handle ? dlsym(handle, symbol) : nullptr;
     Dl_info info{};
@@ -2895,6 +2935,9 @@ $on_mod(Loaded) {
         devicePrepared = prepare && prepare() == 1;
         log::info("FALKANA_VK_DEVICE_PREPARE result={} surface=NOT_CREATED swapchain=NOT_CREATED gles_owner=UNCHANGED",
             devicePrepared ? "PASS" : "FAIL_OR_EXPORT_UNAVAILABLE");
+        if (devicePrepared) {
+            (void)loadNativeVulkanSpriteShaders();
+        }
     }
     log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} next=EGL_OBSERVER_INSTALL",
               bridgeReady ? "READY" : "NOT_READY", devicePrepared ? "PASS" : "SKIPPED");

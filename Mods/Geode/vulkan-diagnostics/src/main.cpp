@@ -2447,6 +2447,7 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 std::mutex gTextureGenerationMutex;
 std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
 std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textures;
+std::unordered_set<std::uint64_t> gVulkanUploadedTextureGenerations;
 std::size_t gCapturedRgba8Bytes = 0;
 constexpr std::size_t kTextureCaptureBudgetBytes = 16u * 1024u * 1024u;
 constexpr std::size_t kTextureCaptureMaxSingleBytes = 4u * 1024u * 1024u;
@@ -2466,6 +2467,7 @@ std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
             gCapturedRgba8Bytes -= captured->second.size();
             gCapturedRgba8Textures.erase(captured);
         }
+        gVulkanUploadedTextureGenerations.erase(old->second);
     }
     gTextureGenerations[key] = generation;
     return generation;
@@ -2504,7 +2506,15 @@ bool uploadRetainedRgba8Texture(std::uint64_t generation, std::uint32_t width,
     auto upload = reinterpret_cast<FalkanaVkUploadTextureFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_upload_rgba8_texture_v1"));
     if (!upload) return false;
-    return upload(generation, width, height, it->second.data(), it->second.size()) == 1;
+    const bool uploaded = upload(generation, width, height, it->second.data(), it->second.size()) == 1;
+    if (uploaded) gVulkanUploadedTextureGenerations.insert(generation);
+    return uploaded;
+}
+
+bool isVulkanTextureUploaded(std::uint64_t generation) {
+    if (!generation) return false;
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    return gVulkanUploadedTextureGenerations.find(generation) != gVulkanUploadedTextureGenerations.end();
 }
 
 std::uint64_t findTextureGeneration(const CCTexture2D* texture) {
@@ -2628,7 +2638,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         for (std::uint64_t sequence = firstSequence; sequence < endSequence; ++sequence) {
             const auto& snapshot = gSpriteDrawSnapshots[
                 static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity)];
-            if (!snapshot.textureGeneration) {
+            if (!snapshot.textureGeneration || !isVulkanTextureUploaded(snapshot.textureGeneration)) {
                 ++missingGeneration;
                 continue;
             }

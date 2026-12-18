@@ -688,6 +688,85 @@ bool isPinnedArm64Elf(const geode::ByteVector& bytes) {
            header.e_machine == EM_AARCH64;
 }
 
+bool stageAndLoadNativeVulkanBridge() {
+#if defined(GEODE_IS_ANDROID64)
+    static void* bridgeHandle = nullptr;
+    if (bridgeHandle) return true;
+    auto* mod = Mod::get();
+    if (!mod) {
+        log::error("FALKANA_VK_GEODE_BRIDGE status=FAIL reason=MOD_HANDLE_UNAVAILABLE");
+        return false;
+    }
+
+    const auto resourceDir = mod->getResourcesDir() / "vulkan";
+    const auto runtimeDir = mod->getTempDir() / "vulkan-runtime";
+    if (!utils::file::createDirectoryAll(runtimeDir)) {
+        log::error("FALKANA_VK_GEODE_BRIDGE status=FAIL reason=RUNTIME_DIRECTORY_CREATE_FAILED path={}",
+                   runtimeDir.string());
+        return false;
+    }
+
+    const char* libraries[] = {
+        "libfalkana_vulkan_backend.so",
+        "libfalkana_vk_early_bridge.so"
+    };
+    for (const char* name : libraries) {
+        const auto source = resourceDir / name;
+        const auto destination = runtimeDir / name;
+        auto readResult = utils::file::readBinary(source);
+        if (!readResult) {
+            log::error("FALKANA_VK_GEODE_BRIDGE status=FAIL reason=RESOURCE_READ_FAILED file={} path={}",
+                       name, source.string());
+            return false;
+        }
+        auto bytes = std::move(readResult).unwrap();
+        if (!isPinnedArm64Elf(bytes)) {
+            log::error("FALKANA_VK_GEODE_BRIDGE status=FAIL reason=RESOURCE_NOT_ARM64_ELF file={} bytes={}",
+                       name, bytes.size());
+            return false;
+        }
+        auto writeResult = utils::file::writeBinary(destination, bytes);
+        if (!writeResult) {
+            log::error("FALKANA_VK_GEODE_BRIDGE status=FAIL reason=RUNTIME_COPY_FAILED file={} path={}",
+                       name, destination.string());
+            return false;
+        }
+        log::info("FALKANA_VK_GEODE_BRIDGE staged file={} bytes={} path={}",
+                  name, bytes.size(), destination.string());
+    }
+
+    const auto bridgePath = runtimeDir / "libfalkana_vk_early_bridge.so";
+    dlerror();
+    bridgeHandle = dlopen(bridgePath.string().c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (!bridgeHandle) {
+        const char* error = dlerror();
+        log::error("FALKANA_VK_GEODE_BRIDGE status=FAIL reason=DLOPEN_FAILED error={}",
+                   error ? error : "unknown");
+        return false;
+    }
+
+    using BootstrapInitFn = int (*)();
+    auto initialize = reinterpret_cast<BootstrapInitFn>(
+        dlsym(bridgeHandle, "falkana_vk_bootstrap_init_v1"));
+    if (!initialize) {
+        const char* error = dlerror();
+        log::error("FALKANA_VK_GEODE_BRIDGE status=FAIL reason=BOOTSTRAP_EXPORT_MISSING error={}",
+                   error ? error : "unknown");
+        dlclose(bridgeHandle);
+        bridgeHandle = nullptr;
+        return false;
+    }
+
+    const int initialized = initialize();
+    log::info("FALKANA_VK_GEODE_BRIDGE status={} load_order=GEODE_EARLY_LOAD_BEFORE_EGL_CALLS bootstrap_init={}",
+              initialized == 1 ? "READY" : "LOADED_INIT_FAILED",
+              initialized == 1 ? "PASS" : "FAIL");
+    return initialized == 1;
+#else
+    return false;
+#endif
+}
+
 void logAngleSymbol(void* handle, const char* library, const char* symbol) {
     void* address = handle ? dlsym(handle, symbol) : nullptr;
     Dl_info info{};
@@ -2345,6 +2424,9 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 };
 
 $on_mod(Loaded) {
+    const bool bridgeReady = stageAndLoadNativeVulkanBridge();
+    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} next=EGL_OBSERVER_INSTALL",
+              bridgeReady ? "READY" : "NOT_READY");
     const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
     syncVulkanStartupPreference(requestNativeVulkan);
     listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {

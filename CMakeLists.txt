@@ -44,7 +44,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(axmol)
 
-# Correct ETC2 capability reporting in the pinned Axmol Vulkan backend.
+# Patch exact Vulkan format capability probing for ASTC 6x6 in the pinned Axmol backend.
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
 
 if(ANDROID AND NOT AX_ENABLE_VK)

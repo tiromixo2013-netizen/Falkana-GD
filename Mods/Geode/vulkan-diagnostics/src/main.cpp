@@ -36,6 +36,7 @@
 #include <thread>
 #include <chrono>
 #include <mutex>
+#include <tuple>
 
 using namespace geode::prelude;
 
@@ -2488,11 +2489,19 @@ bool retainRgba8Texture(std::uint64_t generation, std::uint32_t width, std::uint
         return false;
     }
     const auto byteCount = bytes.size();
+    bool bytesInserted = false;
     try {
-        const auto inserted = gCapturedRgba8Textures.emplace(generation, std::move(bytes)).second;
-        if (!inserted) return false;
-        gCapturedRgba8Dimensions.emplace(generation, std::make_pair(width, height));
+        bytesInserted = gCapturedRgba8Textures.emplace(generation, std::move(bytes)).second;
+        if (!bytesInserted) return false;
+        const auto dimensionsInserted = gCapturedRgba8Dimensions.emplace(
+            generation, std::make_pair(width, height)).second;
+        if (!dimensionsInserted) {
+            gCapturedRgba8Textures.erase(generation);
+            return false;
+        }
     } catch (...) {
+        if (bytesInserted) gCapturedRgba8Textures.erase(generation);
+        gCapturedRgba8Dimensions.erase(generation);
         gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
         return false;
     }

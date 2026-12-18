@@ -17,6 +17,7 @@
 #include <Geode/utils/file.hpp>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <GLES2/gl2.h>
 #include <android/native_window.h>
 #define VK_USE_PLATFORM_ANDROID_KHR 1
 #include <vulkan/vulkan.h>
@@ -3810,6 +3811,7 @@ std::size_t captureSourceBytesPerPixel(CCTexture2DPixelFormat format) {
 
 bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
                                unsigned int pixelsWide, unsigned int pixelsHigh,
+                               unsigned int unpackAlignment,
                                std::vector<std::uint8_t>& output) {
     if (!data || !pixelsWide || !pixelsHigh) return false;
     const auto sourceBpp = captureSourceBytesPerPixel(format);
@@ -3818,10 +3820,15 @@ bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
     const auto height = static_cast<std::size_t>(pixelsHigh);
     if (width > std::numeric_limits<std::size_t>::max() / sourceBpp ||
         width > std::numeric_limits<std::size_t>::max() / 4u / height) return false;
-    const auto sourceRowBytes = width * sourceBpp;
-    // Cocos may use GL_UNPACK_ALIGNMENT=1 or 4 depending on the upload path.
-    // Only capture rows where both layouts have the same stride.
-    if ((sourceRowBytes & 3u) != 0u) return false;
+    const auto rawSourceRowBytes = width * sourceBpp;
+    // Match the exact GLES unpack alignment used by the retail texture upload.
+    // GLES permits 1, 2, 4, or 8; reject anything else rather than guessing.
+    if (unpackAlignment != 1u && unpackAlignment != 2u &&
+        unpackAlignment != 4u && unpackAlignment != 8u) return false;
+    const auto alignment = static_cast<std::size_t>(unpackAlignment);
+    if (rawSourceRowBytes > std::numeric_limits<std::size_t>::max() - (alignment - 1u))
+        return false;
+    const auto sourceRowBytes = ((rawSourceRowBytes + alignment - 1u) / alignment) * alignment;
     const auto outputBytes = width * height * 4u;
     if (outputBytes > kTextureCaptureMaxSingleBytes) return false;
     {
@@ -3939,10 +3946,21 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         const auto callNumber = gTextureInitWithDataCalls.fetch_add(1, std::memory_order_relaxed) + 1;
 
         // Convert common uncompressed Cocos formats to a bounded RGBA8 copy.
-        // Compressed PVRTC remains metadata-only until a verified GPU upload path exists.
+        // The row pitch follows the live GLES_UNPACK_ALIGNMENT state; this
+        // avoids dropping valid odd-width RGB/A/I textures solely because their
+        // tightly packed row byte count is not divisible by four.
+        // Compressed PVRTC remains metadata-only until a verified decoder/upload path exists.
         std::vector<std::uint8_t> rgba8Copy;
-        const bool rgba8Converted = gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
-            convertTextureDataToRgba8(data, pixelFormat, pixelsWide, pixelsHigh, rgba8Copy);
+        GLint unpackAlignmentState = 4;
+        // Read the GLES state before forwarding to Cocos so the CPU-side
+        // snapshot uses the same row layout as the original upload.
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpackAlignmentState);
+        const auto unpackAlignment = unpackAlignmentState > 0
+            ? static_cast<unsigned int>(unpackAlignmentState) : 4u;
+        const bool captureEnabled = gVulkanCaptureEnabled.load(std::memory_order_acquire);
+        const bool rgba8Converted = captureEnabled &&
+            convertTextureDataToRgba8(data, pixelFormat, pixelsWide, pixelsHigh,
+                                      unpackAlignment, rgba8Copy);
 
         const bool initialized = CCTexture2D::initWithData(
             data, pixelFormat, pixelsWide, pixelsHigh, contentSize
@@ -3981,10 +3999,17 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         }
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
+            const char* captureReason = !captureEnabled ? "CAPTURE_DISABLED" :
+                !data ? "NO_SOURCE_DATA" :
+                !rgba8Converted ? "FORMAT_SIZE_ALIGNMENT_OR_BUDGET_UNSUPPORTED" :
+                !retainedRgba8 ? "RETENTION_BUDGET_OR_ALLOCATION_FAILED" :
+                !vulkanUploaded ? "VULKAN_UPLOAD_FAILED" : "NONE";
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_converted={} rgba8_retained={} vk_uploaded={} rgba8_candidate_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} unpack_alignment={} source_row_pitch={} inventory={} rgba8_converted={} rgba8_retained={} vk_uploaded={} capture_reason={} rgba8_candidate_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
                 callNumber, textureGeneration, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
-                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, rgba8Converted ? "yes" : "no", retainedRgba8 ? "yes" : "no", vulkanUploaded ? "yes" : "no", capturedBytes,
+                pixelsWide, pixelsHigh, data ? "yes" : "no", unpackAlignment,
+                static_cast<std::size_t>(pixelsWide) * (sourceBytesPerPixel ? sourceBytesPerPixel : 0u),
+                inventorySize, rgba8Converted ? "yes" : "no", retainedRgba8 ? "yes" : "no", vulkanUploaded ? "yes" : "no", captureReason, capturedBytes,
                 capturedRgba8Bytes(), gTextureCaptureSuccesses.load(), gTextureCaptureBudgetDrops.load()
             );
         }

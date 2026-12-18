@@ -2684,6 +2684,8 @@ std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
 // Monotonic counter snapshots at the start of each Cocos frame. Validation
 // compares deltas so one unsupported drawable in an earlier scene does not
 // permanently poison every later frame.
+std::atomic<std::uint64_t> gFrameStartSpriteDraws{0};
+std::atomic<std::uint64_t> gFrameStartSpriteNullTextures{0};
 std::atomic<std::uint64_t> gFrameStartBatchDraws{0};
 std::atomic<std::uint64_t> gFrameStartBatchQuads{0};
 std::atomic<std::uint64_t> gFrameStartParticleQuads{0};
@@ -3078,21 +3080,33 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto capturedNonSpriteRecords = batchQuadsThisFrame + particleQuadsThisFrame +
         particleBatchQuadsThisFrame + drawNodeTrianglesThisFrame + layerColorDrawsThisFrame +
         progressTimerTrianglesThisFrame + motionStreakSegmentsThisFrame;
-    // The Vulkan ABI batch currently contains only validated CCSprite quads.
-    // Other drawable hooks may inventory geometry, but until their geometry is
-    // explicitly encoded into this same ordered batch, any such draw makes the
-    // frame incomplete. Never infer scene coverage from counters alone.
+    // Every supported drawable hook publishes its normalized quad/triangle
+    // record into this same sequence ring. Prove that the per-frame record
+    // count matches the actual sprite draws (excluding null-texture sprites)
+    // plus all captured non-sprite geometry; counters alone never establish
+    // completeness unless they reconcile exactly with the ring sequence.
+    const auto spriteDrawsThisFrame =
+        gObservedSpriteDraws.load(std::memory_order_relaxed) -
+        gFrameStartSpriteDraws.load(std::memory_order_relaxed);
+    const auto spriteNullTexturesThisFrame =
+        gObservedSpriteNullTextures.load(std::memory_order_relaxed) -
+        gFrameStartSpriteNullTextures.load(std::memory_order_relaxed);
+    const auto expectedSnapshotRecords =
+        (spriteDrawsThisFrame >= spriteNullTexturesThisFrame
+            ? spriteDrawsThisFrame - spriteNullTexturesThisFrame : 0) +
+        capturedNonSpriteRecords;
+    const bool recordAccountingValid = expectedSnapshotRecords == count;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
-        unsupportedBlend == 0 && capturedNonSpriteRecords == 0 && batch.size() == count;
+        unsupportedBlend == 0 && recordAccountingValid && batch.size() == count;
     if (completeSnapshot && !batch.empty()) {
         std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
         gPendingVulkanFrame.swap(batch);
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} non_sprite_records={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={} frame_batch_quads={} frame_particle_quads={} frame_particle_batch_quads={}",
-                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend, capturedNonSpriteRecords,
-                  completeSnapshot ? "yes" : "no",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} non_sprite_records={} expected_records={} record_accounting={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={} frame_batch_quads={} frame_particle_quads={} frame_particle_batch_quads={}",
+                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend, capturedNonSpriteRecords, expectedSnapshotRecords,
+                  recordAccountingValid ? "valid" : "mismatch", completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
                   gObservedParticleDraws.load(), gObservedParticleQuads.load(),
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
@@ -4161,8 +4175,10 @@ class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         const auto frameFirstSpriteSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
         // Capture cumulative drawable counters before Cocos traverses this frame.
-        // The validator below can then reject only frames that actually contain
-        // unsupported drawable types, without poisoning future scenes forever.
+        // Per-frame deltas are used below to prove that every observed draw
+        // produced a record in the shared ordered Vulkan snapshot ring.
+        gFrameStartSpriteDraws.store(gObservedSpriteDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartSpriteNullTextures.store(gObservedSpriteNullTextures.load(std::memory_order_relaxed), std::memory_order_relaxed);
         gFrameStartBatchDraws.store(gObservedBatchDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
         gFrameStartBatchQuads.store(gObservedBatchQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);
         gFrameStartParticleQuads.store(gObservedParticleQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);

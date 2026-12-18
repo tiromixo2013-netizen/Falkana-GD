@@ -881,7 +881,8 @@ bool createSpriteRenderObjects() {
 
     if (!gSpriteVertexShader || !gSpriteFragmentShader) return true;
     const auto defaultPipeline = createSpritePipeline(
-        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, 0x0207u, 0x1e00u, 0x1e00u, 0x1e00u);
+        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, VK_COMPARE_OP_ALWAYS,
+        VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP);
     if (!defaultPipeline) return false;
     const auto defaultKey = spriteBlendPipelineKey(
         VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, VK_COMPARE_OP_ALWAYS,

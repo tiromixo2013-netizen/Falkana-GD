@@ -49,6 +49,10 @@ jobs:
           test -s /tmp/falkana-vk-shaders/sprite.vert.spv
           test -s /tmp/falkana-vk-shaders/sprite.frag.spv
           echo "FALKANA_SPRITE_SHADER_COMPILE=PASS"
+          mkdir -p Mods/Geode/vulkan-diagnostics/resources/vulkan/shaders
+          cp /tmp/falkana-vk-shaders/sprite.vert.spv Mods/Geode/vulkan-diagnostics/resources/vulkan/shaders/
+          cp /tmp/falkana-vk-shaders/sprite.frag.spv Mods/Geode/vulkan-diagnostics/resources/vulkan/shaders/
+          sha256sum Mods/Geode/vulkan-diagnostics/resources/vulkan/shaders/*.spv
       - name: Build Native Vulkan backend and early bridge into Geode resources
         shell: bash
         run: |

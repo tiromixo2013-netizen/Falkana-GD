@@ -58,3 +58,12 @@ An opt-in Geode setting, `experimental-vulkan-pbuffer-takeover` (default OFF), n
 5. If pbuffer creation fails, the code stops the Vulkan backend and falls back to the original system EGL window surface.
 
 This path is experimental and must remain disabled by default until a device test proves the window-ownership check, pbuffer creation, scene completeness, and presentation timing. A partial captured frame is rejected; the renderer does not intentionally present a known-incomplete batch.
+
+
+## Additional drawable and texture coverage
+
+- Untextured `CCDrawNode` triangles and `CCLayerColor/CCLayerGradient` quads use a reserved 1x1 white Vulkan texture.
+- `CCProgressTimer` fan/bar geometry and `CCMotionStreak` strip segments are converted into the shared quad stream.
+- Texture capture now converts RGBA8888, RGB888, RGB565, A8, I8, AI88, RGBA4444, and RGB5A1 to RGBA8 when row stride is unambiguous (four-byte aligned). Compressed PVRTC/PVR remains unsupported and is rejected.
+- Retained CPU texture bytes are bounded to 64 MiB total and 16 MiB per texture. Sprite snapshot capacity is 16,384 records per frame.
+- Scene and texture capture is gated by the Native Vulkan startup setting to avoid capture overhead when the feature is disabled.

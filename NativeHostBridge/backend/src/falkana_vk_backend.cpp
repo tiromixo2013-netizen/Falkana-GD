@@ -10,6 +10,7 @@
 #include <vector>
 #include <unordered_map>
 #include <limits>
+// Native Vulkan stencil pipeline defaults are explicit Vulkan enum values.
 
 namespace {
 FalkanaVkDiagnosticsV1 gDiag{FALKANA_VK_BRIDGE_ABI_V1,sizeof(FalkanaVkDiagnosticsV1),0,0,{},{},{},{}};

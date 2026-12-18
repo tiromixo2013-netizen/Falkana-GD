@@ -56,6 +56,8 @@ jobs:
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_bootstrap_init_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_set_startup_request_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_start_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_upload_rgba8_texture_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_upload_rgba8_texture_v1'
       - name: Build Geode package
         id: build
         uses: geode-sdk/build-geode-mod@main
@@ -86,6 +88,8 @@ jobs:
           readelf -h "$BRIDGE" | grep -E 'AArch64|ELF64'
           readelf -h "$BACKEND" | grep -E 'AArch64|ELF64'
           nm -D --defined-only "$BRIDGE" | grep -F 'falkana_vk_bootstrap_init_v1'
+          nm -D --defined-only "$BRIDGE" | grep -F 'falkana_vk_upload_rgba8_texture_v1'
+          nm -D --defined-only "$BACKEND" | grep -F 'falkana_vk_backend_upload_rgba8_texture_v1'
           echo "FALKANA_NATIVE_VULKAN_GEODE_PACKAGE_WITH_RUNTIME=PASS"
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4

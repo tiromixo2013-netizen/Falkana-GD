@@ -3078,8 +3078,12 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto capturedNonSpriteRecords = batchQuadsThisFrame + particleQuadsThisFrame +
         particleBatchQuadsThisFrame + drawNodeTrianglesThisFrame + layerColorDrawsThisFrame +
         progressTimerTrianglesThisFrame + motionStreakSegmentsThisFrame;
+    // The Vulkan ABI batch currently contains only validated CCSprite quads.
+    // Other drawable hooks may inventory geometry, but until their geometry is
+    // explicitly encoded into this same ordered batch, any such draw makes the
+    // frame incomplete. Never infer scene coverage from counters alone.
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
-        unsupportedBlend == 0 && batch.size() == count;
+        unsupportedBlend == 0 && capturedNonSpriteRecords == 0 && batch.size() == count;
     if (completeSnapshot && !batch.empty()) {
         std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
         gPendingVulkanFrame.swap(batch);

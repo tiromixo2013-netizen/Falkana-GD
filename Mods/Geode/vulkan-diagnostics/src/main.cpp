@@ -3894,6 +3894,41 @@ bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
     return true;
 }
 
+// Copy decoded CCImage pixels before Cocos uploads/owns the GL texture.
+// This is the primary path for ordinary PNG/JPEG/WebP assets: Vulkan receives
+// the original decoded RGB/RGBA bytes without sampling a GLES texture or using
+// an FBO/glReadPixels round-trip.
+bool convertCcImageToRgba8(CCImage* image, std::vector<std::uint8_t>& output) {
+    if (!image || !image->getData() || image->getBitsPerComponent() != 8) return false;
+    const auto width = static_cast<std::size_t>(image->getWidth());
+    const auto height = static_cast<std::size_t>(image->getHeight());
+    const std::size_t channels = image->hasAlpha() ? 4u : 3u;
+    if (!width || !height ||
+        width > std::numeric_limits<std::size_t>::max() / channels / height ||
+        width > std::numeric_limits<std::size_t>::max() / 4u / height) return false;
+    const auto sourceBytes = width * height * channels;
+    const auto outputBytes = width * height * 4u;
+    if (outputBytes > kTextureCaptureMaxSingleBytes) return false;
+    {
+        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+        if (outputBytes > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) return false;
+    }
+    const auto* source = image->getData();
+    try { output.resize(outputBytes); }
+    catch (...) { output.clear(); return false; }
+    if (channels == 4u) {
+        std::memcpy(output.data(), source, outputBytes);
+    } else {
+        for (std::size_t pixel = 0; pixel < width * height; ++pixel) {
+            output[pixel * 4u + 0u] = source[pixel * 3u + 0u];
+            output[pixel * 4u + 1u] = source[pixel * 3u + 1u];
+            output[pixel * 4u + 2u] = source[pixel * 3u + 2u];
+            output[pixel * 4u + 3u] = 255u;
+        }
+    }
+    return true;
+}
+
 const char* texturePixelFormatName(CCTexture2DPixelFormat format) {
     switch (format) {
         case kCCTexture2DPixelFormat_RGBA8888: return "RGBA8888";
@@ -4261,22 +4296,39 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     // their resulting CCTexture2D metadata as well; do not copy encoded files
     // or assume that these paths expose linear RGBA source bytes.
     bool initWithImage(CCImage* image) {
+        // Snapshot decoded pixels while CCImage still owns the authoritative
+        // source. No GL texture sampling/readback is needed for RGB/RGBA assets.
+        std::vector<std::uint8_t> sourceRgba8;
+        const bool sourceCaptured = gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
+            convertCcImageToRgba8(image, sourceRgba8);
+        const auto sourceWidth = image ? static_cast<unsigned int>(image->getWidth()) : 0u;
+        const auto sourceHeight = image ? static_cast<unsigned int>(image->getHeight()) : 0u;
         const bool initialized = CCTexture2D::initWithImage(image);
         if (initialized) {
             auto textureGeneration = findTextureGeneration(this);
             const bool generationReused = textureGeneration != 0;
             if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
+            const bool dimensionsMatch = sourceWidth == getPixelsWide() &&
+                sourceHeight == getPixelsHigh();
+            const bool directSourceRetained = sourceCaptured && dimensionsMatch &&
+                retainRgba8Texture(textureGeneration, getPixelsWide(), getPixelsHigh(),
+                                   std::move(sourceRgba8));
+            const bool directSourceUploaded = directSourceRetained &&
+                uploadRetainedRgba8Texture(textureGeneration, getPixelsWide(), getPixelsHigh());
             GLenum framebufferStatus = 0;
-            const bool readbackUploaded = !isVulkanTextureUploaded(textureGeneration) &&
+            const bool readbackUploaded = !directSourceUploaded &&
+                !isVulkanTextureUploaded(textureGeneration) &&
                 captureAndUploadGlTexture(textureGeneration, getName(), getPixelsWide(),
                                           getPixelsHigh(), framebufferStatus);
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{} readback_upload={} fbo_status=0x{:x}",
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{} direct_source={} direct_upload={} readback_fallback={} fbo_status=0x{:x}",
                 textureGeneration, generationReused ? "yes" : "no",
                 isVulkanTextureUploaded(textureGeneration) ? "yes" : "no",
                 getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
                 bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh(),
+                sourceCaptured && dimensionsMatch ? "decoded_rgb_rgba" : "unavailable_or_mismatch",
+                directSourceUploaded ? "yes" : "no",
                 readbackUploaded ? "yes" : "no", framebufferStatus
             );
         } else {

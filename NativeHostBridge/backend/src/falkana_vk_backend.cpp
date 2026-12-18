@@ -1,0 +1,169 @@
+#define VK_USE_PLATFORM_ANDROID_KHR 1
+#include "falkana_vk_bridge_api.h"
+#include <vulkan/vulkan.h>
+#include <android/native_window.h>
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <vector>
+
+namespace {
+FalkanaVkDiagnosticsV1 gDiag{FALKANA_VK_BRIDGE_ABI_V1,sizeof(FalkanaVkDiagnosticsV1),0,0,{},{},{},{}};
+std::mutex gMutex;
+VkInstance gInstance=VK_NULL_HANDLE;
+VkPhysicalDevice gPhysical=VK_NULL_HANDLE;
+VkDevice gDevice=VK_NULL_HANDLE;
+VkQueue gQueue=VK_NULL_HANDLE;
+std::uint32_t gQueueFamily=UINT32_MAX;
+VkSurfaceKHR gSurface=VK_NULL_HANDLE;
+VkSwapchainKHR gSwapchain=VK_NULL_HANDLE;
+VkFormat gFormat=VK_FORMAT_UNDEFINED;
+VkExtent2D gExtent{};
+std::vector<VkImage> gImages;
+std::vector<VkImageView> gViews;
+VkCommandPool gCommandPool=VK_NULL_HANDLE;
+std::vector<VkCommandBuffer> gCommands;
+VkSemaphore gAcquire=VK_NULL_HANDLE, gComplete=VK_NULL_HANDLE;
+VkFence gFence=VK_NULL_HANDLE;
+ANativeWindow* gWindow=nullptr;
+bool gPaused=false;
+
+void error(const char* where, VkResult r) {
+    gDiag.flags|=FALKANA_VK_INIT_FAILED;
+    std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"%s VkResult=%d",where,int(r));
+}
+bool hasExtension(VkPhysicalDevice p,const char* name) {
+    std::uint32_t n=0; if(vkEnumerateDeviceExtensionProperties(p,nullptr,&n,nullptr)!=VK_SUCCESS)return false;
+    std::vector<VkExtensionProperties> e(n); if(vkEnumerateDeviceExtensionProperties(p,nullptr,&n,e.data())!=VK_SUCCESS)return false;
+    return std::any_of(e.begin(),e.end(),[&](const auto& x){return std::strcmp(x.extensionName,name)==0;});
+}
+void destroySwapchain() {
+    if(gDevice) vkDeviceWaitIdle(gDevice);
+    for(auto v:gViews) if(v) vkDestroyImageView(gDevice,v,nullptr);
+    gViews.clear(); gImages.clear(); gCommands.clear();
+    if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
+    if(gSwapchain){vkDestroySwapchainKHR(gDevice,gSwapchain,nullptr);gSwapchain=VK_NULL_HANDLE;}
+    if(gSurface && gInstance){vkDestroySurfaceKHR(gInstance,gSurface,nullptr);gSurface=VK_NULL_HANDLE;}
+}
+void destroyAll() {
+    destroySwapchain();
+    if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
+    if(gAcquire)vkDestroySemaphore(gDevice,gAcquire,nullptr);
+    if(gComplete)vkDestroySemaphore(gDevice,gComplete,nullptr);
+    gFence=VK_NULL_HANDLE;gAcquire=VK_NULL_HANDLE;gComplete=VK_NULL_HANDLE;
+    if(gDevice){vkDeviceWaitIdle(gDevice);vkDestroyDevice(gDevice,nullptr);gDevice=VK_NULL_HANDLE;}
+    if(gInstance){vkDestroyInstance(gInstance,nullptr);gInstance=VK_NULL_HANDLE;}
+    if(gWindow){ANativeWindow_release(gWindow);gWindow=nullptr;}
+}
+bool createInstance() {
+    VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    app.pApplicationName="Falkana GD";app.applicationVersion=1;
+    app.pEngineName="Falkana Native Vulkan";app.engineVersion=1;app.apiVersion=VK_API_VERSION_1_1;
+    const char* exts[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
+    VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ci.pApplicationInfo=&app;
+    ci.enabledExtensionCount=2;ci.ppEnabledExtensionNames=exts;
+    VkResult r=vkCreateInstance(&ci,nullptr,&gInstance);if(r!=VK_SUCCESS){error("vkCreateInstance",r);return false;}
+    gDiag.flags|=FALKANA_VK_INSTANCE_READY;std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");return true;
+}
+bool chooseDevice() {
+    std::uint32_t n=0;VkResult r=vkEnumeratePhysicalDevices(gInstance,&n,nullptr);
+    if(r!=VK_SUCCESS||!n){error("vkEnumeratePhysicalDevices",r);return false;}
+    std::vector<VkPhysicalDevice> ds(n);r=vkEnumeratePhysicalDevices(gInstance,&n,ds.data());
+    if(r!=VK_SUCCESS){error("vkEnumeratePhysicalDevices(list)",r);return false;}
+    for(auto p:ds){
+        if(!hasExtension(p,VK_KHR_SWAPCHAIN_EXTENSION_NAME))continue;
+        std::uint32_t qn=0;vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
+        std::vector<VkQueueFamilyProperties> qs(qn);vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,qs.data());
+        for(std::uint32_t i=0;i<qn;++i) if(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT){gPhysical=p;gQueueFamily=i;break;}
+        if(gPhysical)break;
+    }
+    if(!gPhysical){error("no graphics queue with VK_KHR_swapchain",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
+    VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(gPhysical,&props);
+    std::snprintf(gDiag.physical_device,sizeof(gDiag.physical_device),"%s",props.deviceName);
+    return true;
+}
+bool createDevice() {
+    float priority=1.f;VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+    qi.queueFamilyIndex=gQueueFamily;qi.queueCount=1;qi.pQueuePriorities=&priority;
+    const char* exts[]={VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    VkDeviceCreateInfo ci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};ci.queueCreateInfoCount=1;ci.pQueueCreateInfos=&qi;
+    ci.enabledExtensionCount=1;ci.ppEnabledExtensionNames=exts;
+    VkResult r=vkCreateDevice(gPhysical,&ci,nullptr,&gDevice);if(r!=VK_SUCCESS){error("vkCreateDevice",r);return false;}
+    vkGetDeviceQueue(gDevice,gQueueFamily,0,&gQueue);
+    VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    if((r=vkCreateSemaphore(gDevice,&si,nullptr,&gAcquire))!=VK_SUCCESS){error("vkCreateSemaphore(acquire)",r);return false;}
+    if((r=vkCreateSemaphore(gDevice,&si,nullptr,&gComplete))!=VK_SUCCESS){error("vkCreateSemaphore(complete)",r);return false;}
+    VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};fi.flags=VK_FENCE_CREATE_SIGNALED_BIT;
+    if((r=vkCreateFence(gDevice,&fi,nullptr,&gFence))!=VK_SUCCESS){error("vkCreateFence",r);return false;}
+    gDiag.flags|=FALKANA_VK_DEVICE_READY;return true;
+}
+bool createSurfaceAndSwapchain(ANativeWindow* window) {
+    VkAndroidSurfaceCreateInfoKHR ai{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};ai.window=window;
+    VkResult r=vkCreateAndroidSurfaceKHR(gInstance,&ai,nullptr,&gSurface);
+    if(r!=VK_SUCCESS){error("vkCreateAndroidSurfaceKHR (window must be released by EGL first)",r);return false;}
+    VkBool32 supported=VK_FALSE;r=vkGetPhysicalDeviceSurfaceSupportKHR(gPhysical,gQueueFamily,gSurface,&supported);
+    if(r!=VK_SUCCESS||!supported){error("graphics queue cannot present to Android surface",r);return false;}
+    VkSurfaceCapabilitiesKHR caps{};r=vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gPhysical,gSurface,&caps);
+    if(r!=VK_SUCCESS){error("vkGetPhysicalDeviceSurfaceCapabilitiesKHR",r);return false;}
+    std::uint32_t fn=0;vkGetPhysicalDeviceSurfaceFormatsKHR(gPhysical,gSurface,&fn,nullptr);
+    if(!fn){error("no surface formats",VK_ERROR_FORMAT_NOT_SUPPORTED);return false;}
+    std::vector<VkSurfaceFormatKHR> formats(fn);vkGetPhysicalDeviceSurfaceFormatsKHR(gPhysical,gSurface,&fn,formats.data());
+    auto chosen=formats.front();
+    for(auto f:formats)if(f.format==VK_FORMAT_R8G8B8A8_UNORM||f.format==VK_FORMAT_B8G8R8A8_UNORM){chosen=f;break;}
+    gFormat=chosen.format;
+    VkExtent2D extent=caps.currentExtent;
+    if(extent.width==UINT32_MAX){extent.width=std::clamp<std::uint32_t>(ANativeWindow_getWidth(window),caps.minImageExtent.width,caps.maxImageExtent.width);extent.height=std::clamp<std::uint32_t>(ANativeWindow_getHeight(window),caps.minImageExtent.height,caps.maxImageExtent.height);}
+    gExtent=extent;
+    std::uint32_t imageCount=std::max(caps.minImageCount+1,2u);if(caps.maxImageCount&&imageCount>caps.maxImageCount)imageCount=caps.maxImageCount;
+    VkSwapchainCreateInfoKHR si{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};si.surface=gSurface;si.minImageCount=imageCount;si.imageFormat=gFormat;si.imageColorSpace=chosen.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=caps.currentTransform;si.compositeAlpha=VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
+    r=vkCreateSwapchainKHR(gDevice,&si,nullptr,&gSwapchain);if(r!=VK_SUCCESS){error("vkCreateSwapchainKHR",r);return false;}
+    vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,nullptr);gImages.resize(imageCount);vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,gImages.data());
+    VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pi.queueFamilyIndex=gQueueFamily;pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){error("vkCreateCommandPool",r);return false;}
+    VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};cai.commandPool=gCommandPool;cai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;cai.commandBufferCount=1;
+    VkCommandBuffer cmd{};if((r=vkAllocateCommandBuffers(gDevice,&cai,&cmd))!=VK_SUCCESS){error("vkAllocateCommandBuffers",r);return false;}gCommands.push_back(cmd);
+    gDiag.flags|=FALKANA_VK_SWAPCHAIN_READY;return true;
+}
+bool presentClearFrame() {
+    if(gPaused||!gSwapchain)return false;
+    VkResult r=vkWaitForFences(gDevice,1,&gFence,VK_TRUE,UINT64_MAX);if(r!=VK_SUCCESS){error("vkWaitForFences",r);return false;}
+    vkResetFences(gDevice,1,&gFence);
+    std::uint32_t index=0;r=vkAcquireNextImageKHR(gDevice,gSwapchain,UINT64_MAX,gAcquire,VK_NULL_HANDLE,&index);
+    if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR){error("vkAcquireNextImageKHR",r);return false;}
+    VkCommandBuffer cmd=gCommands[0];vkResetCommandBuffer(cmd,0);
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    if((r=vkBeginCommandBuffer(cmd,&bi))!=VK_SUCCESS){error("vkBeginCommandBuffer",r);return false;}
+    VkImageMemoryBarrier toClear{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};toClear.srcAccessMask=0;toClear.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;toClear.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;toClear.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;toClear.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;toClear.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;toClear.image=gImages[index];toClear.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&toClear);
+    VkClearColorValue color{{0.015f,0.025f,0.045f,1.f}};VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    vkCmdClearColorImage(cmd,gImages[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&color,1,&range);
+    VkImageMemoryBarrier toPresent=toClear;toPresent.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;toPresent.dstAccessMask=0;toPresent.oldLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;toPresent.newLayout=VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&toPresent);
+    if((r=vkEndCommandBuffer(cmd))!=VK_SUCCESS){error("vkEndCommandBuffer",r);return false;}
+    VkPipelineStageFlags waitStage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.waitSemaphoreCount=1;submit.pWaitSemaphores=&gAcquire;submit.pWaitDstStageMask=&waitStage;submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;submit.signalSemaphoreCount=1;submit.pSignalSemaphores=&gComplete;
+    if((r=vkQueueSubmit(gQueue,1,&submit,gFence))!=VK_SUCCESS){error("vkQueueSubmit",r);return false;}
+    VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};present.waitSemaphoreCount=1;present.pWaitSemaphores=&gComplete;present.swapchainCount=1;present.pSwapchains=&gSwapchain;present.pImageIndices=&index;
+    r=vkQueuePresentKHR(gQueue,&present);if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR){error("vkQueuePresentKHR",r);return false;}
+    gDiag.flags|=FALKANA_VK_FRAME_PRESENTED;return true;
+}
+}
+
+extern "C" __attribute__((visibility("default"))) const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1(){return &gDiag;}
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v1(void* nativeWindow,std::uint32_t,std::uint32_t){
+    std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(nativeWindow);
+    if(!window){std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"null ANativeWindow");return 0;}
+    if(gDevice){destroyAll();}
+    ANativeWindow_acquire(window);gWindow=window;
+    if(!createInstance()||!chooseDevice()||!createDevice()||!createSurfaceAndSwapchain(window))return 0;
+    return presentClearFrame()?1:0;
+}
+extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surface_changed_v1(void* w,std::uint32_t,std::uint32_t){
+    std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(w);if(!window||!gDevice)return;
+    destroySwapchain();if(gWindow)ANativeWindow_release(gWindow);ANativeWindow_acquire(window);gWindow=window;
+    if(createSurfaceAndSwapchain(window))presentClearFrame();
+}
+extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_pause_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=true;if(gDevice)vkDeviceWaitIdle(gDevice);}
+extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_resume_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=false;}
+extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_stop_v1(){std::lock_guard<std::mutex> lock(gMutex);destroyAll();}

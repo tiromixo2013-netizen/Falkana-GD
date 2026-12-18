@@ -101,8 +101,20 @@ jobs:
           ! grep -E 'libEGL_angle|libGLESv2_angle' "$TMP/dynamic.txt"
           BRIDGE="$(find "$TMP" -type f -name 'libfalkana_vk_early_bridge.so' -print -quit)"
           BACKEND="$(find "$TMP" -type f -name 'libfalkana_vulkan_backend.so' -print -quit)"
+          VERT_SPV="$(find "$TMP" -type f -path '*/vulkan/shaders/sprite.vert.spv' -print -quit)"
+          FRAG_SPV="$(find "$TMP" -type f -path '*/vulkan/shaders/sprite.frag.spv' -print -quit)"
           test -s "$BRIDGE"
           test -s "$BACKEND"
+          test -s "$VERT_SPV"
+          test -s "$FRAG_SPV"
+          python3 - "$VERT_SPV" "$FRAG_SPV" <<'PY'
+          import pathlib, struct, sys
+          for name in sys.argv[1:]:
+              data = pathlib.Path(name).read_bytes()
+              assert len(data) >= 20 and len(data) % 4 == 0, f"invalid SPIR-V size: {name}"
+              assert struct.unpack_from("<I", data)[0] == 0x07230203, f"invalid SPIR-V magic: {name}"
+              print(f"FALKANA_SPIRV_PACKAGE=PASS file={name} bytes={len(data)}")
+          PY
           readelf -h "$BRIDGE" | grep -E 'AArch64|ELF64'
           readelf -h "$BACKEND" | grep -E 'AArch64|ELF64'
           nm -D --defined-only "$BRIDGE" | grep -F 'falkana_vk_bootstrap_init_v1'

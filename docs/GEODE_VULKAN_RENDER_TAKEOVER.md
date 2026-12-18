@@ -33,27 +33,33 @@ It does not package a replacement APK, use ANGLE, translate GLES calls, or use A
 - `Gd22081GlesImportManifest.h` and `Gd22081GlesAbi.h` are an 84-symbol
   import/signature audit. They are not a renderer or a Vulkan translation layer.
 
-## Frame-boundary analysis
+## Exact 2.2081 frame-boundary evidence
 
-The existing Geode hook is at the right high-level function, but calling the
-original method still runs the complete Cocos frame. The Cocos 2.2.3 fork
-reference implementation orders the work as follows:
+The exact retail `CCDirector::drawScene()` body and `CCNode::visit()` traversal
+have now been disassembled from the original 2.2081 ARM64 ELF. See
+[`GD22081_EXACT_COCOS_DRAWSCENE_AUDIT.md`](GD22081_EXACT_COCOS_DRAWSCENE_AUDIT.md)
+for symbol addresses, sizes, control-flow summary, unresolved field meanings
+and the sprite GLES draw path.
 
-1. Calculate delta time.
-2. Update the scheduler when not paused.
-3. Clear the render target.
-4. Apply a pending scene transition.
-5. Visit the running scene and notification node.
-6. Render optional statistics.
-7. Swap buffers and update frame statistics.
+The exact drawScene body:
+1. Calls `calculateDeltaTime()`.
+2. Executes a conditional callback/update path selected by the director byte
+   at `this + 0xf8`; one branch invokes the object at `this + 0x68` with the
+   computed delta, the other invokes the object at `this + 0xb8` through a
+   no-argument virtual entry and clears the GLES target.
+3. Applies a pending scene transition through `setNextScene()`.
+4. Pushes the matrix, visits the running-scene pointer at `this + 0x108` and
+   notification-node pointer at `this + 0x150` through virtual slot
+   `0x2e0`.
+5. Optionally renders stats and FPS labels, pops the matrix, increments the
+   frame counter, invokes another callback on the `+0xb8` object, and
+   optionally calculates MPF.
 
-The fork is based on an older Geometry Dash release. Its source is useful
-reference material, not proof of exact 2.2081 implementation. The 2.2081 ELF
-audit confirms that the game and substantial Cocos implementation are defined
-inside `libcocos2dcpp.so`; it exports many Cocos symbols but has no unresolved
-Cocos class imports. The exact 2.2081 function body and object ABI must be
-matched to the existing disassembly/symbol artifacts before reproducing its
-internal sequence in a hook.
+The exact field types and indirect callback targets are not all resolved.
+Therefore this disassembly closes the missing-function-body research gap, but
+does not authorize guessed direct calls to private offsets in the Geode hook.
+The older Cocos fork is no longer needed as evidence for the 2.2081 drawScene
+sequence; retain it only as historical reference.
 
 ## Verified Geometry Dash 2.2081 update boundary (2026-12-18)
 

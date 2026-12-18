@@ -10,6 +10,13 @@
   "description": "Native Vulkan 1.1 diagnostics for Geometry Dash Android through Geode. Observes the original EGL lifecycle without redirecting it, probes the Android Vulkan loader/device path, and reports whether the early bridge is visible. This is a diagnostic probe only: it does not replace Cocos GLES rendering or claim that Geometry Dash frames are rendered by Vulkan. No ANGLE runtime, no APK replacement.",
   "early-load": true,
   "settings": {
+    "native-vulkan-startup": {
+      "name": "Request Native Vulkan at next launch",
+      "description": "Persists the startup request for the pre-Cocos Android bootstrap. Requires that bootstrap to be installed by the host before libcocos2dcpp.so; this Geode setting does not load it or switch the live renderer.",
+      "type": "bool",
+      "default": false,
+      "requires-restart": true
+    },
     "diagnostic-report": {
       "name": "Enable consolidated graphics report",
       "description": "Emits one consolidated report in the Geode log on launch; upload the complete log after one game start.",

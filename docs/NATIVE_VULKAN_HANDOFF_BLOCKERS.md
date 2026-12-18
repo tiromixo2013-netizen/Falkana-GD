@@ -67,3 +67,4 @@ This path is experimental and must remain disabled by default until a device tes
 - Texture capture now converts RGBA8888, RGB888, RGB565, A8, I8, AI88, RGBA4444, and RGB5A1 to RGBA8 when row stride is unambiguous (four-byte aligned). Compressed PVRTC/PVR remains unsupported and is rejected.
 - Retained CPU texture bytes are bounded to 64 MiB total and 16 MiB per texture. Sprite snapshot capacity is 16,384 records per frame.
 - Scene and texture capture is gated by the Native Vulkan startup setting to avoid capture overhead when the feature is disabled.
+- During opt-in pbuffer takeover, original GLES draw calls for the captured drawable classes are skipped after their CPU-side geometry is captured, avoiding duplicate full-scene rendering into the pbuffer. Unsupported drawable classes may still render there and remain a coverage/performance risk.

@@ -38,6 +38,38 @@ using namespace geode::prelude;
 namespace {
 using FalkanaVkGetDiagnosticsFn = const FalkanaVkDiagnosticsV1* (*)();
 using FalkanaVkStartupRequestedFn = int (*)();
+using FalkanaVkSetStartupRequestFn = int (*)(std::uint32_t);
+
+bool persistVulkanStartupRequestFromGeode(bool enabled) {
+    FILE* cmdline = std::fopen("/proc/self/cmdline", "rb");
+    if (!cmdline) return false;
+    char packageBuffer[256]{};
+    const auto count = std::fread(packageBuffer, 1, sizeof(packageBuffer) - 1, cmdline);
+    std::fclose(cmdline);
+    if (!count) return false;
+    std::string package(packageBuffer, count);
+    const auto nul = package.find('\\0');
+    if (nul != std::string::npos) package.resize(nul);
+    if (package.empty()) return false;
+    const std::string path = "/data/user/0/" + package + "/files/falkana-vulkan-startup-request";
+    FILE* file = std::fopen(path.c_str(), "wb");
+    if (!file) return false;
+    const char value = enabled ? '1' : '0';
+    const bool written = std::fwrite(&value, 1, 1, file) == 1 &&
+        std::fflush(file) == 0 && ::fsync(::fileno(file)) == 0;
+    std::fclose(file);
+    return written;
+}
+
+void syncVulkanStartupPreference(bool enabled) {
+    auto set = reinterpret_cast<FalkanaVkSetStartupRequestFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_set_startup_request_v1"));
+    const bool persisted = set ? set(enabled ? 1u : 0u) == 1
+                               : persistVulkanStartupRequestFromGeode(enabled);
+    log::info("FALKANA_VK_STARTUP_REQUEST next_launch={} persist={} bridge_setter={}",
+        enabled ? "ON" : "OFF", persisted ? "PASS" : "FAIL",
+        set ? "AVAILABLE" : "NOT_VISIBLE_DIRECT_FILE_FALLBACK");
+}
 
 void reportEarlyVulkanBridge() {
     auto get = reinterpret_cast<FalkanaVkGetDiagnosticsFn>(
@@ -2313,6 +2345,12 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 };
 
 $on_mod(Loaded) {
+    const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
+    syncVulkanStartupPreference(requestNativeVulkan);
+    listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {
+        syncVulkanStartupPreference(enabled);
+        log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");
+    });
     reportEarlyVulkanBridge();
     installPauseSafetyGuard();
     installTouchSafetyGuard();

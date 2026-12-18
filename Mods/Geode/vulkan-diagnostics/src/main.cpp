@@ -224,6 +224,25 @@ std::atomic<unsigned> gObservedCreateContextCount{0}, gObservedDestroyContextCou
 EGLDisplay EGLAPIENTRY observeEglGetDisplay(EGLNativeDisplayType nativeDisplay) {
     auto original = gOriginalGetDisplay;
     if (!original) return EGL_NO_DISPLAY;
+
+    // Snapshot the Geode-packaged Vulkan bridge before calling the real EGL
+    // entry point. This is the device-side proof point for pre-EGL staging.
+    const bool firstEglGetDisplay = gObservedGetDisplayCount.load(std::memory_order_acquire) == 0;
+    if (firstEglGetDisplay) {
+        auto get = reinterpret_cast<FalkanaVkGetDiagnosticsFn>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_get_diagnostics_v1"));
+        auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
+        const auto* diagnostics = get ? get() : nullptr;
+        log::info("FALKANA_VK_PRE_EGL bridge_visible={} bootstrap_loaded={} request={} flags=0x{:x} backend={} error={} proof=SNAPSHOT_BEFORE_REAL_EGL_GET_DISPLAY",
+            diagnostics ? "yes" : "no",
+            diagnostics && (diagnostics->flags & FALKANA_VK_BOOTSTRAP_LOADED) ? "yes" : "no",
+            requested && requested() ? "ON" : "OFF",
+            diagnostics ? diagnostics->flags : 0u,
+            diagnostics ? diagnostics->backend_path : "unavailable",
+            diagnostics ? diagnostics->last_error : "unavailable");
+    }
+
     EGLDisplay display = original(nativeDisplay);
     const unsigned count = gObservedGetDisplayCount.fetch_add(1) + 1;
     const auto tid = static_cast<long long>(syscall(SYS_gettid));

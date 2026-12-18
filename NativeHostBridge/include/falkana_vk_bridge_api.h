@@ -56,6 +56,11 @@ void falkana_vk_resume_v1();
 __attribute__((visibility("default")))
 void falkana_vk_stop_v1();
 
+// Creates Vulkan shader modules from validated Vulkan 1.1 SPIR-V bytecode.
+__attribute__((visibility("default")))
+int falkana_vk_load_sprite_shaders_v1(const void* vertex_bytes, std::size_t vertex_size,
+    const void* fragment_bytes, std::size_t fragment_size);
+
 // Uploads a tightly packed RGBA8 texture after the Vulkan device is ready.
 // Returns 1 only when the image and device-local memory are created and populated.
 __attribute__((visibility("default")))

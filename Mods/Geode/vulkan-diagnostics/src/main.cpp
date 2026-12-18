@@ -2436,7 +2436,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             log::info("FALKANA_REPORT_HANDOFF status=NOT_IMPLEMENTED thread_identity_validated={} egl_router_hooks=NOT_APPLICABLE game_thread_routed=SYSTEM cocos_gles_patch=NOT_APPLIED reason=NO_NATIVE_VULKAN_RENDERER_HANDOFF",
                 gCocosThreadCorrelationValidated.load() ? "yes" : "no");
             log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_EGL_OBSERVERS_PLUS_PRIVATE_NATIVE_VULKAN_PROBE");
-            log::info("FALKANA_NATIVE_VULKAN_HANDOFF_FEASIBILITY status=BLOCKED reason=NO_EARLY_BRIDGE_AND_NO_GLES_TRANSLATOR glthread_identity=VALIDATED egl_surface_owner=SYSTEM_EGL cocos_gles_dispatch=SYSTEM_GLES");
+            log::info("FALKANA_NATIVE_VULKAN_HANDOFF_FEASIBILITY status=BLOCKED reason=NO_NATIVE_SCENE_RENDERER_OR_UPDATE_RENDER_SPLIT bridge_staged_by_geode=yes backend_surface_start_from_mod=NOT_CONNECTED cocos_draw_scene=ORIGINAL egl_surface_owner=SYSTEM_EGL cocos_gles_dispatch=SYSTEM_GLES");
         }
         CCDirector::drawScene();
     }

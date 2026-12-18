@@ -4202,7 +4202,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                 ? diagnosticDirector->getVisibleOrigin() : cocos2d::CCPoint{};
             GLint diagnosticViewport[4] = {0, 0, 0, 0};
             glGetIntegerv(GL_VIEWPORT, diagnosticViewport);
-            CCSize diagnosticDesignSize{};
+            cocos2d::CCSize diagnosticDesignSize{};
             if (diagnosticView) {
                 diagnosticDesignSize = diagnosticView->getDesignResolutionSize();
             }

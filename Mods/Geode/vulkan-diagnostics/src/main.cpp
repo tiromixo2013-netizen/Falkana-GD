@@ -2631,8 +2631,8 @@ std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textu
 std::unordered_map<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> gCapturedRgba8Dimensions;
 std::unordered_set<std::uint64_t> gVulkanUploadedTextureGenerations;
 std::size_t gCapturedRgba8Bytes = 0;
-constexpr std::size_t kTextureCaptureBudgetBytes = 16u * 1024u * 1024u;
-constexpr std::size_t kTextureCaptureMaxSingleBytes = 4u * 1024u * 1024u;
+constexpr std::size_t kTextureCaptureBudgetBytes = 64u * 1024u * 1024u;
+constexpr std::size_t kTextureCaptureMaxSingleBytes = 16u * 1024u * 1024u;
 std::atomic<std::uint64_t> gNextTextureGeneration{1};
 std::atomic<std::uint64_t> gTextureCaptureSuccesses{0};
 std::atomic<std::uint64_t> gTextureCaptureBudgetDrops{0};

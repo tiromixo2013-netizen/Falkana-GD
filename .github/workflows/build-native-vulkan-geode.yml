@@ -7,6 +7,7 @@ on:
       - native-vulkan11-safe-egl-handoff-gate
       - native-vulkan11-renderer-contract
       - native-vulkan11-geode-vulkan-diagnostics
+      - native-vulkan11-geode-startup-control
     paths:
       - "Mods/Geode/vulkan-diagnostics/**"
       - "NativeHostBridge/include/**"

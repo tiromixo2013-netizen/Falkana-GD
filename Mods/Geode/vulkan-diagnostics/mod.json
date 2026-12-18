@@ -17,7 +17,7 @@
   "settings": {
     "native-vulkan-startup": {
       "name": "Request Native Vulkan at next launch",
-      "description": "Persists the startup request for the pre-Cocos Android bootstrap. Requires that bootstrap to be installed by the host before libcocos2dcpp.so; this Geode setting does not load it or switch the live renderer.",
+      "description": "Persists the startup request before Geode loads the packaged Vulkan bridge. Applies during bootstrap initialization and never switches a live renderer.",
       "type": "bool",
       "default": false,
       "requires-restart": true

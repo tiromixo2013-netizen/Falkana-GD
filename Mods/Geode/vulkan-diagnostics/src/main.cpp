@@ -3997,6 +3997,20 @@ bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
                                GLenum& framebufferStatus) {
     if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) ||
         isVulkanTextureUploaded(generation)) return isVulkanTextureUploaded(generation);
+    const EGLContext currentContext = eglGetCurrentContext();
+    const EGLSurface currentDrawSurface = eglGetCurrentSurface(EGL_DRAW);
+    if (currentContext == EGL_NO_CONTEXT || currentDrawSurface == EGL_NO_SURFACE) {
+        static std::atomic<unsigned> noGlContextReports{0};
+        const auto report = noGlContextReports.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (report <= 16 || report % 128 == 0) {
+            log::warn("FALKANA_TEXTURE_READBACK status=DEFERRED reason=NO_CURRENT_EGL_CONTEXT generation={} gl_name={} size={}x{} thread_tid={} context={} draw_surface={} report={}",
+                generation, textureName, width, height,
+                static_cast<long long>(syscall(SYS_gettid)),
+                reinterpret_cast<void*>(currentContext),
+                reinterpret_cast<void*>(currentDrawSurface), report);
+        }
+        return false;
+    }
     std::vector<std::uint8_t> rgba8;
     if (!readRenderableGlTextureAsRgba8(textureName, width, height, rgba8,
                                         framebufferStatus)) return false;

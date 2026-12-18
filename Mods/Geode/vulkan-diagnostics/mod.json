@@ -5,9 +5,9 @@
   },
   "id": "falkana.vulkan-diagnostics",
   "name": "Falkana Native Vulkan 1.1 Bootstrap & Diagnostics",
-  "version": "v1.2.0",
+  "version": "v1.3.0",
   "developer": "tiromixo2013-netizen",
-  "description": "Geode-packaged Native Vulkan 1.1 bootstrap and diagnostics for Geometry Dash Android. Stages the Vulkan bridge/backend from mod resources before EGL observation, exposes a restart-gated startup request, and reports runtime state. Cocos GLES-to-Vulkan rendering is not yet complete. No ANGLE runtime, no APK replacement.",
+  "description": "Geode-packaged Native Vulkan 1.1 renderer bring-up for Geometry Dash Android 2.2081. Captures sprites, batch atlases, particles, draw-node geometry, progress timers, motion streaks, and color layers. Includes an opt-in experimental Vulkan native-window takeover using an EGL pbuffer; full scene coverage and device rendering still require validation. No APK replacement or ANGLE runtime.",
   "early-load": true,
   "resources": {
     "folders": [

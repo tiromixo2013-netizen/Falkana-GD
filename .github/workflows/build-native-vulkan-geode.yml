@@ -35,6 +35,20 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: ndk;27.2.12479018 cmake;3.22.1
+      - name: Install Vulkan shader compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslc
+      - name: Compile and validate native Vulkan sprite shaders
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/falkana-vk-shaders
+          glslc --target-env=vulkan1.1 -fshader-stage=vert NativeHostBridge/backend/shaders/sprite.vert -o /tmp/falkana-vk-shaders/sprite.vert.spv
+          glslc --target-env=vulkan1.1 -fshader-stage=frag NativeHostBridge/backend/shaders/sprite.frag -o /tmp/falkana-vk-shaders/sprite.frag.spv
+          test -s /tmp/falkana-vk-shaders/sprite.vert.spv
+          test -s /tmp/falkana-vk-shaders/sprite.frag.spv
+          echo "FALKANA_SPRITE_SHADER_COMPILE=PASS"
       - name: Build Native Vulkan backend and early bridge into Geode resources
         shell: bash
         run: |

@@ -3718,6 +3718,119 @@ std::mutex gTextureUploadInventoryMutex;
 std::unordered_set<unsigned int> gInitializedTextureNames;
 constexpr std::size_t kMaxLoggedTextureUploads = 48;
 
+std::size_t captureSourceBytesPerPixel(CCTexture2DPixelFormat format) {
+    switch (format) {
+        case kCCTexture2DPixelFormat_RGBA8888: return 4;
+        case kCCTexture2DPixelFormat_RGB888: return 3;
+        case kCCTexture2DPixelFormat_RGB565:
+        case kCCTexture2DPixelFormat_AI88:
+        case kCCTexture2DPixelFormat_RGBA4444:
+        case kCCTexture2DPixelFormat_RGB5A1: return 2;
+        case kCCTexture2DPixelFormat_A8:
+        case kCCTexture2DPixelFormat_I8: return 1;
+        default: return 0; // PVRTC/compressed layouts are not decoded here.
+    }
+}
+
+bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
+                               unsigned int pixelsWide, unsigned int pixelsHigh,
+                               std::vector<std::uint8_t>& output) {
+    if (!data || !pixelsWide || !pixelsHigh) return false;
+    const auto sourceBpp = captureSourceBytesPerPixel(format);
+    if (!sourceBpp) return false;
+    const auto width = static_cast<std::size_t>(pixelsWide);
+    const auto height = static_cast<std::size_t>(pixelsHigh);
+    if (width > std::numeric_limits<std::size_t>::max() / sourceBpp ||
+        width > std::numeric_limits<std::size_t>::max() / 4u / height) return false;
+    const auto sourceRowBytes = width * sourceBpp;
+    // Cocos may use GL_UNPACK_ALIGNMENT=1 or 4 depending on the upload path.
+    // Only capture rows where both layouts have the same stride.
+    if ((sourceRowBytes & 3u) != 0u) return false;
+    const auto outputBytes = width * height * 4u;
+    if (outputBytes > kTextureCaptureMaxSingleBytes) return false;
+
+    try {
+        output.resize(outputBytes);
+    } catch (...) {
+        output.clear();
+        return false;
+    }
+    const auto* source = static_cast<const std::uint8_t*>(data);
+    if (format == kCCTexture2DPixelFormat_RGBA8888) {
+        std::memcpy(output.data(), source, outputBytes);
+        return true;
+    }
+
+    for (std::size_t y = 0; y < height; ++y) {
+        const auto* sourceRow = source + y * sourceRowBytes;
+        auto* outputRow = output.data() + y * width * 4u;
+        for (std::size_t x = 0; x < width; ++x) {
+            auto* rgba = outputRow + x * 4u;
+            switch (format) {
+                case kCCTexture2DPixelFormat_RGB888: {
+                    const auto* rgb = sourceRow + x * 3u;
+                    rgba[0] = rgb[0]; rgba[1] = rgb[1]; rgba[2] = rgb[2]; rgba[3] = 255;
+                    break;
+                }
+                case kCCTexture2DPixelFormat_RGB565: {
+                    const auto* packed = sourceRow + x * 2u;
+                    const std::uint16_t value = static_cast<std::uint16_t>(packed[0]) |
+                        (static_cast<std::uint16_t>(packed[1]) << 8u);
+                    const auto red = static_cast<std::uint8_t>((value >> 11u) & 0x1fu);
+                    const auto green = static_cast<std::uint8_t>((value >> 5u) & 0x3fu);
+                    const auto blue = static_cast<std::uint8_t>(value & 0x1fu);
+                    rgba[0] = static_cast<std::uint8_t>((red * 255u + 15u) / 31u);
+                    rgba[1] = static_cast<std::uint8_t>((green * 255u + 31u) / 63u);
+                    rgba[2] = static_cast<std::uint8_t>((blue * 255u + 15u) / 31u);
+                    rgba[3] = 255;
+                    break;
+                }
+                case kCCTexture2DPixelFormat_A8:
+                    rgba[0] = rgba[1] = rgba[2] = 255;
+                    rgba[3] = sourceRow[x];
+                    break;
+                case kCCTexture2DPixelFormat_I8:
+                    rgba[0] = rgba[1] = rgba[2] = sourceRow[x];
+                    rgba[3] = 255;
+                    break;
+                case kCCTexture2DPixelFormat_AI88: {
+                    const auto* intensityAlpha = sourceRow + x * 2u;
+                    rgba[0] = rgba[1] = rgba[2] = intensityAlpha[0];
+                    rgba[3] = intensityAlpha[1];
+                    break;
+                }
+                case kCCTexture2DPixelFormat_RGBA4444: {
+                    const auto* packed = sourceRow + x * 2u;
+                    const std::uint16_t value = static_cast<std::uint16_t>(packed[0]) |
+                        (static_cast<std::uint16_t>(packed[1]) << 8u);
+                    rgba[0] = static_cast<std::uint8_t>(((value >> 12u) & 0x0fu) * 17u);
+                    rgba[1] = static_cast<std::uint8_t>(((value >> 8u) & 0x0fu) * 17u);
+                    rgba[2] = static_cast<std::uint8_t>(((value >> 4u) & 0x0fu) * 17u);
+                    rgba[3] = static_cast<std::uint8_t>((value & 0x0fu) * 17u);
+                    break;
+                }
+                case kCCTexture2DPixelFormat_RGB5A1: {
+                    const auto* packed = sourceRow + x * 2u;
+                    const std::uint16_t value = static_cast<std::uint16_t>(packed[0]) |
+                        (static_cast<std::uint16_t>(packed[1]) << 8u);
+                    const auto red = static_cast<std::uint8_t>((value >> 11u) & 0x1fu);
+                    const auto green = static_cast<std::uint8_t>((value >> 6u) & 0x1fu);
+                    const auto blue = static_cast<std::uint8_t>((value >> 1u) & 0x1fu);
+                    rgba[0] = static_cast<std::uint8_t>((red * 255u + 15u) / 31u);
+                    rgba[1] = static_cast<std::uint8_t>((green * 255u + 15u) / 31u);
+                    rgba[2] = static_cast<std::uint8_t>((blue * 255u + 15u) / 31u);
+                    rgba[3] = (value & 1u) ? 255 : 0;
+                    break;
+                }
+                default:
+                    output.clear();
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
 const char* texturePixelFormatName(CCTexture2DPixelFormat format) {
     switch (format) {
         case kCCTexture2DPixelFormat_RGBA8888: return "RGBA8888";

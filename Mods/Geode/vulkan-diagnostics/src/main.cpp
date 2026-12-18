@@ -3034,7 +3034,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
     const auto resultCount = presented
         ? gVulkanPresentedFrames.fetch_add(1, std::memory_order_relaxed) + 1
         : gVulkanPresentFailures.fetch_add(1, std::memory_order_relaxed) + 1;
-    if (resultCount <= 8 || resultCount % 120 == 0 || !presented) {
+    if (resultCount <= 8 || resultCount % 120 == 0) {
         log::info("FALKANA_VK_PRESENT frame={} sprites={} present_api={} result_count={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
             frameNumber, frame.size(), presented ? "PASS" : "FAIL", resultCount);
     }

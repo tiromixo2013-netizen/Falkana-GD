@@ -2941,6 +2941,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
 bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
                                unsigned int width, unsigned int height,
                                GLenum& framebufferStatus);
+std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture);
 
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {
@@ -2966,39 +2967,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         FalkanaSpriteDrawRecord snapshot{};
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
         snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
-        snapshot.textureGeneration = findTextureGeneration(texture);
-        if (!snapshot.textureGeneration)
-            snapshot.textureGeneration = findOrRegisterTextureGeneration(texture);
-
-        // A generation can be known even when its original loader path did not
-        // provide Vulkan pixels (e.g. initWithImage/ETC/PVR FBO readback failed).
-        // Retry once at first actual sprite draw, where the GL object is known
-        // to be live and the game EGL context should be current. Do not gate this
-        // on a missing generation: that was silently skipping all registered-
-        // but-not-uploaded textures and caused large holes in the scene.
-        if (snapshot.textureGeneration &&
-            !isVulkanTextureUploaded(snapshot.textureGeneration)) {
-            const auto currentContext = eglGetCurrentContext();
-            const auto currentSurface = eglGetCurrentSurface(EGL_DRAW);
-            if (currentContext != EGL_NO_CONTEXT &&
-                currentSurface != EGL_NO_SURFACE &&
-                claimTextureReadbackAttempt(snapshot.textureGeneration)) {
-                GLenum fallbackFramebufferStatus = 0;
-                const bool recovered = captureAndUploadGlTexture(
-                    snapshot.textureGeneration, textureName, width, height,
-                    fallbackFramebufferStatus);
-                static std::atomic<unsigned> fallbackReports{0};
-                const auto report = fallbackReports.fetch_add(1, std::memory_order_relaxed) + 1;
-                if (report <= 32 || report % 128 == 0) {
-                    log::info("FALKANA_TEXTURE_FALLBACK generation={} gl_name={} size={}x{} recovered={} fbo_status=0x{:x} context={} draw_surface={} tid={} report={}",
-                        snapshot.textureGeneration, textureName, width, height,
-                        recovered ? "yes" : "no", fallbackFramebufferStatus,
-                        reinterpret_cast<void*>(currentContext),
-                        reinterpret_cast<void*>(currentSurface),
-                        static_cast<long long>(syscall(SYS_gettid)), report);
-                }
-            }
-        }
+        snapshot.textureGeneration = ensureVulkanTextureReady(texture);
         snapshot.glTexture = textureName;
         snapshot.textureWidth = width;
         snapshot.textureHeight = height;
@@ -3156,7 +3125,7 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
         const auto textureName = static_cast<unsigned int>(texture->getName());
         const auto width = texture->getPixelsWide();
         const auto height = texture->getPixelsHigh();
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
         const auto blend = getBlendFunc();
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -3255,7 +3224,7 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
         const auto textureName = static_cast<unsigned int>(texture->getName());
         const auto width = texture->getPixelsWide();
         const auto height = texture->getPixelsHigh();
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
         const auto blend = getBlendFunc();
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -3569,13 +3538,14 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto blend = m_pSprite->getBlendFunc();
+        const auto textureGeneration = ensureVulkanTextureReady(texture);
         const auto triangleCount = static_cast<unsigned int>(m_nVertexDataCount - 2);
 
         for (unsigned int triangle = 0; triangle < triangleCount; ++triangle) {
             FalkanaSpriteDrawRecord snapshot{};
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
-            snapshot.textureGeneration = findTextureGeneration(texture);
+            snapshot.textureGeneration = textureGeneration;
             snapshot.glTexture = static_cast<unsigned int>(texture->getName());
             snapshot.textureWidth = texture->getPixelsWide();
             snapshot.textureHeight = texture->getPixelsHigh();
@@ -3641,7 +3611,7 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto blend = m_tBlendFunc;
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
 
         for (unsigned int segment = 0; segment + 1u < m_uNuPoints; ++segment) {
             FalkanaSpriteDrawRecord snapshot{};
@@ -4079,6 +4049,33 @@ bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
                                         framebufferStatus)) return false;
     if (!retainRgba8Texture(generation, width, height, std::move(rgba8))) return false;
     return uploadRetainedRgba8Texture(generation, width, height);
+}
+
+
+std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture) {
+    if (!texture) return 0;
+    auto generation = findTextureGeneration(texture);
+    if (!generation) generation = findOrRegisterTextureGeneration(texture);
+    if (!generation || isVulkanTextureUploaded(generation)) return generation;
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return generation;
+
+    const EGLContext context = eglGetCurrentContext();
+    const EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+    if (context == EGL_NO_CONTEXT || surface == EGL_NO_SURFACE ||
+        !claimTextureReadbackAttempt(generation)) return generation;
+
+    GLenum framebufferStatus = 0;
+    const bool uploaded = captureAndUploadGlTexture(
+        generation, static_cast<GLuint>(texture->getName()),
+        texture->getPixelsWide(), texture->getPixelsHigh(), framebufferStatus);
+    static std::atomic<unsigned> reports{0};
+    const auto report = reports.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (!uploaded && (report <= 32 || report % 128 == 0)) {
+        log::warn("FALKANA_TEXTURE_DRAW_RECOVERY status=DEFERRED generation={} gl_name={} size={}x{} fbo_status=0x{:x} attempts_limited={}",
+            generation, texture->getName(), texture->getPixelsWide(),
+            texture->getPixelsHigh(), framebufferStatus, kTextureReadbackMaxAttempts);
+    }
+    return generation;
 }
 
 

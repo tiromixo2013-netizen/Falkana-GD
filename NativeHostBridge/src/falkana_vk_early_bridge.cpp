@@ -18,7 +18,8 @@ using BackendGetFn = const FalkanaVkDiagnosticsV1* (*)();
 using PrepareDeviceFn = int (*)();
 using StartFn = int (*)(void*, std::uint32_t, std::uint32_t);
 using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
-using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);\nusing LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);
+using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
+using LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);
 using RenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
 using VoidFn = void (*)();
 
@@ -32,7 +33,8 @@ BackendGetFn gBackendGet = nullptr;
 PrepareDeviceFn gPrepareDevice = nullptr;
 StartFn gStart = nullptr;
 SurfaceFn gSurfaceChanged = nullptr;
-UploadTextureFn gUploadTexture = nullptr;\nLoadSpriteShadersFn gLoadSpriteShaders = nullptr;
+UploadTextureFn gUploadTexture = nullptr;
+LoadSpriteShadersFn gLoadSpriteShaders = nullptr;
 RenderSpritesFn gRenderSprites = nullptr;
 VoidFn gPause = nullptr;
 VoidFn gResume = nullptr;
@@ -120,7 +122,8 @@ bool loadBackend() {
         !resolve(gPrepareDevice, "falkana_vk_backend_prepare_device_v1") ||
         !resolve(gStart, "falkana_vk_backend_start_v1") ||
         !resolve(gSurfaceChanged, "falkana_vk_backend_surface_changed_v1") ||
-        !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||\n        !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||
+        !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||
+        !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||
         !resolve(gRenderSprites, "falkana_vk_backend_render_sprites_v1") ||
         !resolve(gPause, "falkana_vk_backend_pause_v1") ||
         !resolve(gResume, "falkana_vk_backend_resume_v1") ||

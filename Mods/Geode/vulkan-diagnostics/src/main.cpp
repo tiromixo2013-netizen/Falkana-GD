@@ -43,6 +43,8 @@ namespace {
 using FalkanaVkGetDiagnosticsFn = const FalkanaVkDiagnosticsV1* (*)();
 using FalkanaVkStartupRequestedFn = int (*)();
 using FalkanaVkSetStartupRequestFn = int (*)(std::uint32_t);
+using FalkanaVkPrepareDeviceFn = int (*)();
+using FalkanaVkUploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
 
 bool persistVulkanStartupRequestFromGeode(bool enabled) {
     FILE* cmdline = std::fopen("/proc/self/cmdline", "rb");
@@ -2705,6 +2707,15 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
         const auto textureGeneration = registerTextureGeneration(this);
         const auto capturedBytes = rgba8Copy.size();
+        bool vulkanUploaded = false;
+        if (!rgba8Copy.empty() && textureGeneration) {
+            auto upload = reinterpret_cast<FalkanaVkUploadTextureFn>(
+                dlsym(RTLD_DEFAULT, "falkana_vk_upload_rgba8_texture_v1"));
+            if (upload) {
+                vulkanUploaded = upload(textureGeneration, pixelsWide, pixelsHigh,
+                    rgba8Copy.data(), rgba8Copy.size()) == 1;
+            }
+        }
         const bool retainedRgba8 = !rgba8Copy.empty() &&
             retainRgba8Texture(textureGeneration, std::move(rgba8Copy));
         const auto textureName = static_cast<unsigned int>(getName());
@@ -2719,9 +2730,9 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_retained={} rgba8_candidate_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_retained={} vk_uploaded={} rgba8_candidate_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
                 callNumber, textureGeneration, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
-                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, retainedRgba8 ? "yes" : "no", capturedBytes,
+                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, retainedRgba8 ? "yes" : "no", vulkanUploaded ? "yes" : "no", capturedBytes,
                 capturedRgba8Bytes(), gTextureCaptureSuccesses.load(), gTextureCaptureBudgetDrops.load()
             );
         }
@@ -2871,8 +2882,16 @@ $on_mod(Loaded) {
     const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
     syncVulkanStartupPreference(requestNativeVulkan);
     const bool bridgeReady = stageAndLoadNativeVulkanBridge();
-    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} next=EGL_OBSERVER_INSTALL",
-              bridgeReady ? "READY" : "NOT_READY");
+    bool devicePrepared = false;
+    if (bridgeReady && requestNativeVulkan) {
+        auto prepare = reinterpret_cast<FalkanaVkPrepareDeviceFn>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_prepare_device_v1"));
+        devicePrepared = prepare && prepare() == 1;
+        log::info("FALKANA_VK_DEVICE_PREPARE result={} surface=NOT_CREATED swapchain=NOT_CREATED gles_owner=UNCHANGED",
+            devicePrepared ? "PASS" : "FAIL_OR_EXPORT_UNAVAILABLE");
+    }
+    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} next=EGL_OBSERVER_INSTALL",
+              bridgeReady ? "READY" : "NOT_READY", devicePrepared ? "PASS" : "SKIPPED");
     listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {
         syncVulkanStartupPreference(enabled);
         log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");

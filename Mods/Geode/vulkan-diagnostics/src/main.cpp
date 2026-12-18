@@ -3042,7 +3042,10 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
 }
 
 void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
-    if (!gVulkanTakeoverActive.load(std::memory_order_acquire) ||
+    // Defense in depth: no Vulkan presentation is permitted until the full
+    // Cocos scene coverage gate is explicitly verified in a tested build.
+    if (!kVulkanSceneCoverageVerifiedForTakeover ||
+        !gVulkanTakeoverActive.load(std::memory_order_acquire) ||
         !gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
         reinterpret_cast<std::uintptr_t>(surface) !=
             gVulkanPbufferSurface.load(std::memory_order_acquire)) return;

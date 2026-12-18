@@ -2438,8 +2438,12 @@ struct FalkanaSpriteDrawRecord {
 };
 constexpr std::size_t kSpriteSnapshotCapacity = 4096;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
+// Per-slot publication sequence: odd means a writer is updating the slot;
+// even non-zero means the corresponding record is fully published.
+std::array<std::atomic<std::uint64_t>, kSpriteSnapshotCapacity> gSpriteSnapshotSlotSequence{};
 std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
 std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};
+std::atomic<std::uint64_t> gSpriteSnapshotsWithoutTextureGeneration{0};
 }
 
 class $modify(FalkanaProbeSprite, CCSprite) {
@@ -2516,7 +2520,15 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.flipX = isFlipX() ? 1u : 0u;
         snapshot.flipY = isFlipY() ? 1u : 0u;
         const auto sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
-        gSpriteDrawSnapshots[sequence % kSpriteSnapshotCapacity] = snapshot;
+        const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
+        // Publish with a per-slot sequence so a future Vulkan consumer can
+        // reject torn records while the bounded ring is being overwritten.
+        gSpriteSnapshotSlotSequence[slot].store((sequence << 1u) | 1u, std::memory_order_release);
+        gSpriteDrawSnapshots[slot] = snapshot;
+        gSpriteSnapshotSlotSequence[slot].store((sequence << 1u) | 2u, std::memory_order_release);
+        if (snapshot.textureGeneration == 0) {
+            gSpriteSnapshotsWithoutTextureGeneration.fetch_add(1, std::memory_order_relaxed);
+        }
         if (sequence >= kSpriteSnapshotCapacity) {
             gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
         }
@@ -2565,10 +2577,10 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         if (drawNumber == 1 || drawNumber == 120 || drawNumber == 600 ||
             drawNumber == 1800 || drawNumber == 3600) {
             log::info(
-                "FALKANA_SPRITE_INVENTORY draws={} unique_gl_textures={} null_textures={} snapshots={} snapshot_capacity={} snapshot_overwrites={} policy=STOCK_GLES_PRESERVED_VULKAN_DATA_CAPTURE",
+                "FALKANA_SPRITE_INVENTORY draws={} unique_gl_textures={} null_textures={} snapshots={} snapshot_capacity={} snapshot_overwrites={} missing_texture_generation={} policy=STOCK_GLES_PRESERVED_VULKAN_DATA_CAPTURE",
                 drawNumber, inventorySize, gObservedSpriteNullTextures.load(),
                 gSpriteSnapshotSequence.load(), kSpriteSnapshotCapacity,
-                gSpriteSnapshotOverwrites.load()
+                gSpriteSnapshotOverwrites.load(), gSpriteSnapshotsWithoutTextureGeneration.load()
             );
         }
     }

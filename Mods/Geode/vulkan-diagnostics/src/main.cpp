@@ -232,6 +232,7 @@ std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
 std::atomic<bool> gVulkanCaptureEnabled{false};
 std::atomic<bool> gVulkanShadersReady{false};
+std::atomic<bool> gVulkanTakeoverFailed{false};
 std::mutex gEglWindowOwnershipMutex;
 std::unordered_map<std::uintptr_t, std::uintptr_t> gEglWindowSurfaceOwners;
 std::unordered_set<std::uintptr_t> gEglWindowPendingOwners;
@@ -459,7 +460,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     // window first. Cocos receives a same-size EGL pbuffer so its update,
     // scheduler, and CPU-side scene traversal can continue without competing
     // with Vulkan for the window's BufferQueue.
-    if (takeoverSetting && startupRequested && gVulkanShadersReady.load(std::memory_order_acquire) && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
+    if (takeoverSetting && startupRequested && !gVulkanTakeoverFailed.load(std::memory_order_acquire) && gVulkanShadersReady.load(std::memory_order_acquire) && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
         EGLint surfaceBits = 0;
         const bool pbufferSupported =
             eglGetConfigAttrib(display, config, EGL_SURFACE_TYPE, &surfaceBits) &&
@@ -506,6 +507,9 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                     gVulkanSurfaceStarted.store(false, std::memory_order_release);
                     gVulkanTakeoverActive.store(false, std::memory_order_release);
                     gVulkanPbufferSurface.store(0, std::memory_order_release);
+                    gVulkanTakeoverFailed.store(true, std::memory_order_release);
+                    gVulkanShadersReady.store(false, std::memory_order_release);
+                    gVulkanCaptureEnabled.store(false, std::memory_order_release);
                     log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=EGL_PBUFFER_CREATE_FAILED egl_error=0x{:x}",
                         eglGetError());
                 }
@@ -515,7 +519,10 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                         dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
                     if (stop) stop();
                     gVulkanSurfaceStarted.store(false, std::memory_order_release);
+                    gVulkanShadersReady.store(false, std::memory_order_release);
+                    gVulkanCaptureEnabled.store(false, std::memory_order_release);
                 }
+                gVulkanTakeoverFailed.store(true, std::memory_order_release);
                 log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=VULKAN_SURFACE_START_OR_RECREATE_FAILED");
             }
         } else {
@@ -524,7 +531,10 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                     dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
                 if (stop) stop();
                 gVulkanSurfaceStarted.store(false, std::memory_order_release);
+                gVulkanShadersReady.store(false, std::memory_order_release);
+                gVulkanCaptureEnabled.store(false, std::memory_order_release);
             }
+            gVulkanTakeoverFailed.store(true, std::memory_order_release);
             log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=CONFIG_WITHOUT_EGL_PBUFFER_BIT surface_bits=0x{:x}",
                 surfaceBits);
         }

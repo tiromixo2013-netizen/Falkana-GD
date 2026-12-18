@@ -44,9 +44,16 @@ struct FalkanaVkSpriteV1 {
     std::uint32_t stencil_fail_op;
     std::uint32_t stencil_depth_fail_op;
     std::uint32_t stencil_pass_op;
+    // Per-draw Cocos GL scissor state. GL scissor coordinates use a bottom-left
+    // origin; the Vulkan backend converts them to its framebuffer coordinate space.
+    std::uint32_t scissor_enabled;
+    std::int32_t scissor_x;
+    std::int32_t scissor_y;
+    std::int32_t scissor_width;
+    std::int32_t scissor_height;
 };
 static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
-static_assert(sizeof(FalkanaVkSpriteV1) == 128, "FalkanaVkSpriteV1 ABI size changed");
+static_assert(sizeof(FalkanaVkSpriteV1) == 152, "FalkanaVkSpriteV1 ABI size changed");
 
 extern "C" {
 __attribute__((visibility("default")))

@@ -489,10 +489,11 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         }
     }
 
-    // Experimental ownership transfer: Vulkan connects to the real Android
-    // window first. Cocos receives a same-size EGL pbuffer so its update,
-    // scheduler, and CPU-side scene traversal can continue without competing
-    // with Vulkan for the window's BufferQueue.
+    // Experimental ownership transfer is allowed only on a later
+    // SurfaceView recreation, after observeEglMakeCurrent has seen the
+    // GLThread unbind and observeEglDestroySurface has seen the matching game
+    // EGLSurface destroyed. Vulkan then acquires the released ANativeWindow;
+    // Cocos receives a same-size Pbuffer for CPU-side scene traversal.
     if (takeoverSetting && startupRequested && !gVulkanTakeoverFailed.load(std::memory_order_acquire) && gVulkanShadersReady.load(std::memory_order_acquire) && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
         EGLint surfaceBits = 0;
         const bool pbufferSupported =

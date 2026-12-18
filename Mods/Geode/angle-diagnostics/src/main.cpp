@@ -148,10 +148,13 @@ using GetDisplayFn = EGLDisplay (EGLAPIENTRY *)(EGLNativeDisplayType);
 using InitializeFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLint*, EGLint*);
 using CreateContextFn = EGLContext (EGLAPIENTRY *)(EGLDisplay, EGLConfig, EGLContext, const EGLint*);
 using DestroyContextFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLContext);
+using DestroySurfaceFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface);
 GetDisplayFn gOriginalGetDisplay = nullptr;
 InitializeFn gOriginalInitialize = nullptr;
 CreateContextFn gOriginalCreateContext = nullptr;
 DestroyContextFn gOriginalDestroyContext = nullptr;
+DestroySurfaceFn gOriginalDestroySurface = nullptr;
+std::atomic<unsigned> gObservedDestroySurfaceCount{0};
 std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
 // Kept separate from gGlThreadTid, which is updated later at window-surface creation.
@@ -232,6 +235,22 @@ EGLBoolean EGLAPIENTRY observeEglDestroyContext(EGLDisplay display, EGLContext c
         count, result == EGL_TRUE ? "yes" : "no",
         static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
         static_cast<void*>(display), static_cast<void*>(context),
+        static_cast<void*>(eglGetCurrentContext()));
+    return result;
+}
+
+EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface surface) {
+    auto original = gOriginalDestroySurface;
+    if (!original) return EGL_FALSE;
+    const bool isGameSurface = reinterpret_cast<std::uintptr_t>(surface) == gLastGlSurface.load();
+    const EGLBoolean result = original(display, surface);
+    const unsigned count = gObservedDestroySurfaceCount.fetch_add(1) + 1;
+    log::info("FALKANA_EGL_DESTROY_SURFACE event={} success={} game_surface={} tid={} thread={} display={} surface={} current_draw={} current_read={} current_context={} policy=OBSERVE_ONLY",
+        count, result == EGL_TRUE ? "yes" : "no", isGameSurface ? "yes" : "no",
+        static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
+        static_cast<void*>(display), static_cast<void*>(surface),
+        static_cast<void*>(eglGetCurrentSurface(EGL_DRAW)),
+        static_cast<void*>(eglGetCurrentSurface(EGL_READ)),
         static_cast<void*>(eglGetCurrentContext()));
     return result;
 }
@@ -392,6 +411,15 @@ EGLBoolean EGLAPIENTRY observeEglMakeCurrent(
     if (!original) return EGL_FALSE;
     const EGLBoolean result = original(display, draw, read, context);
     const unsigned count = gObservedMakeCurrentCount.fetch_add(1) + 1;
+    const bool releasedGameBinding = result == EGL_TRUE &&
+        reinterpret_cast<std::uintptr_t>(draw) == 0 &&
+        reinterpret_cast<std::uintptr_t>(read) == 0 &&
+        reinterpret_cast<std::uintptr_t>(context) == 0 &&
+        tid == gGlThreadTid.load() && tid != 0;
+    if (releasedGameBinding) {
+        log::info("FALKANA_EGL_RELEASE_STATE status=GAME_CONTEXT_UNBOUND tid={} display={} egl_draw={} egl_read={} egl_context={} next_step=WAIT_FOR_GAME_SURFACE_DESTROY",
+            tid, static_cast<void*>(display), static_cast<void*>(draw), static_cast<void*>(read), static_cast<void*>(context));
+    }
     const auto threadName = currentThreadName();
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const bool glThread = isGlSurfaceViewThreadName(threadName);
@@ -493,17 +521,20 @@ bool installEglLifecycleObservers() {
     const bool destroyContextOk = installPassThroughEglObserver(
         "eglDestroyContext", &observeEglDestroyContext, gOriginalDestroyContext,
         tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLContext)>());
+    const bool destroySurfaceOk = installPassThroughEglObserver(
+        "eglDestroySurface", &observeEglDestroySurface, gOriginalDestroySurface,
+        tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>());
     const bool makeCurrentOk = installPassThroughEglObserver(
         "eglMakeCurrent", &observeEglMakeCurrent, gOriginalMakeCurrent,
         tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface, EGLSurface, EGLContext)>());
     const bool swapOk = installPassThroughEglObserver(
         "eglSwapBuffers", &observeEglSwapBuffers, gOriginalSwapBuffers,
         tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>());
-    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary get_display={} initialize={} choose_config={} create_context={} destroy_context={} make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH angle_redirect=NONE",
+    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary get_display={} initialize={} choose_config={} create_context={} destroy_context={} destroy_surface={} make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH angle_redirect=NONE",
         getDisplayOk ? "installed" : "missing", initializeOk ? "installed" : "missing",
         chooseConfigOk ? "installed" : "missing", createContextOk ? "installed" : "missing", destroyContextOk ? "installed" : "missing",
-        makeCurrentOk ? "installed" : "missing", swapOk ? "installed" : "missing");
-    return getDisplayOk && initializeOk && chooseConfigOk && createContextOk && destroyContextOk && makeCurrentOk && swapOk;
+        destroySurfaceOk ? "installed" : "missing", makeCurrentOk ? "installed" : "missing", swapOk ? "installed" : "missing");
+    return getDisplayOk && initializeOk && chooseConfigOk && createContextOk && destroyContextOk && destroySurfaceOk && makeCurrentOk && swapOk;
 #else
     return false;
 #endif

@@ -2524,8 +2524,16 @@ bool uploadRetainedRgba8Texture(std::uint64_t generation, std::uint32_t width,
         dlsym(RTLD_DEFAULT, "falkana_vk_upload_rgba8_texture_v1"));
     if (!upload) return false;
     const bool uploaded = upload(generation, width, height, it->second.data(), it->second.size()) == 1;
-    if (uploaded) gVulkanUploadedTextureGenerations.insert(generation);
-    return uploaded;
+    if (!uploaded) return false;
+    // The backend may already own this generation when host allocation fails.
+    // Keep the hook non-throwing; a later replay may retry the bookkeeping/upload.
+    try {
+        gVulkanUploadedTextureGenerations.insert(generation);
+    } catch (...) {
+        log::error("FALKANA_VK_TEXTURE_TRACKING status=FAILED generation={} reason=ALLOCATION_FAILURE backend_upload=SUCCEEDED", generation);
+        return false;
+    }
+    return true;
 }
 
 bool isVulkanTextureUploaded(std::uint64_t generation) {
@@ -2538,22 +2546,30 @@ bool isVulkanTextureUploaded(std::uint64_t generation) {
 // the bounded RGBA8 capture cache. Replay them once the surface startup succeeds.
 void uploadPendingRgba8Textures() {
     std::vector<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t>> pending;
-    {
-        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
-        pending.reserve(gCapturedRgba8Dimensions.size());
-        for (const auto& entry : gCapturedRgba8Dimensions) {
-            if (gVulkanUploadedTextureGenerations.find(entry.first) ==
-                gVulkanUploadedTextureGenerations.end()) {
-                pending.emplace_back(entry.first, entry.second.first, entry.second.second);
+    try {
+        {
+            std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+            pending.reserve(gCapturedRgba8Dimensions.size());
+            for (const auto& entry : gCapturedRgba8Dimensions) {
+                if (gVulkanUploadedTextureGenerations.find(entry.first) ==
+                    gVulkanUploadedTextureGenerations.end()) {
+                    pending.emplace_back(entry.first, entry.second.first, entry.second.second);
+                }
             }
         }
+    } catch (...) {
+        log::error("FALKANA_VK_TEXTURE_REPLAY status=DEFERRED reason=HOST_ALLOCATION_FAILURE");
+        return;
     }
     std::size_t uploaded = 0;
+    std::size_t failed = 0;
     for (const auto& item : pending) {
         if (uploadRetainedRgba8Texture(std::get<0>(item), std::get<1>(item), std::get<2>(item)))
             ++uploaded;
+        else
+            ++failed;
     }
-    log::info("FALKANA_VK_TEXTURE_REPLAY retained={} uploaded_now={} policy=RGBA8_ONLY", pending.size(), uploaded);
+    log::info("FALKANA_VK_TEXTURE_REPLAY retained={} uploaded_now={} failed={} policy=RGBA8_ONLY", pending.size(), uploaded, failed);
 }
 
 std::uint64_t findTextureGeneration(const CCTexture2D* texture) {
@@ -2673,7 +2689,12 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     std::size_t invalidTransform = 0;
     std::size_t unsupportedBlend = 0;
     std::vector<FalkanaVkSpriteV1> batch;
-    batch.reserve(static_cast<std::size_t>(count));
+    try {
+        batch.reserve(static_cast<std::size_t>(count));
+    } catch (...) {
+        log::warn("FALKANA_VK_FRAME_STAGE status=INCOMPLETE reason=HOST_ALLOCATION_FAILURE count={}", count);
+        return;
+    }
     {
         std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
         for (std::uint64_t sequence = firstSequence; sequence < endSequence; ++sequence) {

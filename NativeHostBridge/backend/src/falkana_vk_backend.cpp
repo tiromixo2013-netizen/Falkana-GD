@@ -368,32 +368,33 @@ extern "C" __attribute__((visibility("default"))) const FalkanaVkDiagnosticsV1* 
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_prepare_device_v1(){
     std::lock_guard<std::mutex> lock(gMutex);
     if(gDevice&&gCommandPool)return 1;
-    if(!gDevice&&!gInstance){
-        gDiag.flags=0;gDiag.last_error[0]='\\0';gDiag.physical_device[0]='\\0';gDiag.backend_path[0]='\\0';
-    std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");
-    if(!createInstance()||!chooseDevice()||!createDevice()){destroyAll();return 0;}
-    return 1;
-}
-extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v1(void* nativeWindow,std::uint32_t,std::uint32_t){
-    std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(nativeWindow);
-    if(!window){std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"null ANativeWindow");return 0;}
     if(gInstance||gDevice||gWindow)destroyAll();
     gDiag.flags=0;
     gDiag.last_error[0]='\0';
     gDiag.physical_device[0]='\0';
     gDiag.backend_path[0]='\0';
     std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");
-    if(gDevice&&gCommandPool){ if(gWindow)ANativeWindow_release(gWindow); }
-    else if(!createInstance()||!chooseDevice()||!createDevice()){destroyAll();return 0;}
-    ANativeWindow_acquire(window);gWindow=window;
-    if(!createSurfaceAndSwapchain(window)){
-        destroyAll();
-        return 0;
+    if(!createInstance()||!chooseDevice()||!createDevice()){destroyAll();return 0;}
+    return 1;
+}
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v1(void* nativeWindow,std::uint32_t,std::uint32_t){
+    std::lock_guard<std::mutex> lock(gMutex);
+    auto* window=static_cast<ANativeWindow*>(nativeWindow);
+    if(!window){std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"null ANativeWindow");return 0;}
+    if(!gDevice||!gCommandPool){
+        if(gInstance||gDevice||gWindow)destroyAll();
+        gDiag.flags=0;
+        gDiag.last_error[0]='\0';
+        gDiag.physical_device[0]='\0';
+        gDiag.backend_path[0]='\0';
+        std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");
+        if(!createInstance()||!chooseDevice()||!createDevice()){destroyAll();return 0;}
     }
-    if(!presentClearFrame()){
-        destroyAll();
-        return 0;
-    }
+    if(gSwapchain||gSurface)destroySwapchain();
+    if(gWindow){ANativeWindow_release(gWindow);gWindow=nullptr;}
+    ANativeWindow_acquire(window);
+    gWindow=window;
+    if(!createSurfaceAndSwapchain(window)||!presentClearFrame()){destroyAll();return 0;}
     return 1;
 }
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surface_changed_v1(void* w,std::uint32_t,std::uint32_t){

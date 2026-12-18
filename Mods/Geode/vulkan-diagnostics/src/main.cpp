@@ -2,6 +2,7 @@
 #include "falkana_vk_bridge_api.h"
 #include <Geode/utils/AndroidEvent.hpp>
 #include <Geode/modify/CCDirector.hpp>
+#include <Geode/modify/CCSprite.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
 #include <Geode/utils/file.hpp>
@@ -2365,6 +2366,55 @@ void installTouchSafetyGuard() {
 }
 
 }
+
+// Passive first-stage scene inventory: observe real CCSprite submissions while
+// preserving the stock GLES draw. This records texture identity/dimensions only;
+// it deliberately does not read GLES texture storage or alter draw state.
+namespace {
+std::atomic<std::uint64_t> gObservedSpriteDraws{0};
+std::atomic<std::uint64_t> gObservedSpriteNullTextures{0};
+std::mutex gSpriteTextureInventoryMutex;
+std::unordered_set<unsigned int> gSpriteTextureNames;
+constexpr std::size_t kMaxLoggedSpriteTextures = 32;
+}
+
+class $modify(FalkanaProbeSprite, CCSprite) {
+    void draw() {
+        CCSprite::draw();
+
+        const auto drawNumber = gObservedSpriteDraws.fetch_add(1, std::memory_order_relaxed) + 1;
+        auto* texture = getTexture();
+        if (!texture) {
+            gObservedSpriteNullTextures.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
+
+        const auto textureName = static_cast<unsigned int>(texture->getName());
+        const auto width = texture->getPixelsWide();
+        const auto height = texture->getPixelsHigh();
+        bool firstSeen = false;
+        std::size_t inventorySize = 0;
+        {
+            std::lock_guard<std::mutex> lock(gSpriteTextureInventoryMutex);
+            firstSeen = gSpriteTextureNames.insert(textureName).second;
+            inventorySize = gSpriteTextureNames.size();
+        }
+
+        if (firstSeen && inventorySize <= kMaxLoggedSpriteTextures) {
+            log::info(
+                "FALKANA_SPRITE_TEXTURE first_seen={} gl_name={} pixels={}x{} inventory={} capture=METADATA_ONLY pixel_readback=DISABLED",
+                drawNumber, textureName, width, height, inventorySize
+            );
+        }
+        if (drawNumber == 1 || drawNumber == 120 || drawNumber == 600 ||
+            drawNumber == 1800 || drawNumber == 3600) {
+            log::info(
+                "FALKANA_SPRITE_INVENTORY draws={} unique_gl_textures={} null_textures={} policy=STOCK_GLES_PRESERVED",
+                drawNumber, inventorySize, gObservedSpriteNullTextures.load()
+            );
+        }
+    }
+};
 
 class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {

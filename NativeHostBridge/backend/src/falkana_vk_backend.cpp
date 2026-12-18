@@ -37,6 +37,7 @@ void error(const char* where, VkResult r) {
 }
 bool hasExtension(VkPhysicalDevice p,const char* name) {
     std::uint32_t n=0; if(vkEnumerateDeviceExtensionProperties(p,nullptr,&n,nullptr)!=VK_SUCCESS)return false;
+    if(!n)return false;
     std::vector<VkExtensionProperties> e(n); if(vkEnumerateDeviceExtensionProperties(p,nullptr,&n,e.data())!=VK_SUCCESS)return false;
     return std::any_of(e.begin(),e.end(),[&](const auto& x){return std::strcmp(x.extensionName,name)==0;});
 }
@@ -126,9 +127,12 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     }
     VkSurfaceCapabilitiesKHR caps{};r=vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gPhysical,gSurface,&caps);
     if(r!=VK_SUCCESS){error("vkGetPhysicalDeviceSurfaceCapabilitiesKHR",r);return false;}
-    std::uint32_t fn=0;vkGetPhysicalDeviceSurfaceFormatsKHR(gPhysical,gSurface,&fn,nullptr);
+    std::uint32_t fn=0;r=vkGetPhysicalDeviceSurfaceFormatsKHR(gPhysical,gSurface,&fn,nullptr);
+    if(r!=VK_SUCCESS){error("vkGetPhysicalDeviceSurfaceFormatsKHR(count)",r);return false;}
     if(!fn){error("no surface formats",VK_ERROR_FORMAT_NOT_SUPPORTED);return false;}
-    std::vector<VkSurfaceFormatKHR> formats(fn);vkGetPhysicalDeviceSurfaceFormatsKHR(gPhysical,gSurface,&fn,formats.data());
+    std::vector<VkSurfaceFormatKHR> formats(fn);r=vkGetPhysicalDeviceSurfaceFormatsKHR(gPhysical,gSurface,&fn,formats.data());
+    if(r!=VK_SUCCESS){error("vkGetPhysicalDeviceSurfaceFormatsKHR(list)",r);return false;}
+    formats.resize(fn);
     auto chosen=formats.front();
     for(auto f:formats)if(f.format==VK_FORMAT_R8G8B8A8_UNORM||f.format==VK_FORMAT_B8G8R8A8_UNORM){chosen=f;break;}
     gFormat=chosen.format;
@@ -143,7 +147,12 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     if(!(caps.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_DST_BIT)){error("surface does not support transfer-destination swapchain images",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
     VkSwapchainCreateInfoKHR si{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};si.surface=gSurface;si.minImageCount=imageCount;si.imageFormat=gFormat;si.imageColorSpace=chosen.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=usage;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=caps.currentTransform;si.compositeAlpha=composite;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
     r=vkCreateSwapchainKHR(gDevice,&si,nullptr,&gSwapchain);if(r!=VK_SUCCESS){error("vkCreateSwapchainKHR",r);return false;}
-    vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,nullptr);gImages.resize(imageCount);vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,gImages.data());
+    r=vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,nullptr);
+    if(r!=VK_SUCCESS||!imageCount){error("vkGetSwapchainImagesKHR(count)",r==VK_SUCCESS?VK_ERROR_INITIALIZATION_FAILED:r);return false;}
+    gImages.resize(imageCount);
+    r=vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,gImages.data());
+    if(r!=VK_SUCCESS){error("vkGetSwapchainImagesKHR(list)",r);gImages.clear();return false;}
+    gImages.resize(imageCount);
     VkSemaphoreCreateInfo semaphoreInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     gCompletePerImage.resize(imageCount,VK_NULL_HANDLE);
     for(std::uint32_t i=0;i<imageCount;++i){

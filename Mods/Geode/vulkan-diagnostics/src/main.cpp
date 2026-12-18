@@ -2720,7 +2720,10 @@ struct FalkanaSpriteDrawRecord {
     std::uint32_t stencilReference = 0;
     std::uint32_t stencilCompareMask = 0xffu;
     std::uint32_t stencilWriteMask = 0xffu;
-    std::uint32_t stencilCompareOp = GL_EQUAL;
+    std::uint32_t stencilCompareOp = GL_ALWAYS;
+    std::uint32_t stencilFailOp = GL_KEEP;
+    std::uint32_t stencilDepthFailOp = GL_KEEP;
+    std::uint32_t stencilPassOp = GL_KEEP;
 };
 constexpr std::size_t kSpriteSnapshotCapacity = 16384;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
@@ -2875,6 +2878,9 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
             sprite.stencil_compare_mask = snapshot.stencilCompareMask;
             sprite.stencil_write_mask = snapshot.stencilWriteMask;
             sprite.stencil_compare_op = snapshot.stencilCompareOp;
+            sprite.stencil_fail_op = snapshot.stencilFailOp;
+            sprite.stencil_depth_fail_op = snapshot.stencilDepthFailOp;
+            sprite.stencil_pass_op = snapshot.stencilPassOp;
             for (std::size_t vertex = 0; vertex < 4; ++vertex) {
                 const auto& source = snapshot.vertices[vertex];
                 auto& target = sprite.vertices[vertex];
@@ -2972,10 +2978,11 @@ std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture);
 void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
     if (!glIsEnabled(GL_STENCIL_TEST)) return;
     GLboolean colorMask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
-    GLint stencilFail = GL_KEEP, stencilPass = GL_KEEP, stencilFunc = GL_ALWAYS;
+    GLint stencilFail = GL_KEEP, stencilDepthFail = GL_KEEP, stencilPass = GL_KEEP, stencilFunc = GL_ALWAYS;
     GLint reference = 0, compareMask = 0xff, writeMask = 0xff;
     glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
     glGetIntegerv(GL_STENCIL_FAIL, &stencilFail);
+    glGetIntegerv(GL_STENCIL_PASS_DEPTH_FAIL, &stencilDepthFail);
     glGetIntegerv(GL_STENCIL_PASS_DEPTH_PASS, &stencilPass);
     glGetIntegerv(GL_STENCIL_FUNC, &stencilFunc);
     glGetIntegerv(GL_STENCIL_REF, &reference);
@@ -2983,11 +2990,15 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
     glGetIntegerv(GL_STENCIL_WRITEMASK, &writeMask);
     const bool colorDisabled = colorMask[0] == GL_FALSE && colorMask[1] == GL_FALSE &&
         colorMask[2] == GL_FALSE && colorMask[3] == GL_FALSE;
-    if (colorDisabled && (stencilFail == GL_INVERT || stencilPass == GL_INVERT)) {
+    snapshot.stencilFailOp = static_cast<std::uint32_t>(stencilFail);
+    snapshot.stencilDepthFailOp = static_cast<std::uint32_t>(stencilDepthFail);
+    snapshot.stencilPassOp = static_cast<std::uint32_t>(stencilPass);
+    snapshot.stencilCompareOp = static_cast<std::uint32_t>(stencilFunc);
+    const bool writesStencil = stencilFail != GL_KEEP || stencilDepthFail != GL_KEEP || stencilPass != GL_KEEP;
+    if (colorDisabled && writesStencil) {
         snapshot.stencilMode = 1u;
-    } else if (stencilFunc == GL_EQUAL || stencilFunc == GL_NOTEQUAL) {
+    } else if (stencilFunc != GL_ALWAYS) {
         snapshot.stencilMode = 2u;
-        snapshot.stencilCompareOp = static_cast<std::uint32_t>(stencilFunc);
     }
     snapshot.stencilReference = static_cast<std::uint32_t>(reference);
     snapshot.stencilCompareMask = static_cast<std::uint32_t>(compareMask);

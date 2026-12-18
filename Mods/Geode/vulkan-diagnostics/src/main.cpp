@@ -480,11 +480,17 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
             if (!gVulkanSurfaceStarted.load(std::memory_order_acquire)) {
                 auto start = reinterpret_cast<int (*)(void*, std::uint32_t, std::uint32_t)>(
                     dlsym(RTLD_DEFAULT, "falkana_vk_start_v1"));
-                vkSurfaceReady = start &&
+                const bool backendStarted = start &&
                     start(reinterpret_cast<void*>(window), static_cast<std::uint32_t>(nw),
-                          static_cast<std::uint32_t>(nh)) == 1 &&
-                    isNativeVulkanSwapchainReady();
-                if (vkSurfaceReady) gVulkanSurfaceStarted.store(true, std::memory_order_release);
+                          static_cast<std::uint32_t>(nh)) == 1;
+                vkSurfaceReady = backendStarted && isNativeVulkanSwapchainReady();
+                if (vkSurfaceReady) {
+                    gVulkanSurfaceStarted.store(true, std::memory_order_release);
+                } else if (backendStarted) {
+                    auto stop = reinterpret_cast<void (*)()>(
+                        dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
+                    if (stop) stop();
+                }
             } else {
                 auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(
                     dlsym(RTLD_DEFAULT, "falkana_vk_surface_changed_v1"));

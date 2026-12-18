@@ -869,7 +869,8 @@ void runNativeVulkan11Probe() {
     log::info("FALKANA_NATIVE_VULKAN status=START requested_api=1.1 loader=libvulkan.so mode=NONINVASIVE_DEVICE_BRINGUP");
     void* loader = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
     if (!loader) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=DLOPEN error={}", dlerror() ? dlerror() : "unknown");
+        const char* loaderError = dlerror();
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=DLOPEN error={}", loaderError ? loaderError : "unknown");
         return;
     }
 
@@ -1023,7 +1024,7 @@ void runNativeVulkan11Probe() {
             continue;
         }
         auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getInstanceProcAddr(instance, "vkGetDeviceProcAddr"));
-        auto destroyDevice = getDeviceProcAddr ? getDeviceProcAddr(device, "vkDestroyDevice") : nullptr;
+        auto destroyDevice = getDeviceProcAddr ? reinterpret_cast<PFN_vkDestroyDevice>(getDeviceProcAddr(device, "vkDestroyDevice")) : nullptr;
         auto getDeviceQueue = getDeviceProcAddr ? reinterpret_cast<PFN_vkGetDeviceQueue>(getDeviceProcAddr(device, "vkGetDeviceQueue")) : nullptr;
         VkQueue queue = VK_NULL_HANDLE;
         if (getDeviceQueue) getDeviceQueue(device, graphicsQueue, 0, &queue);

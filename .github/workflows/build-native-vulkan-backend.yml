@@ -1,0 +1,54 @@
+name: Build Falkana native Vulkan backend and early bridge (ARM64)
+on:
+  push:
+    branches: [native-vulkan11-renderer-contract]
+    paths:
+      - "NativeHostBridge/**"
+      - ".github/workflows/build-native-vulkan-backend.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+      - name: Configure Vulkan backend
+        run: |
+          cmake -S NativeHostBridge/backend -B build/vulkan-backend \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 -DCMAKE_BUILD_TYPE=Release
+      - name: Build Vulkan backend
+        run: cmake --build build/vulkan-backend --parallel 2
+      - name: Configure early bridge
+        run: |
+          cmake -S NativeHostBridge/host -B build/early-bridge \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 -DCMAKE_BUILD_TYPE=Release
+      - name: Build early bridge
+        run: cmake --build build/early-bridge --parallel 2
+      - name: Audit native libraries
+        run: |
+          set -euo pipefail
+          find build -type f -name '*.so' -print
+          test -f build/vulkan-backend/libfalkana_vulkan_backend.so
+          test -f build/early-bridge/libfalkana_vk_early_bridge.so
+          readelf -h build/vulkan-backend/libfalkana_vulkan_backend.so | grep -E 'AArch64|ELF64'
+          readelf -d build/vulkan-backend/libfalkana_vulkan_backend.so | tee build/backend-dynamic.txt
+          ! grep -E 'libEGL|libGLES' build/backend-dynamic.txt
+          nm -D --defined-only build/vulkan-backend/libfalkana_vulkan_backend.so | grep falkana_vk_backend_start_v1
+          nm -D --defined-only build/early-bridge/libfalkana_vk_early_bridge.so | grep JNI_OnLoad
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falkana-Native-Vulkan11-ARM64-DSOs
+          path: |
+            build/vulkan-backend/libfalkana_vulkan_backend.so
+            build/early-bridge/libfalkana_vk_early_bridge.so
+          if-no-files-found: error
+          retention-days: 14

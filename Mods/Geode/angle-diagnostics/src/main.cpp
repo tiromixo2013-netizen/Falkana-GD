@@ -923,7 +923,7 @@ void runNativeVulkan11Probe() {
 
     const char* enabledInstanceExtensions[] = {
         VK_KHR_SURFACE_EXTENSION_NAME,
-        VK_KHR_ANDROID_SURFACE_EXTENSION_NAME
+        "VK_KHR_android_surface"
     };
     VkApplicationInfo appInfo{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     appInfo.pApplicationName = "Falkana Native Vulkan Bring-up";

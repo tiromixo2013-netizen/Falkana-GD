@@ -3758,6 +3758,10 @@ bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
     if ((sourceRowBytes & 3u) != 0u) return false;
     const auto outputBytes = width * height * 4u;
     if (outputBytes > kTextureCaptureMaxSingleBytes) return false;
+    {
+        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+        if (outputBytes > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) return false;
+    }
 
     try {
         output.resize(outputBytes);

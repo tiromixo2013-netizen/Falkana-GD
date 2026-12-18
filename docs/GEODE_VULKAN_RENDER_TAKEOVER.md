@@ -101,6 +101,14 @@ The backend now checks the return values from both surface-format enumeration ca
 
 These checks prevent the backend from continuing with uninitialized or incomplete format/image arrays when a driver query fails. They do not change the clear-only rendering scope and have not yet been compiled or runtime-tested on Android.
 
+## Partial-startup cleanup and synchronization checks (2026-12-18)
+
+Backend startup now clears stale diagnostic state before a fresh initialization attempt and runs the common teardown path if instance, device, surface, swapchain, or the initial clear/present fails. This prevents partially created Vulkan objects and the retained Android window from being left alive until a later retry. The redundant second destruction loop for per-image present semaphores was removed; those semaphores are already destroyed by swapchain teardown.
+
+The backend also checks the result of `vkResetFences` before submitting work and skips physical devices whose queue-family count is zero.
+
+These are source-level lifecycle/synchronization hardening changes. They do not add scene rendering, and no Android build or device test has been run.
+
 ## Current blockers
 
 1. The exact 2.2081 `CCDirector::drawScene()` implementation and the scene

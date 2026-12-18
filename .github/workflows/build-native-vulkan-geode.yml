@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - native-vulkan11-geode-bringup
+      - native-vulkan11-egl-release-observer
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-native-vulkan-geode.yml"

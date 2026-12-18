@@ -491,6 +491,26 @@ bool chooseDevice() {
         vkGetPhysicalDeviceProperties(p,&props);
         if(props.apiVersion < VK_API_VERSION_1_1)continue;
 
+        // Framebuffer compression is normally an implementation detail of the
+        // mobile GPU/driver (for example UBWC/AFBC). Vulkan does not expose a
+        // portable switch to force those schemes. Keep application-owned color
+        // images on OPTIMAL tiling and report capabilities without claiming
+        // that format support proves compression is active.
+        VkFormatProperties rgba8Properties{};
+        VkFormatProperties bgra8Properties{};
+        vkGetPhysicalDeviceFormatProperties(p, VK_FORMAT_R8G8B8A8_UNORM, &rgba8Properties);
+        vkGetPhysicalDeviceFormatProperties(p, VK_FORMAT_B8G8R8A8_UNORM, &bgra8Properties);
+        const bool compressionControlAdvertised =
+            hasExtension(p, "VK_EXT_image_compression_control");
+        std::fprintf(stderr,
+            "FALKANA_VK_FRAMEBUFFER_MEMORY_POLICY vendor=0x%04x device=0x%04x type=%u "
+            "tiling=OPTIMAL driver_managed_compression=YES explicit_compression_control_ext=%s "
+            "rgba8_optimal_features=0x%08x bgra8_optimal_features=0x%08x "
+            "note=capability_probe_only_compression_state_not_exposed_portably\\n",
+            props.vendorID, props.deviceID, static_cast<unsigned int>(props.deviceType),
+            compressionControlAdvertised ? "advertised" : "not_advertised",
+            rgba8Properties.optimalTilingFeatures, bgra8Properties.optimalTilingFeatures);
+
         std::uint32_t qn=0;
         vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
         if(!qn)continue;

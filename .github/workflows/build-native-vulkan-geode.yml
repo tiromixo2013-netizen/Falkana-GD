@@ -11,6 +11,10 @@ on:
     paths:
       - "Mods/Geode/vulkan-diagnostics/**"
       - "NativeHostBridge/include/**"
+      - "NativeHostBridge/backend/**"
+      - "NativeHostBridge/host/**"
+      - "NativeHostBridge/src/**"
+      - "NativeHostBridge/gles/**"
       - ".github/workflows/build-native-vulkan-geode.yml"
   workflow_dispatch:
 permissions:

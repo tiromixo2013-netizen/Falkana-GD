@@ -569,13 +569,50 @@ bool mapCocosBlendFactor(std::uint32_t factor, VkBlendFactor& mapped) {
     }
 }
 
-std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destination, std::uint32_t stencilMode) {
-    return (static_cast<std::uint64_t>(stencilMode) << 48u) |
-        (static_cast<std::uint64_t>(static_cast<std::uint32_t>(source)) << 32u) |
-        static_cast<std::uint32_t>(destination);
+bool mapCocosStencilOp(std::uint32_t op, VkStencilOp& mapped) {
+    switch (op) {
+        case 0x0000u: mapped = VK_STENCIL_OP_ZERO; return true; // GL_ZERO
+        case 0x1e00u: mapped = VK_STENCIL_OP_KEEP; return true; // GL_KEEP
+        case 0x1e01u: mapped = VK_STENCIL_OP_REPLACE; return true;
+        case 0x1e02u: mapped = VK_STENCIL_OP_INCREMENT_AND_CLAMP; return true;
+        case 0x1e03u: mapped = VK_STENCIL_OP_DECREMENT_AND_CLAMP; return true;
+        case 0x150au: mapped = VK_STENCIL_OP_INVERT; return true;
+        case 0x8507u: mapped = VK_STENCIL_OP_INCREMENT_AND_WRAP; return true;
+        case 0x8508u: mapped = VK_STENCIL_OP_DECREMENT_AND_WRAP; return true;
+        default: return false;
+    }
 }
 
-VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination, std::uint32_t stencilMode, std::uint32_t compareOpGl) {
+bool mapCocosStencilCompare(std::uint32_t op, VkCompareOp& mapped) {
+    switch (op) {
+        case 0x0200u: mapped = VK_COMPARE_OP_NEVER; return true;
+        case 0x0201u: mapped = VK_COMPARE_OP_LESS; return true;
+        case 0x0202u: mapped = VK_COMPARE_OP_EQUAL; return true;
+        case 0x0203u: mapped = VK_COMPARE_OP_LESS_OR_EQUAL; return true;
+        case 0x0204u: mapped = VK_COMPARE_OP_GREATER; return true;
+        case 0x0205u: mapped = VK_COMPARE_OP_NOT_EQUAL; return true;
+        case 0x0206u: mapped = VK_COMPARE_OP_GREATER_OR_EQUAL; return true;
+        case 0x0207u: mapped = VK_COMPARE_OP_ALWAYS; return true;
+        default: return false;
+    }
+}
+
+std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destination,
+    std::uint32_t stencilMode, VkCompareOp compare, VkStencilOp fail,
+    VkStencilOp depthFail, VkStencilOp pass) {
+    std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(source)) << 32u) |
+        static_cast<std::uint32_t>(destination);
+    const std::uint64_t stencilKey = (static_cast<std::uint64_t>(stencilMode) & 3u) |
+        ((static_cast<std::uint64_t>(compare) & 7u) << 2u) |
+        ((static_cast<std::uint64_t>(fail) & 7u) << 5u) |
+        ((static_cast<std::uint64_t>(depthFail) & 7u) << 8u) |
+        ((static_cast<std::uint64_t>(pass) & 7u) << 11u);
+    key ^= stencilKey + 0x9e3779b97f4a7c15ull + (key << 6u) + (key >> 2u);
+    return key;
+}
+
+VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination, std::uint32_t stencilMode,
+    VkCompareOp compare, VkStencilOp fail, VkStencilOp depthFail, VkStencilOp pass) {
     if (!gDevice || !gSpriteRenderPass || !gSpritePipelineLayout ||
         !gSpriteVertexShader || !gSpriteFragmentShader) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo stages[2]{};
@@ -631,14 +668,13 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination,
     if (stencilMode != 0u) {
         depthStencil.stencilTestEnable = VK_TRUE;
         VkStencilOpState stencil{};
-        stencil.failOp = stencilMode == 1u ? VK_STENCIL_OP_INVERT : VK_STENCIL_OP_KEEP;
-        stencil.passOp = VK_STENCIL_OP_KEEP;
-        stencil.depthFailOp = VK_STENCIL_OP_KEEP;
-        stencil.compareOp = stencilMode == 1u ? VK_COMPARE_OP_NEVER :
-            (compareOpGl == 0x0205u ? VK_COMPARE_OP_NOT_EQUAL : VK_COMPARE_OP_EQUAL);
+        stencil.failOp = fail;
+        stencil.passOp = pass;
+        stencil.depthFailOp = depthFail;
+        stencil.compareOp = compare;
         stencil.compareMask = 0xffu;
-        stencil.writeMask = stencilMode == 1u ? 0xffu : 0u;
-        stencil.reference = 1u;
+        stencil.writeMask = 0xffu;
+        stencil.reference = 0u;
         depthStencil.front = stencil;
         depthStencil.back = stencil;
     }
@@ -673,16 +709,24 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination,
     return pipeline;
 }
 
-VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinationGl, std::uint32_t stencilMode = 0u, std::uint32_t compareOpGl = 0x0202u) {
+VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinationGl,
+    std::uint32_t stencilMode = 0u, std::uint32_t compareOpGl = 0x0207u,
+    std::uint32_t failGl = 0x1e00u, std::uint32_t depthFailGl = 0x1e00u,
+    std::uint32_t passGl = 0x1e00u) {
     VkBlendFactor source{}, destination{};
+    VkCompareOp compare{};
+    VkStencilOp fail{}, depthFail{}, pass{};
     if (!mapCocosBlendFactor(sourceGl, source) ||
-        !mapCocosBlendFactor(destinationGl, destination)) return VK_NULL_HANDLE;
+        !mapCocosBlendFactor(destinationGl, destination) ||
+        !mapCocosStencilCompare(compareOpGl, compare) ||
+        !mapCocosStencilOp(failGl, fail) ||
+        !mapCocosStencilOp(depthFailGl, depthFail) ||
+        !mapCocosStencilOp(passGl, pass)) return VK_NULL_HANDLE;
     if (stencilMode > 2u) return VK_NULL_HANDLE;
-    if (stencilMode == 2u && compareOpGl != 0x0202u && compareOpGl != 0x0205u) return VK_NULL_HANDLE;
-    const auto key = spriteBlendPipelineKey(source, destination, stencilMode ^ (compareOpGl == 0x0205u ? 4u : 0u));
+    const auto key = spriteBlendPipelineKey(source, destination, stencilMode, compare, fail, depthFail, pass);
     const auto found = gSpritePipelines.find(key);
     if (found != gSpritePipelines.end()) return found->second;
-    const auto pipeline = createSpritePipeline(source, destination, stencilMode, compareOpGl);
+    const auto pipeline = createSpritePipeline(source, destination, stencilMode, compare, fail, depthFail, pass);
     if (!pipeline) return VK_NULL_HANDLE;
     try {
         gSpritePipelines.emplace(key, pipeline);
@@ -837,10 +881,11 @@ bool createSpriteRenderObjects() {
 
     if (!gSpriteVertexShader || !gSpriteFragmentShader) return true;
     const auto defaultPipeline = createSpritePipeline(
-        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, 0u);
+        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, 0x0207u, 0x1e00u, 0x1e00u, 0x1e00u);
     if (!defaultPipeline) return false;
     const auto defaultKey = spriteBlendPipelineKey(
-        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u);
+        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, VK_COMPARE_OP_ALWAYS,
+        VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP);
     try {
         gSpritePipelines.emplace(defaultKey, defaultPipeline);
     } catch (...) {
@@ -1147,7 +1192,8 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     for (std::size_t i = 0; i < spriteCount; ++i) {
         const auto it = gTextures.find(sprites[i].texture_generation);
         if (it == gTextures.end() || !it->second.descriptor) return 0;
-        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op)) return 0;
+        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op,
+            sprites[i].stencil_fail_op, sprites[i].stencil_depth_fail_op, sprites[i].stencil_pass_op)) return 0;
     }
 
     // Wait only before reusing the single-frame command buffer and mapped

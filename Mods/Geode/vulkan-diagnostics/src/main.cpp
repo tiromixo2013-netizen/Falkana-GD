@@ -2724,6 +2724,11 @@ struct FalkanaSpriteDrawRecord {
     std::uint32_t stencilFailOp = GL_KEEP;
     std::uint32_t stencilDepthFailOp = GL_KEEP;
     std::uint32_t stencilPassOp = GL_KEEP;
+    std::uint32_t scissorEnabled = 0;
+    std::int32_t scissorX = 0;
+    std::int32_t scissorY = 0;
+    std::int32_t scissorWidth = 0;
+    std::int32_t scissorHeight = 0;
 };
 constexpr std::size_t kSpriteSnapshotCapacity = 16384;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
@@ -2881,6 +2886,11 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
             sprite.stencil_fail_op = snapshot.stencilFailOp;
             sprite.stencil_depth_fail_op = snapshot.stencilDepthFailOp;
             sprite.stencil_pass_op = snapshot.stencilPassOp;
+            sprite.scissor_enabled = snapshot.scissorEnabled;
+            sprite.scissor_x = snapshot.scissorX;
+            sprite.scissor_y = snapshot.scissorY;
+            sprite.scissor_width = snapshot.scissorWidth;
+            sprite.scissor_height = snapshot.scissorHeight;
             for (std::size_t vertex = 0; vertex < 4; ++vertex) {
                 const auto& source = snapshot.vertices[vertex];
                 auto& target = sprite.vertices[vertex];
@@ -2976,6 +2986,16 @@ std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture);
 // ClippingNode mask pass disables color writes and uses GL_INVERT on stencil
 // failure; the following child pass uses GL_EQUAL/GL_NOTEQUAL with color writes.
 void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
+    // Scissor is independent of stencil and must be captured for every drawable.
+    snapshot.scissorEnabled = glIsEnabled(GL_SCISSOR_TEST) ? 1u : 0u;
+    if (snapshot.scissorEnabled) {
+        GLint box[4] = {0, 0, 0, 0};
+        glGetIntegerv(GL_SCISSOR_BOX, box);
+        snapshot.scissorX = box[0];
+        snapshot.scissorY = box[1];
+        snapshot.scissorWidth = std::max(0, box[2]);
+        snapshot.scissorHeight = std::max(0, box[3]);
+    }
     if (!glIsEnabled(GL_STENCIL_TEST)) return;
     GLboolean colorMask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
     GLint stencilFail = GL_KEEP, stencilDepthFail = GL_KEEP, stencilPass = GL_KEEP, stencilFunc = GL_ALWAYS;

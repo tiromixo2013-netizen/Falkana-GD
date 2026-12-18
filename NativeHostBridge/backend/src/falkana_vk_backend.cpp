@@ -36,6 +36,8 @@ bool gPaused=false;
 struct TextureResource {
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+    VkSampler sampler = VK_NULL_HANDLE;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
 };
@@ -54,6 +56,8 @@ std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags requi
 void destroyTextures() {
     if (!gDevice) { gTextures.clear(); return; }
     for (auto& item : gTextures) {
+        if (item.second.sampler) vkDestroySampler(gDevice, item.second.sampler, nullptr);
+        if (item.second.view) vkDestroyImageView(gDevice, item.second.view, nullptr);
         if (item.second.image) vkDestroyImage(gDevice, item.second.image, nullptr);
         if (item.second.memory) vkFreeMemory(gDevice, item.second.memory, nullptr);
     }
@@ -160,7 +164,34 @@ bool uploadRgba8Texture(std::uint64_t generation, std::uint32_t width,
         vkQueueWaitIdle(gQueue) != VK_SUCCESS) { cleanup(); return false; }
 
     cleanup(true);
-    TextureResource resource{image, imageMemory, width, height};
+
+    VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    viewInfo.image = image;
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = VK_FORMAT_R8G8B8A8_UNORM;
+    viewInfo.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    VkImageView view = VK_NULL_HANDLE;
+    if (vkCreateImageView(gDevice, &viewInfo, nullptr, &view) != VK_SUCCESS) {
+        vkDestroyImage(gDevice, image, nullptr);
+        vkFreeMemory(gDevice, imageMemory, nullptr);
+        return false;
+    }
+    VkSamplerCreateInfo samplerInfo{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    samplerInfo.magFilter = VK_FILTER_LINEAR;
+    samplerInfo.minFilter = VK_FILTER_LINEAR;
+    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.maxLod = 0.f;
+    VkSampler sampler = VK_NULL_HANDLE;
+    if (vkCreateSampler(gDevice, &samplerInfo, nullptr, &sampler) != VK_SUCCESS) {
+        vkDestroyImageView(gDevice, view, nullptr);
+        vkDestroyImage(gDevice, image, nullptr);
+        vkFreeMemory(gDevice, imageMemory, nullptr);
+        return false;
+    }
+    TextureResource resource{image, imageMemory, view, sampler, width, height};
     try { gTextures.emplace(generation, resource); }
     catch (...) {
         vkDestroyImage(gDevice, image, nullptr);

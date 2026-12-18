@@ -75,7 +75,9 @@ jobs:
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_set_startup_request_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_start_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_upload_rgba8_texture_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_load_sprite_shaders_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_upload_rgba8_texture_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_load_sprite_shaders_v1'
       - name: Build Geode package
         id: build
         uses: geode-sdk/build-geode-mod@main

@@ -46,7 +46,11 @@ std::string packageName() {
     char value[256]{};
     const auto count = std::fread(value, 1, sizeof(value) - 1, file);
     std::fclose(file);
-    return count ? std::string(value, count) : std::string{};
+    if (!count) return {};
+    std::string package(value, count);
+    const auto terminator = package.find('\0');
+    if (terminator != std::string::npos) package.resize(terminator);
+    return package;
 }
 
 bool persistStartupRequest(bool enabled) {

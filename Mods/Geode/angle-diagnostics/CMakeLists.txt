@@ -9,6 +9,8 @@ if (NOT DEFINED ENV{GEODE_SDK})
     message(FATAL_ERROR "GEODE_SDK environment variable is not set")
 endif()
 
+target_include_directories(${PROJECT_NAME} PRIVATE ../../../NativeHostBridge/include)
+
 add_subdirectory($ENV{GEODE_SDK} geode)
 setup_geode_mod(${PROJECT_NAME})
 

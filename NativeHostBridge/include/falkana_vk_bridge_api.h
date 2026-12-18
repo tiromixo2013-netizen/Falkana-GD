@@ -1,0 +1,48 @@
+#pragma once
+#include <cstdint>
+
+#define FALKANA_VK_BRIDGE_ABI_V1 1u
+
+enum FalkanaVkBridgeFlag : std::uint32_t {
+    FALKANA_VK_BOOTSTRAP_LOADED = 1u << 0,
+    FALKANA_VK_BACKEND_LOADED  = 1u << 1,
+    FALKANA_VK_INSTANCE_READY  = 1u << 2,
+    FALKANA_VK_DEVICE_READY    = 1u << 3,
+    FALKANA_VK_SWAPCHAIN_READY = 1u << 4,
+    FALKANA_VK_FRAME_PRESENTED = 1u << 5,
+    FALKANA_VK_INIT_FAILED     = 1u << 31
+};
+
+struct FalkanaVkDiagnosticsV1 {
+    std::uint32_t abi_version;
+    std::uint32_t struct_size;
+    std::uint32_t flags;
+    std::uint32_t reserved;
+    char backend_path[256];
+    char physical_device[128];
+    char api_version[64];
+    char last_error[256];
+};
+
+extern "C" {
+__attribute__((visibility("default")))
+const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1();
+
+__attribute__((visibility("default")))
+int falkana_vk_startup_requested_v1();
+
+__attribute__((visibility("default")))
+int falkana_vk_start_v1(void* native_window, std::uint32_t width, std::uint32_t height);
+
+__attribute__((visibility("default")))
+void falkana_vk_surface_changed_v1(void* native_window, std::uint32_t width, std::uint32_t height);
+
+__attribute__((visibility("default")))
+void falkana_vk_pause_v1();
+
+__attribute__((visibility("default")))
+void falkana_vk_resume_v1();
+
+__attribute__((visibility("default")))
+void falkana_vk_stop_v1();
+}

@@ -2392,6 +2392,11 @@ struct FalkanaSpriteDrawRecord {
     float rotation = 0.f;
     float anchorX = 0.f, anchorY = 0.f;
     float contentWidth = 0.f, contentHeight = 0.f;
+    // CCSprite texture rectangle is expressed in source texture pixels.
+    float textureRectX = 0.f, textureRectY = 0.f;
+    float textureRectWidth = 0.f, textureRectHeight = 0.f;
+    // Preserve the exact Cocos blend factors for Vulkan pipeline mapping.
+    std::uint32_t blendSrc = 0, blendDst = 0;
     float vertexZ = 0.f;
     std::uint32_t zOrder = 0;
     std::uint8_t red = 255, green = 255, blue = 255, opacity = 255;
@@ -2440,6 +2445,14 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.anchorY = anchor.y;
         snapshot.contentWidth = content.width;
         snapshot.contentHeight = content.height;
+        const auto& textureRect = getTextureRect();
+        snapshot.textureRectX = textureRect.origin.x;
+        snapshot.textureRectY = textureRect.origin.y;
+        snapshot.textureRectWidth = textureRect.size.width;
+        snapshot.textureRectHeight = textureRect.size.height;
+        const auto blend = getBlendFunc();
+        snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
+        snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
         snapshot.vertexZ = getVertexZ();
         snapshot.zOrder = static_cast<std::uint32_t>(getZOrder());
         snapshot.red = color.r;
@@ -2455,13 +2468,16 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         }
         if (drawNumber <= 8) {
             log::info(
-                "FALKANA_SPRITE_SNAPSHOT seq={} sprite={} texture_ptr={} gl_name={} tex={}x{} pos=({:.3f},{:.3f}) scale=({:.3f},{:.3f}) rotation={:.3f} anchor=({:.3f},{:.3f}) content={}x{} z={} vertex_z={:.3f} rgba={},{},{},{} flip={},{}",
+                "FALKANA_SPRITE_SNAPSHOT seq={} sprite={} texture_ptr={} gl_name={} tex={}x{} pos=({:.3f},{:.3f}) scale=({:.3f},{:.3f}) rotation={:.3f} anchor=({:.3f},{:.3f}) content={}x{} uv_rect=({:.3f},{:.3f},{:.3f},{:.3f}) blend=({}, {}) z={} vertex_z={:.3f} rgba={},{},{},{} flip={},{}",
                 sequence, reinterpret_cast<void*>(snapshot.sprite),
                 reinterpret_cast<void*>(snapshot.texture), snapshot.glTexture,
                 snapshot.textureWidth, snapshot.textureHeight,
                 snapshot.positionX, snapshot.positionY, snapshot.scaleX, snapshot.scaleY,
                 snapshot.rotation, snapshot.anchorX, snapshot.anchorY,
-                snapshot.contentWidth, snapshot.contentHeight, snapshot.zOrder,
+                snapshot.contentWidth, snapshot.contentHeight,
+                snapshot.textureRectX, snapshot.textureRectY,
+                snapshot.textureRectWidth, snapshot.textureRectHeight,
+                snapshot.blendSrc, snapshot.blendDst, snapshot.zOrder,
                 snapshot.vertexZ, snapshot.red, snapshot.green, snapshot.blue,
                 snapshot.opacity, snapshot.flipX, snapshot.flipY
             );

@@ -2789,8 +2789,13 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_sprites={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} submit=DISABLED reason=SCENE_COVERAGE_AND_SWAPCHAIN_HANDOFF_NOT_VERIFIED",
-                  frame, count, batch.size(), missingGeneration, invalidTransform, unsupportedBlend);
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} submit=DISABLED reason=SCENE_COVERAGE_AND_SWAPCHAIN_HANDOFF_NOT_VERIFIED",
+                  frame, count, batch.size(), missingGeneration, invalidTransform, unsupportedBlend,
+                  gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
+                  gObservedParticleDraws.load(), gObservedParticleQuads.load(),
+                  gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
+                  gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
+                  gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load());
     }
 }
 

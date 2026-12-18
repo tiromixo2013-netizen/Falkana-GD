@@ -230,6 +230,7 @@ std::atomic<bool> gGameEglContextUnbound{false};
 std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
+std::atomic<bool> gVulkanCaptureEnabled{false};
 std::mutex gEglWindowOwnershipMutex;
 std::unordered_map<std::uintptr_t, std::uintptr_t> gEglWindowSurfaceOwners;
 std::unordered_set<std::uintptr_t> gEglWindowPendingOwners;
@@ -2892,6 +2893,7 @@ void clearPendingVulkanFrame() {
 
 void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     clearPendingVulkanFrame();
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
     const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
     if (endSequence <= firstSequence) return;
     const auto count = endSequence - firstSequence;
@@ -3007,6 +3009,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {
         CCSprite::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto drawNumber = gObservedSpriteDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
@@ -3167,6 +3170,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
 class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
     void draw() {
         CCSpriteBatchNode::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto batchNumber = gObservedBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
@@ -3260,6 +3264,7 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
 class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
     void draw() {
         CCParticleSystemQuad::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto drawNumber = gObservedParticleDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
@@ -3352,6 +3357,7 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
 class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
     void draw() {
         CCParticleBatchNode::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto drawNumber = gObservedParticleBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
@@ -3442,6 +3448,7 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
 class $modify(FalkanaProbeDrawNode, CCDrawNode) {
     void draw() {
         CCDrawNode::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         if (!m_pBuffer || m_nBufferCount < 3) return;
 
         auto* director = CCDirector::sharedDirector();
@@ -3507,6 +3514,7 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
 class $modify(FalkanaProbeLayerColor, CCLayerColor) {
     void draw() {
         CCLayerColor::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
@@ -3569,6 +3577,7 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
 class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
     void draw() {
         CCProgressTimer::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
         auto* texture = m_pSprite->getTexture();
         if (!texture) return;
@@ -3639,6 +3648,7 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
 class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
     void draw() {
         CCMotionStreak::draw();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;
 
         auto* texture = m_pTexture;
@@ -3861,8 +3871,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         // Convert common uncompressed Cocos formats to a bounded RGBA8 copy.
         // Compressed PVRTC remains metadata-only until a verified GPU upload path exists.
         std::vector<std::uint8_t> rgba8Copy;
-        const bool rgba8Converted = convertTextureDataToRgba8(
-            data, pixelFormat, pixelsWide, pixelsHigh, rgba8Copy);
+        const bool rgba8Converted = gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
+            convertTextureDataToRgba8(data, pixelFormat, pixelsWide, pixelsHigh, rgba8Copy);
 
         const bool initialized = CCTexture2D::initWithData(
             data, pixelFormat, pixelsWide, pixelsHigh, contentSize
@@ -4076,6 +4086,7 @@ $on_mod(Loaded) {
     const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
     const bool requestPbufferTakeover =
         Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
+    gVulkanCaptureEnabled.store(requestNativeVulkan, std::memory_order_release);
     syncVulkanStartupPreference(requestNativeVulkan);
     log::info("FALKANA_VK_TAKEOVER_SETTING requested={} native_vulkan_startup={} active_only_after_full_restart=yes",
         requestPbufferTakeover ? "ON" : "OFF", requestNativeVulkan ? "ON" : "OFF");

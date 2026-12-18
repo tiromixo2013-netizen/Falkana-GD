@@ -414,6 +414,11 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
             log::error("FALKANA_GLTHREAD_TID_CONFLICT source=eglCreateWindowSurface candidate_tid={} locked_tid={} thread={}",
                 tid, expectedGlTid, threadName);
         }
+        if (surface != EGL_NO_SURFACE) {
+            gGameEglContextUnbound.store(false, std::memory_order_release);
+            gGameEglSurfaceDestroyed.store(false, std::memory_order_release);
+            gVulkanSurfaceOwnershipBlockerReported.store(false, std::memory_order_release);
+        }
         gLastGlWindow.store(reinterpret_cast<std::uintptr_t>(window));
 #if defined(GEODE_IS_ANDROID64)
         if (window) {

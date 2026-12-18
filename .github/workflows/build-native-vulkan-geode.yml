@@ -6,8 +6,9 @@ on:
       - native-vulkan11-egl-release-observer
       - native-vulkan11-safe-egl-handoff-gate
       - native-vulkan11-renderer-contract
+      - native-vulkan11-geode-vulkan-diagnostics
     paths:
-      - "Mods/Geode/angle-diagnostics/**"
+      - "Mods/Geode/vulkan-diagnostics/**"
       - "NativeHostBridge/include/**"
       - ".github/workflows/build-native-vulkan-geode.yml"
   workflow_dispatch:
@@ -29,7 +30,7 @@ jobs:
         uses: geode-sdk/build-geode-mod@main
         with:
           target: Android64
-          path: Mods/Geode/angle-diagnostics
+          path: Mods/Geode/vulkan-diagnostics
           sdk: given
           build-config: Release
           android-min-sdk: "23"

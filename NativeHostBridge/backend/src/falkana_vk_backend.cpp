@@ -679,6 +679,14 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     VkExtent2D extent=caps.currentExtent;
     if(extent.width==UINT32_MAX){extent.width=std::clamp<std::uint32_t>(ANativeWindow_getWidth(window),caps.minImageExtent.width,caps.maxImageExtent.width);extent.height=std::clamp<std::uint32_t>(ANativeWindow_getHeight(window),caps.minImageExtent.height,caps.maxImageExtent.height);}
     gExtent=extent;
+    std::fprintf(stderr,
+        "FALKANA_VK_SURFACE_TRANSFORM current=0x%x supported=0x%x identity_supported=%s extent=%ux%u native=%dx%d min_extent=%ux%u max_extent=%ux%u\\n",
+        static_cast<unsigned int>(caps.currentTransform),
+        static_cast<unsigned int>(caps.supportedTransforms),
+        (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ? "yes" : "no",
+        extent.width, extent.height, ANativeWindow_getWidth(window), ANativeWindow_getHeight(window),
+        caps.minImageExtent.width, caps.minImageExtent.height,
+        caps.maxImageExtent.width, caps.maxImageExtent.height);
     std::uint32_t imageCount=std::max(caps.minImageCount+1,2u);if(caps.maxImageCount&&imageCount>caps.maxImageCount)imageCount=caps.maxImageCount;
     VkCompositeAlphaFlagBitsKHR composite=VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     const VkCompositeAlphaFlagBitsKHR alphaModes[]={VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR};

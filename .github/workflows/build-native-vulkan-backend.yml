@@ -1,7 +1,7 @@
 name: Build Falkana native Vulkan backend and early bridge (ARM64)
 on:
   push:
-    branches: [native-vulkan11-renderer-contract]
+    branches: [native-vulkan11-renderer-contract, native-vulkan11-geode-startup-control]
     paths:
       - "NativeHostBridge/**"
       - ".github/workflows/build-native-vulkan-backend.yml"
@@ -46,6 +46,7 @@ jobs:
           ! grep -E 'libEGL|libGLES' build/backend-dynamic.txt
           nm -D --defined-only build/vulkan-backend/libfalkana_vulkan_backend.so | grep falkana_vk_backend_start_v1
           nm -D --defined-only build/early-bridge/libfalkana_vk_early_bridge.so | grep JNI_OnLoad
+          nm -D --defined-only build/early-bridge/libfalkana_vk_early_bridge.so | grep falkana_vk_set_startup_request_v1
       - uses: actions/upload-artifact@v4
         with:
           name: Falkana-Native-Vulkan11-ARM64-DSOs

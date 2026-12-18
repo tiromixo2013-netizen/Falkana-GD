@@ -363,6 +363,7 @@ std::atomic<int> gLastNativeWidth{0}, gLastNativeHeight{0}, gLastNativeFormat{0}
 std::atomic<int> gLastSurfaceWidth{0}, gLastSurfaceHeight{0};
 std::mutex gVulkanWindowMutex;
 ANativeWindow* gVulkanNativeWindow = nullptr;
+extern std::atomic<bool> gVulkanSurfaceStarted;
 std::atomic<int> gLastRed{0}, gLastGreen{0}, gLastBlue{0}, gLastAlpha{0}, gLastDepth{0}, gLastStencil{0};
 
 EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(

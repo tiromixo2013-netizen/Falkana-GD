@@ -26,6 +26,31 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
+      - name: Set up Android NDK for embedded Vulkan runtime
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ndk;27.2.12479018 cmake;3.22.1
+      - name: Build Native Vulkan backend and early bridge into Geode resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          cmake -S NativeHostBridge/backend -B /tmp/falkana-vk-backend \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/falkana-vk-backend --parallel 2
+          cmake -S NativeHostBridge/host -B /tmp/falkana-vk-bridge \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/falkana-vk-bridge --parallel 2
+          RUNTIME="Mods/Geode/vulkan-diagnostics/resources/vulkan"
+          mkdir -p "$RUNTIME"
+          cp /tmp/falkana-vk-backend/libfalkana_vulkan_backend.so "$RUNTIME/"
+          cp /tmp/falkana-vk-bridge/libfalkana_vk_early_bridge.so "$RUNTIME/"
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_bootstrap_init_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_set_startup_request_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_start_v1'
       - name: Build Geode package
         id: build
         uses: geode-sdk/build-geode-mod@main
@@ -49,7 +74,14 @@ jobs:
           test -n "$SO"
           readelf -d "$SO" | tee "$TMP/dynamic.txt"
           ! grep -E 'libEGL_angle|libGLESv2_angle' "$TMP/dynamic.txt"
-          echo "FALKANA_NATIVE_VULKAN_GEODE_PACKAGE=PASS"
+          BRIDGE="$(find "$TMP" -type f -name 'libfalkana_vk_early_bridge.so' -print -quit)"
+          BACKEND="$(find "$TMP" -type f -name 'libfalkana_vulkan_backend.so' -print -quit)"
+          test -s "$BRIDGE"
+          test -s "$BACKEND"
+          readelf -h "$BRIDGE" | grep -E 'AArch64|ELF64'
+          readelf -h "$BACKEND" | grep -E 'AArch64|ELF64'
+          nm -D --defined-only "$BRIDGE" | grep -F 'falkana_vk_bootstrap_init_v1'
+          echo "FALKANA_NATIVE_VULKAN_GEODE_PACKAGE_WITH_RUNTIME=PASS"
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:

@@ -95,6 +95,12 @@ On Android window/surface changes, the old swapchain and surface are destroyed, 
 
 This remains source-level work: no Android NDK build, Geode package, or target-device runtime test has been produced by these commits. If a replacement surface is not presentable by the selected queue, the backend reports failure; it does not silently switch devices or queues after logical-device creation.
  
+## Vulkan query-result validation (2026-12-18)
+
+The backend now checks the return values from both surface-format enumeration calls and both swapchain-image enumeration calls. It rejects empty format/image lists and resizes the image vector to the count actually returned by the driver. Device-extension enumeration also rejects an empty extension list before allocating/querying it.
+
+These checks prevent the backend from continuing with uninitialized or incomplete format/image arrays when a driver query fails. They do not change the clear-only rendering scope and have not yet been compiled or runtime-tested on Android.
+
 ## Current blockers
 
 1. The exact 2.2081 `CCDirector::drawScene()` implementation and the scene

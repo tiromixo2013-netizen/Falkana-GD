@@ -4193,37 +4193,6 @@ bool readRenderableGlTextureAsRgba8(GLuint textureName, unsigned int width,
                                     unsigned int height,
                                     std::vector<std::uint8_t>& output,
                                     GLenum& framebufferStatus) {
-    framebufferStatus = 0;
-    if (!textureName || !width || !height ||
-        static_cast<std::size_t>(width) >
-            std::numeric_limits<std::size_t>::max() / 4u / height) return false;
-    const auto byteCount = static_cast<std::size_t>(width) * height * 4u;
-    if (byteCount > kTextureCaptureMaxSingleBytes) return false;
-    {
-        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
-        if (byteCount > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) return false;
-    }
-
-    GLint previousFramebuffer = 0;
-    GLint previousPackAlignment = 4;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
-    glGetIntegerv(GL_PACK_ALIGNMENT, &previousPackAlignment);
-
-    GLuint framebuffer = 0;
-    glGenFramebuffers(1, &framebuffer);
-    if (!framebuffer) return false;
-
-    bool success = false;
-    try {
-        output.resize(byteCount);
-    } catch (...) {
-        glDeleteFramebuffers(1, &framebuffer);
-        output.clear();
-        return false;
-    }
-
-    glDeleteFramebuffers(1, &framebuffer);
-    output.clear();
     // The compressed source is sampled, never attached to the temporary FBO.
     return renderGlTextureToRgba8(textureName, width, height, output, framebufferStatus);
 }

@@ -1192,8 +1192,16 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     if (spriteCount > (std::numeric_limits<std::size_t>::max() / (4u * sizeof(SpriteGpuVertex))) ||
         spriteCount > (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) / 4u)) return 0;
     for (std::size_t i = 0; i < spriteCount; ++i) {
-        const auto it = gTextures.find(sprites[i].texture_generation);
-        if (it == gTextures.end() || !it->second.descriptor) return 0;
+        auto it = gTextures.find(sprites[i].texture_generation);
+        if (it == gTextures.end()) return 0;
+
+        // Textures may be uploaded as soon as the Vulkan device is ready,
+        // before the sprite descriptor layout/pool is created with the swapchain.
+        // Keep those image resources and finish their descriptor binding lazily
+        // once the renderer objects are available instead of rejecting them
+        // permanently on every subsequent frame.
+        if (!it->second.descriptor && !allocateTextureDescriptor(it->second)) return 0;
+
         if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op,
             sprites[i].stencil_fail_op, sprites[i].stencil_depth_fail_op, sprites[i].stencil_pass_op)) return 0;
     }

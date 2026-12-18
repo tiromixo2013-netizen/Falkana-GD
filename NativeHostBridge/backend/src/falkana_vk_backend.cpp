@@ -194,6 +194,8 @@ bool uploadRgba8Texture(std::uint64_t generation, std::uint32_t width,
     TextureResource resource{image, imageMemory, view, sampler, width, height};
     try { gTextures.emplace(generation, resource); }
     catch (...) {
+        vkDestroySampler(gDevice, sampler, nullptr);
+        vkDestroyImageView(gDevice, view, nullptr);
         vkDestroyImage(gDevice, image, nullptr);
         vkFreeMemory(gDevice, imageMemory, nullptr);
         return false;

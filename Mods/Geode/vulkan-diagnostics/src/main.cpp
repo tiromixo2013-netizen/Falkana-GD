@@ -2734,7 +2734,14 @@ bool isSupportedCocosBlendFactor(std::uint32_t factor) {
 // Build an ordered ABI batch from one original Cocos drawScene call.
 // This is staging/validation only; presentation stays on GLES until the
 // complete scene and surface ownership are verified on the device.
+void clearPendingVulkanFrame() {
+    std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
+    gPendingVulkanFrame.clear();
+    gPendingVulkanFrameNumber.store(0, std::memory_order_release);
+}
+
 void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
+    clearPendingVulkanFrame();
     const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
     if (endSequence <= firstSequence) return;
     const auto count = endSequence - firstSequence;
@@ -2796,15 +2803,53 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     }
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
+    const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
+        unsupportedBlend == 0 && batch.size() == count;
+    if (completeSnapshot && !batch.empty()) {
+        std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
+        gPendingVulkanFrame.swap(batch);
+        gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
+    }
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} submit=DISABLED reason=SCENE_COVERAGE_AND_SWAPCHAIN_HANDOFF_NOT_VERIFIED",
-                  frame, count, batch.size(), missingGeneration, invalidTransform, unsupportedBlend,
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} complete={} sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} submit={}",
+                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend,
+                  completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
                   gObservedParticleDraws.load(), gObservedParticleQuads.load(),
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
-                  gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load());
+                  gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
+                  gVulkanTakeoverActive.load() ? "READY_FOR_SWAP" : "DISABLED");
     }
+}
+
+void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
+    if (!gVulkanTakeoverActive.load(std::memory_order_acquire) ||
+        !gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
+        reinterpret_cast<std::uintptr_t>(surface) !=
+            gVulkanPbufferSurface.load(std::memory_order_acquire)) return;
+
+    std::vector<FalkanaVkSpriteV1> frame;
+    std::uint64_t frameNumber = 0;
+    {
+        std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
+        frame.swap(gPendingVulkanFrame);
+        frameNumber = gPendingVulkanFrameNumber.exchange(0, std::memory_order_acq_rel);
+    }
+    if (frame.empty()) {
+        log::warn("FALKANA_VK_PRESENT status=SKIPPED reason=NO_COMPLETE_CAPTURED_FRAME");
+        return;
+    }
+
+    auto render = reinterpret_cast<FalkanaVkRenderSpritesFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_render_sprites_v1"));
+    if (!render) {
+        log::error("FALKANA_VK_PRESENT status=FAILED reason=RENDER_EXPORT_NOT_VISIBLE");
+        return;
+    }
+    const bool presented = render(frame.data(), frame.size()) == 1;
+    log::info("FALKANA_VK_PRESENT frame={} sprites={} result={} handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
+        frameNumber, frame.size(), presented ? "PASS" : "FAIL");
 }
 
 }

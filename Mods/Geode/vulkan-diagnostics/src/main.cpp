@@ -563,7 +563,7 @@ bool installEglLifecycleObservers() {
     const bool swapOk = installPassThroughEglObserver(
         "eglSwapBuffers", &observeEglSwapBuffers, gOriginalSwapBuffers,
         tulip::hook::AbstractFunction::from<EGLBoolean(EGLDisplay, EGLSurface)>());
-    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary get_display={} initialize={} choose_config={} create_context={} destroy_context={} destroy_surface={} make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH angle_redirect=NONE",
+    log::info("FALKANA_EGL_LIFECYCLE_OBSERVER summary get_display={} initialize={} choose_config={} create_context={} destroy_context={} destroy_surface={} make_current={} swap_buffers={} policy=ORIGINAL_SYSTEM_EGL_PASSTHROUGH redirect=NONE",
         getDisplayOk ? "installed" : "missing", initializeOk ? "installed" : "missing",
         chooseConfigOk ? "installed" : "missing", createContextOk ? "installed" : "missing", destroyContextOk ? "installed" : "missing",
         destroySurfaceOk ? "installed" : "missing", makeCurrentOk ? "installed" : "missing", swapOk ? "installed" : "missing");
@@ -615,7 +615,7 @@ bool installEglCreateWindowSurfaceObserver() {
     }
 
     gEglObservationHooks.push_back(hook.unwrap());
-    log::info("FALKANA_EGL_WINDOW_OBSERVER status=INSTALLED symbol_owner={} mode=PASS_THROUGH_ONLY egl_redirect=NONE makecurrent_hook=NO swap_hook=NO",
+    log::info("FALKANA_EGL_WINDOW_OBSERVER status=INSTALLED symbol_owner={} mode=PASS_THROUGH_ONLY redirect=NONE makecurrent_hook=NO swap_hook=NO",
               owner);
     return true;
 #else
@@ -2303,21 +2303,10 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             log::info("FALKANA_REPORT_THREAD_CORRELATION validated={} early_tid={} first_cocos_draw_tid={} routing_tid={} policy=GLTHREAD_ONLY_NATIVE_VULKAN_CANDIDATE_OTHER_THREADS_SYSTEM",
                 gCocosThreadCorrelationValidated.load() ? "yes" : "no",
                 gFirstGlThreadTid.load(), gFirstCocosDrawTid.load(), gGlThreadTid.load());
-            const char* handoffStatus = gAngleGlesDispatchReady.load() ? "ANGLE_GLES_DISPATCH_READY" :
-                (gAngleGameThreadRouting.load() ? "ANGLE_EGL_ROUTED_GLES_PENDING" :
-                 (gAngleHandoffEnabled.load() ? "ROUTER_ARMED_NO_GAME_CALLS" : "NOT_ARMED"));
-            log::info("FALKANA_REPORT_HANDOFF status={} thread_identity_validated={} egl_router_hooks={} game_thread_routed={} cocos_gles_patch={}",
-                handoffStatus, gCocosThreadCorrelationValidated.load() ? "yes" : "no",
-                gAngleHandoffEnabled.load() ? "installed" : "missing",
-                gAngleGameThreadRouting.load() ? "ANGLE" : "SYSTEM",
-                gAngleGlesDispatchReady.load() ? "APPLIED" : "NOT_APPLIED");
-            log::info("FALKANA_REPORT_END status=COMPLETE scope=THREAD_SELECTIVE_ANGLE_EGL_ROUTER_PLUS_PRIVATE_VULKAN_PROBE");
-            log::info("FALKANA_ANGLE_FEASIBILITY first_cocos_draw_context_observed=yes glthread_identity=VALIDATED selective_egl_routing=GLTHREAD_ONLY renderthread_policy=SYSTEM_EGL");
-            log::info("FALKANA_ANGLE_HANDOFF_STATE hooks_enabled={} game_thread_routed={} egl_getdisplay_calls={} egl_makecurrent_calls={} egl_swap_calls={} gles_dispatch_ready={}",
-                      gAngleHandoffEnabled.load() ? "yes" : "no", gAngleGameThreadRouting.load() ? "yes" : "no",
-                      gAngleEglGetDisplayCalls.load(), gAngleEglMakeCurrentCalls.load(), gAngleEglSwapCalls.load(),
-                      gAngleGlesDispatchReady.load() ? "yes" : "no");
-            auditLoadedAngleLibraries();
+            log::info("FALKANA_REPORT_HANDOFF status=NOT_IMPLEMENTED thread_identity_validated={} egl_router_hooks=NOT_APPLICABLE game_thread_routed=SYSTEM cocos_gles_patch=NOT_APPLIED reason=NO_NATIVE_VULKAN_RENDERER_HANDOFF",
+                gCocosThreadCorrelationValidated.load() ? "yes" : "no");
+            log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_EGL_OBSERVERS_PLUS_PRIVATE_NATIVE_VULKAN_PROBE");
+            log::info("FALKANA_NATIVE_VULKAN_HANDOFF_FEASIBILITY status=BLOCKED reason=NO_EARLY_BRIDGE_AND_NO_GLES_TRANSLATOR glthread_identity=VALIDATED egl_surface_owner=SYSTEM_EGL cocos_gles_dispatch=SYSTEM_GLES");
         }
         CCDirector::drawScene();
     }
@@ -2329,13 +2318,13 @@ $on_mod(Loaded) {
     installTouchSafetyGuard();
     modLoadedNs.store(nowNs());
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED egl_redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
+    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
     snapshotAtModLoad();
     // Native Vulkan bring-up branch: do not stage ANGLE, install ANGLE routing,
     // or patch Cocos GLES relocations. EGL hooks remain passive observers only.
     const bool lifecycleObserversReady = installEglLifecycleObservers();
     const bool windowObserverReady = installEglCreateWindowSurfaceObserver();
-    log::info("FALKANA_NATIVE_VULKAN_OBSERVERS lifecycle={} native_window={} policy=PASS_THROUGH_ONLY angle_runtime=DISABLED gles_dispatch_patch=DISABLED",
+    log::info("FALKANA_NATIVE_VULKAN_OBSERVERS lifecycle={} native_window={} policy=PASS_THROUGH_ONLY legacy_angle_runtime=NOT_USED gles_dispatch_patch=DISABLED",
         lifecycleObserversReady ? "installed" : "partial",
         windowObserverReady ? "installed" : "missing");
 #if defined(GEODE_IS_ANDROID64)

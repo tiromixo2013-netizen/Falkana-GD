@@ -22,6 +22,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <cstdio>
 #include <sys/syscall.h>
 #include <sys/prctl.h>
@@ -2384,15 +2385,41 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 // and pointer reuse without dereferencing stale pointers on the render path.
 std::mutex gTextureGenerationMutex;
 std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
+std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textures;
+std::size_t gCapturedRgba8Bytes = 0;
+constexpr std::size_t kTextureCaptureBudgetBytes = 16u * 1024u * 1024u;
+constexpr std::size_t kTextureCaptureMaxSingleBytes = 4u * 1024u * 1024u;
 std::atomic<std::uint64_t> gNextTextureGeneration{1};
+std::atomic<std::uint64_t> gTextureCaptureSuccesses{0};
+std::atomic<std::uint64_t> gTextureCaptureBudgetDrops{0};
 
 std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
     if (!texture) return 0;
     const auto key = reinterpret_cast<std::uintptr_t>(texture);
     const auto generation = gNextTextureGeneration.fetch_add(1, std::memory_order_relaxed);
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    const auto old = gTextureGenerations.find(key);
+    if (old != gTextureGenerations.end()) {
+        const auto captured = gCapturedRgba8Textures.find(old->second);
+        if (captured != gCapturedRgba8Textures.end()) {
+            gCapturedRgba8Bytes -= captured->second.size();
+            gCapturedRgba8Textures.erase(captured);
+        }
+    }
     gTextureGenerations[key] = generation;
     return generation;
+}
+
+void retainRgba8Texture(std::uint64_t generation, std::vector<std::uint8_t>&& bytes) {
+    if (!generation || bytes.empty()) return;
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    if (bytes.size() > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) {
+        gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+    gCapturedRgba8Bytes += bytes.size();
+    gCapturedRgba8Textures.emplace(generation, std::move(bytes));
+    gTextureCaptureSuccesses.fetch_add(1, std::memory_order_relaxed);
 }
 
 std::uint64_t findTextureGeneration(const CCTexture2D* texture) {
@@ -2440,7 +2467,7 @@ constexpr std::size_t kSpriteSnapshotCapacity = 4096;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
 // Per-slot publication sequence: odd means a writer is updating the slot;
 // even non-zero means the corresponding record is fully published.
-std::array<std::atomic<std::uint64_t>, kSpriteSnapshotCapacity> gSpriteSnapshotSlotSequence{};
+std::mutex gSpriteSnapshotMutex;
 std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
 std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};
 std::atomic<std::uint64_t> gSpriteSnapshotsWithoutTextureGeneration{0};
@@ -2521,11 +2548,12 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.flipY = isFlipY() ? 1u : 0u;
         const auto sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
         const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
-        // Publish with a per-slot sequence so a future Vulkan consumer can
-        // reject torn records while the bounded ring is being overwritten.
-        gSpriteSnapshotSlotSequence[slot].store((sequence << 1u) | 1u, std::memory_order_release);
-        gSpriteDrawSnapshots[slot] = snapshot;
-        gSpriteSnapshotSlotSequence[slot].store((sequence << 1u) | 2u, std::memory_order_release);
+        // A mutex is intentional here: a sequence counter around a plain POD
+        // copy would still be a C++ data race. Keep publication well-defined.
+        {
+            std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+            gSpriteDrawSnapshots[slot] = snapshot;
+        }
         if (snapshot.textureGeneration == 0) {
             gSpriteSnapshotsWithoutTextureGeneration.fetch_add(1, std::memory_order_relaxed);
         }
@@ -2624,6 +2652,28 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         const CCSize& contentSize
     ) {
         const auto callNumber = gTextureInitWithDataCalls.fetch_add(1, std::memory_order_relaxed) + 1;
+
+        // First bounded raw-data capture: only tightly packed RGBA8888, whose
+        // row size is naturally aligned to GL's default four-byte unpack rule.
+        // Compressed/packed/other formats remain metadata-only until classified.
+        std::vector<std::uint8_t> rgba8Copy;
+        if (data && pixelFormat == kCCTexture2DPixelFormat_RGBA8888 &&
+            pixelsWide > 0 && pixelsHigh > 0) {
+            const auto width = static_cast<std::size_t>(pixelsWide);
+            const auto height = static_cast<std::size_t>(pixelsHigh);
+            if (width <= std::numeric_limits<std::size_t>::max() / 4u / height) {
+                const auto byteCount = width * height * 4u;
+                if (byteCount <= kTextureCaptureMaxSingleBytes) {
+                    try {
+                        rgba8Copy.resize(byteCount);
+                        std::memcpy(rgba8Copy.data(), data, byteCount);
+                    } catch (...) {
+                        rgba8Copy.clear();
+                    }
+                }
+            }
+        }
+
         const bool initialized = CCTexture2D::initWithData(
             data, pixelFormat, pixelsWide, pixelsHigh, contentSize
         );
@@ -2641,6 +2691,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
         const auto textureGeneration = registerTextureGeneration(this);
+        const auto capturedBytes = rgba8Copy.size();
+        if (!rgba8Copy.empty()) retainRgba8Texture(textureGeneration, std::move(rgba8Copy));
         const auto textureName = static_cast<unsigned int>(getName());
         const auto bitsPerPixel = bitsPerPixelForFormat(pixelFormat);
         bool firstSeen = false;
@@ -2653,9 +2705,10 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_captured_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
                 callNumber, textureGeneration, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
-                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize
+                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, capturedBytes,
+                gCapturedRgba8Bytes, gTextureCaptureSuccesses.load(), gTextureCaptureBudgetDrops.load()
             );
         }
         if (callNumber == 1 || callNumber == 64 || callNumber == 256 ||

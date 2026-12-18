@@ -3227,8 +3227,8 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
             snapshot.red = quad.tl.colors.r;
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
-            snapshot.opacity = quadcaptureVulkanStencilState(snapshot);
-            .tl.colors.a;
+            snapshot.opacity = quad.tl.colors.a;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3324,8 +3324,8 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
             snapshot.red = quad.tl.colors.r;
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
-            snapshot.opacity = quadcaptureVulkanStencilState(snapshot);
-            .tl.colors.a;
+            snapshot.opacity = quad.tl.colors.a;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3417,8 +3417,8 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
             snapshot.red = quad.tl.colors.r;
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
-            snapshot.opacity = quadcaptureVulkanStencilState(snapshot);
-            .tl.colors.a;
+            snapshot.opacity = quad.tl.colors.a;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3495,8 +3495,8 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
             copyVertex(snapshot.vertices[1], m_pBuffer[base + 1u]);
             copyVertex(snapshot.vertices[2], m_pBuffer[base + 2u]);
             snapshot.vertices[3] = snapshot.vertices[2];
-            snapshot.vcaptureVulkanStencilState(snapshot);
-            ertexZ = 0.f;
+            snapshot.vertexZ = 0.f;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3562,8 +3562,8 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         snapshot.red = snapshot.vertices[0].red;
         snapshot.green = snapshot.vertices[0].green;
         snapshot.blue = snapshot.vertices[0].blue;
-        snapshot.opacity = snapshot.vcaptureVulkanStencilState(snapshot);
-            ertices[0].alpha;
+        snapshot.opacity = snapshot.vertices[0].alpha;
+        captureVulkanStencilState(snapshot);
 
         std::uint64_t sequence = 0;
         {
@@ -3634,8 +3634,8 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
             copyVertex(snapshot.vertices[1], m_pVertexData[triangle + 1u]);
             copyVertex(snapshot.vertices[2], m_pVertexData[triangle + 2u]);
             snapshot.vertices[3] = snapshot.vertices[2];
-            snapshot.vcaptureVulkanStencilState(snapshot);
-            ertexZ = 0.f;
+            snapshot.vertexZ = 0.f;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3710,8 +3710,8 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
             copyVertex(snapshot.vertices[1], base + 1u);
             copyVertex(snapshot.vertices[2], base + 2u);
             copyVertex(snapshot.vertices[3], base + 3u);
-            snapshot.vcaptureVulkanStencilState(snapshot);
-            ertexZ = 0.f;
+            snapshot.vertexZ = 0.f;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {

@@ -155,6 +155,8 @@ CreateContextFn gOriginalCreateContext = nullptr;
 DestroyContextFn gOriginalDestroyContext = nullptr;
 DestroySurfaceFn gOriginalDestroySurface = nullptr;
 std::atomic<unsigned> gObservedDestroySurfaceCount{0};
+std::atomic<bool> gGameEglContextUnbound{false};
+std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
 // Kept separate from gGlThreadTid, which is updated later at window-surface creation.
@@ -257,12 +259,20 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
     auto original = gOriginalDestroySurface;
     if (!original) return EGL_FALSE;
     const bool isGameSurface = reinterpret_cast<std::uintptr_t>(surface) == gLastGlSurface.load();
+    const auto tid = static_cast<long long>(syscall(SYS_gettid));
+    const auto threadName = currentThreadName();
     const EGLBoolean result = original(display, surface);
     const unsigned count = gObservedDestroySurfaceCount.fetch_add(1) + 1;
+    const bool releasedGameSurface = result == EGL_TRUE && isGameSurface &&
+        tid != 0 && tid == gGlThreadTid.load() && gGameEglContextUnbound.load();
+    if (releasedGameSurface) {
+        gGameEglSurfaceDestroyed.store(true);
+        log::info("FALKANA_EGL_RELEASE_STATE status=GAME_SURFACE_DESTROYED tid={} display={} surface={} context_unbound=yes next_step=ALLOW_NATIVE_VULKAN_SURFACE",
+            tid, static_cast<void*>(display), static_cast<void*>(surface));
+    }
     log::info("FALKANA_EGL_DESTROY_SURFACE event={} success={} game_surface={} tid={} thread={} display={} surface={} current_draw={} current_read={} current_context={} policy=OBSERVE_ONLY",
         count, result == EGL_TRUE ? "yes" : "no", isGameSurface ? "yes" : "no",
-        static_cast<long long>(syscall(SYS_gettid)), currentThreadName(),
-        static_cast<void*>(display), static_cast<void*>(surface),
+        tid, threadName, static_cast<void*>(display), static_cast<void*>(surface),
         static_cast<void*>(eglGetCurrentSurface(EGL_DRAW)),
         static_cast<void*>(eglGetCurrentSurface(EGL_READ)),
         static_cast<void*>(eglGetCurrentContext()));
@@ -418,6 +428,7 @@ EGLBoolean EGLAPIENTRY observeEglMakeCurrent(
         draw == EGL_NO_SURFACE && read == EGL_NO_SURFACE &&
         context == EGL_NO_CONTEXT && tid == gGlThreadTid.load() && tid != 0;
     if (releasedGameBinding) {
+        gGameEglContextUnbound.store(true);
         log::info("FALKANA_EGL_RELEASE_STATE status=GAME_CONTEXT_UNBOUND tid={} display={} egl_draw={} egl_read={} egl_context={} next_step=WAIT_FOR_GAME_SURFACE_DESTROY",
             tid, static_cast<void*>(display), static_cast<void*>(draw), static_cast<void*>(read), static_cast<void*>(context));
     }
@@ -994,6 +1005,25 @@ void runNativeVulkan11Probe() {
         dlclose(loader);
         return;
     }
+
+    // Never compete with the live Cocos EGL surface. Proceed only after the
+    // GLThread itself has unbound the game context and successfully destroyed
+    // the exact EGLSurface created for the captured game ANativeWindow.
+    bool eglOwnershipReleased = false;
+    for (int attempt = 0; attempt < 1200; ++attempt) {
+        if (gGameEglContextUnbound.load() && gGameEglSurfaceDestroyed.load()) {
+            eglOwnershipReleased = true;
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    if (!eglOwnershipReleased) {
+        log::warn("FALKANA_NATIVE_VULKAN status=DEFERRED stage=EGL_OWNERSHIP_RELEASE reason=GAME_GLTHREAD_DID_NOT_UNBIND_AND_DESTROY_CAPTURED_SURFACE timeout_ms=120000 forced_egl_release=no");
+        ANativeWindow_release(nativeWindow);
+        dlclose(loader);
+        return;
+    }
+    log::info("FALKANA_NATIVE_VULKAN status=PASS stage=EGL_OWNERSHIP_RELEASE evidence=context_unbound=yes game_surface_destroyed=yes thread=GAME_GLTHREAD");
 
     VkInstance instance = VK_NULL_HANDLE;
     result = createInstance(&instanceInfo, nullptr, &instance);

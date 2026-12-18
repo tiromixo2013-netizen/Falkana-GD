@@ -2428,6 +2428,22 @@ std::atomic<std::uint64_t> gTextureInitWithDataFailures{0};
 std::mutex gTextureUploadInventoryMutex;
 std::unordered_set<unsigned int> gInitializedTextureNames;
 constexpr std::size_t kMaxLoggedTextureUploads = 48;
+
+const char* texturePixelFormatName(CCTexture2DPixelFormat format) {
+    switch (format) {
+        case kCCTexture2DPixelFormat_RGBA8888: return "RGBA8888";
+        case kCCTexture2DPixelFormat_RGB888: return "RGB888";
+        case kCCTexture2DPixelFormat_RGB565: return "RGB565";
+        case kCCTexture2DPixelFormat_A8: return "A8";
+        case kCCTexture2DPixelFormat_I8: return "I8";
+        case kCCTexture2DPixelFormat_AI88: return "AI88";
+        case kCCTexture2DPixelFormat_RGBA4444: return "RGBA4444";
+        case kCCTexture2DPixelFormat_RGB5A1: return "RGB5A1";
+        case kCCTexture2DPixelFormat_PVRTC4: return "PVRTC4";
+        case kCCTexture2DPixelFormat_PVRTC2: return "PVRTC2";
+        default: return "UNKNOWN";
+    }
+}
 }
 
 class $modify(FalkanaProbeTexture, CCTexture2D) {
@@ -2446,7 +2462,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
             gTextureInitWithDataFailures.fetch_add(1, std::memory_order_relaxed);
             if (callNumber <= kMaxLoggedTextureUploads) {
                 log::warn(
-                    "FALKANA_TEXTURE_UPLOAD result=FAILED call={} format={} size={}x{} data_present={}",
+                    "FALKANA_TEXTURE_UPLOAD result=FAILED call={} format={} format_name={} size={}x{} data_present={}",
                     callNumber, static_cast<unsigned int>(pixelFormat),
                     pixelsWide, pixelsHigh, data ? "yes" : "no"
                 );
@@ -2467,8 +2483,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} gl_name={} format={} bpp={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
-                callNumber, textureName, static_cast<unsigned int>(pixelFormat), bitsPerPixel,
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
+                callNumber, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
                 pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize
             );
         }
@@ -2491,7 +2507,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         if (initialized) {
             const auto format = getPixelFormat();
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage gl_name={} format={} bpp={} size={}x{} capture=METADATA_ONLY",
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
                 getName(), static_cast<unsigned int>(format),
                 bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
             );

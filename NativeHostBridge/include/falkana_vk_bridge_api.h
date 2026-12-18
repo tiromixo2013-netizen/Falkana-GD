@@ -26,6 +26,9 @@ struct FalkanaVkDiagnosticsV1 {
 
 extern "C" {
 __attribute__((visibility("default")))
+// May be called by Geode after dlopen from .geode resources; JNI_OnLoad is not required.
+int falkana_vk_bootstrap_init_v1();
+
 const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1();
 
 __attribute__((visibility("default")))

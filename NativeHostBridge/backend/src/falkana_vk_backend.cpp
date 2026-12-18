@@ -1272,12 +1272,39 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             activePipeline = pipeline;
         }
+        // GL_SCISSOR_BOX is bottom-left based; Vulkan VkRect2D is top-left based.
+        // Clamp in signed 64-bit space to avoid overflow from hostile/invalid GL state.
+        VkRect2D drawScissor{};
+        bool skipScissoredDraw = false;
+        if (sprites[i].scissor_enabled != 0u) {
+            const std::int64_t left = std::max<std::int64_t>(0, sprites[i].scissor_x);
+            const std::int64_t bottom = std::max<std::int64_t>(0, sprites[i].scissor_y);
+            const std::int64_t right = std::min<std::int64_t>(gExtent.width,
+                static_cast<std::int64_t>(sprites[i].scissor_x) + sprites[i].scissor_width);
+            const std::int64_t topGl = std::min<std::int64_t>(gExtent.height,
+                static_cast<std::int64_t>(sprites[i].scissor_y) + sprites[i].scissor_height);
+            const std::int64_t clampedLeft = std::min<std::int64_t>(left, gExtent.width);
+            const std::int64_t clampedBottom = std::min<std::int64_t>(bottom, gExtent.height);
+            if (sprites[i].scissor_width <= 0 || sprites[i].scissor_height <= 0 ||
+                right <= clampedLeft || topGl <= clampedBottom) {
+                skipScissoredDraw = true;
+            } else {
+                drawScissor.offset.x = static_cast<std::int32_t>(clampedLeft);
+                drawScissor.offset.y = static_cast<std::int32_t>(gExtent.height - topGl);
+                drawScissor.extent.width = static_cast<std::uint32_t>(right - clampedLeft);
+                drawScissor.extent.height = static_cast<std::uint32_t>(topGl - clampedBottom);
+            }
+        } else {
+            drawScissor.extent = gExtent;
+        }
+        if (!skipScissoredDraw) vkCmdSetScissor(cmd, 0, 1, &drawScissor);
         const auto& texture = gTextures.find(sprites[i].texture_generation)->second;
         if (sprites[i].stencil_mode != 0u) {
             vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_reference);
             vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_compare_mask);
             vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_write_mask);
         }
+        if (skipScissoredDraw) continue;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipelineLayout,
             0, 1, &texture.descriptor, 0, nullptr);
         vkCmdDraw(cmd, 4, 1, static_cast<std::uint32_t>(i * 4u), 0);

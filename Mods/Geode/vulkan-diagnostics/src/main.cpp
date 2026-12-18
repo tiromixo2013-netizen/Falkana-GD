@@ -3890,7 +3890,14 @@ $on_mod(Loaded) {
     // Persist the Geode setting before bootstrap init reads the request file.
     // Otherwise a newly enabled request would take two full launches to apply.
     const bool requestNativeVulkan = Mod::get()->getSettingValue<bool>("native-vulkan-startup");
+    const bool requestPbufferTakeover =
+        Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
     syncVulkanStartupPreference(requestNativeVulkan);
+    log::info("FALKANA_VK_TAKEOVER_SETTING requested={} native_vulkan_startup={} active_only_after_full_restart=yes",
+        requestPbufferTakeover ? "ON" : "OFF", requestNativeVulkan ? "ON" : "OFF");
+    if (requestPbufferTakeover && !requestNativeVulkan) {
+        log::warn("FALKANA_VK_TAKEOVER_SETTING status=IGNORED reason=NATIVE_VULKAN_STARTUP_DISABLED");
+    }
     const bool bridgeReady = stageAndLoadNativeVulkanBridge();
     bool devicePrepared = false;
     if (bridgeReady && requestNativeVulkan) {
@@ -3908,6 +3915,10 @@ $on_mod(Loaded) {
     listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {
         syncVulkanStartupPreference(enabled);
         log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");
+    });
+    listenForSettingChanges<bool>("experimental-vulkan-pbuffer-takeover", [](bool enabled) {
+        log::info("FALKANA_VK_TAKEOVER_SETTING change_saved enabled={} full_restart_required=yes",
+            enabled ? "yes" : "no");
     });
     reportEarlyVulkanBridge();
     installPauseSafetyGuard();

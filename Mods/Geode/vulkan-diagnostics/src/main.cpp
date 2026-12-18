@@ -2532,8 +2532,7 @@ struct FalkanaSpriteDrawRecord {
 };
 constexpr std::size_t kSpriteSnapshotCapacity = 4096;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
-// Per-slot publication sequence: odd means a writer is updating the slot;
-// even non-zero means the corresponding record is fully published.
+// Writers and frame readers share this mutex so the POD snapshot payload is never raced.
 std::mutex gSpriteSnapshotMutex;
 std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
 std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};

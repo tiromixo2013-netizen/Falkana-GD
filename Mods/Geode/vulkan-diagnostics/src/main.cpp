@@ -2510,7 +2510,8 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 // and pointer reuse without dereferencing stale pointers on the render path.
 std::mutex gTextureGenerationMutex;
 std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
-std::unordered_set<std::uint64_t> gTextureReadbackAttempts;
+std::unordered_map<std::uint64_t, std::uint8_t> gTextureReadbackAttempts;
+constexpr std::uint8_t kTextureReadbackMaxAttempts = 4;
 std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textures;
 std::unordered_map<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> gCapturedRgba8Dimensions;
 std::unordered_set<std::uint64_t> gVulkanUploadedTextureGenerations;
@@ -2540,7 +2541,10 @@ bool claimTextureReadbackAttempt(std::uint64_t generation) {
     if (!generation) return false;
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     try {
-        return gTextureReadbackAttempts.insert(generation).second;
+        auto& attempts = gTextureReadbackAttempts[generation];
+        if (attempts >= kTextureReadbackMaxAttempts) return false;
+        ++attempts;
+        return true;
     } catch (...) {
         return false;
     }
@@ -2560,6 +2564,7 @@ std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
         }
         gCapturedRgba8Dimensions.erase(old->second);
         gVulkanUploadedTextureGenerations.erase(old->second);
+        gTextureReadbackAttempts.erase(old->second);
     }
     gTextureGenerations[key] = generation;
     return generation;
@@ -3854,6 +3859,12 @@ bool renderGlTextureToRgba8(GLuint textureName, unsigned int width,
                             unsigned int height, std::vector<std::uint8_t>& output,
                             GLenum& framebufferStatus) {
     framebufferStatus = 0;
+    // Do not let an unrelated stale GLES error from the game's previous draw
+    // poison this off-screen texture conversion. Consume only the bounded ES2
+    // error queue before beginning our own checked operations.
+    for (unsigned int staleError = 0; staleError < 16u; ++staleError) {
+        if (glGetError() == GL_NO_ERROR) break;
+    }
     if (!textureName || !width || !height ||
         width > static_cast<unsigned int>(std::numeric_limits<GLsizei>::max()) ||
         height > static_cast<unsigned int>(std::numeric_limits<GLsizei>::max()) ||

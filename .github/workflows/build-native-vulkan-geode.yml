@@ -4,6 +4,7 @@ on:
     branches:
       - native-vulkan11-geode-bringup
       - native-vulkan11-egl-release-observer
+      - native-vulkan11-safe-egl-handoff-gate
     paths:
       - "Mods/Geode/angle-diagnostics/**"
       - ".github/workflows/build-native-vulkan-geode.yml"

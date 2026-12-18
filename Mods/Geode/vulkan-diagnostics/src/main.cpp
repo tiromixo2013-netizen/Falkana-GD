@@ -336,6 +336,7 @@ using ChooseConfigFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, const EGLint*, EGL
 using MakeCurrentFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 using SwapBuffersFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface);
 void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface);
+void uploadPendingRgba8Textures();
 ChooseConfigFn gOriginalChooseConfig = nullptr;
 std::atomic<unsigned> gObservedChooseConfigCount{0};
 MakeCurrentFn gOriginalMakeCurrent = nullptr;

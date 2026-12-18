@@ -396,6 +396,16 @@ extern std::atomic<bool> gVulkanSurfaceStarted;
 extern std::atomic<bool> gVulkanSurfaceOwnershipBlockerReported;
 std::atomic<int> gLastRed{0}, gLastGreen{0}, gLastBlue{0}, gLastAlpha{0}, gLastDepth{0}, gLastStencil{0};
 
+bool isNativeVulkanSwapchainReady() {
+    auto get = reinterpret_cast<FalkanaVkGetDiagnosticsFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_get_diagnostics_v1"));
+    if (!get) return false;
+    const auto* diagnostics = get();
+    return diagnostics && diagnostics->abi_version == FALKANA_VK_BRIDGE_ABI_V1 &&
+        diagnostics->struct_size >= sizeof(FalkanaVkDiagnosticsV1) &&
+        (diagnostics->flags & FALKANA_VK_SWAPCHAIN_READY) != 0;
+}
+
 EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     EGLDisplay display, EGLConfig config, EGLNativeWindowType window, const EGLint* attributes
 ) {
@@ -472,7 +482,8 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                     dlsym(RTLD_DEFAULT, "falkana_vk_start_v1"));
                 vkSurfaceReady = start &&
                     start(reinterpret_cast<void*>(window), static_cast<std::uint32_t>(nw),
-                          static_cast<std::uint32_t>(nh)) == 1;
+                          static_cast<std::uint32_t>(nh)) == 1 &&
+                    isNativeVulkanSwapchainReady();
                 if (vkSurfaceReady) gVulkanSurfaceStarted.store(true, std::memory_order_release);
             } else {
                 auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(
@@ -483,7 +494,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                     surfaceChanged(nativeWindow,
                         static_cast<std::uint32_t>(nw), static_cast<std::uint32_t>(nh));
                     ANativeWindow_release(nativeWindow);
-                    vkSurfaceReady = true;
+                    vkSurfaceReady = isNativeVulkanSwapchainReady();
                 }
             }
 

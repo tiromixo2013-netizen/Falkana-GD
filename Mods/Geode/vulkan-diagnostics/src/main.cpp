@@ -2449,6 +2449,7 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 std::mutex gTextureGenerationMutex;
 std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
 std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textures;
+std::unordered_map<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> gCapturedRgba8Dimensions;
 std::unordered_set<std::uint64_t> gVulkanUploadedTextureGenerations;
 std::size_t gCapturedRgba8Bytes = 0;
 constexpr std::size_t kTextureCaptureBudgetBytes = 16u * 1024u * 1024u;
@@ -2469,14 +2470,18 @@ std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
             gCapturedRgba8Bytes -= captured->second.size();
             gCapturedRgba8Textures.erase(captured);
         }
+        gCapturedRgba8Dimensions.erase(old->second);
         gVulkanUploadedTextureGenerations.erase(old->second);
     }
     gTextureGenerations[key] = generation;
     return generation;
 }
 
-bool retainRgba8Texture(std::uint64_t generation, std::vector<std::uint8_t>&& bytes) {
-    if (!generation || bytes.empty()) return false;
+bool retainRgba8Texture(std::uint64_t generation, std::uint32_t width, std::uint32_t height,
+                        std::vector<std::uint8_t>&& bytes) {
+    if (!generation || !width || !height || bytes.empty() ||
+        width > std::numeric_limits<std::size_t>::max() / 4u / height ||
+        bytes.size() != static_cast<std::size_t>(width) * height * 4u) return false;
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     if (bytes.size() > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) {
         gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
@@ -2486,6 +2491,7 @@ bool retainRgba8Texture(std::uint64_t generation, std::vector<std::uint8_t>&& by
     try {
         const auto inserted = gCapturedRgba8Textures.emplace(generation, std::move(bytes)).second;
         if (!inserted) return false;
+        gCapturedRgba8Dimensions.emplace(generation, std::make_pair(width, height));
     } catch (...) {
         gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
         return false;
@@ -2517,6 +2523,28 @@ bool isVulkanTextureUploaded(std::uint64_t generation) {
     if (!generation) return false;
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     return gVulkanUploadedTextureGenerations.find(generation) != gVulkanUploadedTextureGenerations.end();
+}
+
+// Textures created before the Vulkan device becomes ready remain retained in
+// the bounded RGBA8 capture cache. Replay them once the surface startup succeeds.
+void uploadPendingRgba8Textures() {
+    std::vector<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t>> pending;
+    {
+        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+        pending.reserve(gCapturedRgba8Dimensions.size());
+        for (const auto& entry : gCapturedRgba8Dimensions) {
+            if (gVulkanUploadedTextureGenerations.find(entry.first) ==
+                gVulkanUploadedTextureGenerations.end()) {
+                pending.emplace_back(entry.first, entry.second.first, entry.second.second);
+            }
+        }
+    }
+    std::size_t uploaded = 0;
+    for (const auto& item : pending) {
+        if (uploadRetainedRgba8Texture(std::get<0>(item), std::get<1>(item), std::get<2>(item)))
+            ++uploaded;
+    }
+    log::info("FALKANA_VK_TEXTURE_REPLAY retained={} uploaded_now={} policy=RGBA8_ONLY", pending.size(), uploaded);
 }
 
 std::uint64_t findTextureGeneration(const CCTexture2D* texture) {
@@ -2610,6 +2638,7 @@ void tryStartVulkanSurfaceAfterThreadValidation() {
     ANativeWindow_release(window);
     if (started) {
         gVulkanSurfaceStarted.store(true, std::memory_order_release);
+        uploadPendingRgba8Textures();
         log::info("FALKANA_VK_SURFACE_START status=READY surface=CREATED swapchain=CREATED frame_presented=NO gles_owner=UNCHANGED");
     } else {
         log::warn("FALKANA_VK_SURFACE_START status=RETRYABLE_FAILURE width={} height={} start_export={} frame_presented=NO",
@@ -2917,7 +2946,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         const auto textureGeneration = registerTextureGeneration(this);
         const auto capturedBytes = rgba8Copy.size();
         const bool retainedRgba8 = !rgba8Copy.empty() &&
-            retainRgba8Texture(textureGeneration, std::move(rgba8Copy));
+            retainRgba8Texture(textureGeneration, pixelsWide, pixelsHigh, std::move(rgba8Copy));
         // Upload directly from the already budgeted retained buffer. This
         // avoids a second full-size CPU copy and preserves the 16 MiB cap.
         const bool vulkanUploaded = retainedRgba8 &&

@@ -440,10 +440,12 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    // Never take the window from a live EGL surface. Native Vulkan may take
-    // ownership only during a later GLSurfaceView recreation, after the exact
-    // game context has been unbound and its window surface successfully
-    // destroyed. Initial startup therefore remains on the stock EGL path.
+    // This hook runs before the original eglCreateWindowSurface call claims
+    // the Android window. An explicit takeover request may therefore connect
+    // Vulkan first and give Cocos a pbuffer; the ownership map below still
+    // rejects any window already owned (or pending) in EGL. Requiring a prior
+    // EGL unbind/destroy or a completed Cocos frame here was circular on first
+    // launch: neither can happen until this surface creation has returned.
     if (glThreadCandidate) {
         gVulkanTakeoverActive.store(false, std::memory_order_release);
         gVulkanPbufferSurface.store(0, std::memory_order_release);
@@ -451,12 +453,9 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
-    const bool eglOwnershipReleased =
-        gGameEglContextUnbound.load(std::memory_order_acquire) &&
-        gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
-    const bool takeoverSetting = startupRequested && eglOwnershipReleased &&
+    const bool takeoverSetting = startupRequested &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
-        gVulkanSceneCoverageReady.load(std::memory_order_acquire) &&
+        gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
         !gVulkanTakeoverFailed.load(std::memory_order_acquire);
     bool nativeWindowAlreadyEglOwned =
         gEglWindowOwnershipTrackingFailed.load(std::memory_order_acquire);

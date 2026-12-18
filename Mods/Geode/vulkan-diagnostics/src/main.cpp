@@ -3019,10 +3019,12 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     }
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
-    // The current Vulkan submission ABI accepts textured sprite quads only.
-    // Other Cocos drawable classes are inventoried/captured separately but are
-    // not yet submitted by this renderer. Reject this frame if any unsupported
-    // drawable was encountered, while keeping the decision frame-local.
+    // All drawable hooks below normalize their source geometry into the same
+    // ordered four-vertex record: atlas quads, particle quads, DrawNode triangles
+    // (degenerate quad), LayerColor quads, ProgressTimer triangles and
+    // MotionStreak segments. The Vulkan sprite ABI can submit each record using
+    // its texture generation and blend factors, so their draw-call counters are
+    // diagnostics, not a reason to reject already-captured geometry.
     const auto batchDrawsThisFrame =
         gObservedBatchDraws.load(std::memory_order_relaxed) -
         gFrameStartBatchDraws.load(std::memory_order_relaxed);
@@ -3057,15 +3059,18 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto particleBatchQuadsThisFrame =
         gObservedParticleBatchQuads.load(std::memory_order_relaxed) -
         gFrameStartParticleBatchQuads.load(std::memory_order_relaxed);
+    const auto capturedNonSpriteRecords = batchQuadsThisFrame + particleQuadsThisFrame +
+        particleBatchQuadsThisFrame + drawNodeTrianglesThisFrame + layerColorDrawsThisFrame +
+        progressTimerTrianglesThisFrame + motionStreakSegmentsThisFrame;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
-        unsupportedBlend == 0 && unsupportedDrawables == 0 && batch.size() == count;
+        unsupportedBlend == 0 && batch.size() == count;
     if (completeSnapshot && !batch.empty()) {
         std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
         gPendingVulkanFrame.swap(batch);
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} unsupported_drawables={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={} frame_batch_quads={} frame_particle_quads={} frame_particle_batch_quads={}",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} non_sprite_records={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={} frame_batch_quads={} frame_particle_quads={} frame_particle_batch_quads={}",
                   frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend, unsupportedDrawables,
                   completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),

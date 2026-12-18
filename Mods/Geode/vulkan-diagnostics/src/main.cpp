@@ -2963,7 +2963,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} complete={} sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} submit={}",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} submit={}",
                   frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend,
                   completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
@@ -3000,7 +3000,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         return;
     }
     const bool presented = render(frame.data(), frame.size()) == 1;
-    log::info("FALKANA_VK_PRESENT frame={} sprites={} result={} handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
+    log::info("FALKANA_VK_PRESENT frame={} sprites={} present_api={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
         frameNumber, frame.size(), presented ? "PASS" : "FAIL");
 }
 

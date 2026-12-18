@@ -8,6 +8,7 @@
 #include <Geode/modify/CCParticleBatchNode.hpp>
 #include <Geode/modify/CCDrawNode.hpp>
 #include <Geode/modify/CCLayer.hpp>
+#include <Geode/modify/CCLayerColor.hpp>
 #include <Geode/modify/CCProgressTimer.hpp>
 #include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCTexture2D.hpp>

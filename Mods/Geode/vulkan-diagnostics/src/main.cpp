@@ -3,6 +3,7 @@
 #include <Geode/utils/AndroidEvent.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCSprite.hpp>
+#include <Geode/modify/CCTexture2D.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
 #include <Geode/utils/file.hpp>
@@ -2413,6 +2414,72 @@ class $modify(FalkanaProbeSprite, CCSprite) {
                 drawNumber, inventorySize, gObservedSpriteNullTextures.load()
             );
         }
+    }
+};
+
+// Observe the raw-data upload entry point. The hook deliberately forwards the
+// original pointer unchanged and does not retain/copy it yet: Cocos upload
+// formats include packed and compressed paths whose byte layout must be
+// classified before any safe bounded copy can be made.
+namespace {
+std::atomic<std::uint64_t> gTextureInitWithDataCalls{0};
+std::atomic<std::uint64_t> gTextureInitWithDataSuccess{0};
+std::atomic<std::uint64_t> gTextureInitWithDataFailures{0};
+std::mutex gTextureUploadInventoryMutex;
+std::unordered_set<unsigned int> gInitializedTextureNames;
+constexpr std::size_t kMaxLoggedTextureUploads = 48;
+}
+
+class $modify(FalkanaProbeTexture, CCTexture2D) {
+    bool initWithData(
+        const void* data,
+        CCTexture2DPixelFormat pixelFormat,
+        unsigned int pixelsWide,
+        unsigned int pixelsHigh,
+        const CCSize& contentSize
+    ) {
+        const auto callNumber = gTextureInitWithDataCalls.fetch_add(1, std::memory_order_relaxed) + 1;
+        const bool initialized = CCTexture2D::initWithData(
+            data, pixelFormat, pixelsWide, pixelsHigh, contentSize
+        );
+        if (!initialized) {
+            gTextureInitWithDataFailures.fetch_add(1, std::memory_order_relaxed);
+            if (callNumber <= kMaxLoggedTextureUploads) {
+                log::warn(
+                    "FALKANA_TEXTURE_UPLOAD result=FAILED call={} format={} size={}x{} data_present={}",
+                    callNumber, static_cast<unsigned int>(pixelFormat),
+                    pixelsWide, pixelsHigh, data ? "yes" : "no"
+                );
+            }
+            return false;
+        }
+
+        gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
+        const auto textureName = static_cast<unsigned int>(getName());
+        bool firstSeen = false;
+        std::size_t inventorySize = 0;
+        {
+            std::lock_guard<std::mutex> lock(gTextureUploadInventoryMutex);
+            firstSeen = gInitializedTextureNames.insert(textureName).second;
+            inventorySize = gInitializedTextureNames.size();
+        }
+
+        if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
+            log::info(
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} gl_name={} format={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
+                callNumber, textureName, static_cast<unsigned int>(pixelFormat),
+                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize
+            );
+        }
+        if (callNumber == 1 || callNumber == 64 || callNumber == 256 ||
+            callNumber == 1024) {
+            log::info(
+                "FALKANA_TEXTURE_UPLOAD_SUMMARY calls={} success={} failures={} unique_gl_names={} policy=PASS_THROUGH",
+                callNumber, gTextureInitWithDataSuccess.load(),
+                gTextureInitWithDataFailures.load(), inventorySize
+            );
+        }
+        return true;
     }
 };
 

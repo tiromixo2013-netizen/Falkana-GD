@@ -2644,6 +2644,7 @@ std::atomic<std::uint64_t> gObservedDrawNodeTriangles{0};
 std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
 std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
 std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
+std::atomic<std::uint64_t> gVulkanSuppressedGlesDraws{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
 constexpr std::size_t kMaxLoggedSpriteTextures = 32;
@@ -2991,7 +2992,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} submit={}",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={}",
                   frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend,
                   completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
@@ -2999,6 +3000,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
+                  gVulkanSuppressedGlesDraws.load(),
                   gVulkanTakeoverActive.load() ? "READY_FOR_SWAP" : "DISABLED");
     }
 }
@@ -3044,7 +3046,9 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
 
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {
-        CCSprite::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCSprite::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto drawNumber = gObservedSpriteDraws.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -3205,7 +3209,9 @@ class $modify(FalkanaProbeSprite, CCSprite) {
  // most heavily batched geometry.
 class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
     void draw() {
-        CCSpriteBatchNode::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCSpriteBatchNode::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto batchNumber = gObservedBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -3299,7 +3305,9 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
 // the original draw while preserving Cocos as the live renderer.
 class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
     void draw() {
-        CCParticleSystemQuad::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCParticleSystemQuad::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto drawNumber = gObservedParticleDraws.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -3392,7 +3400,9 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
 // so their quads need a separate hook from individual particle systems.
 class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
     void draw() {
-        CCParticleBatchNode::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCParticleBatchNode::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
 
         const auto drawNumber = gObservedParticleBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -3483,7 +3493,9 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
 // sampling the reserved 1x1 white texture.
 class $modify(FalkanaProbeDrawNode, CCDrawNode) {
     void draw() {
-        CCDrawNode::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCDrawNode::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         if (!m_pBuffer || m_nBufferCount < 3) return;
 
@@ -3549,7 +3561,9 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
 // a texture. Preserve their per-corner colors through the reserved white texel.
 class $modify(FalkanaProbeLayerColor, CCLayerColor) {
     void draw() {
-        CCLayerColor::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCLayerColor::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -3612,7 +3626,9 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
 // the generated vertex fan covers both forms while retaining the sprite atlas.
 class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
     void draw() {
-        CCProgressTimer::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCProgressTimer::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
         auto* texture = m_pSprite->getTexture();
@@ -3683,7 +3699,9 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
 // each adjacent segment as a quad with its own color and texture coordinates.
 class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
     void draw() {
-        CCMotionStreak::draw();
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        if (!suppressGles) CCMotionStreak::draw();
+        else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;
 

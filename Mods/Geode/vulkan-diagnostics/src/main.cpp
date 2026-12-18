@@ -232,6 +232,7 @@ std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
 std::mutex gEglWindowOwnershipMutex;
 std::unordered_map<std::uintptr_t, std::uintptr_t> gEglWindowSurfaceOwners;
+std::atomic<bool> gEglWindowOwnershipTrackingFailed{false};
 std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
 // Kept separate from gGlThreadTid, which is updated later at window-surface creation.
@@ -434,8 +435,9 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
-    bool nativeWindowAlreadyEglOwned = false;
-    if (window) {
+    bool nativeWindowAlreadyEglOwned =
+        gEglWindowOwnershipTrackingFailed.load(std::memory_order_acquire);
+    if (window && !nativeWindowAlreadyEglOwned) {
         const auto nativeWindowKey = reinterpret_cast<std::uintptr_t>(window);
         std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
         for (const auto& owner : gEglWindowSurfaceOwners) {
@@ -527,9 +529,14 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     }
 
     if (surface != EGL_NO_SURFACE && window && !usedPbuffer) {
-        std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
-        gEglWindowSurfaceOwners[reinterpret_cast<std::uintptr_t>(surface)] =
-            reinterpret_cast<std::uintptr_t>(window);
+        try {
+            std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
+            gEglWindowSurfaceOwners.emplace(reinterpret_cast<std::uintptr_t>(surface),
+                reinterpret_cast<std::uintptr_t>(window));
+        } catch (...) {
+            gEglWindowOwnershipTrackingFailed.store(true, std::memory_order_release);
+            log::error("FALKANA_EGL_WINDOW_OWNERSHIP status=UNRELIABLE reason=HOST_ALLOCATION_FAILURE takeover=DISABLED");
+        }
     }
     if (surface != EGL_NO_SURFACE) {
         (void)eglQuerySurface(display, surface, EGL_WIDTH, &sw);

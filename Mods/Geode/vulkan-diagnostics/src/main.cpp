@@ -439,12 +439,10 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    // Do not replace the game's EGL window with a pbuffer. The current
-    // Vulkan scene renderer does not cover every Cocos drawable/texture path;
-    // taking over here drops UI elements and can produce an incorrectly
-    // composed screen. Keep the original EGL/GLES renderer as presentation
-    // owner until a complete native Vulkan scene renderer is available.
-    const bool takeoverSetting = false;
+    // Never take the window from a live EGL surface. Native Vulkan may take
+    // ownership only during a later GLSurfaceView recreation, after the exact
+    // game context has been unbound and its window surface successfully
+    // destroyed. Initial startup therefore remains on the stock EGL path.
     if (glThreadCandidate) {
         gVulkanTakeoverActive.store(false, std::memory_order_release);
         gVulkanPbufferSurface.store(0, std::memory_order_release);
@@ -452,6 +450,12 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
+    const bool eglOwnershipReleased =
+        gGameEglContextUnbound.load(std::memory_order_acquire) &&
+        gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
+    const bool takeoverSetting = startupRequested && eglOwnershipReleased &&
+        gVulkanShadersReady.load(std::memory_order_acquire) &&
+        !gVulkanTakeoverFailed.load(std::memory_order_acquire);
     bool nativeWindowAlreadyEglOwned =
         gEglWindowOwnershipTrackingFailed.load(std::memory_order_acquire);
     if (window && !nativeWindowAlreadyEglOwned) {

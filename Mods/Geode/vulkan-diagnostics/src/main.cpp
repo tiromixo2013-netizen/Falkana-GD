@@ -2682,8 +2682,8 @@ std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
 std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
 std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
 // Monotonic counter snapshots at the start of each Cocos frame. Validation
-// compares deltas so one unsupported drawable in an earlier scene does not
-// permanently poison every later frame.
+// reconciles per-frame draw/record deltas and does not carry stale failures
+// from an earlier scene into later frames.
 std::atomic<std::uint64_t> gFrameStartSpriteDraws{0};
 std::atomic<std::uint64_t> gFrameStartSpriteNullTextures{0};
 std::atomic<std::uint64_t> gFrameStartBatchDraws{0};

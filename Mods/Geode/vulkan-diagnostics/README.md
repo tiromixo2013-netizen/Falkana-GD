@@ -21,6 +21,14 @@ Android ARM64 Geode diagnostic mod for Geometry Dash 2.2081 / Geode 5.11.2.
 
 The current Geode log reported `FALKANA_VK_EARLY_BRIDGE status=NOT_VISIBLE_TO_GEODE`, and the handoff was not armed. The GL thread/context/surface correlation was validated, but all 85 Cocos GLES relocation slots still resolved to the Android system GLES library. This is evidence for a safe diagnostic boundary, not a completed renderer handoff.
 
+## Early-bootstrap request control
+
+- The Geode setting **Request Native Vulkan at next launch** writes the app-private file `files/falkana-vulkan-startup-request`.
+- The native early bridge reads that same file from its `JNI_OnLoad` and loads the Vulkan backend only when the request is ON.
+- The bridge ABI now exposes `falkana_vk_set_startup_request_v1`; Geode uses it when the bridge is already visible, and otherwise writes the same request file directly.
+- This is a next-launch preference only. It does not perform a live EGL/Vulkan switch.
+
+**Important boundary:** this `.geode` mod cannot itself make `JNI_OnLoad` run before `libcocos2dcpp.so` has been loaded. The Android host must already load/package `libfalkana_vk_early_bridge.so` before Cocos. The older ANGLE early-bootstrap experiment used a retail-host/APK integration for that ordering; it was not achieved by `early-load` in `mod.json` alone. The current branch adds the Geode-to-bootstrap request/control path, but does not claim that the early bridge is installed in the retail host.
 ## Test procedure
 
 1. Install this `.geode` package with Geode 5.11.2.

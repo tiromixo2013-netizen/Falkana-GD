@@ -4190,6 +4190,35 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             log::info("FALKANA_THREAD first_cocos_draw tid={} name={} glsurfaceview_name_candidate={}",
                       drawTid, drawThreadName,
                       isGlSurfaceViewThreadName(drawThreadName) ? "yes" : "no");
+            // Capture the coordinate spaces once at the first real Cocos draw.
+            // These measurements let device logs distinguish a portrait logical
+            // design rect from a landscape Android surface before changing any
+            // Vulkan viewport or vertex mapping.
+            auto* diagnosticDirector = CCDirector::sharedDirector();
+            auto* diagnosticView = diagnosticDirector ? diagnosticDirector->getOpenGLView() : nullptr;
+            const auto diagnosticVisibleSize = diagnosticDirector
+                ? diagnosticDirector->getVisibleSize() : cocos2d::CCSize{};
+            const auto diagnosticVisibleOrigin = diagnosticDirector
+                ? diagnosticDirector->getVisibleOrigin() : cocos2d::CCPoint{};
+            GLint diagnosticViewport[4] = {0, 0, 0, 0};
+            glGetIntegerv(GL_VIEWPORT, diagnosticViewport);
+            CCSize diagnosticDesignSize{};
+            if (diagnosticView) {
+                diagnosticDesignSize = diagnosticView->getDesignResolutionSize();
+            }
+            log::info(
+                "FALKANA_ORIENTATION_DIAG phase=FIRST_COCOS_DRAW "
+                "visible_size={:.2f}x{:.2f} visible_origin={:.2f},{:.2f} "
+                "design_size={:.2f}x{:.2f} native_window={}x{} egl_surface={}x{} "
+                "gl_viewport={},{},{},{}",
+                diagnosticVisibleSize.width, diagnosticVisibleSize.height,
+                diagnosticVisibleOrigin.x, diagnosticVisibleOrigin.y,
+                diagnosticDesignSize.width, diagnosticDesignSize.height,
+                gLastNativeWidth.load(), gLastNativeHeight.load(),
+                gLastSurfaceWidth.load(), gLastSurfaceHeight.load(),
+                diagnosticViewport[0], diagnosticViewport[1],
+                diagnosticViewport[2], diagnosticViewport[3]
+            );
             auditCocosGlesGot();
             auditCocosEglGot();
             inspectCurrentContext();

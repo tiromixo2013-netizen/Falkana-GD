@@ -23,6 +23,7 @@ FalkanaVkDiagnosticsV1 gDiag{
     FALKANA_VK_BRIDGE_ABI_V1, sizeof(FalkanaVkDiagnosticsV1), 0, 0, {}, {}, {}, {}
 };
 std::atomic<bool> gRequested{false};
+std::atomic<bool> gInitialized{false};
 void* gBackendHandle = nullptr;
 BackendGetFn gBackendGet = nullptr;
 StartFn gStart = nullptr;
@@ -126,6 +127,23 @@ bool loadBackend() {
 } // namespace
 
 extern "C" __attribute__((visibility("default")))
+int falkana_vk_bootstrap_init_v1() {
+    bool expected = false;
+    if (!gInitialized.compare_exchange_strong(expected, true, std::memory_order_acq_rel))
+        return (gDiag.flags & FALKANA_VK_INIT_FAILED) == 0 ? 1 : 0;
+
+    gRequested.store(startupRequested(), std::memory_order_release);
+    gDiag.flags |= FALKANA_VK_BOOTSTRAP_LOADED;
+    LOGI("VULKAN_EARLY_BRIDGE=LOADED request=%s", gRequested.load() ? "ON" : "OFF");
+
+    if (gRequested.load() && !loadBackend()) {
+        gRequested.store(false, std::memory_order_release);
+        return 0;
+    }
+    return 1;
+}
+
+extern "C" __attribute__((visibility("default")))
 const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1() {
     if (gBackendGet) {
         const auto* backend = gBackendGet();
@@ -173,15 +191,6 @@ extern "C" __attribute__((visibility("default")))
 void falkana_vk_stop_v1() { if (gStop) gStop(); }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
-    gRequested.store(startupRequested(), std::memory_order_release);
-    gDiag.flags |= FALKANA_VK_BOOTSTRAP_LOADED;
-    LOGI("VULKAN_EARLY_BRIDGE=LOADED request=%s", gRequested.load() ? "ON" : "OFF");
-
-    // This library must be loaded by the already-existing early host bridge
-    // before libcocos2dcpp.so. Geode can consume the ABI later for controls/logs.
-    if (gRequested.load() && !loadBackend()) {
-        gRequested.store(false, std::memory_order_release);
-        return JNI_VERSION_1_6; // fail closed; never fall through to ANGLE/GLES here
-    }
+    (void)falkana_vk_bootstrap_init_v1();
     return JNI_VERSION_1_6;
 }

@@ -14,6 +14,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
 namespace {
+using BackendGetFn = const FalkanaVkDiagnosticsV1* (*)();
 using StartFn = int (*)(void*, std::uint32_t, std::uint32_t);
 using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
 using VoidFn = void (*)();
@@ -23,6 +24,7 @@ FalkanaVkDiagnosticsV1 gDiag{
 };
 std::atomic<bool> gRequested{false};
 void* gBackendHandle = nullptr;
+BackendGetFn gBackendGet = nullptr;
 StartFn gStart = nullptr;
 SurfaceFn gSurfaceChanged = nullptr;
 VoidFn gPause = nullptr;
@@ -90,7 +92,8 @@ bool loadBackend() {
         return false;
     }
     std::snprintf(gDiag.backend_path, sizeof(gDiag.backend_path), "%s", path.c_str());
-    if (!resolve(gStart, "falkana_vk_backend_start_v1") ||
+    if (!resolve(gBackendGet, "falkana_vk_get_diagnostics_v1") ||
+        !resolve(gStart, "falkana_vk_backend_start_v1") ||
         !resolve(gSurfaceChanged, "falkana_vk_backend_surface_changed_v1") ||
         !resolve(gPause, "falkana_vk_backend_pause_v1") ||
         !resolve(gResume, "falkana_vk_backend_resume_v1") ||
@@ -107,6 +110,15 @@ bool loadBackend() {
 
 extern "C" __attribute__((visibility("default")))
 const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1() {
+    if (gBackendGet) {
+        const auto* backend = gBackendGet();
+        if (backend && backend->abi_version == FALKANA_VK_BRIDGE_ABI_V1 &&
+            backend->struct_size >= sizeof(FalkanaVkDiagnosticsV1)) {
+            const auto bootstrapFlags = gDiag.flags & FALKANA_VK_BOOTSTRAP_LOADED;
+            gDiag = *backend;
+            gDiag.flags |= bootstrapFlags | FALKANA_VK_BACKEND_LOADED;
+        }
+    }
     return &gDiag;
 }
 

@@ -51,4 +51,10 @@ void falkana_vk_resume_v1();
 
 __attribute__((visibility("default")))
 void falkana_vk_stop_v1();
+
+// Uploads a tightly packed RGBA8 texture after the Vulkan device is ready.
+// Returns 1 only when the image and device-local memory are created and populated.
+__attribute__((visibility("default")))
+int falkana_vk_upload_rgba8_texture_v1(std::uint64_t generation, std::uint32_t width,
+    std::uint32_t height, const void* pixels, std::size_t byte_count);
 }

@@ -30,6 +30,12 @@ std::vector<VkCommandBuffer> gCommands;
 VkSemaphore gAcquire=VK_NULL_HANDLE;
 std::vector<VkSemaphore> gCompletePerImage;
 VkFence gFence=VK_NULL_HANDLE;
+// Reused mapped vertex upload buffer. The single in-flight frame fence is waited
+// before each write, so this allocation is never modified while the GPU reads it.
+VkBuffer gSpriteVertexBuffer = VK_NULL_HANDLE;
+VkDeviceMemory gSpriteVertexMemory = VK_NULL_HANDLE;
+void* gSpriteVertexMapped = nullptr;
+VkDeviceSize gSpriteVertexCapacity = 0;
 VkShaderModule gSpriteVertexShader=VK_NULL_HANDLE;
 VkShaderModule gSpriteFragmentShader=VK_NULL_HANDLE;
 VkRenderPass gSpriteRenderPass=VK_NULL_HANDLE;
@@ -65,6 +71,103 @@ std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags requi
             (props.memoryTypes[i].propertyFlags & required) == required) return i;
     }
     return UINT32_MAX;
+}
+
+void destroySpriteVertexBuffer() {
+    if (!gDevice) {
+        gSpriteVertexBuffer = VK_NULL_HANDLE;
+        gSpriteVertexMemory = VK_NULL_HANDLE;
+        gSpriteVertexMapped = nullptr;
+        gSpriteVertexCapacity = 0;
+        return;
+    }
+    if (gSpriteVertexMapped && gSpriteVertexMemory)
+        vkUnmapMemory(gDevice, gSpriteVertexMemory);
+    if (gSpriteVertexBuffer)
+        vkDestroyBuffer(gDevice, gSpriteVertexBuffer, nullptr);
+    if (gSpriteVertexMemory)
+        vkFreeMemory(gDevice, gSpriteVertexMemory, nullptr);
+    gSpriteVertexBuffer = VK_NULL_HANDLE;
+    gSpriteVertexMemory = VK_NULL_HANDLE;
+    gSpriteVertexMapped = nullptr;
+    gSpriteVertexCapacity = 0;
+}
+
+bool ensureSpriteVertexBuffer(VkDeviceSize requiredBytes) {
+    if (!gDevice || requiredBytes == 0) return false;
+    if (gSpriteVertexBuffer && gSpriteVertexMapped &&
+        gSpriteVertexCapacity >= requiredBytes) return true;
+
+    VkDeviceSize capacity = gSpriteVertexCapacity ? gSpriteVertexCapacity : 4096;
+    while (capacity < requiredBytes) {
+        if (capacity > std::numeric_limits<VkDeviceSize>::max() / 2u) {
+            capacity = requiredBytes;
+            break;
+        }
+        capacity *= 2u;
+    }
+
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    void* mapped = nullptr;
+    auto cleanup = [&]() {
+        if (mapped && memory) vkUnmapMemory(gDevice, memory);
+        if (buffer) vkDestroyBuffer(gDevice, buffer, nullptr);
+        if (memory) vkFreeMemory(gDevice, memory, nullptr);
+    };
+
+    VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bufferInfo.size = capacity;
+    bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    VkResult result = vkCreateBuffer(gDevice, &bufferInfo, nullptr, &buffer);
+    if (result != VK_SUCCESS) {
+        error("vkCreateBuffer(reusable sprite vertices)", result);
+        cleanup();
+        return false;
+    }
+
+    VkMemoryRequirements requirements{};
+    vkGetBufferMemoryRequirements(gDevice, buffer, &requirements);
+    const auto hostType = findMemoryType(requirements.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (hostType == UINT32_MAX) {
+        error("reusable sprite vertex buffer has no coherent host memory",
+              VK_ERROR_FEATURE_NOT_PRESENT);
+        cleanup();
+        return false;
+    }
+
+    VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    allocation.allocationSize = requirements.size;
+    allocation.memoryTypeIndex = hostType;
+    result = vkAllocateMemory(gDevice, &allocation, nullptr, &memory);
+    if (result != VK_SUCCESS) {
+        error("vkAllocateMemory(reusable sprite vertices)", result);
+        cleanup();
+        return false;
+    }
+    result = vkBindBufferMemory(gDevice, buffer, memory, 0);
+    if (result != VK_SUCCESS) {
+        error("vkBindBufferMemory(reusable sprite vertices)", result);
+        cleanup();
+        return false;
+    }
+    result = vkMapMemory(gDevice, memory, 0, VK_WHOLE_SIZE, 0, &mapped);
+    if (result != VK_SUCCESS) {
+        error("vkMapMemory(reusable sprite vertices)", result);
+        cleanup();
+        return false;
+    }
+
+    // The caller has already waited for gFence, so the previous allocation is
+    // no longer referenced by an executing command buffer.
+    destroySpriteVertexBuffer();
+    gSpriteVertexBuffer = buffer;
+    gSpriteVertexMemory = memory;
+    gSpriteVertexMapped = mapped;
+    gSpriteVertexCapacity = capacity;
+    return true;
 }
 
 void destroyTextures() {
@@ -292,6 +395,7 @@ void destroyAll() {
     // Descriptor sets are owned by the swapchain render objects and refer
     // to texture views. Tear those sets down before destroying their views.
     destroySwapchain();
+    destroySpriteVertexBuffer();
     destroyTextures();
     if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
     if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
@@ -765,45 +869,17 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
         if (it == gTextures.end() || !it->second.descriptor) return 0;
         if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst)) return 0;
     }
+
+    // Wait only before reusing the single-frame command buffer and mapped
+    // vertex memory. Presentation itself waits on the per-image semaphore.
     VkResult result = vkWaitForFences(gDevice, 1, &gFence, VK_TRUE, UINT64_MAX);
     if (result != VK_SUCCESS) { error("vkWaitForFences(sprite)", result); return 0; }
-    std::uint32_t imageIndex = 0;
-    result = vkAcquireNextImageKHR(gDevice, gSwapchain, UINT64_MAX, gAcquire, VK_NULL_HANDLE, &imageIndex);
-    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
-        error("vkAcquireNextImageKHR(sprite)", result); return 0;
-    }
-    if (imageIndex >= gSpriteFramebuffers.size() || imageIndex >= gCompletePerImage.size()) return 0;
 
     const std::size_t vertexCount = spriteCount * 4u;
     const VkDeviceSize byteCount = static_cast<VkDeviceSize>(vertexCount * sizeof(SpriteGpuVertex));
-    VkBuffer vertexBuffer = VK_NULL_HANDLE;
-    VkDeviceMemory vertexMemory = VK_NULL_HANDLE;
-    auto cleanupBuffer = [&]() {
-        if (vertexBuffer) vkDestroyBuffer(gDevice, vertexBuffer, nullptr);
-        if (vertexMemory) vkFreeMemory(gDevice, vertexMemory, nullptr);
-    };
-    VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bufferInfo.size = byteCount;
-    bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
-    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    result = vkCreateBuffer(gDevice, &bufferInfo, nullptr, &vertexBuffer);
-    if (result != VK_SUCCESS) { error("vkCreateBuffer(sprite vertices)", result); cleanupBuffer(); return 0; }
-    VkMemoryRequirements requirements{};
-    vkGetBufferMemoryRequirements(gDevice, vertexBuffer, &requirements);
-    const auto hostType = findMemoryType(requirements.memoryTypeBits,
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    if (hostType == UINT32_MAX) { error("sprite vertex buffer has no coherent host memory", VK_ERROR_FEATURE_NOT_PRESENT); cleanupBuffer(); return 0; }
-    VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    allocation.allocationSize = requirements.size;
-    allocation.memoryTypeIndex = hostType;
-    result = vkAllocateMemory(gDevice, &allocation, nullptr, &vertexMemory);
-    if (result != VK_SUCCESS) { error("vkAllocateMemory(sprite vertices)", result); cleanupBuffer(); return 0; }
-    result = vkBindBufferMemory(gDevice, vertexBuffer, vertexMemory, 0);
-    if (result != VK_SUCCESS) { error("vkBindBufferMemory(sprite vertices)", result); cleanupBuffer(); return 0; }
-    void* mapped = nullptr;
-    result = vkMapMemory(gDevice, vertexMemory, 0, byteCount, 0, &mapped);
-    if (result != VK_SUCCESS) { error("vkMapMemory(sprite vertices)", result); cleanupBuffer(); return 0; }
-    auto* output = static_cast<SpriteGpuVertex*>(mapped);
+    if (!ensureSpriteVertexBuffer(byteCount)) return 0;
+
+    auto* output = static_cast<SpriteGpuVertex*>(gSpriteVertexMapped);
     for (std::size_t i = 0; i < spriteCount; ++i) {
         for (std::size_t v = 0; v < 4; ++v) {
             const auto& source = sprites[i].vertices[v];
@@ -812,15 +888,25 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
             target.r = source.r; target.g = source.g; target.b = source.b; target.a = source.a;
         }
     }
-    vkUnmapMemory(gDevice, vertexMemory);
+
+    std::uint32_t imageIndex = 0;
+    result = vkAcquireNextImageKHR(gDevice, gSwapchain, UINT64_MAX, gAcquire, VK_NULL_HANDLE, &imageIndex);
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        error("vkAcquireNextImageKHR(sprite)", result); return 0;
+    }
+    if (imageIndex >= gSpriteFramebuffers.size() || imageIndex >= gCompletePerImage.size()) {
+        error("acquired sprite image index has no framebuffer/semaphore", VK_ERROR_INITIALIZATION_FAILED);
+        return 0;
+    }
 
     VkCommandBuffer cmd = gCommands[0];
     result = vkResetCommandBuffer(cmd, 0);
-    if (result != VK_SUCCESS) { error("vkResetCommandBuffer(sprite)", result); cleanupBuffer(); return 0; }
+    if (result != VK_SUCCESS) { error("vkResetCommandBuffer(sprite)", result); return 0; }
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     result = vkBeginCommandBuffer(cmd, &begin);
-    if (result != VK_SUCCESS) { error("vkBeginCommandBuffer(sprite)", result); cleanupBuffer(); return 0; }
+    if (result != VK_SUCCESS) { error("vkBeginCommandBuffer(sprite)", result); return 0; }
+
     VkClearValue clear{};
     clear.color.float32[0] = 0.015f; clear.color.float32[1] = 0.025f;
     clear.color.float32[2] = 0.045f; clear.color.float32[3] = 1.0f;
@@ -830,6 +916,7 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     render.renderArea.extent = gExtent;
     render.clearValueCount = 1; render.pClearValues = &clear;
     vkCmdBeginRenderPass(cmd, &render, VK_SUBPASS_CONTENTS_INLINE);
+
     VkViewport viewport{};
     viewport.x = 0.0f; viewport.y = 0.0f;
     viewport.width = static_cast<float>(gExtent.width);
@@ -839,13 +926,14 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     VkDeviceSize vertexOffset = 0;
-    vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer, &vertexOffset);
+    vkCmdBindVertexBuffers(cmd, 0, 1, &gSpriteVertexBuffer, &vertexOffset);
+
     VkPipeline activePipeline = VK_NULL_HANDLE;
     for (std::size_t i = 0; i < spriteCount; ++i) {
         const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst);
         if (!pipeline) {
             vkCmdEndRenderPass(cmd);
-            cleanupBuffer();
+            error("sprite blend pipeline disappeared during recording", VK_ERROR_INITIALIZATION_FAILED);
             return 0;
         }
         if (pipeline != activePipeline) {
@@ -859,7 +947,8 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     }
     vkCmdEndRenderPass(cmd);
     result = vkEndCommandBuffer(cmd);
-    if (result != VK_SUCCESS) { error("vkEndCommandBuffer(sprite)", result); cleanupBuffer(); return 0; }
+    if (result != VK_SUCCESS) { error("vkEndCommandBuffer(sprite)", result); return 0; }
+
     VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     submit.waitSemaphoreCount = 1; submit.pWaitSemaphores = &gAcquire;
@@ -867,17 +956,17 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     submit.commandBufferCount = 1; submit.pCommandBuffers = &cmd;
     submit.signalSemaphoreCount = 1; submit.pSignalSemaphores = &gCompletePerImage[imageIndex];
     result = vkResetFences(gDevice, 1, &gFence);
-    if (result != VK_SUCCESS) { error("vkResetFences(sprite)", result); cleanupBuffer(); return 0; }
+    if (result != VK_SUCCESS) { error("vkResetFences(sprite)", result); return 0; }
     result = vkQueueSubmit(gQueue, 1, &submit, gFence);
-    if (result != VK_SUCCESS) { error("vkQueueSubmit(sprite)", result); cleanupBuffer(); return 0; }
-    result = vkWaitForFences(gDevice, 1, &gFence, VK_TRUE, UINT64_MAX);
-    cleanupBuffer();
-    if (result != VK_SUCCESS) { error("vkWaitForFences(sprite completion)", result); return 0; }
+    if (result != VK_SUCCESS) { error("vkQueueSubmit(sprite)", result); return 0; }
+
     VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
     present.waitSemaphoreCount = 1; present.pWaitSemaphores = &gCompletePerImage[imageIndex];
     present.swapchainCount = 1; present.pSwapchains = &gSwapchain; present.pImageIndices = &imageIndex;
     result = vkQueuePresentKHR(gQueue, &present);
-    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) { error("vkQueuePresentKHR(sprite)", result); return 0; }
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        error("vkQueuePresentKHR(sprite)", result); return 0;
+    }
     gDiag.flags |= FALKANA_VK_FRAME_PRESENTED;
     return 1;
 }

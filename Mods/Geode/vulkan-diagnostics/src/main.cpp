@@ -2870,6 +2870,11 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
             sprite.texture_generation = snapshot.textureGeneration;
             sprite.blend_src = snapshot.blendSrc;
             sprite.blend_dst = snapshot.blendDst;
+            sprite.stencil_mode = snapshot.stencilMode;
+            sprite.stencil_reference = snapshot.stencilReference;
+            sprite.stencil_compare_mask = snapshot.stencilCompareMask;
+            sprite.stencil_write_mask = snapshot.stencilWriteMask;
+            sprite.stencil_compare_op = snapshot.stencilCompareOp;
             for (std::size_t vertex = 0; vertex < 4; ++vertex) {
                 const auto& source = snapshot.vertices[vertex];
                 auto& target = sprite.vertices[vertex];

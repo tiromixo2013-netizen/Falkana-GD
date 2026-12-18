@@ -2417,8 +2417,15 @@ bool retainRgba8Texture(std::uint64_t generation, std::vector<std::uint8_t>&& by
         gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
-    gCapturedRgba8Bytes += bytes.size();
-    gCapturedRgba8Textures.emplace(generation, std::move(bytes));
+    const auto byteCount = bytes.size();
+    try {
+        const auto inserted = gCapturedRgba8Textures.emplace(generation, std::move(bytes)).second;
+        if (!inserted) return false;
+    } catch (...) {
+        gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    gCapturedRgba8Bytes += byteCount;
     gTextureCaptureSuccesses.fetch_add(1, std::memory_order_relaxed);
     return true;
 }

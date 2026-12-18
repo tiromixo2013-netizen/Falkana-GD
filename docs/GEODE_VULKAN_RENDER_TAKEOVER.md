@@ -55,6 +55,28 @@ Cocos class imports. The exact 2.2081 function body and object ABI must be
 matched to the existing disassembly/symbol artifacts before reproducing its
 internal sequence in a hook.
 
+## Verified Geometry Dash 2.2081 update boundary (2026-12-18)
+
+The original-binary research in `Falkana-GD-Assets/research/GD-2.2081-verified-update-call-map.md` identifies `GJBaseGameLayer::update(float)` at ELF VA `0x89d808` (4392 bytes). Its direct-call map includes effect updates, spawn-trigger advancement, command/replay processing, move actions, player internal actions, collision passes, spawn objects, save positions, tweens, camera, timers and state triggers. The same routine has conditional branches, modified-delta handling, substeps and repeated passes; the call-site table is address order, not an unconditional linear recipe.
+
+The same audit identifies `PlayerObject::update(float)` at `0x63f4d8` (3324 bytes), `PlayerObject::updateJump(float)` at `0x634c40` (4284 bytes), and `GJBaseGameLayer::checkCollisions(...)` at `0x894970` (3956 bytes). These remain inside the retail `libcocos2dcpp.so`. They are authoritative gameplay code and must remain active while the renderer is replaced. Do not substitute Falkana's approximate motion kernel or the generic 15-phase callback scaffold for these functions.
+
+This evidence does **not** yet provide an exact source-level reconstruction of `CCDirector::drawScene()` for 2.2081. The older Cocos fork sequence remains reference-only. The exact 2.2081 drawScene disassembly and the relevant Cocos node/sprite draw ABI must be recovered before a hook can safely reproduce the update/render boundary.
+
+## Architecture decision: original game + Geode, no replacement engine
+
+The target is the retail Geometry Dash process with a Geode mod. Keep the original `libcocos2dcpp.so` loaded for RobTop gameplay, physics, collisions, triggers, object state, Cocos scene objects, audio/event integration and persistence. Do not launch an Axmol app, link Axmol into the mod, or replace the game with a separate runtime.
+
+Falkana's Vulkan code is a renderer/presentation replacement hosted by Geode:
+- Read the live original scene graph and render-relevant object state using verified 2.2081 ABI boundaries.
+- Build a renderer-owned snapshot preserving transforms, z-order, opacity/color, texture identity/UVs, blend state, clipping, labels, particles and draw order.
+- Render that snapshot with native Vulkan pipelines and command buffers.
+- Keep gameplay updates, collision mutation, trigger activation and authoritative state on the original game thread.
+- Suppress the original Cocos GLES draw path only after the corresponding scene content is represented by and rendered through Vulkan.
+- Keep the original game update and lifecycle path intact; do not skip all of `CCDirector::drawScene()` until its exact 2.2081 responsibilities have been recovered and separated safely.
+
+The original ELF imports 84 GLES entry points and defines both game and Cocos classes internally. This confirms that the stock renderer is GLES-based; it does not imply the game logic must be ported to another engine. The Vulkan takeover must intercept the Cocos rendering boundary in-process, not translate GLES calls.
+
 ## Safe takeover design
 
 - Keep original frame timing, scheduler/game updates, pending-scene transition,

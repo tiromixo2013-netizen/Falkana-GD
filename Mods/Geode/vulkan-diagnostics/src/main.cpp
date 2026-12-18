@@ -3858,26 +3858,11 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     ) {
         const auto callNumber = gTextureInitWithDataCalls.fetch_add(1, std::memory_order_relaxed) + 1;
 
-        // First bounded raw-data capture: only tightly packed RGBA8888, whose
-        // row size is naturally aligned to GL's default four-byte unpack rule.
-        // Compressed/packed/other formats remain metadata-only until classified.
+        // Convert common uncompressed Cocos formats to a bounded RGBA8 copy.
+        // Compressed PVRTC remains metadata-only until a verified GPU upload path exists.
         std::vector<std::uint8_t> rgba8Copy;
-        if (data && pixelFormat == kCCTexture2DPixelFormat_RGBA8888 &&
-            pixelsWide > 0 && pixelsHigh > 0) {
-            const auto width = static_cast<std::size_t>(pixelsWide);
-            const auto height = static_cast<std::size_t>(pixelsHigh);
-            if (width <= std::numeric_limits<std::size_t>::max() / 4u / height) {
-                const auto byteCount = width * height * 4u;
-                if (byteCount <= kTextureCaptureMaxSingleBytes) {
-                    try {
-                        rgba8Copy.resize(byteCount);
-                        std::memcpy(rgba8Copy.data(), data, byteCount);
-                    } catch (...) {
-                        rgba8Copy.clear();
-                    }
-                }
-            }
-        }
+        const bool rgba8Converted = convertTextureDataToRgba8(
+            data, pixelFormat, pixelsWide, pixelsHigh, rgba8Copy);
 
         const bool initialized = CCTexture2D::initWithData(
             data, pixelFormat, pixelsWide, pixelsHigh, contentSize
@@ -3904,7 +3889,9 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         const bool vulkanUploaded = retainedRgba8 &&
             uploadRetainedRgba8Texture(textureGeneration, pixelsWide, pixelsHigh);
         const auto textureName = static_cast<unsigned int>(getName());
-        const auto bitsPerPixel = bitsPerPixelForFormat(pixelFormat);
+        const auto sourceBytesPerPixel = captureSourceBytesPerPixel(pixelFormat);
+        const auto bitsPerPixel = sourceBytesPerPixel
+            ? sourceBytesPerPixel * 8u : bitsPerPixelForFormat(pixelFormat);
         bool firstSeen = false;
         std::size_t inventorySize = 0;
         {
@@ -3915,9 +3902,9 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_retained={} vk_uploaded={} rgba8_candidate_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_converted={} rgba8_retained={} vk_uploaded={} rgba8_candidate_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
                 callNumber, textureGeneration, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
-                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, retainedRgba8 ? "yes" : "no", vulkanUploaded ? "yes" : "no", capturedBytes,
+                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, rgba8Converted ? "yes" : "no", retainedRgba8 ? "yes" : "no", vulkanUploaded ? "yes" : "no", capturedBytes,
                 capturedRgba8Bytes(), gTextureCaptureSuccesses.load(), gTextureCaptureBudgetDrops.load()
             );
         }

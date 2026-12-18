@@ -231,6 +231,7 @@ std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
 std::atomic<bool> gVulkanCaptureEnabled{false};
+std::atomic<bool> gVulkanShadersReady{false};
 std::mutex gEglWindowOwnershipMutex;
 std::unordered_map<std::uintptr_t, std::uintptr_t> gEglWindowSurfaceOwners;
 std::unordered_set<std::uintptr_t> gEglWindowPendingOwners;
@@ -458,7 +459,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     // window first. Cocos receives a same-size EGL pbuffer so its update,
     // scheduler, and CPU-side scene traversal can continue without competing
     // with Vulkan for the window's BufferQueue.
-    if (takeoverSetting && startupRequested && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
+    if (takeoverSetting && startupRequested && gVulkanShadersReady.load(std::memory_order_acquire) && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
         EGLint surfaceBits = 0;
         const bool pbufferSupported =
             eglGetConfigAttrib(display, config, EGL_SURFACE_TYPE, &surfaceBits) &&
@@ -529,6 +530,9 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         }
     }
 
+    if (takeoverSetting && startupRequested && !gVulkanShadersReady.load(std::memory_order_acquire)) {
+        log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=VULKAN_SHADERS_NOT_READY");
+    }
     if (takeoverSetting && startupRequested && nativeWindowAlreadyEglOwned) {
         log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=NATIVE_WINDOW_ALREADY_CONNECTED_BY_EGL");
     }
@@ -4106,7 +4110,8 @@ $on_mod(Loaded) {
         log::info("FALKANA_VK_DEVICE_PREPARE result={} surface=NOT_CREATED swapchain=NOT_CREATED gles_owner=UNCHANGED",
             devicePrepared ? "PASS" : "FAIL_OR_EXPORT_UNAVAILABLE");
         if (devicePrepared) {
-            (void)loadNativeVulkanSpriteShaders();
+            const bool shadersReady = loadNativeVulkanSpriteShaders();
+            gVulkanShadersReady.store(shadersReady, std::memory_order_release);
         }
     }
     log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} next=EGL_OBSERVER_INSTALL",

@@ -9,6 +9,11 @@
   "developer": "tiromixo2013-netizen",
   "description": "Native Vulkan 1.1 diagnostics for Geometry Dash Android through Geode. Observes the original EGL lifecycle without redirecting it, probes the Android Vulkan loader/device path, and reports whether the early bridge is visible. This is a diagnostic probe only: it does not replace Cocos GLES rendering or claim that Geometry Dash frames are rendered by Vulkan. No ANGLE runtime, no APK replacement.",
   "early-load": true,
+  "resources": {
+    "folders": [
+      "resources/vulkan"
+    ]
+  },
   "settings": {
     "native-vulkan-startup": {
       "name": "Request Native Vulkan at next launch",

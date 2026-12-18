@@ -2547,24 +2547,6 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         return initialized;
     }
 
-    bool initPremultipliedATextureWithImage(
-        CCImage* image, unsigned int width, unsigned int height
-    ) {
-        const bool initialized = CCTexture2D::initPremultipliedATextureWithImage(
-            image, width, height
-        );
-        if (initialized) {
-            const auto format = getPixelFormat();
-            log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initPremultipliedATextureWithImage gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
-                getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
-                bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
-            );
-        } else {
-            log::warn("FALKANA_TEXTURE_SOURCE result=FAILED source=initPremultipliedATextureWithImage");
-        }
-        return initialized;
-    }
 };
 
 class $modify(FalkanaProbeDirector, CCDirector) {

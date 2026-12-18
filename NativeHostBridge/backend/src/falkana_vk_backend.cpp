@@ -1258,7 +1258,9 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
 
     VkPipeline activePipeline = VK_NULL_HANDLE;
     for (std::size_t i = 0; i < spriteCount; ++i) {
-        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op);
+        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode,
+            sprites[i].stencil_compare_op, sprites[i].stencil_fail_op,
+            sprites[i].stencil_depth_fail_op, sprites[i].stencil_pass_op);
         if (!pipeline) {
             vkCmdEndRenderPass(cmd);
             error("sprite blend pipeline disappeared during recording", VK_ERROR_INITIALIZATION_FAILED);

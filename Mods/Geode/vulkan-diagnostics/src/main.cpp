@@ -232,6 +232,7 @@ std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
 std::mutex gEglWindowOwnershipMutex;
 std::unordered_map<std::uintptr_t, std::uintptr_t> gEglWindowSurfaceOwners;
+std::unordered_set<std::uintptr_t> gEglWindowPendingOwners;
 std::atomic<bool> gEglWindowOwnershipTrackingFailed{false};
 std::atomic<unsigned> gObservedGetDisplayCount{0}, gObservedInitializeCount{0};
 // Diagnostic-only capture of the first GLSurfaceView GLThread seen at eglGetDisplay.
@@ -446,6 +447,10 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                 break;
             }
         }
+        if (!nativeWindowAlreadyEglOwned &&
+            gEglWindowPendingOwners.find(nativeWindowKey) != gEglWindowPendingOwners.end()) {
+            nativeWindowAlreadyEglOwned = true;
+        }
     }
 
     // Experimental ownership transfer: Vulkan connects to the real Android
@@ -527,18 +532,32 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=NATIVE_WINDOW_ALREADY_CONNECTED_BY_EGL");
     }
     if (surface == EGL_NO_SURFACE) {
+        // Mark the native window pending before the real EGL call so a second
+        // thread cannot race the ownership check while EGL is connecting it.
+        const auto nativeWindowKey = reinterpret_cast<std::uintptr_t>(window);
+        bool pendingTracked = false;
+        if (window) {
+            try {
+                std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
+                pendingTracked = gEglWindowPendingOwners.insert(nativeWindowKey).second;
+            } catch (...) {
+                gEglWindowOwnershipTrackingFailed.store(true, std::memory_order_release);
+            }
+        }
         // Normal safe path: preserve the original system EGL window surface.
         surface = original(display, config, window, attributes);
-    }
-
-    if (surface != EGL_NO_SURFACE && window && !usedPbuffer) {
-        try {
-            std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
-            gEglWindowSurfaceOwners.emplace(reinterpret_cast<std::uintptr_t>(surface),
-                reinterpret_cast<std::uintptr_t>(window));
-        } catch (...) {
-            gEglWindowOwnershipTrackingFailed.store(true, std::memory_order_release);
-            log::error("FALKANA_EGL_WINDOW_OWNERSHIP status=UNRELIABLE reason=HOST_ALLOCATION_FAILURE takeover=DISABLED");
+        if (window) {
+            try {
+                std::lock_guard<std::mutex> lock(gEglWindowOwnershipMutex);
+                if (pendingTracked) gEglWindowPendingOwners.erase(nativeWindowKey);
+                if (surface != EGL_NO_SURFACE) {
+                    gEglWindowSurfaceOwners.emplace(reinterpret_cast<std::uintptr_t>(surface),
+                        nativeWindowKey);
+                }
+            } catch (...) {
+                gEglWindowOwnershipTrackingFailed.store(true, std::memory_order_release);
+                log::error("FALKANA_EGL_WINDOW_OWNERSHIP status=UNRELIABLE reason=HOST_ALLOCATION_FAILURE takeover=DISABLED");
+            }
         }
     }
     if (surface != EGL_NO_SURFACE) {

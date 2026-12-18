@@ -30,6 +30,8 @@ std::vector<VkCommandBuffer> gCommands;
 VkSemaphore gAcquire=VK_NULL_HANDLE;
 std::vector<VkSemaphore> gCompletePerImage;
 VkFence gFence=VK_NULL_HANDLE;
+VkShaderModule gSpriteVertexShader=VK_NULL_HANDLE;
+VkShaderModule gSpriteFragmentShader=VK_NULL_HANDLE;
 ANativeWindow* gWindow=nullptr;
 bool gPaused=false;
 
@@ -226,6 +228,8 @@ void destroySwapchain() {
 }
 void destroyAll() {
     if(gDevice) vkDeviceWaitIdle(gDevice);
+    if(gSpriteVertexShader){vkDestroyShaderModule(gDevice,gSpriteVertexShader,nullptr);gSpriteVertexShader=VK_NULL_HANDLE;}
+    if(gSpriteFragmentShader){vkDestroyShaderModule(gDevice,gSpriteFragmentShader,nullptr);gSpriteFragmentShader=VK_NULL_HANDLE;}
     destroyTextures();
     destroySwapchain();
     if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
@@ -414,4 +418,45 @@ extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surfac
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_pause_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=true;if(gDevice)vkDeviceWaitIdle(gDevice);}
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_resume_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=false;}
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_stop_v1(){std::lock_guard<std::mutex> lock(gMutex);destroyAll();}
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_load_sprite_shaders_v1(
+    const void* vertexBytes, std::size_t vertexSize,
+    const void* fragmentBytes, std::size_t fragmentSize) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    auto validSpirv = [](const void* bytes, std::size_t size) {
+        if (!bytes || size < 20 || (size % 4u) != 0u) return false;
+        std::uint32_t magic = 0;
+        std::memcpy(&magic, bytes, sizeof(magic));
+        return magic == 0x07230203u;
+    };
+    if (!gDevice || !validSpirv(vertexBytes, vertexSize) ||
+        !validSpirv(fragmentBytes, fragmentSize)) {
+        std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+            "sprite shader load requires device-ready and valid SPIR-V modules");
+        return 0;
+    }
+    VkShaderModuleCreateInfo vertexInfo{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    vertexInfo.codeSize = vertexSize;
+    vertexInfo.pCode = static_cast<const std::uint32_t*>(vertexBytes);
+    VkShaderModule vertex = VK_NULL_HANDLE;
+    VkResult result = vkCreateShaderModule(gDevice, &vertexInfo, nullptr, &vertex);
+    if (result != VK_SUCCESS) { error("vkCreateShaderModule(vertex)", result); return 0; }
+
+    VkShaderModuleCreateInfo fragmentInfo{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    fragmentInfo.codeSize = fragmentSize;
+    fragmentInfo.pCode = static_cast<const std::uint32_t*>(fragmentBytes);
+    VkShaderModule fragment = VK_NULL_HANDLE;
+    result = vkCreateShaderModule(gDevice, &fragmentInfo, nullptr, &fragment);
+    if (result != VK_SUCCESS) {
+        vkDestroyShaderModule(gDevice, vertex, nullptr);
+        error("vkCreateShaderModule(fragment)", result);
+        return 0;
+    }
+    if (gSpriteVertexShader) vkDestroyShaderModule(gDevice, gSpriteVertexShader, nullptr);
+    if (gSpriteFragmentShader) vkDestroyShaderModule(gDevice, gSpriteFragmentShader, nullptr);
+    gSpriteVertexShader = vertex;
+    gSpriteFragmentShader = fragment;
+    std::snprintf(gDiag.last_error, sizeof(gDiag.last_error), "sprite SPIR-V modules loaded; graphics pipeline pending");
+    return 1;
+}
+
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_upload_rgba8_texture_v1(std::uint64_t generation,std::uint32_t width,std::uint32_t height,const void* pixels,std::size_t byteCount){std::lock_guard<std::mutex> lock(gMutex);return uploadRgba8Texture(generation,width,height,pixels,byteCount)?1:0;}

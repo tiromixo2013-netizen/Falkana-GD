@@ -7,6 +7,7 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <android/native_window.h>
+#include <vulkan/vulkan.h>
 #include <sys/utsname.h>
 #include <dlfcn.h>
 #include <link.h>
@@ -855,6 +856,194 @@ bool resolveAngleEglFunctions() {
     gAngleGetPlatformDisplayExt=reinterpret_cast<AngleGetPlatformDisplay>(gAngle_eglGetProcAddress("eglGetPlatformDisplayEXT"));
     if (!gAngleGetPlatformDisplayExt) log::error("FALKANA_ANGLE_EGL_RESOLVE missing=eglGetPlatformDisplayEXT; Vulkan backend selection is mandatory");
     return gAngleGlGetString!=nullptr && gAngleGetPlatformDisplayExt!=nullptr;
+}
+
+// Native Vulkan bring-up probe. This deliberately does not create an EGL/ANGLE
+// context and does not touch the game's GLES dispatch. It validates the Android
+// Vulkan loader, Vulkan 1.1 instance creation, physical-device selection, and a
+// graphics-capable logical device with swapchain support. Surface/swapchain
+// creation is deferred until the game's EGL ownership of its ANativeWindow can
+// be relinquished safely by a real renderer handoff.
+void runNativeVulkan11Probe() {
+#if defined(GEODE_IS_ANDROID64)
+    log::info("FALKANA_NATIVE_VULKAN status=START requested_api=1.1 loader=libvulkan.so mode=NONINVASIVE_DEVICE_BRINGUP");
+    void* loader = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!loader) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=DLOPEN error={}", dlerror() ? dlerror() : "unknown");
+        return;
+    }
+
+    auto load = [loader](const char* name) { return dlsym(loader, name); };
+    auto enumerateVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(load("vkEnumerateInstanceVersion"));
+    auto enumerateInstanceExtensions = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(load("vkEnumerateInstanceExtensionProperties"));
+    auto createInstance = reinterpret_cast<PFN_vkCreateInstance>(load("vkCreateInstance"));
+    if (!enumerateVersion || !enumerateInstanceExtensions || !createInstance) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=LOADER_SYMBOLS missing=core_vulkan_1_1_entrypoints");
+        dlclose(loader);
+        return;
+    }
+
+    std::uint32_t loaderVersion = VK_API_VERSION_1_0;
+    VkResult result = enumerateVersion(&loaderVersion);
+    if (result != VK_SUCCESS || loaderVersion < VK_API_VERSION_1_1) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=LOADER_VERSION result={} loader_api={}.{}",
+                   static_cast<int>(result), VK_API_VERSION_MAJOR(loaderVersion), VK_API_VERSION_MINOR(loaderVersion));
+        dlclose(loader);
+        return;
+    }
+
+    std::uint32_t instanceExtensionCount = 0;
+    result = enumerateInstanceExtensions(nullptr, &instanceExtensionCount, nullptr);
+    if (result != VK_SUCCESS || instanceExtensionCount == 0) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_EXTENSIONS result={} count={}",
+                   static_cast<int>(result), instanceExtensionCount);
+        dlclose(loader);
+        return;
+    }
+    std::vector<VkExtensionProperties> instanceExtensions(instanceExtensionCount);
+    result = enumerateInstanceExtensions(nullptr, &instanceExtensionCount, instanceExtensions.data());
+    if (result != VK_SUCCESS) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_EXTENSION_LIST result={}", static_cast<int>(result));
+        dlclose(loader);
+        return;
+    }
+    auto hasInstanceExtension = [&instanceExtensions](const char* name) {
+        return std::any_of(instanceExtensions.begin(), instanceExtensions.end(),
+            [name](const VkExtensionProperties& ext) { return std::strcmp(ext.extensionName, name) == 0; });
+    };
+    if (!hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ||
+        !hasInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=ANDROID_SURFACE_EXTENSIONS surface={} android_surface={}",
+                   hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ? "yes" : "no",
+                   hasInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME) ? "yes" : "no");
+        dlclose(loader);
+        return;
+    }
+
+    const char* enabledInstanceExtensions[] = {
+        VK_KHR_SURFACE_EXTENSION_NAME,
+        VK_KHR_ANDROID_SURFACE_EXTENSION_NAME
+    };
+    VkApplicationInfo appInfo{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    appInfo.pApplicationName = "Falkana Native Vulkan Bring-up";
+    appInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 0);
+    appInfo.pEngineName = "Falkana";
+    appInfo.engineVersion = VK_MAKE_VERSION(0, 1, 0);
+    appInfo.apiVersion = VK_API_VERSION_1_1;
+
+    VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    instanceInfo.pApplicationInfo = &appInfo;
+    instanceInfo.enabledExtensionCount = 2;
+    instanceInfo.ppEnabledExtensionNames = enabledInstanceExtensions;
+    VkInstance instance = VK_NULL_HANDLE;
+    result = createInstance(&instanceInfo, nullptr, &instance);
+    if (result != VK_SUCCESS || instance == VK_NULL_HANDLE) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=CREATE_INSTANCE result={}", static_cast<int>(result));
+        dlclose(loader);
+        return;
+    }
+
+    auto getInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(load("vkGetInstanceProcAddr"));
+    auto destroyInstance = reinterpret_cast<PFN_vkDestroyInstance>(getInstanceProcAddr(instance, "vkDestroyInstance"));
+    auto enumeratePhysicalDevices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(getInstanceProcAddr(instance, "vkEnumeratePhysicalDevices"));
+    auto getPhysicalDeviceProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties"));
+    auto getQueueFamilyProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
+    auto enumerateDeviceExtensions = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(getInstanceProcAddr(instance, "vkEnumerateDeviceExtensionProperties"));
+    auto createDevice = reinterpret_cast<PFN_vkCreateDevice>(getInstanceProcAddr(instance, "vkCreateDevice"));
+    if (!destroyInstance || !enumeratePhysicalDevices || !getPhysicalDeviceProperties ||
+        !getQueueFamilyProperties || !enumerateDeviceExtensions || !createDevice) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_ENTRYPOINTS");
+        if (destroyInstance) destroyInstance(instance, nullptr);
+        dlclose(loader);
+        return;
+    }
+
+    std::uint32_t physicalCount = 0;
+    result = enumeratePhysicalDevices(instance, &physicalCount, nullptr);
+    if (result != VK_SUCCESS || physicalCount == 0) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=PHYSICAL_DEVICE_ENUMERATION result={} count={}",
+                   static_cast<int>(result), physicalCount);
+        destroyInstance(instance, nullptr);
+        dlclose(loader);
+        return;
+    }
+    std::vector<VkPhysicalDevice> physicalDevices(physicalCount);
+    result = enumeratePhysicalDevices(instance, &physicalCount, physicalDevices.data());
+    if (result != VK_SUCCESS) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=PHYSICAL_DEVICE_LIST result={}", static_cast<int>(result));
+        destroyInstance(instance, nullptr);
+        dlclose(loader);
+        return;
+    }
+
+    bool deviceReady = false;
+    for (VkPhysicalDevice physical : physicalDevices) {
+        VkPhysicalDeviceProperties properties{};
+        getPhysicalDeviceProperties(physical, &properties);
+        if (properties.apiVersion < VK_API_VERSION_1_1) continue;
+
+        std::uint32_t queueCount = 0;
+        getQueueFamilyProperties(physical, &queueCount, nullptr);
+        std::vector<VkQueueFamilyProperties> queues(queueCount);
+        if (queueCount) getQueueFamilyProperties(physical, &queueCount, queues.data());
+        std::uint32_t graphicsQueue = UINT32_MAX;
+        for (std::uint32_t i = 0; i < queueCount; ++i) {
+            if (queues[i].queueCount && (queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) {
+                graphicsQueue = i;
+                break;
+            }
+        }
+        if (graphicsQueue == UINT32_MAX) continue;
+
+        std::uint32_t deviceExtensionCount = 0;
+        result = enumerateDeviceExtensions(physical, nullptr, &deviceExtensionCount, nullptr);
+        if (result != VK_SUCCESS || deviceExtensionCount == 0) continue;
+        std::vector<VkExtensionProperties> deviceExtensions(deviceExtensionCount);
+        result = enumerateDeviceExtensions(physical, nullptr, &deviceExtensionCount, deviceExtensions.data());
+        if (result != VK_SUCCESS) continue;
+        const bool hasSwapchain = std::any_of(deviceExtensions.begin(), deviceExtensions.end(),
+            [](const VkExtensionProperties& ext) { return std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0; });
+        if (!hasSwapchain) continue;
+
+        const float priority = 1.0f;
+        VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+        queueInfo.queueFamilyIndex = graphicsQueue;
+        queueInfo.queueCount = 1;
+        queueInfo.pQueuePriorities = &priority;
+        const char* enabledDeviceExtensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+        VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+        deviceInfo.queueCreateInfoCount = 1;
+        deviceInfo.pQueueCreateInfos = &queueInfo;
+        deviceInfo.enabledExtensionCount = 1;
+        deviceInfo.ppEnabledExtensionNames = enabledDeviceExtensions;
+        VkDevice device = VK_NULL_HANDLE;
+        result = createDevice(physical, &deviceInfo, nullptr, &device);
+        if (result != VK_SUCCESS || device == VK_NULL_HANDLE) {
+            log::error("FALKANA_NATIVE_VULKAN candidate_rejected device={} result={}", properties.deviceName, static_cast<int>(result));
+            continue;
+        }
+        auto destroyDevice = reinterpret_cast<PFN_vkDestroyDevice>(getInstanceProcAddr(instance, "vkDestroyDevice"));
+        auto getDeviceQueue = reinterpret_cast<PFN_vkGetDeviceQueue>(getInstanceProcAddr(instance, "vkGetDeviceQueue"));
+        VkQueue queue = VK_NULL_HANDLE;
+        if (getDeviceQueue) getDeviceQueue(device, graphicsQueue, 0, &queue);
+        deviceReady = queue != VK_NULL_HANDLE;
+        log::info("FALKANA_NATIVE_VULKAN status={} backend=NATIVE_VULKAN api={}.{} device={} vendor_id=0x{:04x} device_id=0x{:04x} queue_family={} swapchain_extension={} logical_device={} queue={}",
+                  deviceReady ? "PASS" : "FAIL", VK_API_VERSION_MAJOR(properties.apiVersion),
+                  VK_API_VERSION_MINOR(properties.apiVersion), properties.deviceName,
+                  properties.vendorID, properties.deviceID, graphicsQueue,
+                  hasSwapchain ? "yes" : "no", device ? "created" : "missing", queue ? "created" : "missing");
+        if (destroyDevice) destroyDevice(device, nullptr);
+        if (deviceReady) break;
+    }
+
+    if (!deviceReady) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=GRAPHICS_DEVICE_CREATE reason=NO_VULKAN_1_1_GRAPHICS_DEVICE_WITH_SWAPCHAIN");
+    }
+    destroyInstance(instance, nullptr);
+    dlclose(loader);
+#else
+    log::info("FALKANA_NATIVE_VULKAN status=SKIPPED reason=ANDROID64_ONLY");
+#endif
 }
 
 // Isolated ANGLE validation: this owns a private pbuffer context on a worker
@@ -1933,16 +2122,15 @@ $on_mod(Loaded) {
     log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
     log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED egl_redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
     snapshotAtModLoad();
-    stageAndLoadAngleRuntime();
-    const bool eglHooksReady = installAngleEglHooks();
-    log::info("FALKANA_EGL_ROUTER startup hooks={} policy=GLTHREAD_ONLY framework_and_renderthread=SYSTEM_EGL",
-        eglHooksReady ? "armed" : "blocked");
-    if (!eglHooksReady) gAngleHandoffEnabled.store(false);
-    // Every EGL entry point retains a system trampoline. Only the identified
-    // GLSurfaceView GLThread receives ANGLE objects; all other threads stay native.
+    // Native Vulkan bring-up branch: do not stage ANGLE, install ANGLE routing,
+    // or patch Cocos GLES relocations. EGL hooks remain passive observers only.
+    const bool lifecycleObserversReady = installEglLifecycleObservers();
+    const bool windowObserverReady = installEglCreateWindowSurfaceObserver();
+    log::info("FALKANA_NATIVE_VULKAN_OBSERVERS lifecycle={} native_window={} policy=PASS_THROUGH_ONLY angle_runtime=DISABLED gles_dispatch_patch=DISABLED",
+        lifecycleObserversReady ? "installed" : "partial",
+        windowObserverReady ? "installed" : "missing");
 #if defined(GEODE_IS_ANDROID64)
-    // Separate worker + private pbuffer only. No game surface or Cocos dispatch handoff.
-    std::thread([] { runAnglePrivateVulkanProbe(); }).detach();
+    std::thread([] { runNativeVulkan11Probe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE v1.0.0 thread-selective ANGLE EGL router; system EGL passthrough for all non-game threads; Cocos GLES relocation handoff after ANGLE MakeCurrent");
+    log::info("FALKANA_PROBE native Vulkan 1.1 loader/device bring-up only; game rendering remains on original EGL/GLES until a separate renderer handoff is implemented");
 }

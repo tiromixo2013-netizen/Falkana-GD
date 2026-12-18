@@ -2643,7 +2643,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         }
         if (drawNumber <= 8) {
             log::info(
-                "FALKANA_SPRITE_SNAPSHOT seq={} sprite={} texture_ptr={} texture_generation={} gl_name={} tex={}x{} pos=({:.3f},{:.3f}) scale=({:.3f},{:.3f}) rotation={:.3f} anchor=({:.3f},{:.3f}) content={}x{} uv_rect=({:.3f},{:.3f},{:.3f},{:.3f}) blend=({}, {}) z={} vertex_z={:.3f} rgba={},{},{},{} flip={},{}",
+                "FALKANA_SPRITE_SNAPSHOT seq={} sprite={} texture_ptr={} texture_generation={} gl_name={} tex={}x{} pos=({:.3f},{:.3f}) scale=({:.3f},{:.3f}) rotation={:.3f} anchor=({:.3f},{:.3f}) content={}x{} uv_rect=({:.3f},{:.3f},{:.3f},{:.3f}) blend=({}, {}) z={} vertex_z={:.3f} rgba={},{},{},{} flip={},{} transform_valid={}",
                 sequence, reinterpret_cast<void*>(snapshot.sprite),
                 reinterpret_cast<void*>(snapshot.texture), snapshot.textureGeneration, snapshot.glTexture,
                 snapshot.textureWidth, snapshot.textureHeight,
@@ -2654,7 +2654,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
                 snapshot.textureRectWidth, snapshot.textureRectHeight,
                 snapshot.blendSrc, snapshot.blendDst, snapshot.zOrder,
                 snapshot.vertexZ, snapshot.red, snapshot.green, snapshot.blue,
-                snapshot.opacity, snapshot.flipX, snapshot.flipY
+                snapshot.opacity, snapshot.flipX, snapshot.flipY, snapshot.transformValid
             );
         }
 

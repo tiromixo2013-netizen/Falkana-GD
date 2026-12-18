@@ -2377,6 +2377,30 @@ std::atomic<std::uint64_t> gObservedSpriteNullTextures{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
 constexpr std::size_t kMaxLoggedSpriteTextures = 32;
+
+// Bounded, POD-only snapshots of the actual CCSprite draw submissions.
+// Pointers are identity tokens only; the Vulkan consumer must validate lifetime
+// and texture-generation before dereferencing or reusing any object.
+struct FalkanaSpriteDrawRecord {
+    std::uintptr_t sprite = 0;
+    std::uintptr_t texture = 0;
+    std::uint32_t glTexture = 0;
+    std::uint32_t textureWidth = 0;
+    std::uint32_t textureHeight = 0;
+    float positionX = 0.f, positionY = 0.f;
+    float scaleX = 1.f, scaleY = 1.f;
+    float rotation = 0.f;
+    float anchorX = 0.f, anchorY = 0.f;
+    float contentWidth = 0.f, contentHeight = 0.f;
+    float vertexZ = 0.f;
+    std::uint32_t zOrder = 0;
+    std::uint8_t red = 255, green = 255, blue = 255, opacity = 255;
+    std::uint8_t flipX = 0, flipY = 0;
+};
+constexpr std::size_t kSpriteSnapshotCapacity = 4096;
+std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
+std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
+std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};
 }
 
 class $modify(FalkanaProbeSprite, CCSprite) {
@@ -2393,6 +2417,56 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         const auto textureName = static_cast<unsigned int>(texture->getName());
         const auto width = texture->getPixelsWide();
         const auto height = texture->getPixelsHigh();
+
+        // Capture the sprite's live render state after the stock draw. The
+        // getters are from the exact 2.2081 Geode bindings; no GL state is read
+        // or modified and the original GLES submission remains authoritative.
+        FalkanaSpriteDrawRecord snapshot{};
+        snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+        snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
+        snapshot.glTexture = textureName;
+        snapshot.textureWidth = width;
+        snapshot.textureHeight = height;
+        const auto& position = getPosition();
+        const auto& anchor = getAnchorPoint();
+        const auto& content = getContentSize();
+        const auto& color = getDisplayedColor();
+        snapshot.positionX = position.x;
+        snapshot.positionY = position.y;
+        snapshot.scaleX = getScaleX();
+        snapshot.scaleY = getScaleY();
+        snapshot.rotation = getRotation();
+        snapshot.anchorX = anchor.x;
+        snapshot.anchorY = anchor.y;
+        snapshot.contentWidth = content.width;
+        snapshot.contentHeight = content.height;
+        snapshot.vertexZ = getVertexZ();
+        snapshot.zOrder = static_cast<std::uint32_t>(getZOrder());
+        snapshot.red = color.r;
+        snapshot.green = color.g;
+        snapshot.blue = color.b;
+        snapshot.opacity = getDisplayedOpacity();
+        snapshot.flipX = isFlipX() ? 1u : 0u;
+        snapshot.flipY = isFlipY() ? 1u : 0u;
+        const auto sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+        gSpriteDrawSnapshots[sequence % kSpriteSnapshotCapacity] = snapshot;
+        if (sequence >= kSpriteSnapshotCapacity) {
+            gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
+        }
+        if (drawNumber <= 8) {
+            log::info(
+                "FALKANA_SPRITE_SNAPSHOT seq={} sprite={} texture_ptr={} gl_name={} tex={}x{} pos=({:.3f},{:.3f}) scale=({:.3f},{:.3f}) rotation={:.3f} anchor=({:.3f},{:.3f}) content={}x{} z={} vertex_z={:.3f} rgba={},{},{},{} flip={},{}",
+                sequence, reinterpret_cast<void*>(snapshot.sprite),
+                reinterpret_cast<void*>(snapshot.texture), snapshot.glTexture,
+                snapshot.textureWidth, snapshot.textureHeight,
+                snapshot.positionX, snapshot.positionY, snapshot.scaleX, snapshot.scaleY,
+                snapshot.rotation, snapshot.anchorX, snapshot.anchorY,
+                snapshot.contentWidth, snapshot.contentHeight, snapshot.zOrder,
+                snapshot.vertexZ, snapshot.red, snapshot.green, snapshot.blue,
+                snapshot.opacity, snapshot.flipX, snapshot.flipY
+            );
+        }
+
         bool firstSeen = false;
         std::size_t inventorySize = 0;
         {
@@ -2410,8 +2484,10 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         if (drawNumber == 1 || drawNumber == 120 || drawNumber == 600 ||
             drawNumber == 1800 || drawNumber == 3600) {
             log::info(
-                "FALKANA_SPRITE_INVENTORY draws={} unique_gl_textures={} null_textures={} policy=STOCK_GLES_PRESERVED",
-                drawNumber, inventorySize, gObservedSpriteNullTextures.load()
+                "FALKANA_SPRITE_INVENTORY draws={} unique_gl_textures={} null_textures={} snapshots={} snapshot_capacity={} snapshot_overwrites={} policy=STOCK_GLES_PRESERVED_VULKAN_DATA_CAPTURE",
+                drawNumber, inventorySize, gObservedSpriteNullTextures.load(),
+                gSpriteSnapshotSequence.load(), kSpriteSnapshotCapacity,
+                gSpriteSnapshotOverwrites.load()
             );
         }
     }

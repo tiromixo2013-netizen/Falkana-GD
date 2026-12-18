@@ -61,6 +61,34 @@ notification node. The concrete object type and purpose of `this + 0xb8`,
 and the meaning of the `+0xf8` flag, still require constructor/field and
 vtable cross-checks; do not label them from offset intuition alone.
 
+
+## Director lifecycle field cross-check (same retail ELF)
+
+The constructor/init and lifecycle methods resolve the two previously unknown
+fields in the `drawScene()` branch:
+
+- `CCDirector::init()` at `0xad5e20` initializes
+  `this + 0xb8` to null and `this + 0xf8` to false.
+- `CCDirector::setOpenGLView(CCEGLView*)` at `0xad7830`
+  compares the incoming view against `this + 0xb8`, releases the
+  previous view through its virtual destructor when present, and stores the
+  new view there. Therefore `this + 0xb8` is the
+  `CCEGLView*` owned by the director.
+- `CCDirector::pause()` at `0xad73d4` checks
+  `this + 0xf8`, invokes the director's scheduler/timing callback
+  with `0.25`, saves the previous timing value, and sets the byte
+  to true.
+- `CCDirector::resume()` at `0xad7418` checks the same
+  byte, restores the saved timing value, refreshes the time base, clears the
+  delta-time fields and sets the byte to false.
+
+Consequently the paused branch of `drawScene()` calls the
+`CCEGLView` vtable entry at byte offset `0xb0` when the
+view exists, then performs `glClear(0x4100)`. The non-paused branch
+updates `CCScheduler` with the current delta time before scene
+transition and visit traversal. This field mapping is confirmed by direct
+retail method cross-references; it is not inferred from field offsets.
+
 ## Exact scene traversal boundary
 
 `CCNode::visit()` at `0xacce40` is the virtual method reached through the

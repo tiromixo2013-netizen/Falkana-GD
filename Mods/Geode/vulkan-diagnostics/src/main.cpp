@@ -2992,22 +2992,28 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
         unsupportedBlend == 0 && batch.size() == count;
-    if (completeSnapshot && !batch.empty()) {
+    const std::size_t stagedCount = batch.size();
+
+    // Keep the Vulkan image advancing when an individual texture or drawable
+    // cannot be represented. Previously one missing texture invalidated the
+    // entire frame, leaving the previous loading/menu frame frozen onscreen.
+    const bool hasRenderableSprites = stagedCount != 0;
+    if (hasRenderableSprites) {
         std::lock_guard<std::mutex> lock(gPendingVulkanFrameMutex);
         gPendingVulkanFrame.swap(batch);
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
-    if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={}",
-                  frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend,
-                  completeSnapshot ? "yes" : "no",
+    if (frame <= 8 || frame % 120 == 0 || !completeSnapshot) {
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} partial_submit={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={}",
+                  frame, count, stagedCount, missingGeneration, invalidTransform, unsupportedBlend,
+                  completeSnapshot ? "yes" : "no", hasRenderableSprites ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
                   gObservedParticleDraws.load(), gObservedParticleQuads.load(),
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
                   gVulkanSuppressedGlesDraws.load(),
-                  gVulkanTakeoverActive.load() ? "READY_FOR_SWAP" : "DISABLED");
+                  !hasRenderableSprites ? "EMPTY" : (completeSnapshot ? "READY_FOR_SWAP" : "PARTIAL_FOR_SWAP"));
     }
 }
 

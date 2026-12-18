@@ -4411,6 +4411,5 @@ $on_mod(Loaded) {
 #if defined(GEODE_IS_ANDROID64)
     std::thread([] { runNativeVulkan11Probe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE native Vulkan 1.1 device bring-up complete; default renderer=ORIGINAL_EGL_GLES experimental_pbuffer_takeover={} full_scene_validation=REQUIRED",
-        requestPbufferTakeover ? "ON" : "OFF");
+    log::info("FALKANA_PROBE native Vulkan 1.1 device bring-up complete; default renderer=ORIGINAL_EGL_GLES experimental_pbuffer_takeover=OFF full_scene_validation=REQUIRED");
 }

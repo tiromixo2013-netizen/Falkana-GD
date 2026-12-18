@@ -218,8 +218,9 @@ void destroySwapchain() {
     for(auto semaphore:gCompletePerImage) if(semaphore) vkDestroySemaphore(gDevice,semaphore,nullptr);
     gCompletePerImage.clear();
     for(auto v:gViews) if(v) vkDestroyImageView(gDevice,v,nullptr);
-    gViews.clear(); gImages.clear(); gCommands.clear();
-    if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
+    gViews.clear(); gImages.clear();
+    if(gCommandPool&&!gCommands.empty())vkFreeCommandBuffers(gDevice,gCommandPool,static_cast<std::uint32_t>(gCommands.size()),gCommands.data());
+    gCommands.clear();
     if(gSwapchain){vkDestroySwapchainKHR(gDevice,gSwapchain,nullptr);gSwapchain=VK_NULL_HANDLE;}
     if(gSurface && gInstance){vkDestroySurfaceKHR(gInstance,gSurface,nullptr);gSurface=VK_NULL_HANDLE;}
 }
@@ -227,6 +228,7 @@ void destroyAll() {
     if(gDevice) vkDeviceWaitIdle(gDevice);
     destroyTextures();
     destroySwapchain();
+    if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
     if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
     if(gAcquire)vkDestroySemaphore(gDevice,gAcquire,nullptr);
     gFence=VK_NULL_HANDLE;gAcquire=VK_NULL_HANDLE;
@@ -245,29 +247,24 @@ bool createInstance() {
     gDiag.flags|=FALKANA_VK_INSTANCE_READY;std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");return true;
 }
 bool chooseDevice() {
-    if(!gWindow){error("chooseDevice requires retained ANativeWindow",VK_ERROR_INITIALIZATION_FAILED);return false;}
-    VkAndroidSurfaceCreateInfoKHR surfaceInfo{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-    surfaceInfo.window=gWindow;
-    VkResult r=vkCreateAndroidSurfaceKHR(gInstance,&surfaceInfo,nullptr,&gSurface);
-    if(r!=VK_SUCCESS){error("vkCreateAndroidSurfaceKHR",r);return false;}
-    std::uint32_t n=0;r=vkEnumeratePhysicalDevices(gInstance,&n,nullptr);
-    if(r!=VK_SUCCESS||!n){error("vkEnumeratePhysicalDevices",r);return false;}
-    std::vector<VkPhysicalDevice> ds(n);r=vkEnumeratePhysicalDevices(gInstance,&n,ds.data());
+    std::uint32_t n=0;
+    VkResult r=vkEnumeratePhysicalDevices(gInstance,&n,nullptr);
+    if(r!=VK_SUCCESS||!n){error("vkEnumeratePhysicalDevices",r==VK_SUCCESS?VK_ERROR_INITIALIZATION_FAILED:r);return false;}
+    std::vector<VkPhysicalDevice> ds(n);
+    r=vkEnumeratePhysicalDevices(gInstance,&n,ds.data());
     if(r!=VK_SUCCESS){error("vkEnumeratePhysicalDevices(list)",r);return false;}
     for(auto p:ds){
         if(!hasExtension(p,VK_KHR_SWAPCHAIN_EXTENSION_NAME))continue;
         std::uint32_t qn=0;vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
         if(!qn)continue;
-        std::vector<VkQueueFamilyProperties> qs(qn);vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,qs.data());
-        for(std::uint32_t i=0;i<qn;++i) {
-            if(!(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT))continue;
-            VkBool32 canPresent=VK_FALSE;
-            const VkResult presentResult=vkGetPhysicalDeviceSurfaceSupportKHR(p,i,gSurface,&canPresent);
-            if(presentResult==VK_SUCCESS&&canPresent){gPhysical=p;gQueueFamily=i;break;}
+        std::vector<VkQueueFamilyProperties> qs(qn);
+        vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,qs.data());
+        for(std::uint32_t i=0;i<qn;++i){
+            if(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT){gPhysical=p;gQueueFamily=i;break;}
         }
         if(gPhysical)break;
     }
-    if(!gPhysical){error("no queue family supports both graphics and Android surface present",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
+    if(!gPhysical){error("no graphics queue family with VK_KHR_swapchain",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
     VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(gPhysical,&props);
     std::snprintf(gDiag.physical_device,sizeof(gDiag.physical_device),"%s",props.deviceName);
     return true;
@@ -284,6 +281,10 @@ bool createDevice() {
     if((r=vkCreateSemaphore(gDevice,&si,nullptr,&gAcquire))!=VK_SUCCESS){error("vkCreateSemaphore(acquire)",r);return false;}
     VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};fi.flags=VK_FENCE_CREATE_SIGNALED_BIT;
     if((r=vkCreateFence(gDevice,&fi,nullptr,&gFence))!=VK_SUCCESS){error("vkCreateFence",r);return false;}
+    VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    pi.queueFamilyIndex=gQueueFamily;
+    pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){error("vkCreateCommandPool(device)",r);return false;}
     gDiag.flags|=FALKANA_VK_DEVICE_READY;return true;
 }
 bool createSurfaceAndSwapchain(ANativeWindow* window) {
@@ -364,6 +365,15 @@ bool presentClearFrame() {
 }
 
 extern "C" __attribute__((visibility("default"))) const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1(){return &gDiag;}
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_prepare_device_v1(){
+    std::lock_guard<std::mutex> lock(gMutex);
+    if(gDevice&&gCommandPool)return 1;
+    if(!gDevice&&!gInstance){
+        gDiag.flags=0;gDiag.last_error[0]='\\0';gDiag.physical_device[0]='\\0';gDiag.backend_path[0]='\\0';
+    std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");
+    if(!createInstance()||!chooseDevice()||!createDevice()){destroyAll();return 0;}
+    return 1;
+}
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v1(void* nativeWindow,std::uint32_t,std::uint32_t){
     std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(nativeWindow);
     if(!window){std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"null ANativeWindow");return 0;}
@@ -373,8 +383,10 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v
     gDiag.physical_device[0]='\0';
     gDiag.backend_path[0]='\0';
     std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");
+    if(gDevice&&gCommandPool){ if(gWindow)ANativeWindow_release(gWindow); }
+    else if(!createInstance()||!chooseDevice()||!createDevice()){destroyAll();return 0;}
     ANativeWindow_acquire(window);gWindow=window;
-    if(!createInstance()||!chooseDevice()||!createDevice()||!createSurfaceAndSwapchain(window)){
+    if(!createSurfaceAndSwapchain(window)){
         destroyAll();
         return 0;
     }

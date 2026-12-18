@@ -414,6 +414,10 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     bool usedPbuffer = false;
     const bool takeoverSetting = glThreadCandidate &&
         Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
+    if (glThreadCandidate) {
+        gVulkanTakeoverActive.store(false, std::memory_order_release);
+        gVulkanPbufferSurface.store(0, std::memory_order_release);
+    }
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
@@ -470,9 +474,21 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                         eglGetError());
                 }
             } else {
-                log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=VULKAN_SURFACE_START_FAILED");
+                if (gVulkanSurfaceStarted.load(std::memory_order_acquire)) {
+                    auto stop = reinterpret_cast<void (*)()>(
+                        dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
+                    if (stop) stop();
+                    gVulkanSurfaceStarted.store(false, std::memory_order_release);
+                }
+                log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=VULKAN_SURFACE_START_OR_RECREATE_FAILED");
             }
         } else {
+            if (gVulkanSurfaceStarted.load(std::memory_order_acquire)) {
+                auto stop = reinterpret_cast<void (*)()>(
+                    dlsym(RTLD_DEFAULT, "falkana_vk_stop_v1"));
+                if (stop) stop();
+                gVulkanSurfaceStarted.store(false, std::memory_order_release);
+            }
             log::error("FALKANA_VK_WINDOW_TAKEOVER status=FALLBACK reason=CONFIG_WITHOUT_EGL_PBUFFER_BIT surface_bits=0x{:x}",
                 surfaceBits);
         }

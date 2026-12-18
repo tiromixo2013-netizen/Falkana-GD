@@ -239,6 +239,20 @@ EGLBoolean EGLAPIENTRY observeEglDestroyContext(EGLDisplay display, EGLContext c
     return result;
 }
 
+using ChooseConfigFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*);
+using MakeCurrentFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
+using SwapBuffersFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface);
+ChooseConfigFn gOriginalChooseConfig = nullptr;
+std::atomic<unsigned> gObservedChooseConfigCount{0};
+MakeCurrentFn gOriginalMakeCurrent = nullptr;
+SwapBuffersFn gOriginalSwapBuffers = nullptr;
+std::atomic<unsigned> gObservedMakeCurrentCount{0}, gObservedSwapCount{0};
+std::vector<geode::Hook*> gEglObservationHooks;
+std::atomic<unsigned> gWindowSurfaceObservationCount{0};
+std::atomic<unsigned> gGlThreadWindowCount{0};
+std::atomic<std::uintptr_t> gCocosCurrentContext{0}, gCocosCurrentSurface{0}, gCocosCurrentDisplay{0};
+std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{0}, gLastGlContext{0};
+
 EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface surface) {
     auto original = gOriginalDestroySurface;
     if (!original) return EGL_FALSE;
@@ -255,19 +269,6 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
     return result;
 }
 
-using ChooseConfigFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*);
-using MakeCurrentFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
-using SwapBuffersFn = EGLBoolean (EGLAPIENTRY *)(EGLDisplay, EGLSurface);
-ChooseConfigFn gOriginalChooseConfig = nullptr;
-std::atomic<unsigned> gObservedChooseConfigCount{0};
-MakeCurrentFn gOriginalMakeCurrent = nullptr;
-SwapBuffersFn gOriginalSwapBuffers = nullptr;
-std::atomic<unsigned> gObservedMakeCurrentCount{0}, gObservedSwapCount{0};
-std::vector<geode::Hook*> gEglObservationHooks;
-std::atomic<unsigned> gWindowSurfaceObservationCount{0};
-std::atomic<unsigned> gGlThreadWindowCount{0};
-std::atomic<std::uintptr_t> gCocosCurrentContext{0}, gCocosCurrentSurface{0}, gCocosCurrentDisplay{0};
-std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{0}, gLastGlContext{0};
 std::atomic<int> gLastNativeWidth{0}, gLastNativeHeight{0}, gLastNativeFormat{0};
 std::atomic<int> gLastSurfaceWidth{0}, gLastSurfaceHeight{0};
 std::mutex gVulkanWindowMutex;

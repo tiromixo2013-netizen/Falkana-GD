@@ -87,6 +87,14 @@ The clear-only backend was updated to remove one concrete Vulkan synchronization
 
 This is a source-level synchronization correction only. It has not yet been compiled or exercised on the target device. It does not add a frame loop or scene rendering.
 
+## Android presentation queue and surface lifecycle (2026-12-18)
+
+The backend now creates the Android Vulkan surface before physical-device/queue selection and selects a queue family only when it supports both graphics commands and presentation to that exact surface. This avoids choosing a graphics-only queue and discovering the incompatibility after device creation.
+
+On Android window/surface changes, the old swapchain and surface are destroyed, a surface is created for the replacement native window, and the retained queue family's present support is checked again before creating the replacement swapchain.
+
+This remains source-level work: no Android NDK build, Geode package, or target-device runtime test has been produced by these commits. If a replacement surface is not presentable by the selected queue, the backend reports failure; it does not silently switch devices or queues after logical-device creation.
+ 
 ## Current blockers
 
 1. The exact 2.2081 `CCDirector::drawScene()` implementation and the scene

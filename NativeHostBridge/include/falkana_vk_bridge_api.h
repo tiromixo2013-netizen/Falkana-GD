@@ -39,6 +39,9 @@ int falkana_vk_startup_requested_v1();
 int falkana_vk_set_startup_request_v1(std::uint32_t enabled);
 
 __attribute__((visibility("default")))
+// Initializes Vulkan instance/device/graphics queue/command pool without an Android surface or swapchain.
+int falkana_vk_prepare_device_v1();
+
 int falkana_vk_start_v1(void* native_window, std::uint32_t width, std::uint32_t height);
 
 __attribute__((visibility("default")))

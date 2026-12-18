@@ -357,6 +357,10 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
     const auto threadName = currentThreadName();
     const EGLBoolean result = original(display, surface);
     const unsigned count = gObservedDestroySurfaceCount.fetch_add(1) + 1;
+    if (result == EGL_TRUE && isGameSurface && gVulkanTakeoverActive.load(std::memory_order_acquire)) {
+        gVulkanTakeoverActive.store(false, std::memory_order_release);
+        gVulkanPbufferSurface.store(0, std::memory_order_release);
+    }
     const bool releasedGameSurface = result == EGL_TRUE && isGameSurface &&
         tid != 0 && tid == gGlThreadTid.load() && gGameEglContextUnbound.load();
     if (releasedGameSurface) {

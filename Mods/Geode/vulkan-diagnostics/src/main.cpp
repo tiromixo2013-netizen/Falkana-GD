@@ -806,7 +806,7 @@ bool installEglCreateWindowSurfaceObserver() {
     }
 
     gEglObservationHooks.push_back(hook.unwrap());
-    log::info("FALKANA_EGL_WINDOW_OBSERVER status=INSTALLED symbol_owner={} mode=PASS_THROUGH_ONLY redirect=NONE makecurrent_hook=NO swap_hook=NO",
+    log::info("FALKANA_EGL_WINDOW_OBSERVER status=INSTALLED symbol_owner={} mode=PASS_THROUGH_DEFAULT_OPTIONAL_PBUFFER_TAKEOVER makecurrent_hook=PASS_THROUGH swap_hook=POST_ORIGINAL_VULKAN_PRESENT",
               owner);
     return true;
 #else
@@ -3896,10 +3896,17 @@ class $modify(FalkanaProbeDirector, CCDirector) {
             log::info("FALKANA_REPORT_THREAD_CORRELATION validated={} early_tid={} first_cocos_draw_tid={} routing_tid={} policy=GLTHREAD_ONLY_NATIVE_VULKAN_CANDIDATE_OTHER_THREADS_SYSTEM",
                 gCocosThreadCorrelationValidated.load() ? "yes" : "no",
                 gFirstGlThreadTid.load(), gFirstCocosDrawTid.load(), gGlThreadTid.load());
-            log::info("FALKANA_REPORT_HANDOFF status=NOT_IMPLEMENTED thread_identity_validated={} egl_router_hooks=NOT_APPLICABLE game_thread_routed=SYSTEM cocos_gles_patch=NOT_APPLIED reason=NO_NATIVE_VULKAN_RENDERER_HANDOFF",
-                gCocosThreadCorrelationValidated.load() ? "yes" : "no");
+            log::info("FALKANA_REPORT_HANDOFF status={} thread_identity_validated={} pbuffer_takeover={} native_surface={} scene_renderer=CAPTURED_DRAWABLE_SNAPSHOTS validation=DEVICE_REQUIRED",
+                gVulkanTakeoverActive.load() ? "EXPERIMENTAL_PBUFFER_ACTIVE" : "NOT_IMPLEMENTED",
+                gCocosThreadCorrelationValidated.load() ? "yes" : "no",
+                gVulkanTakeoverActive.load() ? "yes" : "no",
+                gVulkanSurfaceStarted.load() ? "READY" : "NOT_CREATED");
             log::info("FALKANA_REPORT_END status=COMPLETE scope=PASSIVE_EGL_OBSERVERS_PLUS_PRIVATE_NATIVE_VULKAN_PROBE");
-            log::info("FALKANA_NATIVE_VULKAN_HANDOFF_FEASIBILITY status=BLOCKED reason=NO_NATIVE_SCENE_RENDERER_OR_UPDATE_RENDER_SPLIT bridge_staged_by_geode=yes backend_surface_start_from_mod=NOT_CONNECTED cocos_draw_scene=ORIGINAL egl_surface_owner=SYSTEM_EGL cocos_gles_dispatch=SYSTEM_GLES");
+            log::info("FALKANA_NATIVE_VULKAN_HANDOFF_FEASIBILITY status={} reason={} bridge_staged_by_geode=yes backend_surface_start_from_mod={} cocos_draw_scene=ORIGINAL egl_surface_owner={} cocos_gles_dispatch=SYSTEM_GLES",
+                gVulkanTakeoverActive.load() ? "EXPERIMENTAL" : "BLOCKED",
+                gVulkanTakeoverActive.load() ? "SCENE_COVERAGE_STILL_REQUIRES_DEVICE_VALIDATION" : "EGL_OWNS_NATIVE_WINDOW",
+                gVulkanSurfaceStarted.load() ? "CONNECTED" : "NOT_CONNECTED",
+                gVulkanTakeoverActive.load() ? "VULKAN_NATIVE_WINDOW_PLUS_EGL_PBUFFER" : "SYSTEM_EGL");
         }
         CCDirector::drawScene();
         validateCapturedSpriteFrame(frameFirstSpriteSequence);
@@ -3952,11 +3959,12 @@ $on_mod(Loaded) {
     // or patch Cocos GLES relocations. EGL hooks remain passive observers only.
     const bool lifecycleObserversReady = installEglLifecycleObservers();
     const bool windowObserverReady = installEglCreateWindowSurfaceObserver();
-    log::info("FALKANA_NATIVE_VULKAN_OBSERVERS lifecycle={} native_window={} policy=PASS_THROUGH_ONLY legacy_angle_runtime=NOT_USED gles_dispatch_patch=DISABLED",
+    log::info("FALKANA_NATIVE_VULKAN_OBSERVERS lifecycle={} native_window={} policy=PASS_THROUGH_DEFAULT_EXPERIMENTAL_PBUFFER_TAKEOVER legacy_angle_runtime=NOT_USED gles_dispatch_patch=DISABLED",
         lifecycleObserversReady ? "installed" : "partial",
         windowObserverReady ? "installed" : "missing");
 #if defined(GEODE_IS_ANDROID64)
     std::thread([] { runNativeVulkan11Probe(); }).detach();
 #endif
-    log::info("FALKANA_PROBE native Vulkan 1.1 loader/device bring-up only; game rendering remains on original EGL/GLES until a separate renderer handoff is implemented");
+    log::info("FALKANA_PROBE native Vulkan 1.1 device bring-up complete; default renderer=ORIGINAL_EGL_GLES experimental_pbuffer_takeover={} full_scene_validation=REQUIRED",
+        requestPbufferTakeover ? "ON" : "OFF");
 }

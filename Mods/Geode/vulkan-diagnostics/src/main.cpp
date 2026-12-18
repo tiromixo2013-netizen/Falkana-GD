@@ -1345,119 +1345,77 @@ bool resolveAngleEglFunctions() {
 // be relinquished safely by a real renderer handoff.
 void runNativeVulkan11Probe() {
 #if defined(GEODE_IS_ANDROID64)
-    log::info("FALKANA_NATIVE_VULKAN status=START requested_api=1.1 loader=libvulkan.so mode=NONINVASIVE_DEVICE_BRINGUP");
+    // This probe validates Vulkan 1.1 device bring-up only. It must never
+    // create a VkSurfaceKHR for the game's ANativeWindow: the live renderer
+    // backend is the sole owner allowed to create the Android Vulkan surface.
+    log::info("FALKANA_NATIVE_VULKAN status=START requested_api=1.1 loader=libvulkan.so mode=DEVICE_ONLY_NO_WINDOW_OWNERSHIP");
     void* loader = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
     if (!loader) {
         const char* loaderError = dlerror();
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=DLOPEN error={}", loaderError ? loaderError : "unknown");
         return;
     }
-
     auto load = [loader](const char* name) { return dlsym(loader, name); };
     auto enumerateVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(load("vkEnumerateInstanceVersion"));
     auto enumerateInstanceExtensions = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(load("vkEnumerateInstanceExtensionProperties"));
     auto createInstance = reinterpret_cast<PFN_vkCreateInstance>(load("vkCreateInstance"));
-    if (!enumerateVersion || !enumerateInstanceExtensions || !createInstance) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=LOADER_SYMBOLS missing=core_vulkan_1_1_entrypoints");
+    auto destroyInstanceGlobal = reinterpret_cast<PFN_vkDestroyInstance>(load("vkDestroyInstance"));
+    auto enumeratePhysicalDevicesGlobal = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(load("vkEnumeratePhysicalDevices"));
+    if (!enumerateVersion || !enumerateInstanceExtensions || !createInstance || !destroyInstanceGlobal ||
+        !enumeratePhysicalDevicesGlobal) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=LOADER_SYMBOLS missing=device_bringup_entrypoints");
         dlclose(loader);
         return;
     }
-
     std::uint32_t loaderVersion = VK_API_VERSION_1_0;
     VkResult result = enumerateVersion(&loaderVersion);
     if (result != VK_SUCCESS || loaderVersion < VK_API_VERSION_1_1) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=LOADER_VERSION result={} loader_api={}.{}",
-                   static_cast<int>(result), VK_API_VERSION_MAJOR(loaderVersion), VK_API_VERSION_MINOR(loaderVersion));
+            static_cast<int>(result), VK_API_VERSION_MAJOR(loaderVersion), VK_API_VERSION_MINOR(loaderVersion));
         dlclose(loader);
         return;
     }
-
-    std::uint32_t instanceExtensionCount = 0;
-    result = enumerateInstanceExtensions(nullptr, &instanceExtensionCount, nullptr);
-    if (result != VK_SUCCESS || instanceExtensionCount == 0) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_EXTENSIONS result={} count={}",
-                   static_cast<int>(result), instanceExtensionCount);
-        dlclose(loader);
-        return;
-    }
-    std::vector<VkExtensionProperties> instanceExtensions(instanceExtensionCount);
-    result = enumerateInstanceExtensions(nullptr, &instanceExtensionCount, instanceExtensions.data());
+    std::uint32_t extensionCount = 0;
+    result = enumerateInstanceExtensions(nullptr, &extensionCount, nullptr);
     if (result != VK_SUCCESS) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_EXTENSION_LIST result={}", static_cast<int>(result));
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_EXTENSIONS result={}", static_cast<int>(result));
         dlclose(loader);
         return;
     }
-    auto hasInstanceExtension = [&instanceExtensions](const char* name) {
-        return std::any_of(instanceExtensions.begin(), instanceExtensions.end(),
+    std::vector<VkExtensionProperties> extensions(extensionCount);
+    if (extensionCount) result = enumerateInstanceExtensions(nullptr, &extensionCount, extensions.data());
+    const auto hasInstanceExtension = [&extensions](const char* name) {
+        return std::any_of(extensions.begin(), extensions.end(),
             [name](const VkExtensionProperties& ext) { return std::strcmp(ext.extensionName, name) == 0; });
     };
-    if (!hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ||
-        !hasInstanceExtension("VK_KHR_android_surface")) {
+    if (result != VK_SUCCESS || !hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ||
+        !hasInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=ANDROID_SURFACE_EXTENSIONS surface={} android_surface={}",
-                   hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ? "yes" : "no",
-                   hasInstanceExtension("VK_KHR_android_surface") ? "yes" : "no");
+            hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ? "yes" : "no",
+            hasInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME) ? "yes" : "no");
         dlclose(loader);
         return;
     }
-
     const char* enabledInstanceExtensions[] = {
-        VK_KHR_SURFACE_EXTENSION_NAME,
-        "VK_KHR_android_surface"
+        VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME
     };
     VkApplicationInfo appInfo{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-    appInfo.pApplicationName = "Falkana Native Vulkan Bring-up";
+    appInfo.pApplicationName = "Falkana Native Vulkan Device Probe";
     appInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 0);
     appInfo.pEngineName = "Falkana";
     appInfo.engineVersion = VK_MAKE_VERSION(0, 1, 0);
     appInfo.apiVersion = VK_API_VERSION_1_1;
-
     VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     instanceInfo.pApplicationInfo = &appInfo;
     instanceInfo.enabledExtensionCount = 2;
     instanceInfo.ppEnabledExtensionNames = enabledInstanceExtensions;
-    ANativeWindow* nativeWindow = nullptr;
-    for (int attempt = 0; attempt < 300 && !nativeWindow; ++attempt) {
-        {
-            std::lock_guard<std::mutex> lock(gVulkanWindowMutex);
-            nativeWindow = gVulkanNativeWindow;
-            if (nativeWindow) ANativeWindow_acquire(nativeWindow);
-        }
-        if (!nativeWindow) std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
-    if (!nativeWindow) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=ANDROID_WINDOW reason=NO_CAPTURED_GAME_NATIVE_WINDOW timeout_ms=15000");
-        dlclose(loader);
-        return;
-    }
-
-    // Never compete with the live Cocos EGL surface. Proceed only after the
-    // GLThread itself has unbound the game context and successfully destroyed
-    // the exact EGLSurface created for the captured game ANativeWindow.
-    bool eglOwnershipReleased = false;
-    for (int attempt = 0; attempt < 1200; ++attempt) {
-        if (gGameEglContextUnbound.load() && gGameEglSurfaceDestroyed.load()) {
-            eglOwnershipReleased = true;
-            break;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-    if (!eglOwnershipReleased) {
-        log::warn("FALKANA_NATIVE_VULKAN status=DEFERRED stage=EGL_OWNERSHIP_RELEASE reason=GAME_GLTHREAD_DID_NOT_UNBIND_AND_DESTROY_CAPTURED_SURFACE timeout_ms=120000 forced_egl_release=no");
-        ANativeWindow_release(nativeWindow);
-        dlclose(loader);
-        return;
-    }
-    log::info("FALKANA_NATIVE_VULKAN status=PASS stage=EGL_OWNERSHIP_RELEASE evidence=context_unbound=yes game_surface_destroyed=yes thread=GAME_GLTHREAD");
-
     VkInstance instance = VK_NULL_HANDLE;
     result = createInstance(&instanceInfo, nullptr, &instance);
     if (result != VK_SUCCESS || instance == VK_NULL_HANDLE) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=CREATE_INSTANCE result={}", static_cast<int>(result));
-        ANativeWindow_release(nativeWindow);
         dlclose(loader);
         return;
     }
-
     auto getInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(load("vkGetInstanceProcAddr"));
     auto destroyInstance = reinterpret_cast<PFN_vkDestroyInstance>(getInstanceProcAddr(instance, "vkDestroyInstance"));
     auto enumeratePhysicalDevices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(getInstanceProcAddr(instance, "vkEnumeratePhysicalDevices"));
@@ -1465,190 +1423,75 @@ void runNativeVulkan11Probe() {
     auto getQueueFamilyProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
     auto enumerateDeviceExtensions = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(getInstanceProcAddr(instance, "vkEnumerateDeviceExtensionProperties"));
     auto createDevice = reinterpret_cast<PFN_vkCreateDevice>(getInstanceProcAddr(instance, "vkCreateDevice"));
-    auto createAndroidSurface = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(getInstanceProcAddr(instance, "vkCreateAndroidSurfaceKHR"));
-    auto destroySurface = reinterpret_cast<PFN_vkDestroySurfaceKHR>(getInstanceProcAddr(instance, "vkDestroySurfaceKHR"));
-    auto getSurfaceSupport = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceSurfaceSupportKHR"));
-    auto getSurfaceCapabilities = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR"));
-    auto getSurfaceFormats = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceSurfaceFormatsKHR"));
     if (!destroyInstance || !enumeratePhysicalDevices || !getPhysicalDeviceProperties ||
-        !getQueueFamilyProperties || !enumerateDeviceExtensions || !createDevice ||
-        !createAndroidSurface || !destroySurface || !getSurfaceSupport ||
-        !getSurfaceCapabilities || !getSurfaceFormats) {
+        !getQueueFamilyProperties || !enumerateDeviceExtensions || !createDevice) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_ENTRYPOINTS");
         if (destroyInstance) destroyInstance(instance, nullptr);
-        ANativeWindow_release(nativeWindow);
+        else destroyInstanceGlobal(instance, nullptr);
         dlclose(loader);
         return;
     }
-
-    VkAndroidSurfaceCreateInfoKHR surfaceInfo{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-    surfaceInfo.window = nativeWindow;
-    VkSurfaceKHR surface = VK_NULL_HANDLE;
-    result = createAndroidSurface(instance, &surfaceInfo, nullptr, &surface);
-    if (result != VK_SUCCESS || surface == VK_NULL_HANDLE) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=CREATE_ANDROID_SURFACE result={}", static_cast<int>(result));
-        destroyInstance(instance, nullptr);
-        ANativeWindow_release(nativeWindow);
-        dlclose(loader);
-        return;
-    }
-    log::info("FALKANA_NATIVE_VULKAN status=PASS stage=CREATE_ANDROID_SURFACE native_window={} size={}x{}",
-        static_cast<void*>(nativeWindow), ANativeWindow_getWidth(nativeWindow), ANativeWindow_getHeight(nativeWindow));
-
     std::uint32_t physicalCount = 0;
     result = enumeratePhysicalDevices(instance, &physicalCount, nullptr);
-    if (result != VK_SUCCESS || physicalCount == 0) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=PHYSICAL_DEVICE_ENUMERATION result={} count={}",
-                   static_cast<int>(result), physicalCount);
-        destroySurface(instance, surface, nullptr);
-        destroyInstance(instance, nullptr);
-        ANativeWindow_release(nativeWindow);
-        dlclose(loader);
-        return;
-    }
     std::vector<VkPhysicalDevice> physicalDevices(physicalCount);
-    result = enumeratePhysicalDevices(instance, &physicalCount, physicalDevices.data());
-    if (result != VK_SUCCESS) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=PHYSICAL_DEVICE_LIST result={}", static_cast<int>(result));
-        destroySurface(instance, surface, nullptr);
-        destroyInstance(instance, nullptr);
-        ANativeWindow_release(nativeWindow);
-        dlclose(loader);
-        return;
-    }
-
+    if (result == VK_SUCCESS && physicalCount)
+        result = enumeratePhysicalDevices(instance, &physicalCount, physicalDevices.data());
     bool deviceReady = false;
-    for (VkPhysicalDevice physical : physicalDevices) {
-        VkPhysicalDeviceProperties properties{};
-        getPhysicalDeviceProperties(physical, &properties);
-        if (properties.apiVersion < VK_API_VERSION_1_1) continue;
-
-        std::uint32_t queueCount = 0;
-        getQueueFamilyProperties(physical, &queueCount, nullptr);
-        std::vector<VkQueueFamilyProperties> queues(queueCount);
-        if (queueCount) getQueueFamilyProperties(physical, &queueCount, queues.data());
-        std::uint32_t graphicsQueue = UINT32_MAX;
-        for (std::uint32_t i = 0; i < queueCount; ++i) {
-            if (!queues[i].queueCount || !(queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
-            VkBool32 presentSupported = VK_FALSE;
-            const VkResult presentResult = getSurfaceSupport(physical, i, surface, &presentSupported);
-            if (presentResult == VK_SUCCESS && presentSupported) {
-                graphicsQueue = i;
-                break;
-            }
-        }
-        if (graphicsQueue == UINT32_MAX) continue;
-
-        std::uint32_t deviceExtensionCount = 0;
-        result = enumerateDeviceExtensions(physical, nullptr, &deviceExtensionCount, nullptr);
-        if (result != VK_SUCCESS || deviceExtensionCount == 0) continue;
-        std::vector<VkExtensionProperties> deviceExtensions(deviceExtensionCount);
-        result = enumerateDeviceExtensions(physical, nullptr, &deviceExtensionCount, deviceExtensions.data());
-        if (result != VK_SUCCESS) continue;
-        const bool hasSwapchain = std::any_of(deviceExtensions.begin(), deviceExtensions.end(),
-            [](const VkExtensionProperties& ext) { return std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0; });
-        if (!hasSwapchain) continue;
-
-        const float priority = 1.0f;
-        VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
-        queueInfo.queueFamilyIndex = graphicsQueue;
-        queueInfo.queueCount = 1;
-        queueInfo.pQueuePriorities = &priority;
-        const char* enabledDeviceExtensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
-        VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
-        deviceInfo.queueCreateInfoCount = 1;
-        deviceInfo.pQueueCreateInfos = &queueInfo;
-        deviceInfo.enabledExtensionCount = 1;
-        deviceInfo.ppEnabledExtensionNames = enabledDeviceExtensions;
-        VkDevice device = VK_NULL_HANDLE;
-        result = createDevice(physical, &deviceInfo, nullptr, &device);
-        if (result != VK_SUCCESS || device == VK_NULL_HANDLE) {
-            log::error("FALKANA_NATIVE_VULKAN candidate_rejected device={} result={}", properties.deviceName, static_cast<int>(result));
-            continue;
-        }
-        auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getInstanceProcAddr(instance, "vkGetDeviceProcAddr"));
-        auto destroyDevice = getDeviceProcAddr ? reinterpret_cast<PFN_vkDestroyDevice>(getDeviceProcAddr(device, "vkDestroyDevice")) : nullptr;
-        auto getDeviceQueue = getDeviceProcAddr ? reinterpret_cast<PFN_vkGetDeviceQueue>(getDeviceProcAddr(device, "vkGetDeviceQueue")) : nullptr;
-        auto createSwapchain = getDeviceProcAddr ? reinterpret_cast<PFN_vkCreateSwapchainKHR>(getDeviceProcAddr(device, "vkCreateSwapchainKHR")) : nullptr;
-        auto destroySwapchain = getDeviceProcAddr ? reinterpret_cast<PFN_vkDestroySwapchainKHR>(getDeviceProcAddr(device, "vkDestroySwapchainKHR")) : nullptr;
-        auto getSwapchainImages = getDeviceProcAddr ? reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(getDeviceProcAddr(device, "vkGetSwapchainImagesKHR")) : nullptr;
-        VkQueue queue = VK_NULL_HANDLE;
-        if (getDeviceQueue) getDeviceQueue(device, graphicsQueue, 0, &queue);
-        VkSurfaceCapabilitiesKHR capabilities{};
-        VkResult surfaceResult = getSurfaceCapabilities(physical, surface, &capabilities);
-        std::uint32_t formatCount = 0;
-        if (surfaceResult == VK_SUCCESS) surfaceResult = getSurfaceFormats(physical, surface, &formatCount, nullptr);
-        std::vector<VkSurfaceFormatKHR> formats(formatCount);
-        if (surfaceResult == VK_SUCCESS && formatCount) surfaceResult = getSurfaceFormats(physical, surface, &formatCount, formats.data());
-        VkSurfaceFormatKHR chosenFormat{};
-        if (surfaceResult == VK_SUCCESS && formatCount) {
-            chosenFormat = formats.front();
-            for (const auto& candidate : formats) {
-                if (candidate.format == VK_FORMAT_R8G8B8A8_UNORM || candidate.format == VK_FORMAT_B8G8R8A8_UNORM) {
-                    chosenFormat = candidate;
+    if (result == VK_SUCCESS) {
+        for (VkPhysicalDevice physical : physicalDevices) {
+            VkPhysicalDeviceProperties properties{};
+            getPhysicalDeviceProperties(physical, &properties);
+            if (properties.apiVersion < VK_API_VERSION_1_1) continue;
+            std::uint32_t queueCount = 0;
+            getQueueFamilyProperties(physical, &queueCount, nullptr);
+            std::vector<VkQueueFamilyProperties> queues(queueCount);
+            if (queueCount) getQueueFamilyProperties(physical, &queueCount, queues.data());
+            std::uint32_t graphicsQueue = UINT32_MAX;
+            for (std::uint32_t i = 0; i < queueCount; ++i) {
+                if (queues[i].queueCount && (queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) {
+                    graphicsQueue = i;
                     break;
                 }
             }
+            if (graphicsQueue == UINT32_MAX) continue;
+            std::uint32_t deviceExtensionCount = 0;
+            result = enumerateDeviceExtensions(physical, nullptr, &deviceExtensionCount, nullptr);
+            if (result != VK_SUCCESS || !deviceExtensionCount) continue;
+            std::vector<VkExtensionProperties> deviceExtensions(deviceExtensionCount);
+            result = enumerateDeviceExtensions(physical, nullptr, &deviceExtensionCount, deviceExtensions.data());
+            if (result != VK_SUCCESS) continue;
+            const bool hasSwapchain = std::any_of(deviceExtensions.begin(), deviceExtensions.end(),
+                [](const VkExtensionProperties& ext) { return std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0; });
+            if (!hasSwapchain) continue;
+            const float priority = 1.0f;
+            VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+            queueInfo.queueFamilyIndex = graphicsQueue;
+            queueInfo.queueCount = 1;
+            queueInfo.pQueuePriorities = &priority;
+            const char* enabledDeviceExtensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+            VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+            deviceInfo.queueCreateInfoCount = 1;
+            deviceInfo.pQueueCreateInfos = &queueInfo;
+            deviceInfo.enabledExtensionCount = 1;
+            deviceInfo.ppEnabledExtensionNames = enabledDeviceExtensions;
+            VkDevice device = VK_NULL_HANDLE;
+            result = createDevice(physical, &deviceInfo, nullptr, &device);
+            if (result != VK_SUCCESS || device == VK_NULL_HANDLE) continue;
+            auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getInstanceProcAddr(instance, "vkGetDeviceProcAddr"));
+            auto destroyDevice = getDeviceProcAddr ?
+                reinterpret_cast<PFN_vkDestroyDevice>(getDeviceProcAddr(device, "vkDestroyDevice")) : nullptr;
+            if (destroyDevice) {
+                destroyDevice(device, nullptr);
+                deviceReady = true;
+                log::info("FALKANA_NATIVE_VULKAN status=PASS stage=DEVICE_BRINGUP api=1.1 device={} graphics_queue_family={} swapchain_extension=yes android_window_touched=no",
+                    properties.deviceName, graphicsQueue);
+                break;
+            }
         }
-        VkExtent2D extent = capabilities.currentExtent;
-        if (extent.width == UINT32_MAX || extent.height == UINT32_MAX) {
-            const auto width = static_cast<std::uint32_t>(std::max(1, ANativeWindow_getWidth(nativeWindow)));
-            const auto height = static_cast<std::uint32_t>(std::max(1, ANativeWindow_getHeight(nativeWindow)));
-            extent.width = std::clamp(width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
-            extent.height = std::clamp(height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
-        }
-        std::uint32_t imageCount = capabilities.minImageCount + 1;
-        if (capabilities.maxImageCount && imageCount > capabilities.maxImageCount) imageCount = capabilities.maxImageCount;
-        const VkCompositeAlphaFlagBitsKHR alphaModes[] = {
-            VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
-            VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
-        };
-        VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-        for (auto mode : alphaModes) if (capabilities.supportedCompositeAlpha & mode) { compositeAlpha = mode; break; }
-        const bool swapchainFnsReady = createSwapchain && destroySwapchain && getSwapchainImages;
-        const bool swapchainInputsReady = surfaceResult == VK_SUCCESS && formatCount &&
-            (capabilities.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) &&
-            (capabilities.supportedTransforms & capabilities.currentTransform);
-        VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-        VkResult swapchainResult = VK_ERROR_INITIALIZATION_FAILED;
-        if (queue && swapchainFnsReady && swapchainInputsReady && extent.width && extent.height) {
-            VkSwapchainCreateInfoKHR swapInfo{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
-            swapInfo.surface = surface;
-            swapInfo.minImageCount = imageCount;
-            swapInfo.imageFormat = chosenFormat.format;
-            swapInfo.imageColorSpace = chosenFormat.colorSpace;
-            swapInfo.imageExtent = extent;
-            swapInfo.imageArrayLayers = 1;
-            swapInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-            swapInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-            swapInfo.preTransform = capabilities.currentTransform;
-            swapInfo.compositeAlpha = compositeAlpha;
-            swapInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-            swapInfo.clipped = VK_TRUE;
-            swapchainResult = createSwapchain(device, &swapInfo, nullptr, &swapchain);
-        }
-        std::uint32_t swapchainImageCount = 0;
-        if (swapchainResult == VK_SUCCESS && swapchain)
-            swapchainResult = getSwapchainImages(device, swapchain, &swapchainImageCount, nullptr);
-        deviceReady = queue != VK_NULL_HANDLE && swapchainResult == VK_SUCCESS &&
-            swapchain != VK_NULL_HANDLE && swapchainImageCount >= capabilities.minImageCount;
-        log::info("FALKANA_NATIVE_VULKAN status={} backend=NATIVE_VULKAN api={}.{} device={} vendor_id=0x{:04x} device_id=0x{:04x} queue_family={} surface_present=yes swapchain={} extent={}x{} images={} result={}",
-                  deviceReady ? "PASS" : "FAIL", VK_API_VERSION_MAJOR(properties.apiVersion),
-                  VK_API_VERSION_MINOR(properties.apiVersion), properties.deviceName,
-                  properties.vendorID, properties.deviceID, graphicsQueue,
-                  swapchain ? "created" : "missing", extent.width, extent.height,
-                  swapchainImageCount, static_cast<int>(swapchainResult));
-        if (swapchain && destroySwapchain) destroySwapchain(device, swapchain, nullptr);
-        if (destroyDevice) destroyDevice(device, nullptr);
-        if (deviceReady) break;
     }
-
-    if (!deviceReady) {
-        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=GRAPHICS_DEVICE_CREATE reason=NO_VULKAN_1_1_GRAPHICS_DEVICE_WITH_SWAPCHAIN");
-    }
-    destroySurface(instance, surface, nullptr);
+    if (!deviceReady)
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=DEVICE_BRINGUP reason=NO_VULKAN_1_1_GRAPHICS_DEVICE_WITH_SWAPCHAIN");
     destroyInstance(instance, nullptr);
-    ANativeWindow_release(nativeWindow);
     dlclose(loader);
 #else
     log::info("FALKANA_NATIVE_VULKAN status=SKIPPED reason=ANDROID64_ONLY");

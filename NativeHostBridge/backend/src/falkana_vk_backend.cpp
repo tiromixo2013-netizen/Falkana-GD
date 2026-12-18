@@ -55,8 +55,6 @@ void destroyAll() {
     destroySwapchain();
     if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
     if(gAcquire)vkDestroySemaphore(gDevice,gAcquire,nullptr);
-    for(auto semaphore:gCompletePerImage) if(semaphore) vkDestroySemaphore(gDevice,semaphore,nullptr);
-    gCompletePerImage.clear();
     gFence=VK_NULL_HANDLE;gAcquire=VK_NULL_HANDLE;
     if(gDevice){vkDeviceWaitIdle(gDevice);vkDestroyDevice(gDevice,nullptr);gDevice=VK_NULL_HANDLE;}
     if(gInstance){vkDestroyInstance(gInstance,nullptr);gInstance=VK_NULL_HANDLE;}
@@ -85,6 +83,7 @@ bool chooseDevice() {
     for(auto p:ds){
         if(!hasExtension(p,VK_KHR_SWAPCHAIN_EXTENSION_NAME))continue;
         std::uint32_t qn=0;vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
+        if(!qn)continue;
         std::vector<VkQueueFamilyProperties> qs(qn);vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,qs.data());
         for(std::uint32_t i=0;i<qn;++i) {
             if(!(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT))continue;
@@ -182,7 +181,7 @@ bool presentClearFrame() {
     vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&toPresent);
     if((r=vkEndCommandBuffer(cmd))!=VK_SUCCESS){error("vkEndCommandBuffer",r);return false;}
     VkPipelineStageFlags waitStage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.waitSemaphoreCount=1;submit.pWaitSemaphores=&gAcquire;submit.pWaitDstStageMask=&waitStage;submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;submit.signalSemaphoreCount=1;submit.pSignalSemaphores=&gCompletePerImage[index];
-    vkResetFences(gDevice,1,&gFence);
+    if((r=vkResetFences(gDevice,1,&gFence))!=VK_SUCCESS){error("vkResetFences",r);return false;}
     if((r=vkQueueSubmit(gQueue,1,&submit,gFence))!=VK_SUCCESS){error("vkQueueSubmit",r);return false;}
     VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};present.waitSemaphoreCount=1;present.pWaitSemaphores=&gCompletePerImage[index];present.swapchainCount=1;present.pSwapchains=&gSwapchain;present.pImageIndices=&index;
     r=vkQueuePresentKHR(gQueue,&present);if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR){error("vkQueuePresentKHR",r);return false;}
@@ -194,10 +193,22 @@ extern "C" __attribute__((visibility("default"))) const FalkanaVkDiagnosticsV1* 
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v1(void* nativeWindow,std::uint32_t,std::uint32_t){
     std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(nativeWindow);
     if(!window){std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"null ANativeWindow");return 0;}
-    if(gDevice){destroyAll();}
+    if(gInstance||gDevice||gWindow)destroyAll();
+    gDiag.flags=0;
+    gDiag.last_error[0]='\\0';
+    gDiag.physical_device[0]='\\0';
+    gDiag.backend_path[0]='\\0';
+    std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");
     ANativeWindow_acquire(window);gWindow=window;
-    if(!createInstance()||!chooseDevice()||!createDevice()||!createSurfaceAndSwapchain(window))return 0;
-    return presentClearFrame()?1:0;
+    if(!createInstance()||!chooseDevice()||!createDevice()||!createSurfaceAndSwapchain(window)){
+        destroyAll();
+        return 0;
+    }
+    if(!presentClearFrame()){
+        destroyAll();
+        return 0;
+    }
+    return 1;
 }
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surface_changed_v1(void* w,std::uint32_t,std::uint32_t){
     std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(w);if(!window||!gDevice)return;

@@ -195,9 +195,9 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v
     if(!window){std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"null ANativeWindow");return 0;}
     if(gInstance||gDevice||gWindow)destroyAll();
     gDiag.flags=0;
-    gDiag.last_error[0]='\\0';
-    gDiag.physical_device[0]='\\0';
-    gDiag.backend_path[0]='\\0';
+    gDiag.last_error[0]='\0';
+    gDiag.physical_device[0]='\0';
+    gDiag.backend_path[0]='\0';
     std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");
     ANativeWindow_acquire(window);gWindow=window;
     if(!createInstance()||!chooseDevice()||!createDevice()||!createSurfaceAndSwapchain(window)){

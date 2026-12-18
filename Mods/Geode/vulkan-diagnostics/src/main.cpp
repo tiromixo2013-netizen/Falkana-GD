@@ -2641,8 +2641,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
-                callNumber, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
+                callNumber, textureGeneration, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
                 pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize
             );
         }
@@ -2666,8 +2666,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
             const auto textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
-                getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
+                textureGeneration, getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
                 bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
             );
         } else {
@@ -2682,8 +2682,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
             const auto textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithETCFile gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
-                getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithETCFile generation={} gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
+                textureGeneration, getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
                 bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
             );
         } else {
@@ -2698,8 +2698,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
             const auto textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithPVRFile gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
-                getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithPVRFile generation={} gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
+                textureGeneration, getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
                 bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh()
             );
         } else {

@@ -7,6 +7,7 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <android/native_window.h>
+#define VK_USE_PLATFORM_ANDROID_KHR 1
 #include <vulkan/vulkan.h>
 #include <sys/utsname.h>
 #include <dlfcn.h>
@@ -28,6 +29,8 @@
 #include <array>
 #include <vector>
 #include <thread>
+#include <chrono>
+#include <mutex>
 
 using namespace geode::prelude;
 
@@ -248,6 +251,8 @@ std::atomic<std::uintptr_t> gCocosCurrentContext{0}, gCocosCurrentSurface{0}, gC
 std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{0}, gLastGlContext{0};
 std::atomic<int> gLastNativeWidth{0}, gLastNativeHeight{0}, gLastNativeFormat{0};
 std::atomic<int> gLastSurfaceWidth{0}, gLastSurfaceHeight{0};
+std::mutex gVulkanWindowMutex;
+ANativeWindow* gVulkanNativeWindow = nullptr;
 std::atomic<int> gLastRed{0}, gLastGreen{0}, gLastBlue{0}, gLastAlpha{0}, gLastDepth{0}, gLastStencil{0};
 
 EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
@@ -296,6 +301,15 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
                 tid, expectedGlTid, threadName);
         }
         gLastGlWindow.store(reinterpret_cast<std::uintptr_t>(window));
+#if defined(GEODE_IS_ANDROID64)
+        if (window) {
+            auto* nextWindow = reinterpret_cast<ANativeWindow*>(window);
+            std::lock_guard<std::mutex> lock(gVulkanWindowMutex);
+            ANativeWindow_acquire(nextWindow);
+            if (gVulkanNativeWindow) ANativeWindow_release(gVulkanNativeWindow);
+            gVulkanNativeWindow = nextWindow;
+        }
+#endif
         gLastGlSurface.store(reinterpret_cast<std::uintptr_t>(surface));
         gLastGlDisplay.store(reinterpret_cast<std::uintptr_t>(display));
         gLastGlContext.store(reinterpret_cast<std::uintptr_t>(currentContext));
@@ -936,10 +950,26 @@ void runNativeVulkan11Probe() {
     instanceInfo.pApplicationInfo = &appInfo;
     instanceInfo.enabledExtensionCount = 2;
     instanceInfo.ppEnabledExtensionNames = enabledInstanceExtensions;
+    ANativeWindow* nativeWindow = nullptr;
+    for (int attempt = 0; attempt < 300 && !nativeWindow; ++attempt) {
+        {
+            std::lock_guard<std::mutex> lock(gVulkanWindowMutex);
+            nativeWindow = gVulkanNativeWindow;
+            if (nativeWindow) ANativeWindow_acquire(nativeWindow);
+        }
+        if (!nativeWindow) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    if (!nativeWindow) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=ANDROID_WINDOW reason=NO_CAPTURED_GAME_NATIVE_WINDOW timeout_ms=15000");
+        dlclose(loader);
+        return;
+    }
+
     VkInstance instance = VK_NULL_HANDLE;
     result = createInstance(&instanceInfo, nullptr, &instance);
     if (result != VK_SUCCESS || instance == VK_NULL_HANDLE) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=CREATE_INSTANCE result={}", static_cast<int>(result));
+        ANativeWindow_release(nativeWindow);
         dlclose(loader);
         return;
     }
@@ -951,20 +981,44 @@ void runNativeVulkan11Probe() {
     auto getQueueFamilyProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
     auto enumerateDeviceExtensions = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(getInstanceProcAddr(instance, "vkEnumerateDeviceExtensionProperties"));
     auto createDevice = reinterpret_cast<PFN_vkCreateDevice>(getInstanceProcAddr(instance, "vkCreateDevice"));
+    auto createAndroidSurface = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(getInstanceProcAddr(instance, "vkCreateAndroidSurfaceKHR"));
+    auto destroySurface = reinterpret_cast<PFN_vkDestroySurfaceKHR>(getInstanceProcAddr(instance, "vkDestroySurfaceKHR"));
+    auto getSurfaceSupport = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceSurfaceSupportKHR"));
+    auto getSurfaceCapabilities = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR"));
+    auto getSurfaceFormats = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceSurfaceFormatsKHR"));
     if (!destroyInstance || !enumeratePhysicalDevices || !getPhysicalDeviceProperties ||
-        !getQueueFamilyProperties || !enumerateDeviceExtensions || !createDevice) {
+        !getQueueFamilyProperties || !enumerateDeviceExtensions || !createDevice ||
+        !createAndroidSurface || !destroySurface || !getSurfaceSupport ||
+        !getSurfaceCapabilities || !getSurfaceFormats) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=INSTANCE_ENTRYPOINTS");
         if (destroyInstance) destroyInstance(instance, nullptr);
+        ANativeWindow_release(nativeWindow);
         dlclose(loader);
         return;
     }
+
+    VkAndroidSurfaceCreateInfoKHR surfaceInfo{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+    surfaceInfo.window = nativeWindow;
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    result = createAndroidSurface(instance, &surfaceInfo, nullptr, &surface);
+    if (result != VK_SUCCESS || surface == VK_NULL_HANDLE) {
+        log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=CREATE_ANDROID_SURFACE result={}", static_cast<int>(result));
+        destroyInstance(instance, nullptr);
+        ANativeWindow_release(nativeWindow);
+        dlclose(loader);
+        return;
+    }
+    log::info("FALKANA_NATIVE_VULKAN status=PASS stage=CREATE_ANDROID_SURFACE native_window={} size={}x{}",
+        static_cast<void*>(nativeWindow), ANativeWindow_getWidth(nativeWindow), ANativeWindow_getHeight(nativeWindow));
 
     std::uint32_t physicalCount = 0;
     result = enumeratePhysicalDevices(instance, &physicalCount, nullptr);
     if (result != VK_SUCCESS || physicalCount == 0) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=PHYSICAL_DEVICE_ENUMERATION result={} count={}",
                    static_cast<int>(result), physicalCount);
+        destroySurface(instance, surface, nullptr);
         destroyInstance(instance, nullptr);
+        ANativeWindow_release(nativeWindow);
         dlclose(loader);
         return;
     }
@@ -972,7 +1026,9 @@ void runNativeVulkan11Probe() {
     result = enumeratePhysicalDevices(instance, &physicalCount, physicalDevices.data());
     if (result != VK_SUCCESS) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=PHYSICAL_DEVICE_LIST result={}", static_cast<int>(result));
+        destroySurface(instance, surface, nullptr);
         destroyInstance(instance, nullptr);
+        ANativeWindow_release(nativeWindow);
         dlclose(loader);
         return;
     }
@@ -989,7 +1045,10 @@ void runNativeVulkan11Probe() {
         if (queueCount) getQueueFamilyProperties(physical, &queueCount, queues.data());
         std::uint32_t graphicsQueue = UINT32_MAX;
         for (std::uint32_t i = 0; i < queueCount; ++i) {
-            if (queues[i].queueCount && (queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) {
+            if (!queues[i].queueCount || !(queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
+            VkBool32 presentSupported = VK_FALSE;
+            const VkResult presentResult = getSurfaceSupport(physical, i, surface, &presentSupported);
+            if (presentResult == VK_SUCCESS && presentSupported) {
                 graphicsQueue = i;
                 break;
             }
@@ -1026,14 +1085,76 @@ void runNativeVulkan11Probe() {
         auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getInstanceProcAddr(instance, "vkGetDeviceProcAddr"));
         auto destroyDevice = getDeviceProcAddr ? reinterpret_cast<PFN_vkDestroyDevice>(getDeviceProcAddr(device, "vkDestroyDevice")) : nullptr;
         auto getDeviceQueue = getDeviceProcAddr ? reinterpret_cast<PFN_vkGetDeviceQueue>(getDeviceProcAddr(device, "vkGetDeviceQueue")) : nullptr;
+        auto createSwapchain = getDeviceProcAddr ? reinterpret_cast<PFN_vkCreateSwapchainKHR>(getDeviceProcAddr(device, "vkCreateSwapchainKHR")) : nullptr;
+        auto destroySwapchain = getDeviceProcAddr ? reinterpret_cast<PFN_vkDestroySwapchainKHR>(getDeviceProcAddr(device, "vkDestroySwapchainKHR")) : nullptr;
+        auto getSwapchainImages = getDeviceProcAddr ? reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(getDeviceProcAddr(device, "vkGetSwapchainImagesKHR")) : nullptr;
         VkQueue queue = VK_NULL_HANDLE;
         if (getDeviceQueue) getDeviceQueue(device, graphicsQueue, 0, &queue);
-        deviceReady = queue != VK_NULL_HANDLE;
-        log::info("FALKANA_NATIVE_VULKAN status={} backend=NATIVE_VULKAN api={}.{} device={} vendor_id=0x{:04x} device_id=0x{:04x} queue_family={} swapchain_extension={} logical_device={} queue={}",
+        VkSurfaceCapabilitiesKHR capabilities{};
+        VkResult surfaceResult = getSurfaceCapabilities(physical, surface, &capabilities);
+        std::uint32_t formatCount = 0;
+        if (surfaceResult == VK_SUCCESS) surfaceResult = getSurfaceFormats(physical, surface, &formatCount, nullptr);
+        std::vector<VkSurfaceFormatKHR> formats(formatCount);
+        if (surfaceResult == VK_SUCCESS && formatCount) surfaceResult = getSurfaceFormats(physical, surface, &formatCount, formats.data());
+        VkSurfaceFormatKHR chosenFormat{};
+        if (surfaceResult == VK_SUCCESS && formatCount) {
+            chosenFormat = formats.front();
+            for (const auto& candidate : formats) {
+                if (candidate.format == VK_FORMAT_R8G8B8A8_UNORM || candidate.format == VK_FORMAT_B8G8R8A8_UNORM) {
+                    chosenFormat = candidate;
+                    break;
+                }
+            }
+        }
+        VkExtent2D extent = capabilities.currentExtent;
+        if (extent.width == UINT32_MAX || extent.height == UINT32_MAX) {
+            const auto width = static_cast<std::uint32_t>(std::max(1, ANativeWindow_getWidth(nativeWindow)));
+            const auto height = static_cast<std::uint32_t>(std::max(1, ANativeWindow_getHeight(nativeWindow)));
+            extent.width = std::clamp(width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
+            extent.height = std::clamp(height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
+        }
+        std::uint32_t imageCount = capabilities.minImageCount + 1;
+        if (capabilities.maxImageCount && imageCount > capabilities.maxImageCount) imageCount = capabilities.maxImageCount;
+        const VkCompositeAlphaFlagBitsKHR alphaModes[] = {
+            VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+        };
+        VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+        for (auto mode : alphaModes) if (capabilities.supportedCompositeAlpha & mode) { compositeAlpha = mode; break; }
+        const bool swapchainFnsReady = createSwapchain && destroySwapchain && getSwapchainImages;
+        const bool swapchainInputsReady = surfaceResult == VK_SUCCESS && formatCount &&
+            (capabilities.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) &&
+            (capabilities.supportedTransforms & capabilities.currentTransform);
+        VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+        VkResult swapchainResult = VK_ERROR_INITIALIZATION_FAILED;
+        if (queue && swapchainFnsReady && swapchainInputsReady && extent.width && extent.height) {
+            VkSwapchainCreateInfoKHR swapInfo{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
+            swapInfo.surface = surface;
+            swapInfo.minImageCount = imageCount;
+            swapInfo.imageFormat = chosenFormat.format;
+            swapInfo.imageColorSpace = chosenFormat.colorSpace;
+            swapInfo.imageExtent = extent;
+            swapInfo.imageArrayLayers = 1;
+            swapInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+            swapInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+            swapInfo.preTransform = capabilities.currentTransform;
+            swapInfo.compositeAlpha = compositeAlpha;
+            swapInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+            swapInfo.clipped = VK_TRUE;
+            swapchainResult = createSwapchain(device, &swapInfo, nullptr, &swapchain);
+        }
+        std::uint32_t swapchainImageCount = 0;
+        if (swapchainResult == VK_SUCCESS && swapchain)
+            swapchainResult = getSwapchainImages(device, swapchain, &swapchainImageCount, nullptr);
+        deviceReady = queue != VK_NULL_HANDLE && swapchainResult == VK_SUCCESS &&
+            swapchain != VK_NULL_HANDLE && swapchainImageCount >= capabilities.minImageCount;
+        log::info("FALKANA_NATIVE_VULKAN status={} backend=NATIVE_VULKAN api={}.{} device={} vendor_id=0x{:04x} device_id=0x{:04x} queue_family={} surface_present=yes swapchain={} extent={}x{} images={} result={}",
                   deviceReady ? "PASS" : "FAIL", VK_API_VERSION_MAJOR(properties.apiVersion),
                   VK_API_VERSION_MINOR(properties.apiVersion), properties.deviceName,
                   properties.vendorID, properties.deviceID, graphicsQueue,
-                  hasSwapchain ? "yes" : "no", device ? "created" : "missing", queue ? "created" : "missing");
+                  swapchain ? "created" : "missing", extent.width, extent.height,
+                  swapchainImageCount, static_cast<int>(swapchainResult));
+        if (swapchain && destroySwapchain) destroySwapchain(device, swapchain, nullptr);
         if (destroyDevice) destroyDevice(device, nullptr);
         if (deviceReady) break;
     }
@@ -1041,7 +1162,9 @@ void runNativeVulkan11Probe() {
     if (!deviceReady) {
         log::error("FALKANA_NATIVE_VULKAN status=FAIL stage=GRAPHICS_DEVICE_CREATE reason=NO_VULKAN_1_1_GRAPHICS_DEVICE_WITH_SWAPCHAIN");
     }
+    destroySurface(instance, surface, nullptr);
     destroyInstance(instance, nullptr);
+    ANativeWindow_release(nativeWindow);
     dlclose(loader);
 #else
     log::info("FALKANA_NATIVE_VULKAN status=SKIPPED reason=ANDROID64_ONLY");

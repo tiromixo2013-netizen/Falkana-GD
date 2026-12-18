@@ -2445,12 +2445,12 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.anchorY = anchor.y;
         snapshot.contentWidth = content.width;
         snapshot.contentHeight = content.height;
-        const auto& textureRect = getTextureRect();
+        const auto& textureRect = m_obRect;
         snapshot.textureRectX = textureRect.origin.x;
         snapshot.textureRectY = textureRect.origin.y;
         snapshot.textureRectWidth = textureRect.size.width;
         snapshot.textureRectHeight = textureRect.size.height;
-        const auto blend = getBlendFunc();
+        const auto blend = m_sBlendFunc;
         snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
         snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
         snapshot.vertexZ = getVertexZ();

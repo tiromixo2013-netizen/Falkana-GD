@@ -54,6 +54,8 @@ struct TextureResource {
 };
 std::unordered_map<std::uint64_t, TextureResource> gTextures;
 
+void error(const char* where, VkResult r);
+
 std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags required) {
     VkPhysicalDeviceMemoryProperties props{};
     vkGetPhysicalDeviceMemoryProperties(gPhysical, &props);

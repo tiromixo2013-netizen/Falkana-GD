@@ -2631,6 +2631,7 @@ std::atomic<std::uint64_t> gValidatedSpriteFrames{0};
 std::atomic<bool> gVulkanSurfaceStartInProgress{false};
 std::atomic<bool> gVulkanSurfaceStarted{false};
 std::atomic<unsigned> gVulkanSurfaceStartAttempts{0};
+std::atomic<bool> gVulkanSurfaceOwnershipBlockerReported{false};
 
 // Create a Vulkan surface/swapchain only after the real Cocos draw thread,
 // EGL context and EGL surface have been correlated. This does not submit or
@@ -2642,6 +2643,21 @@ void tryStartVulkanSurfaceAfterThreadValidation() {
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     if (!requested || requested() != 1) return;
+
+    // EGL and Vulkan WSI cannot safely compete for the same Android native
+    // window. Keep the game on its original EGL surface until the GLThread has
+    // explicitly unbound its context and destroyed that exact game surface.
+    if (!gGameEglContextUnbound.load(std::memory_order_acquire) ||
+        !gGameEglSurfaceDestroyed.load(std::memory_order_acquire)) {
+        bool expectedBlocker = false;
+        if (gVulkanSurfaceOwnershipBlockerReported.compare_exchange_strong(
+                expectedBlocker, true, std::memory_order_acq_rel)) {
+            log::warn("FALKANA_VK_SURFACE_START status=BLOCKED reason=EGL_STILL_OWNS_GAME_WINDOW context_unbound={} surface_destroyed={} policy=NO_COMPETING_WSI",
+                gGameEglContextUnbound.load() ? "yes" : "no",
+                gGameEglSurfaceDestroyed.load() ? "yes" : "no");
+        }
+        return;
+    }
 
     bool expected = false;
     if (!gVulkanSurfaceStartInProgress.compare_exchange_strong(

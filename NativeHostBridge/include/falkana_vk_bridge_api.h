@@ -25,6 +25,15 @@ struct FalkanaVkDiagnosticsV1 {
     char last_error[256];
 };
 
+struct FalkanaVkVertexV1 {
+    float x, y, u, v;
+    std::uint8_t r, g, b, a;
+};
+struct FalkanaVkSpriteV1 {
+    std::uint64_t texture_generation;
+    FalkanaVkVertexV1 vertices[4];
+};
+
 extern "C" {
 __attribute__((visibility("default")))
 // May be called by Geode after dlopen from .geode resources; JNI_OnLoad is not required.
@@ -60,6 +69,10 @@ void falkana_vk_stop_v1();
 __attribute__((visibility("default")))
 int falkana_vk_load_sprite_shaders_v1(const void* vertex_bytes, std::size_t vertex_size,
     const void* fragment_bytes, std::size_t fragment_size);
+
+// Submits an ordered batch of textured sprite quads. Positions must be normalized device coordinates.
+__attribute__((visibility("default")))
+int falkana_vk_render_sprites_v1(const FalkanaVkSpriteV1* sprites, std::size_t sprite_count);
 
 // Uploads a tightly packed RGBA8 texture after the Vulkan device is ready.
 // Returns 1 only when the image and device-local memory are created and populated.

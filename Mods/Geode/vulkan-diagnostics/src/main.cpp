@@ -3222,6 +3222,72 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
     }
 };
 
+// CCDrawNode stores already-expanded triangle geometry in a CPU buffer. Turn
+// each triangle into a degenerate quad for the shared Vulkan sprite pipeline,
+// sampling the reserved 1x1 white texture.
+class $modify(FalkanaProbeDrawNode, CCDrawNode) {
+    void draw() {
+        CCDrawNode::draw();
+        if (!m_pBuffer || m_nBufferCount < 3) return;
+
+        auto* director = CCDirector::sharedDirector();
+        const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+        const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
+        const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
+        const auto blend = getBlendFunc();
+        const auto triangleCount = static_cast<unsigned int>(m_nBufferCount) / 3u;
+
+        for (unsigned int triangle = 0; triangle < triangleCount; ++triangle) {
+            FalkanaSpriteDrawRecord snapshot{};
+            snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;
+            snapshot.textureWidth = 1;
+            snapshot.textureHeight = 1;
+            snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
+            snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
+            snapshot.zOrder = triangle;
+
+            const auto copyVertex = [&](FalkanaSpriteVertex& out, const ccV2F_C4B_T2F& source) {
+                if (canProject) {
+                    const auto world = convertToWorldSpace(cocos2d::CCPoint(
+                        source.vertices.x, source.vertices.y));
+                    out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                    out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                    snapshot.transformValid = 1;
+                } else {
+                    out.x = source.vertices.x;
+                    out.y = source.vertices.y;
+                }
+                out.z = 0.f;
+                out.red = source.colors.r;
+                out.green = source.colors.g;
+                out.blue = source.colors.b;
+                out.alpha = source.colors.a;
+                out.u = 0.5f;
+                out.v = 0.5f;
+            };
+
+            const auto base = triangle * 3u;
+            copyVertex(snapshot.vertices[0], m_pBuffer[base]);
+            copyVertex(snapshot.vertices[1], m_pBuffer[base + 1u]);
+            copyVertex(snapshot.vertices[2], m_pBuffer[base + 2u]);
+            snapshot.vertices[3] = snapshot.vertices[2];
+            snapshot.vertexZ = 0.f;
+
+            std::uint64_t sequence = 0;
+            {
+                std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+                sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+                const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
+                gSpriteDrawSnapshots[slot] = snapshot;
+            }
+            if (sequence >= kSpriteSnapshotCapacity)
+                gSpriteSnapshotOverwrites.fetch_add(1, std::memory_order_relaxed);
+            gObservedDrawNodeTriangles.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+};
+
 // Observe the raw-data upload entry point. The hook deliberately forwards the original pointer unchanged.
 // original pointer unchanged and does not retain/copy it yet: Cocos upload
 // formats include packed and compressed paths whose byte layout must be

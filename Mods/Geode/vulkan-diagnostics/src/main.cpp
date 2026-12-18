@@ -48,7 +48,7 @@ bool persistVulkanStartupRequestFromGeode(bool enabled) {
     std::fclose(cmdline);
     if (!count) return false;
     std::string package(packageBuffer, count);
-    const auto nul = package.find('\\0');
+    const auto nul = package.find('\0');
     if (nul != std::string::npos) package.resize(nul);
     if (package.empty()) return false;
     const std::string path = "/data/user/0/" + package + "/files/falkana-vulkan-startup-request";

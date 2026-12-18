@@ -35,6 +35,7 @@ VkShaderModule gSpriteFragmentShader=VK_NULL_HANDLE;
 VkRenderPass gSpriteRenderPass=VK_NULL_HANDLE;
 std::vector<VkFramebuffer> gSpriteFramebuffers;
 VkDescriptorSetLayout gSpriteDescriptorLayout=VK_NULL_HANDLE;
+VkDescriptorPool gSpriteDescriptorPool=VK_NULL_HANDLE;
 VkPipelineLayout gSpritePipelineLayout=VK_NULL_HANDLE;
 VkPipeline gSpritePipeline=VK_NULL_HANDLE;
 bool gSwapchainColorAttachment=false;
@@ -47,6 +48,7 @@ struct TextureResource {
     VkDeviceMemory memory = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
     VkSampler sampler = VK_NULL_HANDLE;
+    VkDescriptorSet descriptor = VK_NULL_HANDLE;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
 };
@@ -71,6 +73,26 @@ void destroyTextures() {
         if (item.second.memory) vkFreeMemory(gDevice, item.second.memory, nullptr);
     }
     gTextures.clear();
+}
+
+bool allocateTextureDescriptor(TextureResource& texture) {
+    if (!gSpriteDescriptorPool || !gSpriteDescriptorLayout || !texture.view || !texture.sampler) return false;
+    VkDescriptorSetAllocateInfo alloc{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+    alloc.descriptorPool = gSpriteDescriptorPool;
+    alloc.descriptorSetCount = 1;
+    alloc.pSetLayouts = &gSpriteDescriptorLayout;
+    VkResult result = vkAllocateDescriptorSets(gDevice, &alloc, &texture.descriptor);
+    if (result != VK_SUCCESS) { error("vkAllocateDescriptorSets(texture)", result); return false; }
+    VkDescriptorImageInfo image{};
+    image.sampler = texture.sampler; image.imageView = texture.view;
+    image.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    write.dstSet = texture.descriptor; write.dstBinding = 0;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.pImageInfo = &image;
+    vkUpdateDescriptorSets(gDevice, 1, &write, 0, nullptr);
+    return true;
 }
 
 bool uploadRgba8Texture(std::uint64_t generation, std::uint32_t width,
@@ -200,7 +222,14 @@ bool uploadRgba8Texture(std::uint64_t generation, std::uint32_t width,
         vkFreeMemory(gDevice, imageMemory, nullptr);
         return false;
     }
-    TextureResource resource{image, imageMemory, view, sampler, width, height};
+    TextureResource resource{};
+    resource.image=image; resource.memory=imageMemory; resource.view=view;
+    resource.sampler=sampler; resource.width=width; resource.height=height;
+    if (gSpriteDescriptorPool && !allocateTextureDescriptor(resource)) {
+        vkDestroySampler(gDevice,sampler,nullptr); vkDestroyImageView(gDevice,view,nullptr);
+        vkDestroyImage(gDevice,image,nullptr); vkFreeMemory(gDevice,imageMemory,nullptr);
+        return false;
+    }
     try { gTextures.emplace(generation, resource); }
     catch (...) {
         vkDestroySampler(gDevice, sampler, nullptr);
@@ -228,6 +257,9 @@ void destroySpriteRenderObjects() {
     gSpriteFramebuffers.clear();
     if (gSpritePipeline) vkDestroyPipeline(gDevice, gSpritePipeline, nullptr);
     gSpritePipeline = VK_NULL_HANDLE;
+    if (gSpriteDescriptorPool) vkDestroyDescriptorPool(gDevice, gSpriteDescriptorPool, nullptr);
+    gSpriteDescriptorPool = VK_NULL_HANDLE;
+    for (auto& entry : gTextures) entry.second.descriptor = VK_NULL_HANDLE;
     if (gSpritePipelineLayout) vkDestroyPipelineLayout(gDevice, gSpritePipelineLayout, nullptr);
     gSpritePipelineLayout = VK_NULL_HANDLE;
     if (gSpriteDescriptorLayout) vkDestroyDescriptorSetLayout(gDevice, gSpriteDescriptorLayout, nullptr);
@@ -355,10 +387,18 @@ bool createSpriteRenderObjects() {
     ds.bindingCount = 1; ds.pBindings = &textureBinding;
     vr = vkCreateDescriptorSetLayout(gDevice, &ds, nullptr, &gSpriteDescriptorLayout);
     if (vr != VK_SUCCESS) { error("vkCreateDescriptorSetLayout(sprite)", vr); return false; }
+    VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2048};
+    VkDescriptorPoolCreateInfo pool{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+    pool.maxSets = 2048; pool.poolSizeCount = 1; pool.pPoolSizes = &poolSize;
+    vr = vkCreateDescriptorPool(gDevice, &pool, nullptr, &gSpriteDescriptorPool);
+    if (vr != VK_SUCCESS) { error("vkCreateDescriptorPool(sprite)", vr); return false; }
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1; pl.pSetLayouts = &gSpriteDescriptorLayout;
     vr = vkCreatePipelineLayout(gDevice, &pl, nullptr, &gSpritePipelineLayout);
     if (vr != VK_SUCCESS) { error("vkCreatePipelineLayout(sprite)", vr); return false; }
+    for (auto& entry : gTextures) {
+        if (!allocateTextureDescriptor(entry.second)) return false;
+    }
 
     if (!gSpriteVertexShader || !gSpriteFragmentShader) return true;
     VkPipelineShaderStageCreateInfo stages[2]{};

@@ -2559,13 +2559,15 @@ std::atomic<std::uint64_t> gSpriteSnapshotsWithoutTextureGeneration{0};
 std::atomic<std::uint64_t> gValidatedSpriteFrames{0};
 std::atomic<bool> gVulkanSurfaceStartInProgress{false};
 std::atomic<bool> gVulkanSurfaceStarted{false};
+std::atomic<unsigned> gVulkanSurfaceStartAttempts{0};
 
 // Create a Vulkan surface/swapchain only after the real Cocos draw thread,
 // EGL context and EGL surface have been correlated. This does not submit or
 // present a Vulkan frame; GLES remains the live presentation owner.
 void tryStartVulkanSurfaceAfterThreadValidation() {
     if (!gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
-        gVulkanSurfaceStarted.load(std::memory_order_acquire)) return;
+        gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
+        gVulkanSurfaceStartAttempts.load(std::memory_order_acquire) >= 3) return;
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     if (!requested || requested() != 1) return;
@@ -2585,6 +2587,7 @@ void tryStartVulkanSurfaceAfterThreadValidation() {
         return;
     }
 
+    gVulkanSurfaceStartAttempts.fetch_add(1, std::memory_order_acq_rel);
     const int width = ANativeWindow_getWidth(window);
     const int height = ANativeWindow_getHeight(window);
     auto start = reinterpret_cast<int (*)(void*, std::uint32_t, std::uint32_t)>(

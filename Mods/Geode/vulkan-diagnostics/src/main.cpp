@@ -363,7 +363,11 @@ std::atomic<std::uintptr_t> gLastGlWindow{0}, gLastGlSurface{0}, gLastGlDisplay{
 EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface surface) {
     auto original = gOriginalDestroySurface;
     if (!original) return EGL_FALSE;
-    const bool isGameSurface = reinterpret_cast<std::uintptr_t>(surface) == gLastGlSurface.load();
+    const auto surfaceKey = reinterpret_cast<std::uintptr_t>(surface);
+    const auto displayKey = reinterpret_cast<std::uintptr_t>(display);
+    const bool isGameSurface = surfaceKey != 0 &&
+        surfaceKey == gLastGlSurface.load(std::memory_order_acquire) &&
+        displayKey == gLastGlDisplay.load(std::memory_order_acquire);
     const auto tid = static_cast<long long>(syscall(SYS_gettid));
     const auto threadName = currentThreadName();
     const EGLBoolean result = original(display, surface);
@@ -376,8 +380,14 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
         gVulkanTakeoverActive.store(false, std::memory_order_release);
         gVulkanPbufferSurface.store(0, std::memory_order_release);
     }
+    const auto currentDrawAfterDestroy = eglGetCurrentSurface(EGL_DRAW);
+    const auto currentReadAfterDestroy = eglGetCurrentSurface(EGL_READ);
+    const auto currentContextAfterDestroy = eglGetCurrentContext();
+    const bool currentBindingReleased = currentDrawAfterDestroy != surface &&
+        currentReadAfterDestroy != surface && currentContextAfterDestroy == EGL_NO_CONTEXT;
     const bool releasedGameSurface = result == EGL_TRUE && isGameSurface &&
-        tid != 0 && tid == gGlThreadTid.load() && gGameEglContextUnbound.load();
+        tid != 0 && tid == gGlThreadTid.load(std::memory_order_acquire) &&
+        gGameEglContextUnbound.load(std::memory_order_acquire) && currentBindingReleased;
     if (releasedGameSurface) {
         gGameEglSurfaceDestroyed.store(true, std::memory_order_release);
         // A prior vkCreateAndroidSurfaceKHR may have raced a transient EGL
@@ -393,9 +403,9 @@ EGLBoolean EGLAPIENTRY observeEglDestroySurface(EGLDisplay display, EGLSurface s
     log::info("FALKANA_EGL_DESTROY_SURFACE event={} success={} game_surface={} tid={} thread={} display={} surface={} current_draw={} current_read={} current_context={} policy=OBSERVE_ONLY",
         count, result == EGL_TRUE ? "yes" : "no", isGameSurface ? "yes" : "no",
         tid, threadName, static_cast<void*>(display), static_cast<void*>(surface),
-        static_cast<void*>(eglGetCurrentSurface(EGL_DRAW)),
-        static_cast<void*>(eglGetCurrentSurface(EGL_READ)),
-        static_cast<void*>(eglGetCurrentContext()));
+        static_cast<void*>(currentDrawAfterDestroy),
+        static_cast<void*>(currentReadAfterDestroy),
+        static_cast<void*>(currentContextAfterDestroy));
     return result;
 }
 

@@ -231,6 +231,7 @@ std::atomic<bool> gGameEglContextUnbound{false};
 std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
+std::atomic<bool> gVulkanSceneCoverageReady{false};
 std::atomic<bool> gVulkanCaptureEnabled{false};
 std::atomic<bool> gVulkanShadersReady{false};
 std::atomic<bool> gVulkanTakeoverFailed{false};
@@ -455,6 +456,7 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
     const bool takeoverSetting = startupRequested && eglOwnershipReleased &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
+        gVulkanSceneCoverageReady.load(std::memory_order_acquire) &&
         !gVulkanTakeoverFailed.load(std::memory_order_acquire);
     bool nativeWindowAlreadyEglOwned =
         gEglWindowOwnershipTrackingFailed.load(std::memory_order_acquire);
@@ -2817,6 +2819,7 @@ void clearPendingVulkanFrame() {
 
 void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     clearPendingVulkanFrame();
+    gVulkanSceneCoverageReady.store(false, std::memory_order_release);
     if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
     const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
     if (endSequence <= firstSequence) return;
@@ -2881,6 +2884,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
         unsupportedBlend == 0 && batch.size() == count;
+    gVulkanSceneCoverageReady.store(completeSnapshot, std::memory_order_release);
     const std::size_t stagedCount = batch.size();
 
     // Keep the Vulkan image advancing when an individual texture or drawable

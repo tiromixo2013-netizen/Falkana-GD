@@ -2410,16 +2410,22 @@ std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
     return generation;
 }
 
-void retainRgba8Texture(std::uint64_t generation, std::vector<std::uint8_t>&& bytes) {
-    if (!generation || bytes.empty()) return;
+bool retainRgba8Texture(std::uint64_t generation, std::vector<std::uint8_t>&& bytes) {
+    if (!generation || bytes.empty()) return false;
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     if (bytes.size() > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) {
         gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
-        return;
+        return false;
     }
     gCapturedRgba8Bytes += bytes.size();
     gCapturedRgba8Textures.emplace(generation, std::move(bytes));
     gTextureCaptureSuccesses.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+std::size_t capturedRgba8Bytes() {
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    return gCapturedRgba8Bytes;
 }
 
 std::uint64_t findTextureGeneration(const CCTexture2D* texture) {
@@ -2692,7 +2698,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
         const auto textureGeneration = registerTextureGeneration(this);
         const auto capturedBytes = rgba8Copy.size();
-        if (!rgba8Copy.empty()) retainRgba8Texture(textureGeneration, std::move(rgba8Copy));
+        const bool retainedRgba8 = !rgba8Copy.empty() &&
+            retainRgba8Texture(textureGeneration, std::move(rgba8Copy));
         const auto textureName = static_cast<unsigned int>(getName());
         const auto bitsPerPixel = bitsPerPixelForFormat(pixelFormat);
         bool firstSeen = false;
@@ -2705,10 +2712,10 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_captured_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} generation={} gl_name={} format={} format_name={} bpp={} size={}x{} data_present={} inventory={} rgba8_retained={} rgba8_candidate_bytes={} capture_total_bytes={} capture_successes={} capture_budget_drops={}",
                 callNumber, textureGeneration, textureName, static_cast<unsigned int>(pixelFormat), texturePixelFormatName(pixelFormat), bitsPerPixel,
-                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, capturedBytes,
-                gCapturedRgba8Bytes, gTextureCaptureSuccesses.load(), gTextureCaptureBudgetDrops.load()
+                pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize, retainedRgba8 ? "yes" : "no", capturedBytes,
+                capturedRgba8Bytes(), gTextureCaptureSuccesses.load(), gTextureCaptureBudgetDrops.load()
             );
         }
         if (callNumber == 1 || callNumber == 64 || callNumber == 256 ||

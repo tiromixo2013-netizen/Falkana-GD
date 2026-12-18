@@ -3044,12 +3044,6 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     }
 }
 
-// Defined with the GLES texture readback helpers below; used by the sprite
-// draw hook to recover textures whose registered generation has no Vulkan copy.
-bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
-                               unsigned int width, unsigned int height,
-                               GLenum& framebufferStatus);
-
 void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
     if (!gVulkanTakeoverActive.load(std::memory_order_acquire) ||
         !gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
@@ -3088,6 +3082,11 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
 }
 
 }
+
+// Forward declaration at the same (global) scope as the readback implementation.
+bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
+                               unsigned int width, unsigned int height,
+                               GLenum& framebufferStatus);
 
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {

@@ -52,3 +52,4 @@ jobs:
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14
+# Rebuild trigger for the EGL release observer compile fix.

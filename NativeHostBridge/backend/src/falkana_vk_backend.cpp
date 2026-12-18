@@ -285,8 +285,10 @@ void destroyAll() {
     if(gDevice) vkDeviceWaitIdle(gDevice);
     if(gSpriteVertexShader){vkDestroyShaderModule(gDevice,gSpriteVertexShader,nullptr);gSpriteVertexShader=VK_NULL_HANDLE;}
     if(gSpriteFragmentShader){vkDestroyShaderModule(gDevice,gSpriteFragmentShader,nullptr);gSpriteFragmentShader=VK_NULL_HANDLE;}
-    destroyTextures();
+    // Descriptor sets are owned by the swapchain render objects and refer
+    // to texture views. Tear those sets down before destroying their views.
     destroySwapchain();
+    destroyTextures();
     if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
     if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
     if(gAcquire)vkDestroySemaphore(gDevice,gAcquire,nullptr);
@@ -634,7 +636,19 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_load_sp
     if (gSpriteFragmentShader) vkDestroyShaderModule(gDevice, gSpriteFragmentShader, nullptr);
     gSpriteVertexShader = vertex;
     gSpriteFragmentShader = fragment;
-    std::snprintf(gDiag.last_error, sizeof(gDiag.last_error), "sprite SPIR-V modules loaded; graphics pipeline pending");
+    // Surface creation may have preceded shader loading. Rebuild the render
+    // objects now so a previously pending pipeline is actually created and
+    // all retained textures receive fresh descriptor sets.
+    if (gSpriteRenderPass) {
+        destroySpriteRenderObjects();
+        if (!createSpriteRenderObjects()) {
+            std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+                "sprite render objects could not be rebuilt after shader load");
+            return 0;
+        }
+    }
+    std::snprintf(gDiag.last_error, sizeof(gDiag.last_error), "sprite SPIR-V modules loaded; pipeline_ready=%s",
+        gSpritePipeline ? "yes" : "no");
     return 1;
 }
 

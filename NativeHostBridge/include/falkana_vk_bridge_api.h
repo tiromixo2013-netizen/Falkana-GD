@@ -3,6 +3,7 @@
 #include <cstddef>
 
 #define FALKANA_VK_BRIDGE_ABI_V1 1u
+#define FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1 UINT64_MAX
 
 enum FalkanaVkBridgeFlag : std::uint32_t {
     FALKANA_VK_BOOTSTRAP_LOADED = 1u << 0,

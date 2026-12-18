@@ -1,40 +1,35 @@
-# Falkana Vulkan Safe Runtime Loader v0.9.2
+# Falkana Native Vulkan 1.1 Diagnostics
 
-Android ARM64 Geode diagnostic package for Geometry Dash 2.2081 / Geode 5.11.2.
+Android ARM64 Geode diagnostic mod for Geometry Dash 2.2081 / Geode 5.11.2.
 
-## Current behavior
+## What this build actually does
 
-- Packages the pinned Vulkan Android ARM64 runtime libraries.
-- Emits a consolidated Vulkan capability / private Vulkan Pbuffer probe report.
-- Observes the system EGL lifecycle using pass-through hooks: display, initialize, context creation/destruction, make-current, window-surface creation, and buffer swaps.
-- Correlates Cocos EGL activity by native thread ID, context, and surface handles, including cases where Android changes the thread name.
-- Leaves the original system EGL calls and Cocos GLES dispatch unchanged.
+- Loads the Android system Vulkan loader (`libvulkan.so`) dynamically.
+- Checks Vulkan loader API 1.1 and required Android surface extensions.
+- Observes the original EGL lifecycle without redirecting or replacing system EGL.
+- Captures the Geometry Dash `ANativeWindow` and correlates the actual Cocos GL thread, EGL context, and surface.
+- Waits for the game GL thread to unbind its EGL context and destroy the exact game EGL surface before attempting Vulkan surface creation. It never forces EGL release.
+- When that release is observed, attempts Vulkan instance, Android surface, physical-device, graphics/present queue, logical-device, and swapchain bring-up.
 
-## Important limitation
+## What it does not do
 
-**This build does not redirect Geometry Dash rendering to Vulkan.** The private Vulkan Pbuffer probe is only a runtime capability test; it is not proof that Cocos is rendering through Vulkan. No Cocos GLES relocation slots are patched and no Vulkan EGL handoff is enabled in this version.
+- It does not translate Cocos GLES calls into Vulkan.
+- It does not replace the Geometry Dash renderer or submit/present Geometry Dash frames through Vulkan.
+- It does not claim that a Vulkan instance or swapchain alone proves game rendering.
+- It does not load ANGLE or redirect EGL to ANGLE.
+- It does not modify or repackage the retail APK.
 
-The diagnostic hooks are pass-through observers. They record the original EGL call results and preserve system EGL behavior.
+The current Geode log reported `FALKANA_VK_EARLY_BRIDGE status=NOT_VISIBLE_TO_GEODE`, and the handoff was not armed. The GL thread/context/surface correlation was validated, but all 85 Cocos GLES relocation slots still resolved to the Android system GLES library. This is evidence for a safe diagnostic boundary, not a completed renderer handoff.
 
 ## Test procedure
 
 1. Install this `.geode` package with Geode 5.11.2.
 2. Launch Geometry Dash and reach the main menu.
-3. Close the game normally.
-4. Upload the complete Geode log for inspection.
+3. Keep the game running long enough for the non-forcing EGL ownership-release observation to finish; if the game never destroys its EGL surface, the Vulkan probe correctly reports `DEFERRED`.
+4. Close the game normally and upload the complete Geode log.
 
-The key evidence is the FALKANA_EGL_SWAP_OBSERVER output: compare the Cocos candidate TID, current swap TID, display, context, and surface. A matching TID is more reliable than thread-name text because Android may rename a thread.
+## Requirements before claiming Native Vulkan rendering
 
-## Success criteria for a future Vulkan handoff
+A later implementation must provide a supported pre-Cocos native bootstrap or another verified Geode-compatible mechanism, a real GLES-to-Vulkan translation layer for the Cocos calls, and a safe surface/lifecycle handoff. It must then demonstrate actual Geometry Dash frame submission and presentation through Vulkan while preserving gameplay, audio, touch, pause/resume, and surface recreation.
 
-A future build must prove that the actual Cocos renderer context is Vulkan-backed, that Cocos GLES dispatch is selectively routed to the matching Vulkan context, and that real frame swaps succeed through Vulkan. Gameplay, audio, touch, pause/resume, and surface recreation must also remain functional.
-
-Until those checks pass on-device, this package is diagnostics only—not an Vulkan/Vulkan rendering conversion.
-
-## v1.0.3 RELRO transaction
-
-The GLES GOT handoff now validates every relocation slot and containing page, temporarily changes only the required non-executable RELRO pages to read/write, commits all pointer updates as one bounded transaction, and restores each page's original protection before enabling Vulkan routing. If page opening or protection restoration fails, the handoff aborts and retains the system EGL fallback. This path requires an Android device test; CI success alone does not prove that the A05 kernel permits the temporary protection transition or that Geometry Dash renders through Vulkan.
-
-Build workflow: `.github/workflows/build-falkana-angle-geode-v1.0.3.yml`.
-
-Workflow branch filter corrected for `angle-geode-v1.0.3-relro-transaction-probe`.
+This package is diagnostics only. CI build success is not on-device Vulkan rendering proof.

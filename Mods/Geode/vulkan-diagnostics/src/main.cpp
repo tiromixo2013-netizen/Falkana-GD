@@ -2437,6 +2437,17 @@ std::size_t capturedRgba8Bytes() {
     return gCapturedRgba8Bytes;
 }
 
+bool uploadRetainedRgba8Texture(std::uint64_t generation, std::uint32_t width,
+                                std::uint32_t height) {
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    const auto it = gCapturedRgba8Textures.find(generation);
+    if (it == gCapturedRgba8Textures.end()) return false;
+    auto upload = reinterpret_cast<FalkanaVkUploadTextureFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_upload_rgba8_texture_v1"));
+    if (!upload) return false;
+    return upload(generation, width, height, it->second.data(), it->second.size()) == 1;
+}
+
 std::uint64_t findTextureGeneration(const CCTexture2D* texture) {
     if (!texture) return 0;
     const auto key = reinterpret_cast<std::uintptr_t>(texture);
@@ -2707,27 +2718,12 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
         const auto textureGeneration = registerTextureGeneration(this);
         const auto capturedBytes = rgba8Copy.size();
-        bool retainedRgba8 = false;
-        if (!rgba8Copy.empty() && textureGeneration) {
-            try {
-                auto retainedCopy = rgba8Copy;
-                retainedRgba8 = retainRgba8Texture(textureGeneration, std::move(retainedCopy));
-            } catch (...) {
-                gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
-            }
-        }
-        bool vulkanUploaded = false;
-        // Do not upload textures outside the existing bounded 16 MiB capture
-        // budget. Keep the original temporary copy only for this synchronous
-        // upload; the retained copy remains available for later renderer work.
-        if (retainedRgba8 && !rgba8Copy.empty()) {
-            auto upload = reinterpret_cast<FalkanaVkUploadTextureFn>(
-                dlsym(RTLD_DEFAULT, "falkana_vk_upload_rgba8_texture_v1"));
-            if (upload) {
-                vulkanUploaded = upload(textureGeneration, pixelsWide, pixelsHigh,
-                    rgba8Copy.data(), rgba8Copy.size()) == 1;
-            }
-        }
+        const bool retainedRgba8 = !rgba8Copy.empty() &&
+            retainRgba8Texture(textureGeneration, std::move(rgba8Copy));
+        // Upload directly from the already budgeted retained buffer. This
+        // avoids a second full-size CPU copy and preserves the 16 MiB cap.
+        const bool vulkanUploaded = retainedRgba8 &&
+            uploadRetainedRgba8Texture(textureGeneration, pixelsWide, pixelsHigh);
         const auto textureName = static_cast<unsigned int>(getName());
         const auto bitsPerPixel = bitsPerPixelForFormat(pixelFormat);
         bool firstSeen = false;

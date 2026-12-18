@@ -72,7 +72,12 @@ bool createInstance() {
     gDiag.flags|=FALKANA_VK_INSTANCE_READY;std::snprintf(gDiag.api_version,sizeof(gDiag.api_version),"Vulkan 1.1");return true;
 }
 bool chooseDevice() {
-    std::uint32_t n=0;VkResult r=vkEnumeratePhysicalDevices(gInstance,&n,nullptr);
+    if(!gWindow){error("chooseDevice requires retained ANativeWindow",VK_ERROR_INITIALIZATION_FAILED);return false;}
+    VkAndroidSurfaceCreateInfoKHR surfaceInfo{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+    surfaceInfo.window=gWindow;
+    VkResult r=vkCreateAndroidSurfaceKHR(gInstance,&surfaceInfo,nullptr,&gSurface);
+    if(r!=VK_SUCCESS){error("vkCreateAndroidSurfaceKHR",r);return false;}
+    std::uint32_t n=0;r=vkEnumeratePhysicalDevices(gInstance,&n,nullptr);
     if(r!=VK_SUCCESS||!n){error("vkEnumeratePhysicalDevices",r);return false;}
     std::vector<VkPhysicalDevice> ds(n);r=vkEnumeratePhysicalDevices(gInstance,&n,ds.data());
     if(r!=VK_SUCCESS){error("vkEnumeratePhysicalDevices(list)",r);return false;}
@@ -80,10 +85,15 @@ bool chooseDevice() {
         if(!hasExtension(p,VK_KHR_SWAPCHAIN_EXTENSION_NAME))continue;
         std::uint32_t qn=0;vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
         std::vector<VkQueueFamilyProperties> qs(qn);vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,qs.data());
-        for(std::uint32_t i=0;i<qn;++i) if(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT){gPhysical=p;gQueueFamily=i;break;}
+        for(std::uint32_t i=0;i<qn;++i) {
+            if(!(qs[i].queueFlags&VK_QUEUE_GRAPHICS_BIT))continue;
+            VkBool32 canPresent=VK_FALSE;
+            const VkResult presentResult=vkGetPhysicalDeviceSurfaceSupportKHR(p,i,gSurface,&canPresent);
+            if(presentResult==VK_SUCCESS&&canPresent){gPhysical=p;gQueueFamily=i;break;}
+        }
         if(gPhysical)break;
     }
-    if(!gPhysical){error("no graphics queue with VK_KHR_swapchain",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
+    if(!gPhysical){error("no queue family supports both graphics and Android surface present",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
     VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(gPhysical,&props);
     std::snprintf(gDiag.physical_device,sizeof(gDiag.physical_device),"%s",props.deviceName);
     return true;
@@ -103,12 +113,8 @@ bool createDevice() {
     gDiag.flags|=FALKANA_VK_DEVICE_READY;return true;
 }
 bool createSurfaceAndSwapchain(ANativeWindow* window) {
-    VkAndroidSurfaceCreateInfoKHR ai{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};ai.window=window;
-    VkResult r=vkCreateAndroidSurfaceKHR(gInstance,&ai,nullptr,&gSurface);
-    if(r!=VK_SUCCESS){error("vkCreateAndroidSurfaceKHR (window must be released by EGL first)",r);return false;}
-    VkBool32 supported=VK_FALSE;r=vkGetPhysicalDeviceSurfaceSupportKHR(gPhysical,gQueueFamily,gSurface,&supported);
-    if(r!=VK_SUCCESS||!supported){error("graphics queue cannot present to Android surface",r);return false;}
-    VkSurfaceCapabilitiesKHR caps{};r=vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gPhysical,gSurface,&caps);
+    if(!gSurface||!window){error("surface/swapchain requires a valid Vulkan surface and window",VK_ERROR_INITIALIZATION_FAILED);return false;}
+    VkSurfaceCapabilitiesKHR caps{};VkResult r=vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gPhysical,gSurface,&caps);
     if(r!=VK_SUCCESS){error("vkGetPhysicalDeviceSurfaceCapabilitiesKHR",r);return false;}
     std::uint32_t fn=0;vkGetPhysicalDeviceSurfaceFormatsKHR(gPhysical,gSurface,&fn,nullptr);
     if(!fn){error("no surface formats",VK_ERROR_FORMAT_NOT_SUPPORTED);return false;}

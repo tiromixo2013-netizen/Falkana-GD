@@ -49,6 +49,19 @@ std::string packageName() {
     return count ? std::string(value, count) : std::string{};
 }
 
+bool persistStartupRequest(bool enabled) {
+    const auto package = packageName();
+    if (package.empty()) return false;
+    const std::string path = "/data/user/0/" + package + "/files/falkana-vulkan-startup-request";
+    FILE* file = std::fopen(path.c_str(), "wb");
+    if (!file) return false;
+    const char value = enabled ? '1' : '0';
+    const bool written = std::fwrite(&value, 1, 1, file) == 1 &&
+        std::fflush(file) == 0 && ::fsync(::fileno(file)) == 0;
+    std::fclose(file);
+    return written;
+}
+
 bool startupRequested() {
     const auto package = packageName();
     if (package.empty()) return false;
@@ -120,6 +133,14 @@ const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1() {
         }
     }
     return &gDiag;
+}
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_set_startup_request_v1(std::uint32_t enabled) {
+    const bool ok = persistStartupRequest(enabled != 0);
+    LOGI("VULKAN_STARTUP_REQUEST_PERSIST=%s value=%s applies_after=FULL_RESTART",
+         ok ? "PASS" : "FAIL", enabled ? "ON" : "OFF");
+    return ok ? 1 : 0;
 }
 
 extern "C" __attribute__((visibility("default")))

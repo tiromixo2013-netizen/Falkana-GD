@@ -3885,7 +3885,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         const bool retainedRgba8 = !rgba8Copy.empty() &&
             retainRgba8Texture(textureGeneration, pixelsWide, pixelsHigh, std::move(rgba8Copy));
         // Upload directly from the already budgeted retained buffer. This
-        // avoids a second full-size CPU copy and preserves the 16 MiB cap.
+        // avoids a second full-size CPU copy and preserves the bounded 64 MiB retention cap.
         const bool vulkanUploaded = retainedRgba8 &&
             uploadRetainedRgba8Texture(textureGeneration, pixelsWide, pixelsHigh);
         const auto textureName = static_cast<unsigned int>(getName());

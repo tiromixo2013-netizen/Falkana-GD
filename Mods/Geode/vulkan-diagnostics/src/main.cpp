@@ -29,6 +29,7 @@
 #include <unistd.h>
 #include <string>
 #include <unordered_set>
+#include <unordered_map>
 #include <array>
 #include <vector>
 #include <thread>
@@ -2378,6 +2379,30 @@ std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
 constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 
+// Stable per-initialization identity for texture resources. GL names and object
+// addresses can be recycled; the generation distinguishes reinitializations
+// and pointer reuse without dereferencing stale pointers on the render path.
+std::mutex gTextureGenerationMutex;
+std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
+std::atomic<std::uint64_t> gNextTextureGeneration{1};
+
+std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
+    if (!texture) return 0;
+    const auto key = reinterpret_cast<std::uintptr_t>(texture);
+    const auto generation = gNextTextureGeneration.fetch_add(1, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    gTextureGenerations[key] = generation;
+    return generation;
+}
+
+std::uint64_t findTextureGeneration(const CCTexture2D* texture) {
+    if (!texture) return 0;
+    const auto key = reinterpret_cast<std::uintptr_t>(texture);
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    const auto it = gTextureGenerations.find(key);
+    return it == gTextureGenerations.end() ? 0 : it->second;
+}
+
 // Bounded, POD-only snapshots of the actual CCSprite draw submissions.
 // Pointers are identity tokens only; the Vulkan consumer must validate lifetime
 // and texture-generation before dereferencing or reusing any object.
@@ -2390,6 +2415,7 @@ struct FalkanaSpriteVertex {
 struct FalkanaSpriteDrawRecord {
     std::uintptr_t sprite = 0;
     std::uintptr_t texture = 0;
+    std::uint64_t textureGeneration = 0;
     std::uint32_t glTexture = 0;
     std::uint32_t textureWidth = 0;
     std::uint32_t textureHeight = 0;
@@ -2437,6 +2463,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         FalkanaSpriteDrawRecord snapshot{};
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
         snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
+        snapshot.textureGeneration = findTextureGeneration(texture);
         snapshot.glTexture = textureName;
         snapshot.textureWidth = width;
         snapshot.textureHeight = height;
@@ -2495,9 +2522,9 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         }
         if (drawNumber <= 8) {
             log::info(
-                "FALKANA_SPRITE_SNAPSHOT seq={} sprite={} texture_ptr={} gl_name={} tex={}x{} pos=({:.3f},{:.3f}) scale=({:.3f},{:.3f}) rotation={:.3f} anchor=({:.3f},{:.3f}) content={}x{} uv_rect=({:.3f},{:.3f},{:.3f},{:.3f}) blend=({}, {}) z={} vertex_z={:.3f} rgba={},{},{},{} flip={},{}",
+                "FALKANA_SPRITE_SNAPSHOT seq={} sprite={} texture_ptr={} texture_generation={} gl_name={} tex={}x{} pos=({:.3f},{:.3f}) scale=({:.3f},{:.3f}) rotation={:.3f} anchor=({:.3f},{:.3f}) content={}x{} uv_rect=({:.3f},{:.3f},{:.3f},{:.3f}) blend=({}, {}) z={} vertex_z={:.3f} rgba={},{},{},{} flip={},{}",
                 sequence, reinterpret_cast<void*>(snapshot.sprite),
-                reinterpret_cast<void*>(snapshot.texture), snapshot.glTexture,
+                reinterpret_cast<void*>(snapshot.texture), snapshot.textureGeneration, snapshot.glTexture,
                 snapshot.textureWidth, snapshot.textureHeight,
                 snapshot.positionX, snapshot.positionY, snapshot.scaleX, snapshot.scaleY,
                 snapshot.rotation, snapshot.anchorX, snapshot.anchorY,
@@ -2601,6 +2628,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         }
 
         gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
+        const auto textureGeneration = registerTextureGeneration(this);
         const auto textureName = static_cast<unsigned int>(getName());
         const auto bitsPerPixel = bitsPerPixelForFormat(pixelFormat);
         bool firstSeen = false;
@@ -2635,6 +2663,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithImage(CCImage* image) {
         const bool initialized = CCTexture2D::initWithImage(image);
         if (initialized) {
+            const auto textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
                 "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
@@ -2650,6 +2679,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithETCFile(const char* file) {
         const bool initialized = CCTexture2D::initWithETCFile(file);
         if (initialized) {
+            const auto textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
                 "FALKANA_TEXTURE_SOURCE result=OK source=initWithETCFile gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",
@@ -2665,6 +2695,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithPVRFile(const char* file) {
         const bool initialized = CCTexture2D::initWithPVRFile(file);
         if (initialized) {
+            const auto textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
             log::info(
                 "FALKANA_TEXTURE_SOURCE result=OK source=initWithPVRFile gl_name={} format={} format_name={} bpp={} size={}x{} capture=METADATA_ONLY",

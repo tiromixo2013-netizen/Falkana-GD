@@ -32,6 +32,13 @@ std::vector<VkSemaphore> gCompletePerImage;
 VkFence gFence=VK_NULL_HANDLE;
 VkShaderModule gSpriteVertexShader=VK_NULL_HANDLE;
 VkShaderModule gSpriteFragmentShader=VK_NULL_HANDLE;
+VkRenderPass gSpriteRenderPass=VK_NULL_HANDLE;
+std::vector<VkFramebuffer> gSpriteFramebuffers;
+VkDescriptorSetLayout gSpriteDescriptorLayout=VK_NULL_HANDLE;
+VkPipelineLayout gSpritePipelineLayout=VK_NULL_HANDLE;
+VkPipeline gSpritePipeline=VK_NULL_HANDLE;
+bool gSwapchainColorAttachment=false;
+struct SpriteGpuVertex { float x, y, u, v; std::uint8_t r, g, b, a; };
 ANativeWindow* gWindow=nullptr;
 bool gPaused=false;
 
@@ -215,8 +222,22 @@ bool hasExtension(VkPhysicalDevice p,const char* name) {
     std::vector<VkExtensionProperties> e(n); if(vkEnumerateDeviceExtensionProperties(p,nullptr,&n,e.data())!=VK_SUCCESS)return false;
     return std::any_of(e.begin(),e.end(),[&](const auto& x){return std::strcmp(x.extensionName,name)==0;});
 }
+void destroySpriteRenderObjects() {
+    if (!gDevice) return;
+    for (auto fb : gSpriteFramebuffers) if (fb) vkDestroyFramebuffer(gDevice, fb, nullptr);
+    gSpriteFramebuffers.clear();
+    if (gSpritePipeline) vkDestroyPipeline(gDevice, gSpritePipeline, nullptr);
+    gSpritePipeline = VK_NULL_HANDLE;
+    if (gSpritePipelineLayout) vkDestroyPipelineLayout(gDevice, gSpritePipelineLayout, nullptr);
+    gSpritePipelineLayout = VK_NULL_HANDLE;
+    if (gSpriteDescriptorLayout) vkDestroyDescriptorSetLayout(gDevice, gSpriteDescriptorLayout, nullptr);
+    gSpriteDescriptorLayout = VK_NULL_HANDLE;
+    if (gSpriteRenderPass) vkDestroyRenderPass(gDevice, gSpriteRenderPass, nullptr);
+    gSpriteRenderPass = VK_NULL_HANDLE;
+}
 void destroySwapchain() {
     if(gDevice) vkDeviceWaitIdle(gDevice);
+    destroySpriteRenderObjects();
     for(auto semaphore:gCompletePerImage) if(semaphore) vkDestroySemaphore(gDevice,semaphore,nullptr);
     gCompletePerImage.clear();
     for(auto v:gViews) if(v) vkDestroyImageView(gDevice,v,nullptr);
@@ -291,6 +312,98 @@ bool createDevice() {
     if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){error("vkCreateCommandPool(device)",r);return false;}
     gDiag.flags|=FALKANA_VK_DEVICE_READY;return true;
 }
+bool createSpriteRenderObjects() {
+    if (!gDevice || !gSwapchainColorAttachment || gViews.empty()) return false;
+    VkAttachmentDescription color{};
+    color.format = gFormat; color.samples = VK_SAMPLE_COUNT_1_BIT;
+    color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    color.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    color.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    color.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    color.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    VkAttachmentReference colorRef{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1; subpass.pColorAttachments = &colorRef;
+    VkSubpassDependency dependency{};
+    dependency.srcSubpass = VK_SUBPASS_EXTERNAL; dependency.dstSubpass = 0;
+    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
+    rp.attachmentCount = 1; rp.pAttachments = &color;
+    rp.subpassCount = 1; rp.pSubpasses = &subpass;
+    rp.dependencyCount = 1; rp.pDependencies = &dependency;
+    VkResult vr = vkCreateRenderPass(gDevice, &rp, nullptr, &gSpriteRenderPass);
+    if (vr != VK_SUCCESS) { error("vkCreateRenderPass(sprite)", vr); return false; }
+
+    for (auto view : gViews) {
+        VkFramebufferCreateInfo fb{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fb.renderPass = gSpriteRenderPass; fb.attachmentCount = 1; fb.pAttachments = &view;
+        fb.width = gExtent.width; fb.height = gExtent.height; fb.layers = 1;
+        VkFramebuffer framebuffer = VK_NULL_HANDLE;
+        vr = vkCreateFramebuffer(gDevice, &fb, nullptr, &framebuffer);
+        if (vr != VK_SUCCESS) { error("vkCreateFramebuffer(sprite)", vr); return false; }
+        gSpriteFramebuffers.push_back(framebuffer);
+    }
+    VkDescriptorSetLayoutBinding textureBinding{};
+    textureBinding.binding = 0;
+    textureBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    textureBinding.descriptorCount = 1;
+    textureBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    VkDescriptorSetLayoutCreateInfo ds{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    ds.bindingCount = 1; ds.pBindings = &textureBinding;
+    vr = vkCreateDescriptorSetLayout(gDevice, &ds, nullptr, &gSpriteDescriptorLayout);
+    if (vr != VK_SUCCESS) { error("vkCreateDescriptorSetLayout(sprite)", vr); return false; }
+    VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    pl.setLayoutCount = 1; pl.pSetLayouts = &gSpriteDescriptorLayout;
+    vr = vkCreatePipelineLayout(gDevice, &pl, nullptr, &gSpritePipelineLayout);
+    if (vr != VK_SUCCESS) { error("vkCreatePipelineLayout(sprite)", vr); return false; }
+
+    if (!gSpriteVertexShader || !gSpriteFragmentShader) return true;
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT; stages[0].module = gSpriteVertexShader; stages[0].pName = "main";
+    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT; stages[1].module = gSpriteFragmentShader; stages[1].pName = "main";
+    VkVertexInputBindingDescription binding{0, sizeof(SpriteGpuVertex), VK_VERTEX_INPUT_RATE_VERTEX};
+    VkVertexInputAttributeDescription attrs[3]{};
+    attrs[0] = {0, 0, VK_FORMAT_R32G32_SFLOAT, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, x))};
+    attrs[1] = {1, 0, VK_FORMAT_R32G32_SFLOAT, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, u))};
+    attrs[2] = {2, 0, VK_FORMAT_R8G8B8A8_UNORM, static_cast<std::uint32_t>(offsetof(SpriteGpuVertex, r))};
+    VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+    vi.vertexBindingDescriptionCount = 1; vi.pVertexBindingDescriptions = &binding;
+    vi.vertexAttributeDescriptionCount = 3; vi.pVertexAttributeDescriptions = attrs;
+    VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+    vp.viewportCount = 1; vp.scissorCount = 1;
+    VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+    rs.polygonMode = VK_POLYGON_MODE_FILL; rs.cullMode = VK_CULL_MODE_NONE;
+    rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; rs.lineWidth = 1.0f;
+    VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    VkPipelineColorBlendAttachmentState ba{};
+    ba.blendEnable = VK_TRUE; ba.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+    ba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; ba.colorBlendOp = VK_BLEND_OP_ADD;
+    ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    ba.alphaBlendOp = VK_BLEND_OP_ADD;
+    ba.colorWriteMask = VK_COLOR_COMPONENT_R_BIT|VK_COLOR_COMPONENT_G_BIT|VK_COLOR_COMPONENT_B_BIT|VK_COLOR_COMPONENT_A_BIT;
+    VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+    bs.attachmentCount = 1; bs.pAttachments = &ba;
+    VkDynamicState dynStates[2]={VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR};
+    VkPipelineDynamicStateCreateInfo dyn{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
+    dyn.dynamicStateCount=2; dyn.pDynamicStates=dynStates;
+    VkGraphicsPipelineCreateInfo pi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+    pi.stageCount=2; pi.pStages=stages; pi.pVertexInputState=&vi; pi.pInputAssemblyState=&ia;
+    pi.pViewportState=&vp; pi.pRasterizationState=&rs; pi.pMultisampleState=&ms;
+    pi.pColorBlendState=&bs; pi.pDynamicState=&dyn; pi.layout=gSpritePipelineLayout;
+    pi.renderPass=gSpriteRenderPass; pi.subpass=0;
+    vr=vkCreateGraphicsPipelines(gDevice,VK_NULL_HANDLE,1,&pi,nullptr,&gSpritePipeline);
+    if(vr!=VK_SUCCESS){error("vkCreateGraphicsPipelines(sprite)",vr);return false;}
+    return true;
+}
+
 bool createSurfaceAndSwapchain(ANativeWindow* window) {
     if(!window){error("surface/swapchain requires a valid ANativeWindow",VK_ERROR_INITIALIZATION_FAILED);return false;}
     VkResult r=VK_SUCCESS;
@@ -323,6 +436,8 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     for(auto mode:alphaModes)if(caps.supportedCompositeAlpha&mode){composite=mode;break;}
     VkImageUsageFlags usage=VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if(!(caps.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_DST_BIT)){error("surface does not support transfer-destination swapchain images",VK_ERROR_FEATURE_NOT_PRESENT);return false;}
+    gSwapchainColorAttachment = (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) != 0;
+    if (gSwapchainColorAttachment) usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     VkSwapchainCreateInfoKHR si{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};si.surface=gSurface;si.minImageCount=imageCount;si.imageFormat=gFormat;si.imageColorSpace=chosen.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=usage;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=caps.currentTransform;si.compositeAlpha=composite;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
     r=vkCreateSwapchainKHR(gDevice,&si,nullptr,&gSwapchain);if(r!=VK_SUCCESS){error("vkCreateSwapchainKHR",r);return false;}
     r=vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,nullptr);
@@ -331,6 +446,18 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     r=vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,gImages.data());
     if(r!=VK_SUCCESS){error("vkGetSwapchainImagesKHR(list)",r);gImages.clear();return false;}
     gImages.resize(imageCount);
+    if (gSwapchainColorAttachment) {
+        gViews.reserve(gImages.size());
+        for (auto image : gImages) {
+            VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+            viewInfo.image=image; viewInfo.viewType=VK_IMAGE_VIEW_TYPE_2D; viewInfo.format=gFormat;
+            viewInfo.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+            VkImageView view=VK_NULL_HANDLE;
+            r=vkCreateImageView(gDevice,&viewInfo,nullptr,&view);
+            if(r!=VK_SUCCESS){error("vkCreateImageView(swapchain)",r);return false;}
+            gViews.push_back(view);
+        }
+    }
     VkSemaphoreCreateInfo semaphoreInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     gCompletePerImage.resize(imageCount,VK_NULL_HANDLE);
     for(std::uint32_t i=0;i<imageCount;++i){
@@ -350,6 +477,11 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     }
     VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};cai.commandPool=gCommandPool;cai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;cai.commandBufferCount=1;
     VkCommandBuffer cmd{};if((r=vkAllocateCommandBuffers(gDevice,&cai,&cmd))!=VK_SUCCESS){error("vkAllocateCommandBuffers",r);return false;}gCommands.push_back(cmd);
+    if (gSwapchainColorAttachment && !gViews.empty()) {
+        if (!createSpriteRenderObjects()) return false;
+        std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+            "sprite render pass/framebuffers/pipeline initialized; draw submission pending");
+    }
     gDiag.flags|=FALKANA_VK_SWAPCHAIN_READY;return true;
 }
 bool presentClearFrame() {

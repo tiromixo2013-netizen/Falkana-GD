@@ -8,6 +8,8 @@
 #include <cstring>
 #include <mutex>
 #include <vector>
+#include <unordered_map>
+#include <limits>
 
 namespace {
 FalkanaVkDiagnosticsV1 gDiag{FALKANA_VK_BRIDGE_ABI_V1,sizeof(FalkanaVkDiagnosticsV1),0,0,{},{},{},{}};
@@ -31,6 +33,143 @@ VkFence gFence=VK_NULL_HANDLE;
 ANativeWindow* gWindow=nullptr;
 bool gPaused=false;
 
+struct TextureResource {
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};
+std::unordered_map<std::uint64_t, TextureResource> gTextures;
+
+std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags required) {
+    VkPhysicalDeviceMemoryProperties props{};
+    vkGetPhysicalDeviceMemoryProperties(gPhysical, &props);
+    for (std::uint32_t i = 0; i < props.memoryTypeCount; ++i) {
+        if ((typeBits & (1u << i)) &&
+            (props.memoryTypes[i].propertyFlags & required) == required) return i;
+    }
+    return UINT32_MAX;
+}
+
+void destroyTextures() {
+    if (!gDevice) { gTextures.clear(); return; }
+    for (auto& item : gTextures) {
+        if (item.second.image) vkDestroyImage(gDevice, item.second.image, nullptr);
+        if (item.second.memory) vkFreeMemory(gDevice, item.second.memory, nullptr);
+    }
+    gTextures.clear();
+}
+
+bool uploadRgba8Texture(std::uint64_t generation, std::uint32_t width,
+                        std::uint32_t height, const void* pixels, std::size_t byteCount) {
+    if (!gDevice || !gCommandPool || !gQueue || !generation || !width || !height || !pixels)
+        return false;
+    if (width > std::numeric_limits<std::size_t>::max() / 4u / height ||
+        byteCount != static_cast<std::size_t>(width) * height * 4u) return false;
+    if (gTextures.find(generation) != gTextures.end()) return true;
+
+    VkBuffer staging = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory imageMemory = VK_NULL_HANDLE;
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    auto cleanup = [&]() {
+        if (cmd) vkFreeCommandBuffers(gDevice, gCommandPool, 1, &cmd);
+        if (staging) vkDestroyBuffer(gDevice, staging, nullptr);
+        if (stagingMemory) vkFreeMemory(gDevice, stagingMemory, nullptr);
+        if (image) vkDestroyImage(gDevice, image, nullptr);
+        if (imageMemory) vkFreeMemory(gDevice, imageMemory, nullptr);
+    };
+
+    VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bufferInfo.size = byteCount;
+    bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (vkCreateBuffer(gDevice, &bufferInfo, nullptr, &staging) != VK_SUCCESS) { cleanup(); return false; }
+    VkMemoryRequirements bufferReq{};
+    vkGetBufferMemoryRequirements(gDevice, staging, &bufferReq);
+    auto hostType = findMemoryType(bufferReq.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (hostType == UINT32_MAX) { cleanup(); return false; }
+    VkMemoryAllocateInfo bufferAlloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    bufferAlloc.allocationSize = bufferReq.size;
+    bufferAlloc.memoryTypeIndex = hostType;
+    if (vkAllocateMemory(gDevice, &bufferAlloc, nullptr, &stagingMemory) != VK_SUCCESS ||
+        vkBindBufferMemory(gDevice, staging, stagingMemory, 0) != VK_SUCCESS) { cleanup(); return false; }
+    void* mapped = nullptr;
+    if (vkMapMemory(gDevice, stagingMemory, 0, byteCount, 0, &mapped) != VK_SUCCESS) { cleanup(); return false; }
+    std::memcpy(mapped, pixels, byteCount);
+    vkUnmapMemory(gDevice, stagingMemory);
+
+    VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = VK_FORMAT_R8G8B8A8_UNORM;
+    imageInfo.extent = {width, height, 1};
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (vkCreateImage(gDevice, &imageInfo, nullptr, &image) != VK_SUCCESS) { cleanup(); return false; }
+    VkMemoryRequirements imageReq{};
+    vkGetImageMemoryRequirements(gDevice, image, &imageReq);
+    auto deviceType = findMemoryType(imageReq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (deviceType == UINT32_MAX) { cleanup(); return false; }
+    VkMemoryAllocateInfo imageAlloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    imageAlloc.allocationSize = imageReq.size;
+    imageAlloc.memoryTypeIndex = deviceType;
+    if (vkAllocateMemory(gDevice, &imageAlloc, nullptr, &imageMemory) != VK_SUCCESS ||
+        vkBindImageMemory(gDevice, image, imageMemory, 0) != VK_SUCCESS) { cleanup(); return false; }
+
+    VkCommandBufferAllocateInfo commandAlloc{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    commandAlloc.commandPool = gCommandPool;
+    commandAlloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    commandAlloc.commandBufferCount = 1;
+    if (vkAllocateCommandBuffers(gDevice, &commandAlloc, &cmd) != VK_SUCCESS) { cleanup(); return false; }
+    VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    if (vkBeginCommandBuffer(cmd, &begin) != VK_SUCCESS) { cleanup(); return false; }
+    VkImageMemoryBarrier toTransfer{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    toTransfer.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toTransfer.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    toTransfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    toTransfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toTransfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toTransfer.image = image;
+    toTransfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+        0, 0, nullptr, 0, nullptr, 1, &toTransfer);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {width, height, 1};
+    vkCmdCopyBufferToImage(cmd, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    VkImageMemoryBarrier toShader = toTransfer;
+    toShader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toShader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    toShader.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    toShader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+        0, 0, nullptr, 0, nullptr, 1, &toShader);
+    if (vkEndCommandBuffer(cmd) != VK_SUCCESS) { cleanup(); return false; }
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &cmd;
+    if (vkQueueSubmit(gQueue, 1, &submit, VK_NULL_HANDLE) != VK_SUCCESS ||
+        vkQueueWaitIdle(gQueue) != VK_SUCCESS) { cleanup(); return false; }
+
+    cleanup();
+    TextureResource resource{image, imageMemory, width, height};
+    try { gTextures.emplace(generation, resource); }
+    catch (...) {
+        vkDestroyImage(gDevice, image, nullptr);
+        vkFreeMemory(gDevice, imageMemory, nullptr);
+        return false;
+    }
+    return true;
+}
+
 void error(const char* where, VkResult r) {
     gDiag.flags|=FALKANA_VK_INIT_FAILED;
     std::snprintf(gDiag.last_error,sizeof(gDiag.last_error),"%s VkResult=%d",where,int(r));
@@ -52,6 +191,8 @@ void destroySwapchain() {
     if(gSurface && gInstance){vkDestroySurfaceKHR(gInstance,gSurface,nullptr);gSurface=VK_NULL_HANDLE;}
 }
 void destroyAll() {
+    if(gDevice) vkDeviceWaitIdle(gDevice);
+    destroyTextures();
     destroySwapchain();
     if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
     if(gAcquire)vkDestroySemaphore(gDevice,gAcquire,nullptr);
@@ -218,3 +359,4 @@ extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surfac
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_pause_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=true;if(gDevice)vkDeviceWaitIdle(gDevice);}
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_resume_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=false;}
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_stop_v1(){std::lock_guard<std::mutex> lock(gMutex);destroyAll();}
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_upload_rgba8_texture_v1(std::uint64_t generation,std::uint32_t width,std::uint32_t height,const void* pixels,std::size_t byteCount){std::lock_guard<std::mutex> lock(gMutex);return uploadRgba8Texture(generation,width,height,pixels,byteCount)?1:0;}

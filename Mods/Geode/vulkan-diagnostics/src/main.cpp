@@ -2665,6 +2665,9 @@ std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
 // compares deltas so one unsupported drawable in an earlier scene does not
 // permanently poison every later frame.
 std::atomic<std::uint64_t> gFrameStartBatchDraws{0};
+std::atomic<std::uint64_t> gFrameStartBatchQuads{0};
+std::atomic<std::uint64_t> gFrameStartParticleQuads{0};
+std::atomic<std::uint64_t> gFrameStartParticleBatchQuads{0};
 std::atomic<std::uint64_t> gFrameStartParticleDraws{0};
 std::atomic<std::uint64_t> gFrameStartParticleBatchDraws{0};
 std::atomic<std::uint64_t> gFrameStartDrawNodeTriangles{0};
@@ -3045,6 +3048,15 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         particleBatchDrawsThisFrame + drawNodeTrianglesThisFrame +
         layerColorDrawsThisFrame + progressTimerTrianglesThisFrame +
         motionStreakSegmentsThisFrame;
+    const auto batchQuadsThisFrame =
+        gObservedBatchQuads.load(std::memory_order_relaxed) -
+        gFrameStartBatchQuads.load(std::memory_order_relaxed);
+    const auto particleQuadsThisFrame =
+        gObservedParticleQuads.load(std::memory_order_relaxed) -
+        gFrameStartParticleQuads.load(std::memory_order_relaxed);
+    const auto particleBatchQuadsThisFrame =
+        gObservedParticleBatchQuads.load(std::memory_order_relaxed) -
+        gFrameStartParticleBatchQuads.load(std::memory_order_relaxed);
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
         unsupportedBlend == 0 && unsupportedDrawables == 0 && batch.size() == count;
     if (completeSnapshot && !batch.empty()) {
@@ -3053,7 +3065,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} unsupported_drawables={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={}",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} unsupported_drawables={} capture_complete={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={} frame_unsupported_batch={} frame_unsupported_particles={} frame_unsupported_particle_batches={} frame_unsupported_drawnode={} frame_unsupported_layers={} frame_unsupported_progress={} frame_unsupported_streaks={} frame_batch_quads={} frame_particle_quads={} frame_particle_batch_quads={}",
                   frame, count, completeSnapshot ? count : batch.size(), missingGeneration, invalidTransform, unsupportedBlend, unsupportedDrawables,
                   completeSnapshot ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
@@ -3065,7 +3077,8 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
                   gVulkanTakeoverActive.load() ? "READY_FOR_SWAP" : "DISABLED",
                   batchDrawsThisFrame, particleDrawsThisFrame, particleBatchDrawsThisFrame,
                   drawNodeTrianglesThisFrame, layerColorDrawsThisFrame,
-                  progressTimerTrianglesThisFrame, motionStreakSegmentsThisFrame);
+                  progressTimerTrianglesThisFrame, motionStreakSegmentsThisFrame,
+                  batchQuadsThisFrame, particleQuadsThisFrame, particleBatchQuadsThisFrame);
     }
 }
 
@@ -4126,6 +4139,9 @@ class $modify(FalkanaProbeDirector, CCDirector) {
         // The validator below can then reject only frames that actually contain
         // unsupported drawable types, without poisoning future scenes forever.
         gFrameStartBatchDraws.store(gObservedBatchDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartBatchQuads.store(gObservedBatchQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleQuads.store(gObservedParticleQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        gFrameStartParticleBatchQuads.store(gObservedParticleBatchQuads.load(std::memory_order_relaxed), std::memory_order_relaxed);
         gFrameStartParticleDraws.store(gObservedParticleDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
         gFrameStartParticleBatchDraws.store(gObservedParticleBatchDraws.load(std::memory_order_relaxed), std::memory_order_relaxed);
         gFrameStartDrawNodeTriangles.store(gObservedDrawNodeTriangles.load(std::memory_order_relaxed), std::memory_order_relaxed);

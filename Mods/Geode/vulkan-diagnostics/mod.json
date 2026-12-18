@@ -33,7 +33,7 @@
       "description": "Experimental: creates the Vulkan swapchain before EGL and gives Cocos a same-size pbuffer. Vulkan presents captured scene frames after pbuffer swaps. Enable only for testing; incomplete drawable coverage may cause missing graphics. Requires Native Vulkan startup and a full restart.",
       "type": "bool",
       "default": false,
-      "requires_restart": true
+      "requires-restart": true
     }
   }
 }

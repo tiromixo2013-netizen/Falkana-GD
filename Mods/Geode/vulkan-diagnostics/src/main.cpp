@@ -423,7 +423,9 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    const bool takeoverSetting = glThreadCandidate &&
+    const bool takeoverSetting = glThreadCandidate && tid != 0 &&
+        tid == gGlThreadTid.load(std::memory_order_acquire) &&
+        tid == gFirstGlThreadTid.load(std::memory_order_acquire) &&
         Mod::get()->getSettingValue<bool>("experimental-vulkan-pbuffer-takeover");
     if (glThreadCandidate) {
         gVulkanTakeoverActive.store(false, std::memory_order_release);

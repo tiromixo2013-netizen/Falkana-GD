@@ -431,7 +431,8 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     // If Android recreated the GLSurfaceView window after the initial Vulkan
     // surface setup, rebuild only the Vulkan swapchain on the validated GL thread.
     // The real EGL surface creation above remains untouched.
-    if (glThreadCandidate && surface != EGL_NO_SURFACE &&
+    if (glThreadCandidate && tid == gGlThreadTid.load(std::memory_order_acquire) &&
+        surface != EGL_NO_SURFACE &&
         gCocosThreadCorrelationValidated.load(std::memory_order_acquire) &&
         gVulkanSurfaceStarted.load(std::memory_order_acquire) && window) {
         auto surfaceChanged = reinterpret_cast<void (*)(void*, std::uint32_t, std::uint32_t)>(

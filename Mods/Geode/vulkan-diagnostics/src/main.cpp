@@ -2627,12 +2627,13 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.opacity = getDisplayedOpacity();
         snapshot.flipX = isFlipX() ? 1u : 0u;
         snapshot.flipY = isFlipY() ? 1u : 0u;
-        const auto sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
-        const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
-        // A mutex is intentional here: a sequence counter around a plain POD
-        // copy would still be a C++ data race. Keep publication well-defined.
+        std::uint64_t sequence = 0;
+        // Sequence allocation and slot publication share one lock so concurrent
+        // draw callbacks cannot publish records out of sequence or race readers.
         {
             std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+            sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+            const auto slot = static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity);
             gSpriteDrawSnapshots[slot] = snapshot;
         }
         if (snapshot.textureGeneration == 0) {

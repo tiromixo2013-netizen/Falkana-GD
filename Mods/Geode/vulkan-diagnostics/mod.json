@@ -27,6 +27,13 @@
       "description": "Emits one consolidated report in the Geode log on launch; upload the complete log after one game start.",
       "type": "bool",
       "default": true
+    },
+    "experimental-vulkan-pbuffer-takeover": {
+      "name": "Experimental Vulkan window takeover (test only)",
+      "description": "Experimental: creates the Vulkan swapchain before EGL and gives Cocos a same-size pbuffer. Vulkan presents captured scene frames after pbuffer swaps. Enable only for testing; incomplete drawable coverage may cause missing graphics. Requires Native Vulkan startup and a full restart.",
+      "type": "bool",
+      "default": false,
+      "requires_restart": true
     }
   }
 }

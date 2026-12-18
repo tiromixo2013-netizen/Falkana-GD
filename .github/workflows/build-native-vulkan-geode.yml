@@ -5,8 +5,10 @@ on:
       - native-vulkan11-geode-bringup
       - native-vulkan11-egl-release-observer
       - native-vulkan11-safe-egl-handoff-gate
+      - native-vulkan11-renderer-contract
     paths:
       - "Mods/Geode/angle-diagnostics/**"
+      - "NativeHostBridge/include/**"
       - ".github/workflows/build-native-vulkan-geode.yml"
   workflow_dispatch:
 permissions:

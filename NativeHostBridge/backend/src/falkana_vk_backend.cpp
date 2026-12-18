@@ -25,7 +25,8 @@ std::vector<VkImage> gImages;
 std::vector<VkImageView> gViews;
 VkCommandPool gCommandPool=VK_NULL_HANDLE;
 std::vector<VkCommandBuffer> gCommands;
-VkSemaphore gAcquire=VK_NULL_HANDLE, gComplete=VK_NULL_HANDLE;
+VkSemaphore gAcquire=VK_NULL_HANDLE;
+std::vector<VkSemaphore> gCompletePerImage;
 VkFence gFence=VK_NULL_HANDLE;
 ANativeWindow* gWindow=nullptr;
 bool gPaused=false;
@@ -41,6 +42,8 @@ bool hasExtension(VkPhysicalDevice p,const char* name) {
 }
 void destroySwapchain() {
     if(gDevice) vkDeviceWaitIdle(gDevice);
+    for(auto semaphore:gCompletePerImage) if(semaphore) vkDestroySemaphore(gDevice,semaphore,nullptr);
+    gCompletePerImage.clear();
     for(auto v:gViews) if(v) vkDestroyImageView(gDevice,v,nullptr);
     gViews.clear(); gImages.clear(); gCommands.clear();
     if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
@@ -51,8 +54,9 @@ void destroyAll() {
     destroySwapchain();
     if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
     if(gAcquire)vkDestroySemaphore(gDevice,gAcquire,nullptr);
-    if(gComplete)vkDestroySemaphore(gDevice,gComplete,nullptr);
-    gFence=VK_NULL_HANDLE;gAcquire=VK_NULL_HANDLE;gComplete=VK_NULL_HANDLE;
+    for(auto semaphore:gCompletePerImage) if(semaphore) vkDestroySemaphore(gDevice,semaphore,nullptr);
+    gCompletePerImage.clear();
+    gFence=VK_NULL_HANDLE;gAcquire=VK_NULL_HANDLE;
     if(gDevice){vkDeviceWaitIdle(gDevice);vkDestroyDevice(gDevice,nullptr);gDevice=VK_NULL_HANDLE;}
     if(gInstance){vkDestroyInstance(gInstance,nullptr);gInstance=VK_NULL_HANDLE;}
     if(gWindow){ANativeWindow_release(gWindow);gWindow=nullptr;}
@@ -94,7 +98,6 @@ bool createDevice() {
     vkGetDeviceQueue(gDevice,gQueueFamily,0,&gQueue);
     VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     if((r=vkCreateSemaphore(gDevice,&si,nullptr,&gAcquire))!=VK_SUCCESS){error("vkCreateSemaphore(acquire)",r);return false;}
-    if((r=vkCreateSemaphore(gDevice,&si,nullptr,&gComplete))!=VK_SUCCESS){error("vkCreateSemaphore(complete)",r);return false;}
     VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};fi.flags=VK_FENCE_CREATE_SIGNALED_BIT;
     if((r=vkCreateFence(gDevice,&fi,nullptr,&gFence))!=VK_SUCCESS){error("vkCreateFence",r);return false;}
     gDiag.flags|=FALKANA_VK_DEVICE_READY;return true;
@@ -125,6 +128,12 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     VkSwapchainCreateInfoKHR si{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};si.surface=gSurface;si.minImageCount=imageCount;si.imageFormat=gFormat;si.imageColorSpace=chosen.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=usage;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=caps.currentTransform;si.compositeAlpha=composite;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
     r=vkCreateSwapchainKHR(gDevice,&si,nullptr,&gSwapchain);if(r!=VK_SUCCESS){error("vkCreateSwapchainKHR",r);return false;}
     vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,nullptr);gImages.resize(imageCount);vkGetSwapchainImagesKHR(gDevice,gSwapchain,&imageCount,gImages.data());
+    VkSemaphoreCreateInfo semaphoreInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    gCompletePerImage.resize(imageCount,VK_NULL_HANDLE);
+    for(std::uint32_t i=0;i<imageCount;++i){
+        r=vkCreateSemaphore(gDevice,&semaphoreInfo,nullptr,&gCompletePerImage[i]);
+        if(r!=VK_SUCCESS){error("vkCreateSemaphore(present-per-image)",r);return false;}
+    }
     VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pi.queueFamilyIndex=gQueueFamily;pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     if((r=vkCreateCommandPool(gDevice,&pi,nullptr,&gCommandPool))!=VK_SUCCESS){error("vkCreateCommandPool",r);return false;}
     VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};cai.commandPool=gCommandPool;cai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;cai.commandBufferCount=1;
@@ -134,9 +143,9 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
 bool presentClearFrame() {
     if(gPaused||!gSwapchain)return false;
     VkResult r=vkWaitForFences(gDevice,1,&gFence,VK_TRUE,UINT64_MAX);if(r!=VK_SUCCESS){error("vkWaitForFences",r);return false;}
-    vkResetFences(gDevice,1,&gFence);
     std::uint32_t index=0;r=vkAcquireNextImageKHR(gDevice,gSwapchain,UINT64_MAX,gAcquire,VK_NULL_HANDLE,&index);
     if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR){error("vkAcquireNextImageKHR",r);return false;}
+    if(index>=gCompletePerImage.size()){error("acquired image index has no present semaphore",VK_ERROR_INITIALIZATION_FAILED);return false;}
     VkCommandBuffer cmd=gCommands[0];vkResetCommandBuffer(cmd,0);
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if((r=vkBeginCommandBuffer(cmd,&bi))!=VK_SUCCESS){error("vkBeginCommandBuffer",r);return false;}
@@ -147,9 +156,10 @@ bool presentClearFrame() {
     VkImageMemoryBarrier toPresent=toClear;toPresent.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;toPresent.dstAccessMask=0;toPresent.oldLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;toPresent.newLayout=VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&toPresent);
     if((r=vkEndCommandBuffer(cmd))!=VK_SUCCESS){error("vkEndCommandBuffer",r);return false;}
-    VkPipelineStageFlags waitStage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.waitSemaphoreCount=1;submit.pWaitSemaphores=&gAcquire;submit.pWaitDstStageMask=&waitStage;submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;submit.signalSemaphoreCount=1;submit.pSignalSemaphores=&gComplete;
+    VkPipelineStageFlags waitStage=VK_PIPELINE_STAGE_TRANSFER_BIT;VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.waitSemaphoreCount=1;submit.pWaitSemaphores=&gAcquire;submit.pWaitDstStageMask=&waitStage;submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;submit.signalSemaphoreCount=1;submit.pSignalSemaphores=&gCompletePerImage[index];
+    vkResetFences(gDevice,1,&gFence);
     if((r=vkQueueSubmit(gQueue,1,&submit,gFence))!=VK_SUCCESS){error("vkQueueSubmit",r);return false;}
-    VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};present.waitSemaphoreCount=1;present.pWaitSemaphores=&gComplete;present.swapchainCount=1;present.pSwapchains=&gSwapchain;present.pImageIndices=&index;
+    VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};present.waitSemaphoreCount=1;present.pWaitSemaphores=&gCompletePerImage[index];present.swapchainCount=1;present.pSwapchains=&gSwapchain;present.pImageIndices=&index;
     r=vkQueuePresentKHR(gQueue,&present);if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR){error("vkQueuePresentKHR",r);return false;}
     gDiag.flags|=FALKANA_VK_FRAME_PRESENTED;return true;
 }

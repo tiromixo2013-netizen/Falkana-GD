@@ -73,12 +73,12 @@ bool uploadRgba8Texture(std::uint64_t generation, std::uint32_t width,
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory imageMemory = VK_NULL_HANDLE;
     VkCommandBuffer cmd = VK_NULL_HANDLE;
-    auto cleanup = [&]() {
+    auto cleanup = [&](bool keepImage = false) {
         if (cmd) vkFreeCommandBuffers(gDevice, gCommandPool, 1, &cmd);
         if (staging) vkDestroyBuffer(gDevice, staging, nullptr);
         if (stagingMemory) vkFreeMemory(gDevice, stagingMemory, nullptr);
-        if (image) vkDestroyImage(gDevice, image, nullptr);
-        if (imageMemory) vkFreeMemory(gDevice, imageMemory, nullptr);
+        if (!keepImage && image) vkDestroyImage(gDevice, image, nullptr);
+        if (!keepImage && imageMemory) vkFreeMemory(gDevice, imageMemory, nullptr);
     };
 
     VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -159,7 +159,7 @@ bool uploadRgba8Texture(std::uint64_t generation, std::uint32_t width,
     if (vkQueueSubmit(gQueue, 1, &submit, VK_NULL_HANDLE) != VK_SUCCESS ||
         vkQueueWaitIdle(gQueue) != VK_SUCCESS) { cleanup(); return false; }
 
-    cleanup();
+    cleanup(true);
     TextureResource resource{image, imageMemory, width, height};
     try { gTextures.emplace(generation, resource); }
     catch (...) {

@@ -5,31 +5,39 @@
 This work remains inside the original Geometry Dash Android process as a Geode mod.
 It does not package a replacement APK, use ANGLE, translate GLES calls, or use Axmol.
 
-## Verified integration points
+## Verified integration points in the current branch
 
-- `Mods/Geode/vulkan-diagnostics/src/main.cpp` already includes
+- `Mods/Geode/vulkan-diagnostics/src/main.cpp` includes
   `<Geode/modify/CCDirector.hpp>` and declares
   `class $modify(FalkanaProbeDirector, CCDirector)`.
-- Its `drawScene()` override is a real Geode hook. At present it performs
-  one-time diagnostics and then calls `CCDirector::drawScene()`; it is not
-  a renderer takeover.
-- The same mod observes `eglCreateWindowSurface` and retains the
-  `ANativeWindow` associated with the GLSurfaceView render thread.
-  These are pass-through observers; they do not transfer presentation ownership.
-- `NativeHostBridge/include/falkana_vk_bridge_api.h` exposes
-  `falkana_vk_start_v1(native_window, width, height)` and surface lifecycle
-  entry points to Geode.
-- `NativeHostBridge/backend/src/falkana_vk_backend.cpp` currently creates a
-  Vulkan 1.1 instance/device/surface/swapchain and presents a clear-color frame.
-  It does not render Geometry Dash content.
+- Its `drawScene()` override is a real Geode hook. It performs one-time
+  diagnostics and then calls `CCDirector::drawScene()`; it is not a renderer
+  takeover and does not split update from rendering.
+- The mod captures and retains the game's `ANativeWindow` from
+  `eglCreateWindowSurface` on the observed GLSurfaceView thread.
+- Pass-through EGL observers track successful `eglMakeCurrent(...NO_SURFACE,
+  NO_CONTEXT)` on the game GL thread and successful destruction of the exact
+  captured game `EGLSurface`. A separate Vulkan feasibility probe waits for
+  both conditions before creating its own Android Vulkan surface. It times out
+  without forcibly detaching EGL. This is ownership-safety instrumentation,
+  not a permanent EGL shutdown or a renderer handoff.
+- `stageAndLoadNativeVulkanBridge()` stages the two ARM64 bridge DSOs from
+  Geode resources and calls `falkana_vk_bootstrap_init_v1()`.
+  The mod does not yet call the bridge's `falkana_vk_start_v1()` with the
+  captured game window as a live renderer takeover.
+- `NativeHostBridge/include/falkana_vk_bridge_api.h` exposes start,
+  surface-change, pause, resume and stop entry points.
+- `NativeHostBridge/backend/src/falkana_vk_backend.cpp` creates a Vulkan 1.1
+  instance/device/surface/swapchain and presents a clear-color frame only.
+  It has no Geometry Dash sprite/scene renderer.
 - `Gd22081GlesImportManifest.h` and `Gd22081GlesAbi.h` are an 84-symbol
-  import/signature audit only. They are not a renderer, hook table, or Vulkan
-  implementation.
+  import/signature audit. They are not a renderer or a Vulkan translation layer.
 
-## Required frame split
+## Frame-boundary analysis
 
-The Cocos 2.2.3 reference implementation of `CCDirector::drawScene()` has
-this order:
+The existing Geode hook is at the right high-level function, but calling the
+original method still runs the complete Cocos frame. The Cocos 2.2.3 fork
+reference implementation orders the work as follows:
 
 1. Calculate delta time.
 2. Update the scheduler when not paused.
@@ -39,54 +47,57 @@ this order:
 6. Render optional statistics.
 7. Swap buffers and update frame statistics.
 
-The referenced fork is based on an older Geometry Dash release, so the exact
-2.2081 retail implementation must be verified against the existing binary
-analysis before relying on every detail. The important architectural boundary
-is that scheduler/update and scene traversal are currently coupled in
-`drawScene()`.
+The fork is based on an older Geometry Dash release. Its source is useful
+reference material, not proof of exact 2.2081 implementation. The 2.2081 ELF
+audit confirms that the game and substantial Cocos implementation are defined
+inside `libcocos2dcpp.so`; it exports many Cocos symbols but has no unresolved
+Cocos class imports. The exact 2.2081 function body and object ABI must be
+matched to the existing disassembly/symbol artifacts before reproducing its
+internal sequence in a hook.
 
 ## Safe takeover design
 
-- Keep the original update/scheduler, pending-scene transition, frame timing,
+- Keep original frame timing, scheduler/game updates, pending-scene transition,
   pause/resume, touch dispatch, audio, and save paths alive.
 - Replace only the scene-render/present portion after the update phase.
-- Do not simply skip the original `drawScene()`: doing so would also skip
-  scheduler updates and scene transitions.
-- Do not call the original scene visit and then draw Vulkan over it; that
-  would still execute the GLES renderer and would not be a direct replacement.
-- Build a renderer-facing scene snapshot from the live Cocos scene graph,
+- Do not simply skip original `drawScene()`: that also skips scheduler updates
+  and scene transitions.
+- Do not call original scene visit and then draw Vulkan over it: this still
+  executes the GLES renderer and is not a direct replacement.
+- Build a renderer-facing scene snapshot from live Cocos objects while
   preserving transforms, z-order, opacity/color, texture identity/UVs,
   blend state, clipping, labels, particles, and draw ordering.
-- Convert that snapshot into Vulkan resources and command buffers. This is
-  a scene renderer, not a GLES-call translator.
+- Convert that snapshot into Vulkan resources and command buffers. This is a
+  native scene renderer, not a GLES-call translator.
 - Transfer presentation ownership of the Android native window only after
-  the Vulkan swapchain is ready and the old EGL surface has been safely
-  detached/destroyed. Retain/release `ANativeWindow` references correctly.
-- Keep a rollback path until Vulkan rendering and input/gameplay behavior are
-  verified on device.
+  the old EGL surface is detached/destroyed and the Vulkan swapchain is ready.
+  The existing observer can prove a lifecycle release event; it does not
+  itself cause that release.
+- Retain/release `ANativeWindow` references correctly and provide a rollback
+  path until Vulkan rendering and gameplay behavior are verified on device.
 
 ## Current blockers
 
-1. Retail 2.2081's exact `drawScene()` and scene-node implementation still
-   need binary/source-level verification; the older fork is reference material,
-   not proof of exact compatibility.
+1. The exact 2.2081 `CCDirector::drawScene()` implementation and the scene
+   node/render ABI have not yet been recovered into a verified source-level
+   frame split. The older fork is reference material only.
 2. The current hook does not split update from render.
-3. There is no Geometry Dash scene snapshot/renderer implementation yet.
-4. The Vulkan backend currently clears/presents only; it has no sprite,
-   texture, shader, batching, clipping, or text renderer.
-5. The bridge exposes window start/change calls, but the current Geode mod
-   does not yet hand off the captured game window to start a live renderer.
-6. Swapchain recreation, queue-family present support, and per-frame
+3. There is no Geometry Dash scene snapshot or Vulkan scene renderer.
+4. The backend currently clears/presents only; sprite, texture, shader,
+   batching, clipping, label and particle rendering are absent.
+5. The captured native window and EGL-release observation are not yet wired
+   into a controlled, reversible live renderer takeover.
+6. Swapchain recreation, queue-family present support and per-frame
    acquire/present synchronization require hardening before live takeover.
 
 ## Acceptance criteria
 
 - Geode mod loads in retail GD 2.2081 without APK replacement.
-- Scheduler, scene transitions, touch, audio, pause/resume, and save behavior
+- Scheduler, scene transitions, touch, audio, pause/resume and save behavior
   remain functional.
 - Vulkan command buffers draw actual game scene content, not only a clear color.
 - No GLES-to-Vulkan translation layer is present.
 - Runtime evidence confirms the game's frame is presented by the native Vulkan
   swapchain on the target Android device.
-- A distributable `.geode` is produced and validated only after the above
-  build and runtime checks pass.
+- A distributable `.geode` is produced and validated only after build and
+  runtime checks pass.

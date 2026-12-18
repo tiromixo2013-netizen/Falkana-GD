@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include "falkana_vk_bridge_api.h"
 #include <Geode/utils/AndroidEvent.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/loader/Mod.hpp>
@@ -35,6 +36,28 @@
 using namespace geode::prelude;
 
 namespace {
+using FalkanaVkGetDiagnosticsFn = const FalkanaVkDiagnosticsV1* (*)();
+using FalkanaVkStartupRequestedFn = int (*)();
+
+void reportEarlyVulkanBridge() {
+    auto get = reinterpret_cast<FalkanaVkGetDiagnosticsFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_get_diagnostics_v1"));
+    auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
+    if (!get || !requested) {
+        log::info("FALKANA_VK_EARLY_BRIDGE status=NOT_VISIBLE_TO_GEODE policy=DIAGNOSTIC_ONLY");
+        return;
+    }
+    const auto* d = get();
+    if (!d || d->abi_version != FALKANA_VK_BRIDGE_ABI_V1 ||
+        d->struct_size < sizeof(FalkanaVkDiagnosticsV1)) {
+        log::error("FALKANA_VK_EARLY_BRIDGE status=ABI_MISMATCH");
+        return;
+    }
+    log::info("FALKANA_VK_EARLY_BRIDGE status=VISIBLE request={} flags=0x{:x} backend={} device={} api={} error={}",
+        requested() ? "ON" : "OFF", d->flags, d->backend_path, d->physical_device,
+        d->api_version, d->last_error);
+}
 using EDisplay = void*;
 using EContext = void*;
 using EInt = int;
@@ -2301,6 +2324,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
 };
 
 $on_mod(Loaded) {
+    reportEarlyVulkanBridge();
     installPauseSafetyGuard();
     installTouchSafetyGuard();
     modLoadedNs.store(nowNs());

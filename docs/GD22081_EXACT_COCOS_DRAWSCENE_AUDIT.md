@@ -75,7 +75,7 @@ fields in the `drawScene()` branch:
   new view there. Therefore `this + 0xb8` is the
   `CCEGLView*` owned by the director.
 - `CCDirector::pause()` at `0xad73d4` checks
-  `this + 0xf8`, invokes the director's scheduler/timing callback
+  `this + 0xf8`, invokes a director virtual timing callback
   with `0.25`, saves the previous timing value, and sets the byte
   to true.
 - `CCDirector::resume()` at `0xad7418` checks the same
@@ -86,7 +86,8 @@ Consequently the paused branch of `drawScene()` calls the
 `CCEGLView` vtable entry at byte offset `0xb0` when the
 view exists, then performs `glClear(0x4100)`. The non-paused branch
 updates `CCScheduler` with the current delta time before scene
-transition and visit traversal. This field mapping is confirmed by direct
+transition and visit traversal. The exact target behind the pause/resume
+virtual timing callback at vtable byte offset `0x60` remains to be mapped. This field mapping is confirmed by direct
 retail method cross-references; it is not inferred from field offsets.
 
 ## Exact scene traversal boundary

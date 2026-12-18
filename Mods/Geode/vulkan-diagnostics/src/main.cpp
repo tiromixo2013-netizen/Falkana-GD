@@ -2707,8 +2707,20 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
         gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
         const auto textureGeneration = registerTextureGeneration(this);
         const auto capturedBytes = rgba8Copy.size();
-        bool vulkanUploaded = false;
+        bool retainedRgba8 = false;
         if (!rgba8Copy.empty() && textureGeneration) {
+            try {
+                auto retainedCopy = rgba8Copy;
+                retainedRgba8 = retainRgba8Texture(textureGeneration, std::move(retainedCopy));
+            } catch (...) {
+                gTextureCaptureBudgetDrops.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+        bool vulkanUploaded = false;
+        // Do not upload textures outside the existing bounded 16 MiB capture
+        // budget. Keep the original temporary copy only for this synchronous
+        // upload; the retained copy remains available for later renderer work.
+        if (retainedRgba8 && !rgba8Copy.empty()) {
             auto upload = reinterpret_cast<FalkanaVkUploadTextureFn>(
                 dlsym(RTLD_DEFAULT, "falkana_vk_upload_rgba8_texture_v1"));
             if (upload) {
@@ -2716,8 +2728,6 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
                     rgba8Copy.data(), rgba8Copy.size()) == 1;
             }
         }
-        const bool retainedRgba8 = !rgba8Copy.empty() &&
-            retainRgba8Texture(textureGeneration, std::move(rgba8Copy));
         const auto textureName = static_cast<unsigned int>(getName());
         const auto bitsPerPixel = bitsPerPixelForFormat(pixelFormat);
         bool firstSeen = false;

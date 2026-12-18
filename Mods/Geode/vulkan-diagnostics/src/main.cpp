@@ -2661,6 +2661,7 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 // and pointer reuse without dereferencing stale pointers on the render path.
 std::mutex gTextureGenerationMutex;
 std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
+std::unordered_set<std::uint64_t> gTextureReadbackAttempts;
 std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textures;
 std::unordered_map<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> gCapturedRgba8Dimensions;
 std::unordered_set<std::uint64_t> gVulkanUploadedTextureGenerations;
@@ -2670,6 +2671,31 @@ constexpr std::size_t kTextureCaptureMaxSingleBytes = 16u * 1024u * 1024u;
 std::atomic<std::uint64_t> gNextTextureGeneration{1};
 std::atomic<std::uint64_t> gTextureCaptureSuccesses{0};
 std::atomic<std::uint64_t> gTextureCaptureBudgetDrops{0};
+
+std::uint64_t findOrRegisterTextureGeneration(CCTexture2D* texture) {
+    if (!texture) return 0;
+    const auto key = reinterpret_cast<std::uintptr_t>(texture);
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    const auto existing = gTextureGenerations.find(key);
+    if (existing != gTextureGenerations.end()) return existing->second;
+    const auto generation = gNextTextureGeneration.fetch_add(1, std::memory_order_relaxed);
+    try {
+        gTextureGenerations.emplace(key, generation);
+    } catch (...) {
+        return 0;
+    }
+    return generation;
+}
+
+bool claimTextureReadbackAttempt(std::uint64_t generation) {
+    if (!generation) return false;
+    std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+    try {
+        return gTextureReadbackAttempts.insert(generation).second;
+    } catch (...) {
+        return false;
+    }
+}
 
 std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
     if (!texture) return 0;
@@ -3082,6 +3108,34 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
         snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
         snapshot.textureGeneration = findTextureGeneration(texture);
+        if (!snapshot.textureGeneration) {
+            // Some retail loaders bypass the hooked CCTexture2D init overloads.
+            // Recover a stable generation at first sprite use, then snapshot the
+            // already-created GL texture while this draw callback owns a live
+            // EGL context. The readback remains bounded by the existing 64 MiB
+            // capture budget and is attempted at most once per generation.
+            snapshot.textureGeneration = findOrRegisterTextureGeneration(texture);
+            const auto currentContext = eglGetCurrentContext();
+            const auto currentSurface = eglGetCurrentSurface(EGL_DRAW);
+            if (snapshot.textureGeneration && currentContext != EGL_NO_CONTEXT &&
+                currentSurface != EGL_NO_SURFACE &&
+                claimTextureReadbackAttempt(snapshot.textureGeneration)) {
+                GLenum fallbackFramebufferStatus = 0;
+                const bool recovered = captureAndUploadGlTexture(
+                    snapshot.textureGeneration, textureName, width, height,
+                    fallbackFramebufferStatus);
+                static std::atomic<unsigned> fallbackReports{0};
+                const auto report = fallbackReports.fetch_add(1, std::memory_order_relaxed) + 1;
+                if (report <= 32 || report % 128 == 0) {
+                    log::info("FALKANA_TEXTURE_FALLBACK generation={} gl_name={} size={}x{} recovered={} fbo_status=0x{:x} context={} draw_surface={} tid={} report={}",
+                        snapshot.textureGeneration, textureName, width, height,
+                        recovered ? "yes" : "no", fallbackFramebufferStatus,
+                        reinterpret_cast<void*>(currentContext),
+                        reinterpret_cast<void*>(currentSurface),
+                        static_cast<long long>(syscall(SYS_gettid)), report);
+                }
+            }
+        }
         snapshot.glTexture = textureName;
         snapshot.textureWidth = width;
         snapshot.textureHeight = height;

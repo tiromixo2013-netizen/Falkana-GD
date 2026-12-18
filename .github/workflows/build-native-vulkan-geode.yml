@@ -18,6 +18,10 @@ on:
       - "NativeHostBridge/src/**"
       - "NativeHostBridge/gles/**"
       - ".github/workflows/build-native-vulkan-geode.yml"
+      - "Core/**"
+      - "EngineAdapter/**"
+      - "cmake/**"
+      - "CMakeLists.txt"
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +30,13 @@ jobs:
     name: Build native Vulkan Geode bring-up mod for Android ARM64
     runs-on: ubuntu-latest
     steps:
+      - name: Build Falkana core and run texture policy tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S Core -B /tmp/falkana-core -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/falkana-core --parallel 2
+          ctest --test-dir /tmp/falkana-core --output-on-failure
       - name: Configure SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
       - name: Checkout repository

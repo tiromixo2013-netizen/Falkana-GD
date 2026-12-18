@@ -453,10 +453,16 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
-    const bool takeoverSetting = startupRequested &&
-        gVulkanShadersReady.load(std::memory_order_acquire) &&
-        gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
-        !gVulkanTakeoverFailed.load(std::memory_order_acquire);
+    // Fail closed: the current Geode-only bridge has no Android SurfaceView
+    // lifecycle handoff. Creating a Vulkan swapchain on the app window while
+    // HWUI/EGL still owns that BufferQueue can abort HWUI with EGL_BAD_MATCH.
+    // Keep the original EGL window surface until a host-level surface handoff
+    // is implemented and validated; never substitute a Pbuffer here.
+    const bool takeoverSetting = false;
+    if (startupRequested && gVulkanShadersReady.load(std::memory_order_acquire) &&
+        gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+        log::warn("FALKANA_VK_WINDOW_TAKEOVER status=DISABLED reason=ANDROID_SURFACE_LIFECYCLE_HANDOFF_NOT_IMPLEMENTED renderer=ORIGINAL_EGL_GLES safety=FAIL_CLOSED");
+    }
     bool nativeWindowAlreadyEglOwned =
         gEglWindowOwnershipTrackingFailed.load(std::memory_order_acquire);
     if (window && !nativeWindowAlreadyEglOwned) {

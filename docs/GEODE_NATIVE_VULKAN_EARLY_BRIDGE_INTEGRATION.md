@@ -14,6 +14,12 @@
 
 The earlier Geode renderer experiments already contain a transactional Cocos GOT relocation patcher and EGL hooks. That mechanism can patch Cocos GLES import slots before the first EGL window-surface call, even though `libcocos2dcpp.so` has already been loaded. The patcher in this branch is not yet connected to Native Vulkan targets; its existing dispatch targets are legacy ANGLE-specific and must not be enabled for this Vulkan-only path.
 
+## GLES ABI audit now included in the native backend build
+
+- The exact 84-symbol Geometry Dash 2.2081 GLES import manifest is now copied into `NativeHostBridge/gles/include/`.
+- `Gd22081GlesAbi.h` adds compile-time signature checks against the Android NDK GLES2 declarations for all 84 imported functions.
+- `NativeHostBridge/backend/CMakeLists.txt` compiles `gles_abi_audit.cpp` into the Vulkan backend build. This verifies the ABI declarations compile without linking the Android GLES driver.
+- This is an ABI inventory/compile gate only: it does not export a replacement `libGLESv2.so`, redirect Cocos relocations, or implement the GLES calls.
 ## Remaining work to render Geometry Dash through Vulkan
 
 - Implement a complete, ABI-correct Vulkan-backed thunk for every required Cocos GLES import slot (85 relocation slots in the device audit; 84 unique names in the static manifest).

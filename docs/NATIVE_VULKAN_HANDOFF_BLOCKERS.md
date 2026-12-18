@@ -24,3 +24,24 @@ The uploaded log does not itself contain successful Vulkan API calls such as `vk
 ## Delivery boundary
 
 The user-facing deliverable remains a Geode `.geode` mod. The Vulkan bridge/backend DSOs are now intended to be embedded as `.geode` resources and loaded by the mod at runtime; do not switch to APK repackaging.
+
+
+## Current source progress (2026-12-18)
+
+The following work has been added on `native-vulkan-direct-renderer`; items after commit `1da98a28` are awaiting their corresponding CI runs where noted:
+
+- Individual `CCSprite::draw` snapshots remain active.
+- `CCSpriteBatchNode::draw` now snapshots the ordered `CCTextureAtlas` quads, covering the batched sprite path used by levels and bitmap-font labels. This compiled successfully in CI at `bcf8aa9c`.
+- `CCParticleSystemQuad::draw` now snapshots active particle quads. This compiled successfully in CI at `1da98a28`.
+- `CCParticleBatchNode::draw` atlas capture has been added; CI is pending.
+- Nested texture loaders no longer allocate a second texture generation when `initWithImage`, ETC, or PVR paths reuse a generation already created by `initWithData`. This prevents the image wrapper from invalidating its own retained RGBA8 bytes and uploaded-generation record; CI is pending.
+- Sprite ABI now carries each draw's Cocos blend factors. Vulkan pipeline variants are being added for common GL blend factors so additive particles and non-premultiplied sprites are not silently forced through the premultiplied-alpha pipeline; CI is pending.
+- Late shader loading now rebuilds the render objects/pipeline, and teardown destroys descriptor pools before the texture views they reference; CI is pending.
+- Surface startup is now gated until the game EGL context is unbound and the exact game EGL surface is destroyed. This deliberately blocks a second WSI connection while EGL still owns the Android window.
+
+## Remaining proof and work
+
+- The latest available device log proves Vulkan 1.1 device preparation and RGBA8 texture uploads, but contains no Vulkan surface/swapchain creation or presented frame.
+- No presentation handoff is enabled. The game remains on GLES until a safe EGL-to-Vulkan ownership transition, complete scene coverage, and post-swap frame sequencing are implemented and verified.
+- ETC/PVR compressed texture upload, non-sprite custom drawables, exact projection validation, and device regression tests remain outstanding.
+- The frame-stage validator still does not call `falkana_vk_render_sprites_v1`; no build should claim native Vulkan game rendering until that is deliberately connected and verified on-device.

@@ -2456,6 +2456,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         gTextureInitWithDataSuccess.fetch_add(1, std::memory_order_relaxed);
         const auto textureName = static_cast<unsigned int>(getName());
+        const auto bitsPerPixel = bitsPerPixelForFormat(pixelFormat);
         bool firstSeen = false;
         std::size_t inventorySize = 0;
         {
@@ -2466,8 +2467,8 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 
         if (firstSeen && inventorySize <= kMaxLoggedTextureUploads) {
             log::info(
-                "FALKANA_TEXTURE_UPLOAD result=OK call={} gl_name={} format={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
-                callNumber, textureName, static_cast<unsigned int>(pixelFormat),
+                "FALKANA_TEXTURE_UPLOAD result=OK call={} gl_name={} format={} bpp={} size={}x{} data_present={} inventory={} source=initWithData bytes_retained=NO",
+                callNumber, textureName, static_cast<unsigned int>(pixelFormat), bitsPerPixel,
                 pixelsWide, pixelsHigh, data ? "yes" : "no", inventorySize
             );
         }

@@ -45,3 +45,16 @@ The following work has been added on `native-vulkan-direct-renderer`; items afte
 - No presentation handoff is enabled. The game remains on GLES until a safe EGL-to-Vulkan ownership transition, complete scene coverage, and post-swap frame sequencing are implemented and verified.
 - ETC/PVR compressed texture upload, non-sprite custom drawables, exact projection validation, and device regression tests remain outstanding.
 - The frame-stage validator still does not call `falkana_vk_render_sprites_v1`; no build should claim native Vulkan game rendering until that is deliberately connected and verified on-device.
+
+
+## Experimental pbuffer handoff path
+
+An opt-in Geode setting, `experimental-vulkan-pbuffer-takeover` (default OFF), now tests a native-window ownership transfer without making EGL and Vulkan compete for the same Android BufferQueue:
+
+1. On the already locked GLSurfaceView GLThread only, the hook checks whether another live EGL window surface already owns the same `ANativeWindow`.
+2. If not, Vulkan creates its Android surface and swapchain before EGL connects to that native window.
+3. Cocos receives a same-size EGL pbuffer instead of a window surface, so its context, scheduler, update loop, and CPU-side scene traversal can continue.
+4. After the original pbuffer `eglSwapBuffers`, the hook submits the fully validated captured frame to the Vulkan swapchain.
+5. If pbuffer creation fails, the code stops the Vulkan backend and falls back to the original system EGL window surface.
+
+This path is experimental and must remain disabled by default until a device test proves the window-ownership check, pbuffer creation, scene completeness, and presentation timing. A partial captured frame is rejected; the renderer does not intentionally present a known-incomplete batch.

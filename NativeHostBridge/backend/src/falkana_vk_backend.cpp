@@ -581,13 +581,18 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_start_v
     if(gWindow){ANativeWindow_release(gWindow);gWindow=nullptr;}
     ANativeWindow_acquire(window);
     gWindow=window;
-    if(!createSurfaceAndSwapchain(window)||!presentClearFrame()){destroyAll();return 0;}
+    if(!createSurfaceAndSwapchain(window)){destroyAll();return 0;}
+    std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+        "surface/swapchain ready; no frame presented; original GLES remains presentation owner");
     return 1;
 }
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_surface_changed_v1(void* w,std::uint32_t,std::uint32_t){
     std::lock_guard<std::mutex> lock(gMutex);auto* window=static_cast<ANativeWindow*>(w);if(!window||!gDevice)return;
     destroySwapchain();if(gWindow)ANativeWindow_release(gWindow);ANativeWindow_acquire(window);gWindow=window;
-    if(createSurfaceAndSwapchain(window))presentClearFrame();
+    if(createSurfaceAndSwapchain(window)) {
+        std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+            "surface/swapchain recreated without presenting; original GLES remains presentation owner");
+    }
 }
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_pause_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=true;if(gDevice)vkDeviceWaitIdle(gDevice);}
 extern "C" __attribute__((visibility("default"))) void falkana_vk_backend_resume_v1(){std::lock_guard<std::mutex> lock(gMutex);gPaused=false;}

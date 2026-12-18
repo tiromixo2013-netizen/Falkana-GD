@@ -31,6 +31,9 @@ const FalkanaVkDiagnosticsV1* falkana_vk_get_diagnostics_v1();
 __attribute__((visibility("default")))
 int falkana_vk_startup_requested_v1();
 
+// Persists the next-launch request. It never switches renderers in a live process.
+int falkana_vk_set_startup_request_v1(std::uint32_t enabled);
+
 __attribute__((visibility("default")))
 int falkana_vk_start_v1(void* native_window, std::uint32_t width, std::uint32_t height);
 

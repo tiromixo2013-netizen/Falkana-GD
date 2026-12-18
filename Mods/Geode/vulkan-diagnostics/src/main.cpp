@@ -2381,6 +2381,12 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 // Bounded, POD-only snapshots of the actual CCSprite draw submissions.
 // Pointers are identity tokens only; the Vulkan consumer must validate lifetime
 // and texture-generation before dereferencing or reusing any object.
+struct FalkanaSpriteVertex {
+    float x = 0.f, y = 0.f, z = 0.f;
+    std::uint8_t red = 255, green = 255, blue = 255, alpha = 255;
+    float u = 0.f, v = 0.f;
+};
+
 struct FalkanaSpriteDrawRecord {
     std::uintptr_t sprite = 0;
     std::uintptr_t texture = 0;
@@ -2397,6 +2403,8 @@ struct FalkanaSpriteDrawRecord {
     float textureRectWidth = 0.f, textureRectHeight = 0.f;
     // Preserve the exact Cocos blend factors for Vulkan pipeline mapping.
     std::uint32_t blendSrc = 0, blendDst = 0;
+    // Exact Cocos quad order: top-left, bottom-left, top-right, bottom-right.
+    FalkanaSpriteVertex vertices[4]{};
     float vertexZ = 0.f;
     std::uint32_t zOrder = 0;
     std::uint8_t red = 255, green = 255, blue = 255, opacity = 255;
@@ -2453,6 +2461,25 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         const auto blend = m_sBlendFunc;
         snapshot.blendSrc = static_cast<std::uint32_t>(blend.src);
         snapshot.blendDst = static_cast<std::uint32_t>(blend.dst);
+
+        // CCSprite::getQuad() exposes the actual four vertices submitted by
+        // Cocos, including per-corner color and normalized texture coordinates.
+        const auto quad = getQuad();
+        const auto copyVertex = [](FalkanaSpriteVertex& out, const ccV3F_C4B_T2F& in) {
+            out.x = in.vertices.x;
+            out.y = in.vertices.y;
+            out.z = in.vertices.z;
+            out.red = in.colors.r;
+            out.green = in.colors.g;
+            out.blue = in.colors.b;
+            out.alpha = in.colors.a;
+            out.u = in.texCoords.u;
+            out.v = in.texCoords.v;
+        };
+        copyVertex(snapshot.vertices[0], quad.tl);
+        copyVertex(snapshot.vertices[1], quad.bl);
+        copyVertex(snapshot.vertices[2], quad.tr);
+        copyVertex(snapshot.vertices[3], quad.br);
         snapshot.vertexZ = getVertexZ();
         snapshot.zOrder = static_cast<std::uint32_t>(getZOrder());
         snapshot.red = color.r;
@@ -2481,6 +2508,17 @@ class $modify(FalkanaProbeSprite, CCSprite) {
                 snapshot.vertexZ, snapshot.red, snapshot.green, snapshot.blue,
                 snapshot.opacity, snapshot.flipX, snapshot.flipY
             );
+        }
+
+        if (drawNumber <= 8) {
+            for (std::size_t vertexIndex = 0; vertexIndex < 4; ++vertexIndex) {
+                const auto& vertex = snapshot.vertices[vertexIndex];
+                log::info(
+                    "FALKANA_SPRITE_VERTEX seq={} corner={} pos=({:.3f},{:.3f},{:.3f}) rgba={},{},{},{} uv=({:.6f},{:.6f})",
+                    sequence, vertexIndex, vertex.x, vertex.y, vertex.z,
+                    vertex.red, vertex.green, vertex.blue, vertex.alpha, vertex.u, vertex.v
+                );
+            }
         }
 
         bool firstSeen = false;

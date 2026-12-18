@@ -6,6 +6,7 @@
 #include <Geode/modify/CCSpriteBatchNode.hpp>
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 #include <Geode/modify/CCParticleBatchNode.hpp>
+#include <Geode/modify/CCDrawNode.hpp>
 #include <Geode/modify/CCTexture2D.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
@@ -2455,6 +2456,7 @@ std::atomic<std::uint64_t> gObservedParticleDraws{0};
 std::atomic<std::uint64_t> gObservedParticleQuads{0};
 std::atomic<std::uint64_t> gObservedParticleBatchDraws{0};
 std::atomic<std::uint64_t> gObservedParticleBatchQuads{0};
+std::atomic<std::uint64_t> gObservedDrawNodeTriangles{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
 constexpr std::size_t kMaxLoggedSpriteTextures = 32;
@@ -2552,6 +2554,7 @@ bool uploadRetainedRgba8Texture(std::uint64_t generation, std::uint32_t width,
 }
 
 bool isVulkanTextureUploaded(std::uint64_t generation) {
+    if (generation == FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1) return true;
     if (!generation) return false;
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     return gVulkanUploadedTextureGenerations.find(generation) != gVulkanUploadedTextureGenerations.end();

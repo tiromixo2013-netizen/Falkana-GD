@@ -76,6 +76,17 @@ internal sequence in a hook.
 - Retain/release `ANativeWindow` references correctly and provide a rollback
   path until Vulkan rendering and gameplay behavior are verified on device.
 
+## Backend synchronization hardening (2026-12-18)
+
+The clear-only backend was updated to remove one concrete Vulkan synchronization hazard:
+
+- The render-finished semaphore is now allocated per swapchain image, rather than reusing one semaphore for every present. The semaphore associated with an image is signaled for that image and passed to its corresponding present operation.
+- The acquire semaphore remains single-frame because this backend submits only one frame at a time and waits for its submit fence before acquiring again.
+- The submit fence is reset only after image acquisition and command-buffer recording succeed. An acquire failure therefore no longer leaves the fence unsignaled before any submission was made.
+- Per-image present semaphores are destroyed with the swapchain and recreated when the swapchain is rebuilt.
+
+This is a source-level synchronization correction only. It has not yet been compiled or exercised on the target device. It does not add a frame loop or scene rendering.
+
 ## Current blockers
 
 1. The exact 2.2081 `CCDirector::drawScene()` implementation and the scene

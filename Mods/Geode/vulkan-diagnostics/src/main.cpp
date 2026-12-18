@@ -2793,7 +2793,7 @@ struct FalkanaSpriteDrawRecord {
     std::uint8_t flipX = 0, flipY = 0;
     std::uint8_t transformValid = 0;
 };
-constexpr std::size_t kSpriteSnapshotCapacity = 4096;
+constexpr std::size_t kSpriteSnapshotCapacity = 16384;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
 // Writers and frame readers share this mutex so the POD snapshot payload is never raced.
 std::mutex gSpriteSnapshotMutex;

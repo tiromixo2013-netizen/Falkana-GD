@@ -50,6 +50,7 @@
 #include <vector>
 #include <thread>
 #include <chrono>
+#include <cmath>
 #include <mutex>
 #include <tuple>
 
@@ -3194,14 +3195,21 @@ bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* ra
 
     const auto columns = static_cast<std::size_t>(gridSize.width);
     const auto rows = static_cast<std::size_t>(gridSize.height);
-    if (columns > (std::numeric_limits<std::size_t>::max() / (rows ? rows : 1u)) ||
-        (columns + 1u) > std::numeric_limits<std::size_t>::max() / (rows + 1u)) {
+    const auto maxSize = std::numeric_limits<std::size_t>::max();
+    if (columns == maxSize || rows == maxSize ||
+        columns > maxSize / rows ||
+        (columns + 1u) > maxSize / (rows + 1u)) {
         markVulkanCaptureFailure("grid dimensions overflow");
         return false;
     }
     const std::size_t vertexCount = (columns + 1u) * (rows + 1u);
-    const std::size_t indexCount = columns * rows * 6u;
-    if (!vertexCount || !indexCount || indexCount > kSpriteSnapshotCapacity) {
+    const std::size_t cells = columns * rows;
+    if (cells > maxSize / 6u) {
+        markVulkanCaptureFailure("grid index count overflow");
+        return false;
+    }
+    const std::size_t indexCount = cells * 6u;
+    if (!vertexCount || !indexCount || indexCount / 3u > kSpriteSnapshotCapacity) {
         markVulkanCaptureFailure("grid mesh exceeds bounded frame snapshot capacity");
         return false;
     }

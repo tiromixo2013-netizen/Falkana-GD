@@ -73,8 +73,10 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
     const bool isVertex = stage == FALKANA_VK_SHADER_VERTEX_V1;
     // Ignore comments while inspecting declarations so documentation snippets
     // do not accidentally trip the supported-interface gate.
-    const std::string inspectSource = std::regex_replace(originalSource,
+    const std::string commentFreeSource = std::regex_replace(originalSource,
         std::regex(R"(//[^\n]*|/\*[\s\S]*?\*/)"), "");
+    const std::string inspectSource = std::regex_replace(commentFreeSource,
+        std::regex(R"(\b(lowp|mediump|highp)\b)"), "");
     const std::regex samplerDecl(R"((?:layout\s*\([^)]*\)\s*)?\buniform\s+(sampler\w+)\s+(\w+)\s*;)");
     const auto samplerBegin = std::sregex_iterator(inspectSource.begin(), inspectSource.end(), samplerDecl);
     const auto samplerEnd = std::sregex_iterator();

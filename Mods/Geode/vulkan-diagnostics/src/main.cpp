@@ -3323,7 +3323,6 @@ class $modify(FalkanaProbeGrid3D, CCGrid3D) {
     void blit() {
         CCGrid3D::blit();
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
             !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
@@ -3338,7 +3337,6 @@ class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
     void blit() {
         CCTiledGrid3D::blit();
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
             !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
@@ -3505,29 +3503,24 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         // Cocos, including per-corner color and normalized texture coordinates.
         const auto quad = getQuad();
         auto* director = CCDirector::sharedDirector();
-        GLfloat rtModelView[16]{}; GLfloat rtProjection[16]{};
         const bool inVulkanRenderTarget = gVulkanRenderTextureDepth > 0;
         if (inVulkanRenderTarget && (gFalkanaRenderTargetStack.empty() || !gFalkanaRenderTargetStack.back().generation)) return;
-        if (inVulkanRenderTarget) {
-            glGetFloatv(GL_MODELVIEW_MATRIX, rtModelView);
-            glGetFloatv(GL_PROJECTION_MATRIX, rtProjection);
-            snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
-        }
+        if (inVulkanRenderTarget) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto copyVertex = [&](FalkanaSpriteVertex& out, const ccV3F_C4B_T2F& in) {
             out.z = in.vertices.z;
-            if (inVulkanRenderTarget) {
-                const float x=in.vertices.x, y=in.vertices.y, z=in.vertices.z;
-                const float eyeX=rtModelView[0]*x+rtModelView[4]*y+rtModelView[8]*z+rtModelView[12];
-                const float eyeY=rtModelView[1]*x+rtModelView[5]*y+rtModelView[9]*z+rtModelView[13];
-                const float eyeZ=rtModelView[2]*x+rtModelView[6]*y+rtModelView[10]*z+rtModelView[14];
-                const float eyeW=rtModelView[3]*x+rtModelView[7]*y+rtModelView[11]*z+rtModelView[15];
-                const float clipX=rtProjection[0]*eyeX+rtProjection[4]*eyeY+rtProjection[8]*eyeZ+rtProjection[12]*eyeW;
-                const float clipY=rtProjection[1]*eyeX+rtProjection[5]*eyeY+rtProjection[9]*eyeZ+rtProjection[13]*eyeW;
-                const float clipW=rtProjection[3]*eyeX+rtProjection[7]*eyeY+rtProjection[11]*eyeZ+rtProjection[15]*eyeW;
-                if (std::abs(clipW)>1.0e-6f) { out.x=clipX/clipW; out.y=clipY/clipW; snapshot.transformValid=1; }
+            if (inVulkanRenderTarget || canProject) {
+                const auto world = convertToWorldSpace(cocos2d::CCPoint(in.vertices.x, in.vertices.y));
+                if (canProject) {
+                    out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                    out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                    snapshot.transformValid = 1;
+                } else {
+                    out.x = in.vertices.x;
+                    out.y = in.vertices.y;
+                }
             } else if (canProject) {
                 const auto world = convertToWorldSpace(cocos2d::CCPoint(in.vertices.x, in.vertices.y));
                 out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
@@ -3637,7 +3630,6 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
         if (!suppressGles) CCSpriteBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCSpriteBatchNode custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
 
@@ -3667,6 +3659,7 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
         for (unsigned int index = 0; index < totalQuads; ++index) {
             const auto& quad = quads[index];
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = descendants && index < descendants->count()
                 ? reinterpret_cast<std::uintptr_t>(descendants->objectAtIndex(index))
                 : reinterpret_cast<std::uintptr_t>(this);
@@ -3741,7 +3734,6 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
         if (!suppressGles) CCParticleSystemQuad::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCParticleSystemQuad custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
 
@@ -3774,6 +3766,7 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
         for (unsigned int index = 0; index < particleCount; ++index) {
             const auto& quad = m_pQuads[index];
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
@@ -3845,7 +3838,6 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
         if (!suppressGles) CCParticleBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCParticleBatchNode custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
 
@@ -3874,6 +3866,7 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
         for (unsigned int index = 0; index < totalQuads; ++index) {
             const auto& quad = quads[index];
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
@@ -3946,7 +3939,6 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
         if (!suppressGles) CCDrawNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         if (!m_pBuffer || m_nBufferCount < 3) return;
 
         auto* director = CCDirector::sharedDirector();
@@ -3958,6 +3950,7 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
 
         for (unsigned int triangle = 0; triangle < triangleCount; ++triangle) {
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
             snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;
             snapshot.textureWidth = 1;
@@ -4017,7 +4010,6 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         if (!suppressGles) CCLayerColor::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
@@ -4085,7 +4077,6 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
         if (!suppressGles) CCProgressTimer::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCProgressTimer custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
@@ -4105,6 +4096,7 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
 
         for (unsigned int triangle = 0; triangle < triangleCount; ++triangle) {
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = textureGeneration;
@@ -4167,7 +4159,6 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
         if (!suppressGles) CCMotionStreak::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCMotionStreak custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;
@@ -4186,6 +4177,7 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
 
         for (unsigned int segment = 0; segment + 1u < m_uNuPoints; ++segment) {
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;

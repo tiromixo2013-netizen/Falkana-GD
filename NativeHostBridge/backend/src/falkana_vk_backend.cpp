@@ -1310,7 +1310,8 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     if (gPaused || !sprites || !spriteCount || !gDevice || !gSwapchain || !gSpritePipeline ||
         !gSpriteRenderPass || gSpriteFramebuffers.empty() || gCommands.empty()) return 0;
     if (spriteCount > (std::numeric_limits<std::size_t>::max() / (4u * sizeof(SpriteGpuVertex))) ||
-        spriteCount > (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) / 4u)) return 0;
+        spriteCount > (std::numeric_limits<std::size_t>::max() / (6u * sizeof(std::uint32_t))) ||
+        spriteCount > (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) / 6u)) return 0;
     for (std::size_t i = 0; i < spriteCount; ++i) {
         auto it = gTextures.find(sprites[i].texture_generation);
         if (it == gTextures.end()) return 0;

@@ -51,6 +51,8 @@ struct FalkanaVkSpriteV1 {
     std::int32_t scissor_y;
     std::int32_t scissor_width;
     std::int32_t scissor_height;
+    // 0=quad sprite (6 indices), 1=single indexed grid triangle (3 indices).
+    std::uint32_t draw_kind;
 };
 
 struct FalkanaVkMeshV1 {
@@ -75,7 +77,7 @@ struct FalkanaVkMeshV1 {
 };
 
 static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
-static_assert(sizeof(FalkanaVkSpriteV1) == 152, "FalkanaVkSpriteV1 ABI size changed");
+static_assert(sizeof(FalkanaVkSpriteV1) == 160, "FalkanaVkSpriteV1 ABI size changed");
 
 extern "C" {
 __attribute__((visibility("default")))
@@ -116,6 +118,11 @@ int falkana_vk_load_sprite_shaders_v1(const void* vertex_bytes, std::size_t vert
 // Submits ordered quads with optional captured Cocos stencil state. Positions must be normalized device coordinates.
 __attribute__((visibility("default")))
 int falkana_vk_render_sprites_v1(const FalkanaVkSpriteV1* sprites, std::size_t sprite_count);
+
+// One ordered command stream: draw_kind 0 is a quad; draw_kind 1 is an indexed triangle.
+// Both kinds are recorded into the same render pass, command buffer and present.
+__attribute__((visibility("default")))
+int falkana_vk_render_draws_v1(const FalkanaVkSpriteV1* draws, std::size_t draw_count);
 
 // Indexed triangle meshes for Cocos grid/tiled-grid geometry. Indices are
 // 16-bit and each mesh range must contain complete triangles. The backend

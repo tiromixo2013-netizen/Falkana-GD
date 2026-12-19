@@ -2737,6 +2737,8 @@ bool uploadRetainedRgba8Texture(std::uint64_t generation, std::uint32_t width,
 bool isVulkanTextureUploaded(std::uint64_t generation) {
     if (generation == FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1) return true;
     if (!generation) return false;
+    { std::lock_guard<std::mutex> targetLock(gFalkanaRenderTargetMutex);
+      for (const auto& entry : gFalkanaRenderTargetTextures) if (entry.second == generation) return true; }
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     return gVulkanUploadedTextureGenerations.find(generation) != gVulkanUploadedTextureGenerations.end();
 }
@@ -2956,6 +2958,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
         return;
     }
 
+    std::size_t renderTargetRecords = 0;
     std::size_t missingGeneration = 0;
     std::size_t invalidTransform = 0;
     std::size_t unsupportedBlend = 0;
@@ -2972,6 +2975,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
         for (std::uint64_t sequence = firstSequence; sequence < endSequence; ++sequence) {
             const auto& snapshot = gSpriteDrawSnapshots[
                 static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity)];
+            if (snapshot.renderTargetGeneration != 0) { ++renderTargetRecords; continue; }
             if (!snapshot.textureGeneration || !isVulkanTextureUploaded(snapshot.textureGeneration)) {
                 ++missingGeneration;
                 continue;
@@ -3031,7 +3035,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
-        unsupportedBlend == 0 && unsupportedColorMask == 0 && batch.size() == count;
+        unsupportedBlend == 0 && unsupportedColorMask == 0 && batch.size() + renderTargetRecords == count;
     // This is an opt-in device handoff test, not a claim of final visual parity.
     // Require every captured record in this Cocos frame to have a Vulkan texture,
     // transform, and supported blend mapping before allowing the next-window test.
@@ -3500,7 +3504,8 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         const auto quad = getQuad();
         auto* director = CCDirector::sharedDirector();
         GLfloat rtModelView[16]{}; GLfloat rtProjection[16]{};
-        const bool inVulkanRenderTarget = !gFalkanaRenderTargetStack.empty();
+        const bool inVulkanRenderTarget = gVulkanRenderTextureDepth > 0;
+        if (inVulkanRenderTarget && (gFalkanaRenderTargetStack.empty() || !gFalkanaRenderTargetStack.back().generation)) return;
         if (inVulkanRenderTarget) {
             glGetFloatv(GL_MODELVIEW_MATRIX, rtModelView);
             glGetFloatv(GL_PROJECTION_MATRIX, rtProjection);

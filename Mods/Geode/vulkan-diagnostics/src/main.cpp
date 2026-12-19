@@ -3091,7 +3091,9 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
     const bool writesStencil = stencilFail != GL_KEEP || stencilDepthFail != GL_KEEP || stencilPass != GL_KEEP;
     if (colorDisabled && writesStencil) {
         snapshot.stencilMode = 1u;
-    } else if (stencilFunc != GL_ALWAYS) {
+    } else if (stencilFunc != GL_ALWAYS || writesStencil) {
+        // Stencil can be updated while color writes remain enabled (for example
+        // GL_ALWAYS + GL_REPLACE). It still needs a stencil-enabled Vulkan pipeline.
         snapshot.stencilMode = 2u;
     }
     snapshot.stencilReference = static_cast<std::uint32_t>(reference);

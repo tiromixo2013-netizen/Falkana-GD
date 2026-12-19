@@ -2863,6 +2863,7 @@ bool isSupportedCocosBlendFactor(std::uint32_t factor) {
         case 0x0000u: case 0x0001u:
         case 0x0300u: case 0x0301u: case 0x0302u: case 0x0303u:
         case 0x0304u: case 0x0305u: case 0x0306u: case 0x0307u:
+        case 0x0308u: // GL_SRC_ALPHA_SATURATE
             return true;
         default:
             return false;

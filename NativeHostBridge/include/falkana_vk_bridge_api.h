@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cstdint>
 #include <cstddef>
 
 #define FALKANA_VK_BRIDGE_ABI_V1 1u
@@ -52,6 +53,28 @@ struct FalkanaVkSpriteV1 {
     std::int32_t scissor_width;
     std::int32_t scissor_height;
 };
+
+struct FalkanaVkMeshV1 {
+    std::uint64_t texture_generation;
+    std::uint32_t blend_src;
+    std::uint32_t blend_dst;
+    std::uint32_t first_index;
+    std::uint32_t index_count;
+    std::uint32_t stencil_mode;
+    std::uint32_t stencil_reference;
+    std::uint32_t stencil_compare_mask;
+    std::uint32_t stencil_write_mask;
+    std::uint32_t stencil_compare_op;
+    std::uint32_t stencil_fail_op;
+    std::uint32_t stencil_depth_fail_op;
+    std::uint32_t stencil_pass_op;
+    std::uint32_t scissor_enabled;
+    std::int32_t scissor_x;
+    std::int32_t scissor_y;
+    std::int32_t scissor_width;
+    std::int32_t scissor_height;
+};
+
 static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
 static_assert(sizeof(FalkanaVkSpriteV1) == 152, "FalkanaVkSpriteV1 ABI size changed");
 
@@ -94,6 +117,14 @@ int falkana_vk_load_sprite_shaders_v1(const void* vertex_bytes, std::size_t vert
 // Submits ordered quads with optional captured Cocos stencil state. Positions must be normalized device coordinates.
 __attribute__((visibility("default")))
 int falkana_vk_render_sprites_v1(const FalkanaVkSpriteV1* sprites, std::size_t sprite_count);
+
+// Indexed triangle meshes for Cocos grid/tiled-grid geometry. Indices are
+// 16-bit and each mesh range must contain complete triangles. The initial
+// backend adapter expands triangles into the existing textured Vulkan path.
+__attribute__((visibility("default")))
+int falkana_vk_render_meshes_v1(const FalkanaVkVertexV1* vertices, std::size_t vertex_count,
+    const std::uint16_t* indices, std::size_t index_count,
+    const FalkanaVkMeshV1* meshes, std::size_t mesh_count);
 
 // Uploads a tightly packed RGBA8 texture after the Vulkan device is ready.
 // Returns 1 only when the image and device-local memory are created and populated.

@@ -1398,4 +1398,73 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     return 1;
 }
 
+
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_meshes_v1(
+    const FalkanaVkVertexV1* vertices, std::size_t vertexCount,
+    const std::uint16_t* indices, std::size_t indexCount,
+    const FalkanaVkMeshV1* meshes, std::size_t meshCount) {
+    if (!vertices || !indices || !meshes || !vertexCount || !indexCount || !meshCount)
+        return 0;
+    if (indexCount > std::numeric_limits<std::uint32_t>::max() ||
+        meshCount > std::numeric_limits<std::size_t>::max() / 3u)
+        return 0;
+
+    std::size_t triangleCount = 0;
+    for (std::size_t i = 0; i < meshCount; ++i) {
+        const auto& mesh = meshes[i];
+        const std::uint64_t end = static_cast<std::uint64_t>(mesh.first_index) + mesh.index_count;
+        if (mesh.index_count == 0 || (mesh.index_count % 3u) != 0u || end > indexCount)
+            return 0;
+        if (triangleCount > std::numeric_limits<std::size_t>::max() - mesh.index_count / 3u)
+            return 0;
+        triangleCount += mesh.index_count / 3u;
+    }
+    if (!triangleCount || triangleCount > std::numeric_limits<std::uint32_t>::max() / 4u)
+        return 0;
+
+    std::vector<FalkanaVkSpriteV1> expanded;
+    try {
+        expanded.reserve(triangleCount);
+        for (std::size_t i = 0; i < meshCount; ++i) {
+            const auto& mesh = meshes[i];
+            for (std::uint32_t offset = 0; offset < mesh.index_count; offset += 3u) {
+                const auto ia = indices[mesh.first_index + offset];
+                const auto ib = indices[mesh.first_index + offset + 1u];
+                const auto ic = indices[mesh.first_index + offset + 2u];
+                if (ia >= vertexCount || ib >= vertexCount || ic >= vertexCount)
+                    return 0;
+
+                FalkanaVkSpriteV1 triangle{};
+                triangle.texture_generation = mesh.texture_generation;
+                triangle.blend_src = mesh.blend_src;
+                triangle.blend_dst = mesh.blend_dst;
+                triangle.stencil_mode = mesh.stencil_mode;
+                triangle.stencil_reference = mesh.stencil_reference;
+                triangle.stencil_compare_mask = mesh.stencil_compare_mask;
+                triangle.stencil_write_mask = mesh.stencil_write_mask;
+                triangle.stencil_compare_op = mesh.stencil_compare_op;
+                triangle.stencil_fail_op = mesh.stencil_fail_op;
+                triangle.stencil_depth_fail_op = mesh.stencil_depth_fail_op;
+                triangle.stencil_pass_op = mesh.stencil_pass_op;
+                triangle.scissor_enabled = mesh.scissor_enabled;
+                triangle.scissor_x = mesh.scissor_x;
+                triangle.scissor_y = mesh.scissor_y;
+                triangle.scissor_width = mesh.scissor_width;
+                triangle.scissor_height = mesh.scissor_height;
+                triangle.vertices[0] = vertices[ia];
+                triangle.vertices[1] = vertices[ib];
+                triangle.vertices[2] = vertices[ic];
+                triangle.vertices[3] = vertices[ic]; // degenerate second strip triangle
+                expanded.emplace_back(triangle);
+            }
+        }
+    } catch (...) {
+        return 0;
+    }
+    // Reuse the established Vulkan texture, blend, stencil, scissor and
+    // present path. The adapter is deliberately CPU-expanded for correctness
+    // first; a native GPU index-buffer path can replace it without ABI changes.
+    return falkana_vk_backend_render_sprites_v1(expanded.data(), expanded.size());
+}
+
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_upload_rgba8_texture_v1(std::uint64_t generation,std::uint32_t width,std::uint32_t height,const void* pixels,std::size_t byteCount){std::lock_guard<std::mutex> lock(gMutex);return uploadRgba8Texture(generation,width,height,pixels,byteCount)?1:0;}

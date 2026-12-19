@@ -78,6 +78,8 @@ jobs:
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_upload_rgba8_texture_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_load_sprite_shaders_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_render_sprites_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_render_meshes_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_render_meshes_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_upload_rgba8_texture_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_load_sprite_shaders_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_render_sprites_v1'
@@ -133,4 +135,4 @@ jobs:
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14
-# Rebuild trigger for the EGL release observer compile fix.
+# Build and audit sprite plus indexed-mesh bridge exports for Android64.

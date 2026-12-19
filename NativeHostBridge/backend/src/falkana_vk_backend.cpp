@@ -45,6 +45,7 @@ VkDeviceSize gSpriteIndexCapacity = 0;
 VkShaderModule gSpriteVertexShader=VK_NULL_HANDLE;
 VkShaderModule gSpriteFragmentShader=VK_NULL_HANDLE;
 VkRenderPass gSpriteRenderPass=VK_NULL_HANDLE;
+VkRenderPass gSpriteTextureRenderPass=VK_NULL_HANDLE;
 std::vector<VkFramebuffer> gSpriteFramebuffers;
 struct SpriteStencilAttachment {
     VkImage image = VK_NULL_HANDLE;
@@ -74,6 +75,8 @@ struct TextureResource {
     std::uint32_t height = 0;
 };
 std::unordered_map<std::uint64_t, TextureResource> gTextures;
+struct VulkanRenderTarget { VkFramebuffer framebuffer=VK_NULL_HANDLE; SpriteStencilAttachment stencil{}; std::uint32_t width=0, height=0; };
+std::unordered_map<std::uint64_t, VulkanRenderTarget> gRenderTargets;
 
 void error(const char* where, VkResult r);
 

@@ -232,6 +232,7 @@ std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
 std::atomic<bool> gVulkanSceneCoverageReady{false};
+std::atomic<unsigned> gVulkanIncompleteSceneFrames{0};
 std::atomic<bool> gVulkanCaptureEnabled{false};
 std::atomic<bool> gVulkanShadersReady{false};
 std::atomic<bool> gVulkanTakeoverFailed{false};

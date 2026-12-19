@@ -447,14 +447,13 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         gGameEglContextUnbound.load(std::memory_order_acquire) &&
         gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
 
-    // On the first SurfaceView window callback, EGL has not claimed this
-    // ANativeWindow yet. The early GLThread identity was captured at
-    // eglGetDisplay, so Vulkan can take the window before the original EGL
-    // call and Cocos can continue traversing on a same-size Pbuffer.
-    // Subsequent recreations still require the exact old EGL surface/context
-    // release observed by the lifecycle hooks.
+    // On a GLThread SurfaceView window callback, EGL has not claimed this
+    // incoming ANativeWindow yet. The early GLThread identity was captured at
+    // eglGetDisplay, so Vulkan can take an unowned replacement window before
+    // the original EGL call and Cocos can traverse on a same-size Pbuffer.
+    // A window already present in the EGL ownership map is still rejected.
     const bool firstCocosWindowBeforeEglClaim =
-        count == 1 && glThreadCandidate && tid != 0 &&
+        glThreadCandidate && tid != 0 &&
         tid == gFirstGlThreadTid.load(std::memory_order_acquire);
     const bool authorizedCocosRenderThread =
         (tid != 0 &&

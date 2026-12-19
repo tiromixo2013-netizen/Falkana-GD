@@ -3180,9 +3180,9 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
 };
 
 // Convert Cocos grid triangles into ordered Vulkan triangle records. Each
-// triangle is represented as a degenerate four-vertex strip so it can share the
-// same frame batch, texture descriptors, blend/stencil/scissor state and single
-// queue-submit/present operation as ordinary sprites.
+// triangle occupies a four-vertex record; the backend emits it through the
+// reusable indexed triangle-list buffer (the second triangle is degenerate),
+// preserving texture, blend/stencil/scissor state and one frame present.
 bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* rawVertices,
                            GLushort* indices, const cocos2d::CCSize& gridSize,
                            const char* source) {

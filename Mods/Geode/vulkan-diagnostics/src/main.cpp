@@ -466,11 +466,11 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         tid != 0 &&
         tid == gGlThreadTid.load(std::memory_order_acquire) &&
         gCocosThreadCorrelationValidated.load(std::memory_order_acquire);
-    // The current Vulkan sprite path is still incomplete: live captures can
-    // contain missing texture generations and unsupported Cocos draw classes.
-    // Do not detach EGL from the Android window or suppress GLES until a full
-    // scene renderer has been implemented and visually validated on-device.
-    constexpr bool kVulkanFullSceneRendererValidated = false;
+    // Experimental opt-in handoff: only proceed after at least one complete
+    // captured Cocos frame has been staged for Vulkan. Device visual parity is
+    // still required; the setting is the user's explicit test authorization.
+    const bool kVulkanFullSceneRendererValidated =
+        gVulkanSceneCoverageReady.load(std::memory_order_acquire);
     const bool takeoverSetting = kVulkanFullSceneRendererValidated &&
         authorizedCocosRenderThread &&
         startupRequested &&
@@ -2963,12 +2963,12 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
         unsupportedBlend == 0 && batch.size() == count;
-    // A complete sprite snapshot is not proof that every Cocos draw path is
-    // represented. Keep scene coverage closed until the full renderer has
-    // independent device-side visual validation; never promote it from this
-    // per-frame capture check alone.
-    gVulkanSceneCoverageReady.store(false, std::memory_order_release);
+    // This is an opt-in device handoff test, not a claim of final visual parity.
+    // Require every captured record in this Cocos frame to have a Vulkan texture,
+    // transform, and supported blend mapping before allowing the next-window test.
     const std::size_t stagedCount = batch.size();
+    gVulkanSceneCoverageReady.store(completeSnapshot && stagedCount != 0,
+                                    std::memory_order_release);
 
     // Keep the Vulkan image advancing when an individual texture or drawable
     // cannot be represented. Previously one missing texture invalidated the
@@ -4587,8 +4587,9 @@ $on_mod(Loaded) {
             gVulkanShadersReady.store(shadersReady, std::memory_order_release);
         }
     }
-    // Runtime scene capture is disabled during normal gameplay: this diagnostic-only path adds per-draw CPU, allocation, texture-upload, and logging overhead, and is not a complete renderer.
-    constexpr bool kEnableRuntimeSceneCapture = false;
+    // Enable the existing Cocos draw snapshot bridge only when the user opted
+    // into native Vulkan startup and device/shader preparation succeeded.
+    constexpr bool kEnableRuntimeSceneCapture = true;
     gVulkanCaptureEnabled.store(kEnableRuntimeSceneCapture && requestNativeVulkan && devicePrepared, std::memory_order_release);
     log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} scene_capture={} policy=GAMEPLAY_CAPTURE_DISABLED",
               bridgeReady ? "READY" : "NOT_READY", devicePrepared ? "PASS" : "SKIPPED",
@@ -4597,13 +4598,16 @@ $on_mod(Loaded) {
         syncVulkanStartupPreference(enabled);
         log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");
     });
-    // Keep gameplay safety guards, but disable passive diagnostic observers,
-    // EGL lifecycle hooks, startup snapshots, and the worker probe. The current
-    // renderer is not yet a complete Vulkan presenter; do not start a competing
-    // or diagnostic window path while GLES still owns the game's surface.
+    // Reconnect the Geode bridge to the real Android EGL/GLSurfaceView lifecycle.
+    // These hooks are pass-through until the game EGL surface is actually released;
+    // Vulkan never attaches to a window still owned by EGL.
+    const bool eglLifecycleReady = installEglLifecycleObservers();
+    const bool windowCreateReady = installEglCreateWindowSurfaceObserver();
     installPauseSafetyGuard();
     installTouchSafetyGuard();
     modLoadedNs.store(nowNs());
-    log::info("FALKANA_RUNTIME mode=VULKAN_DEVICE_READY renderer=GLES_PENDING_FULL_VULKAN_SCENE egl_observers=DISABLED capture=DISABLED worker_probe=DISABLED");
+    log::info("FALKANA_RUNTIME mode=VULKAN_BRIDGE_CONNECTED renderer=VULKAN_EXPERIMENTAL egl_lifecycle={} window_create={} capture={} takeover=WAIT_FOR_COMPLETE_FRAME_AND_EGL_RELEASE astc=DEFERRED",
+        eglLifecycleReady ? "READY" : "PARTIAL", windowCreateReady ? "READY" : "MISSING",
+        gVulkanCaptureEnabled.load() ? "ENABLED" : "DISABLED");
 
 }

@@ -1304,16 +1304,17 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_load_sp
     return 1;
 }
 
-extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_sprites_v1(
-    const FalkanaVkSpriteV1* sprites, std::size_t spriteCount) {
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_draws_v1(
+    const FalkanaVkSpriteV1* draws, std::size_t drawCount) {
     std::lock_guard<std::mutex> lock(gMutex);
-    if (gPaused || !sprites || !spriteCount || !gDevice || !gSwapchain || !gSpritePipeline ||
+    if (gPaused || !draws || !drawCount || !gDevice || !gSwapchain || !gSpritePipeline ||
         !gSpriteRenderPass || gSpriteFramebuffers.empty() || gCommands.empty()) return 0;
-    if (spriteCount > (std::numeric_limits<std::size_t>::max() / (4u * sizeof(SpriteGpuVertex))) ||
-        spriteCount > (std::numeric_limits<std::size_t>::max() / (6u * sizeof(std::uint32_t))) ||
-        spriteCount > (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) / 6u)) return 0;
-    for (std::size_t i = 0; i < spriteCount; ++i) {
-        auto it = gTextures.find(sprites[i].texture_generation);
+    if (drawCount > (std::numeric_limits<std::size_t>::max() / (4u * sizeof(SpriteGpuVertex))) ||
+        drawCount > (std::numeric_limits<std::size_t>::max() / (6u * sizeof(std::uint32_t))) ||
+        drawCount > (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) / 6u)) return 0;
+    for (std::size_t i = 0; i < drawCount; ++i) {
+        if (draws[i].draw_kind > 1u) return 0;
+        auto it = gTextures.find(draws[i].texture_generation);
         if (it == gTextures.end()) return 0;
 
         // Textures may be uploaded as soon as the Vulkan device is ready,
@@ -1323,8 +1324,8 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
         // permanently on every subsequent frame.
         if (!it->second.descriptor && !allocateTextureDescriptor(it->second)) return 0;
 
-        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op,
-            sprites[i].stencil_fail_op, sprites[i].stencil_depth_fail_op, sprites[i].stencil_pass_op)) return 0;
+        if (!spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst, draws[i].stencil_mode, draws[i].stencil_compare_op,
+            draws[i].stencil_fail_op, draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op)) return 0;
     }
 
     // Wait only before reusing the single-frame command buffer and mapped
@@ -1332,20 +1333,20 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     VkResult result = vkWaitForFences(gDevice, 1, &gFence, VK_TRUE, UINT64_MAX);
     if (result != VK_SUCCESS) { error("vkWaitForFences(sprite)", result); return 0; }
 
-    const std::size_t vertexCount = spriteCount * 4u;
-    if (spriteCount > std::numeric_limits<std::size_t>::max() / (6u * sizeof(std::uint32_t)))
+    const std::size_t vertexCount = drawCount * 4u;
+    if (drawCount > std::numeric_limits<std::size_t>::max() / (6u * sizeof(std::uint32_t)))
         return 0;
     const VkDeviceSize byteCount = static_cast<VkDeviceSize>(vertexCount * sizeof(SpriteGpuVertex));
-    const VkDeviceSize indexBytes = static_cast<VkDeviceSize>(spriteCount * 6u * sizeof(std::uint32_t));
+    const VkDeviceSize indexBytes = static_cast<VkDeviceSize>(drawCount * 6u * sizeof(std::uint32_t));
     if (!ensureSpriteVertexBuffer(byteCount) || !ensureSpriteIndexBuffer(indexBytes)) return 0;
 
     auto* output = static_cast<SpriteGpuVertex*>(gSpriteVertexMapped);
     auto* indexOutput = static_cast<std::uint32_t*>(gSpriteIndexMapped);
-    for (std::size_t i = 0; i < spriteCount; ++i) {
+    for (std::size_t i = 0; i < drawCount; ++i) {
         const std::uint32_t base = static_cast<std::uint32_t>(i * 4u);
         const std::size_t at = i * 6u;
-        // Preserve the previous triangle-strip winding/order using an indexed
-        // triangle list: (0,1,2) and (2,1,3).
+        // Keep all draw commands in one ordered stream. Grid entries use the
+        // original three indexed vertices; sprite entries use the quad's six indices.
         indexOutput[at + 0u] = base + 0u;
         indexOutput[at + 1u] = base + 1u;
         indexOutput[at + 2u] = base + 2u;
@@ -1353,9 +1354,9 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
         indexOutput[at + 4u] = base + 1u;
         indexOutput[at + 5u] = base + 3u;
     }
-    for (std::size_t i = 0; i < spriteCount; ++i) {
+    for (std::size_t i = 0; i < drawCount; ++i) {
         for (std::size_t v = 0; v < 4; ++v) {
-            const auto& source = sprites[i].vertices[v];
+            const auto& source = draws[i].vertices[v];
             auto& target = output[i * 4u + v];
             target.x = source.x; target.y = source.y; target.u = source.u; target.v = source.v;
             target.r = source.r; target.g = source.g; target.b = source.b; target.a = source.a;
@@ -1409,10 +1410,10 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     vkCmdBindIndexBuffer(cmd, gSpriteIndexBuffer, 0, VK_INDEX_TYPE_UINT32);
 
     VkPipeline activePipeline = VK_NULL_HANDLE;
-    for (std::size_t i = 0; i < spriteCount; ++i) {
-        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode,
-            sprites[i].stencil_compare_op, sprites[i].stencil_fail_op,
-            sprites[i].stencil_depth_fail_op, sprites[i].stencil_pass_op);
+    for (std::size_t i = 0; i < drawCount; ++i) {
+        const auto pipeline = spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst, draws[i].stencil_mode,
+            draws[i].stencil_compare_op, draws[i].stencil_fail_op,
+            draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op);
         if (!pipeline) {
             vkCmdEndRenderPass(cmd);
             error("sprite blend pipeline disappeared during recording", VK_ERROR_INITIALIZATION_FAILED);
@@ -1426,16 +1427,16 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
         // Clamp in signed 64-bit space to avoid overflow from hostile/invalid GL state.
         VkRect2D drawScissor{};
         bool skipScissoredDraw = false;
-        if (sprites[i].scissor_enabled != 0u) {
-            const std::int64_t left = std::max<std::int64_t>(0, sprites[i].scissor_x);
-            const std::int64_t bottom = std::max<std::int64_t>(0, sprites[i].scissor_y);
+        if (draws[i].scissor_enabled != 0u) {
+            const std::int64_t left = std::max<std::int64_t>(0, draws[i].scissor_x);
+            const std::int64_t bottom = std::max<std::int64_t>(0, draws[i].scissor_y);
             const std::int64_t right = std::min<std::int64_t>(gExtent.width,
-                static_cast<std::int64_t>(sprites[i].scissor_x) + sprites[i].scissor_width);
+                static_cast<std::int64_t>(draws[i].scissor_x) + draws[i].scissor_width);
             const std::int64_t topGl = std::min<std::int64_t>(gExtent.height,
-                static_cast<std::int64_t>(sprites[i].scissor_y) + sprites[i].scissor_height);
+                static_cast<std::int64_t>(draws[i].scissor_y) + draws[i].scissor_height);
             const std::int64_t clampedLeft = std::min<std::int64_t>(left, gExtent.width);
             const std::int64_t clampedBottom = std::min<std::int64_t>(bottom, gExtent.height);
-            if (sprites[i].scissor_width <= 0 || sprites[i].scissor_height <= 0 ||
+            if (draws[i].scissor_width <= 0 || draws[i].scissor_height <= 0 ||
                 right <= clampedLeft || topGl <= clampedBottom) {
                 skipScissoredDraw = true;
             } else {
@@ -1448,16 +1449,17 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
             drawScissor.extent = gExtent;
         }
         if (!skipScissoredDraw) vkCmdSetScissor(cmd, 0, 1, &drawScissor);
-        const auto& texture = gTextures.find(sprites[i].texture_generation)->second;
-        if (sprites[i].stencil_mode != 0u) {
-            vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_reference);
-            vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_compare_mask);
-            vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_write_mask);
+        const auto& texture = gTextures.find(draws[i].texture_generation)->second;
+        if (draws[i].stencil_mode != 0u) {
+            vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, draws[i].stencil_reference);
+            vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, draws[i].stencil_compare_mask);
+            vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, draws[i].stencil_write_mask);
         }
         if (skipScissoredDraw) continue;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipelineLayout,
             0, 1, &texture.descriptor, 0, nullptr);
-        vkCmdDrawIndexed(cmd, 6, 1, static_cast<std::uint32_t>(i * 6u), 0, 0);
+        vkCmdDrawIndexed(cmd, draws[i].draw_kind == 1u ? 3u : 6u, 1,
+            static_cast<std::uint32_t>(i * 6u), 0, 0);
     }
     vkCmdEndRenderPass(cmd);
     result = vkEndCommandBuffer(cmd);
@@ -1489,6 +1491,11 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     return 1;
 }
 
+
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_sprites_v1(
+    const FalkanaVkSpriteV1* sprites, std::size_t spriteCount) {
+    return falkana_vk_backend_render_draws_v1(sprites, spriteCount);
+}
 
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_meshes_v1(
     const FalkanaVkVertexV1* vertices, std::size_t vertexCount,

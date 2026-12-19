@@ -19,7 +19,8 @@ using PrepareDeviceFn = int (*)();
 using StartFn = int (*)(void*, std::uint32_t, std::uint32_t);
 using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
 using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
-using LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);\nusing CompileGlslFn = int (*)(std::uint32_t, const char*, std::size_t, void*, std::size_t, std::size_t*, char*, std::size_t);
+using LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);
+using CompileGlslFn = int (*)(std::uint32_t, const char*, std::size_t, void*, std::size_t, std::size_t*, char*, std::size_t);
 using RegisterCustomShaderFn = int (*)(std::uint64_t, const void*, std::size_t, const void*, std::size_t);
 using RenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
 using RenderDrawsFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
@@ -40,7 +41,8 @@ PrepareDeviceFn gPrepareDevice = nullptr;
 StartFn gStart = nullptr;
 SurfaceFn gSurfaceChanged = nullptr;
 UploadTextureFn gUploadTexture = nullptr;
-LoadSpriteShadersFn gLoadSpriteShaders = nullptr;\nCompileGlslFn gCompileGlsl = nullptr;
+LoadSpriteShadersFn gLoadSpriteShaders = nullptr;
+CompileGlslFn gCompileGlsl = nullptr;
 RegisterCustomShaderFn gRegisterCustomShader = nullptr;
 RenderSpritesFn gRenderSprites = nullptr;
 RenderDrawsFn gRenderDraws = nullptr;
@@ -135,7 +137,8 @@ bool loadBackend() {
         !resolve(gStart, "falkana_vk_backend_start_v1") ||
         !resolve(gSurfaceChanged, "falkana_vk_backend_surface_changed_v1") ||
         !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||
-        !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||\n        !resolve(gCompileGlsl, "falkana_vk_backend_compile_glsl_to_spirv_v1") ||
+        !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||
+        !resolve(gCompileGlsl, "falkana_vk_backend_compile_glsl_to_spirv_v1") ||
         !resolve(gRegisterCustomShader, "falkana_vk_backend_register_custom_shader_v1") ||
         !resolve(gRenderSprites, "falkana_vk_backend_render_sprites_v1") ||
         !resolve(gRenderDraws, "falkana_vk_backend_render_draws_v1") ||

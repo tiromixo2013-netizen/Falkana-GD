@@ -118,8 +118,9 @@ __attribute__((visibility("default")))
 int falkana_vk_render_sprites_v1(const FalkanaVkSpriteV1* sprites, std::size_t sprite_count);
 
 // Indexed triangle meshes for Cocos grid/tiled-grid geometry. Indices are
-// 16-bit and each mesh range must contain complete triangles. The initial
-// backend adapter expands triangles into the existing textured Vulkan path.
+// 16-bit and each mesh range must contain complete triangles. The backend
+// widens indices into its reusable UINT32 GPU index buffer and submits the
+// original vertex/index topology with vkCmdDrawIndexed (no triangle expansion).
 __attribute__((visibility("default")))
 int falkana_vk_render_meshes_v1(const FalkanaVkVertexV1* vertices, std::size_t vertex_count,
     const std::uint16_t* indices, std::size_t index_count,

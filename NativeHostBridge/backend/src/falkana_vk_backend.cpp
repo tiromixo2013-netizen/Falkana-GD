@@ -38,6 +38,10 @@ VkBuffer gSpriteVertexBuffer = VK_NULL_HANDLE;
 VkDeviceMemory gSpriteVertexMemory = VK_NULL_HANDLE;
 void* gSpriteVertexMapped = nullptr;
 VkDeviceSize gSpriteVertexCapacity = 0;
+VkBuffer gSpriteIndexBuffer = VK_NULL_HANDLE;
+VkDeviceMemory gSpriteIndexMemory = VK_NULL_HANDLE;
+void* gSpriteIndexMapped = nullptr;
+VkDeviceSize gSpriteIndexCapacity = 0;
 VkShaderModule gSpriteVertexShader=VK_NULL_HANDLE;
 VkShaderModule gSpriteFragmentShader=VK_NULL_HANDLE;
 VkRenderPass gSpriteRenderPass=VK_NULL_HANDLE;
@@ -177,6 +181,74 @@ bool ensureSpriteVertexBuffer(VkDeviceSize requiredBytes) {
     gSpriteVertexMemory = memory;
     gSpriteVertexMapped = mapped;
     gSpriteVertexCapacity = capacity;
+    return true;
+}
+
+void destroySpriteIndexBuffer() {
+    if (!gDevice) {
+        gSpriteIndexBuffer = VK_NULL_HANDLE;
+        gSpriteIndexMemory = VK_NULL_HANDLE;
+        gSpriteIndexMapped = nullptr;
+        gSpriteIndexCapacity = 0;
+        return;
+    }
+    if (gSpriteIndexMapped && gSpriteIndexMemory)
+        vkUnmapMemory(gDevice, gSpriteIndexMemory);
+    if (gSpriteIndexBuffer)
+        vkDestroyBuffer(gDevice, gSpriteIndexBuffer, nullptr);
+    if (gSpriteIndexMemory)
+        vkFreeMemory(gDevice, gSpriteIndexMemory, nullptr);
+    gSpriteIndexBuffer = VK_NULL_HANDLE;
+    gSpriteIndexMemory = VK_NULL_HANDLE;
+    gSpriteIndexMapped = nullptr;
+    gSpriteIndexCapacity = 0;
+}
+
+bool ensureSpriteIndexBuffer(VkDeviceSize requiredBytes) {
+    if (!gDevice || requiredBytes == 0) return false;
+    if (gSpriteIndexBuffer && gSpriteIndexMapped && gSpriteIndexCapacity >= requiredBytes)
+        return true;
+    VkDeviceSize capacity = gSpriteIndexCapacity ? gSpriteIndexCapacity : 4096;
+    while (capacity < requiredBytes) {
+        if (capacity > std::numeric_limits<VkDeviceSize>::max() / 2u) {
+            capacity = requiredBytes;
+            break;
+        }
+        capacity *= 2u;
+    }
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    void* mapped = nullptr;
+    auto cleanup = [&]() {
+        if (mapped && memory) vkUnmapMemory(gDevice, memory);
+        if (buffer) vkDestroyBuffer(gDevice, buffer, nullptr);
+        if (memory) vkFreeMemory(gDevice, memory, nullptr);
+    };
+    VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    info.size = capacity;
+    info.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    VkResult result = vkCreateBuffer(gDevice, &info, nullptr, &buffer);
+    if (result != VK_SUCCESS) { error("vkCreateBuffer(reusable sprite indices)", result); cleanup(); return false; }
+    VkMemoryRequirements requirements{};
+    vkGetBufferMemoryRequirements(gDevice, buffer, &requirements);
+    const auto type = findMemoryType(requirements.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (type == UINT32_MAX) { error("sprite index buffer has no coherent host memory", VK_ERROR_FEATURE_NOT_PRESENT); cleanup(); return false; }
+    VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    allocation.allocationSize = requirements.size;
+    allocation.memoryTypeIndex = type;
+    result = vkAllocateMemory(gDevice, &allocation, nullptr, &memory);
+    if (result != VK_SUCCESS) { error("vkAllocateMemory(sprite indices)", result); cleanup(); return false; }
+    result = vkBindBufferMemory(gDevice, buffer, memory, 0);
+    if (result != VK_SUCCESS) { error("vkBindBufferMemory(sprite indices)", result); cleanup(); return false; }
+    result = vkMapMemory(gDevice, memory, 0, VK_WHOLE_SIZE, 0, &mapped);
+    if (result != VK_SUCCESS) { error("vkMapMemory(sprite indices)", result); cleanup(); return false; }
+    destroySpriteIndexBuffer();
+    gSpriteIndexBuffer = buffer;
+    gSpriteIndexMemory = memory;
+    gSpriteIndexMapped = mapped;
+    gSpriteIndexCapacity = capacity;
     return true;
 }
 
@@ -458,6 +530,7 @@ void destroyAll() {
     // to texture views. Tear those sets down before destroying their views.
     destroySwapchain();
     destroySpriteVertexBuffer();
+    destroySpriteIndexBuffer();
     destroyTextures();
     if(gCommandPool){vkDestroyCommandPool(gDevice,gCommandPool,nullptr);gCommandPool=VK_NULL_HANDLE;}
     if(gFence)vkDestroyFence(gDevice,gFence,nullptr);
@@ -659,7 +732,7 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination,
     vi.pVertexAttributeDescriptions = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
-    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
     vp.viewportCount = 1;
     vp.scissorCount = 1;
@@ -1259,10 +1332,26 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     if (result != VK_SUCCESS) { error("vkWaitForFences(sprite)", result); return 0; }
 
     const std::size_t vertexCount = spriteCount * 4u;
+    if (spriteCount > std::numeric_limits<std::size_t>::max() / (6u * sizeof(std::uint32_t)))
+        return 0;
     const VkDeviceSize byteCount = static_cast<VkDeviceSize>(vertexCount * sizeof(SpriteGpuVertex));
-    if (!ensureSpriteVertexBuffer(byteCount)) return 0;
+    const VkDeviceSize indexBytes = static_cast<VkDeviceSize>(spriteCount * 6u * sizeof(std::uint32_t));
+    if (!ensureSpriteVertexBuffer(byteCount) || !ensureSpriteIndexBuffer(indexBytes)) return 0;
 
     auto* output = static_cast<SpriteGpuVertex*>(gSpriteVertexMapped);
+    auto* indexOutput = static_cast<std::uint32_t*>(gSpriteIndexMapped);
+    for (std::size_t i = 0; i < spriteCount; ++i) {
+        const std::uint32_t base = static_cast<std::uint32_t>(i * 4u);
+        const std::size_t at = i * 6u;
+        // Preserve the previous triangle-strip winding/order using an indexed
+        // triangle list: (0,1,2) and (2,1,3).
+        indexOutput[at + 0u] = base + 0u;
+        indexOutput[at + 1u] = base + 1u;
+        indexOutput[at + 2u] = base + 2u;
+        indexOutput[at + 3u] = base + 2u;
+        indexOutput[at + 4u] = base + 1u;
+        indexOutput[at + 5u] = base + 3u;
+    }
     for (std::size_t i = 0; i < spriteCount; ++i) {
         for (std::size_t v = 0; v < 4; ++v) {
             const auto& source = sprites[i].vertices[v];
@@ -1316,6 +1405,7 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     VkDeviceSize vertexOffset = 0;
     vkCmdBindVertexBuffers(cmd, 0, 1, &gSpriteVertexBuffer, &vertexOffset);
+    vkCmdBindIndexBuffer(cmd, gSpriteIndexBuffer, 0, VK_INDEX_TYPE_UINT32);
 
     VkPipeline activePipeline = VK_NULL_HANDLE;
     for (std::size_t i = 0; i < spriteCount; ++i) {
@@ -1366,7 +1456,7 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
         if (skipScissoredDraw) continue;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipelineLayout,
             0, 1, &texture.descriptor, 0, nullptr);
-        vkCmdDraw(cmd, 4, 1, static_cast<std::uint32_t>(i * 4u), 0);
+        vkCmdDrawIndexed(cmd, 6, 1, static_cast<std::uint32_t>(i * 6u), 0, 0);
     }
     vkCmdEndRenderPass(cmd);
     result = vkEndCommandBuffer(cmd);

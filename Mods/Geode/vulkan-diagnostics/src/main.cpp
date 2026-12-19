@@ -2556,8 +2556,10 @@ std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textu
 std::unordered_map<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> gCapturedRgba8Dimensions;
 std::unordered_set<std::uint64_t> gVulkanUploadedTextureGenerations;
 std::size_t gCapturedRgba8Bytes = 0;
-constexpr std::size_t kTextureCaptureBudgetBytes = 64u * 1024u * 1024u;
-constexpr std::size_t kTextureCaptureMaxSingleBytes = 16u * 1024u * 1024u;
+// This is a transient CPU staging budget, not a permanent texture cache.
+// Successfully uploaded generations release their RGBA8 staging bytes immediately.
+constexpr std::size_t kTextureCaptureBudgetBytes = 96u * 1024u * 1024u;
+constexpr std::size_t kTextureCaptureMaxSingleBytes = 64u * 1024u * 1024u;
 std::atomic<std::uint64_t> gNextTextureGeneration{1};
 std::atomic<std::uint64_t> gTextureCaptureSuccesses{0};
 std::atomic<std::uint64_t> gTextureCaptureBudgetDrops{0};
@@ -2660,14 +2662,24 @@ bool uploadRetainedRgba8Texture(std::uint64_t generation, std::uint32_t width,
     if (!upload) return false;
     const bool uploaded = upload(generation, width, height, it->second.data(), it->second.size()) == 1;
     if (!uploaded) return false;
-    // The backend may already own this generation when host allocation fails.
-    // Keep the hook non-throwing; a later replay may retry the bookkeeping/upload.
+    // Record backend ownership before releasing the CPU staging copy. If the
+    // bookkeeping allocation fails, keep the bytes so a later replay can retry.
     try {
         gVulkanUploadedTextureGenerations.insert(generation);
     } catch (...) {
-        log::error("FALKANA_VK_TEXTURE_TRACKING status=FAILED generation={} reason=ALLOCATION_FAILURE backend_upload=SUCCEEDED", generation);
+        log::error("FALKANA_VK_TEXTURE_TRACKING status=FAILED generation={} reason=ALLOCATION_FAILURE backend_upload=SUCCEEDED staging=RETAINED", generation);
         return false;
     }
+
+    // The Vulkan backend has synchronously copied the supplied bytes into its
+    // upload resources. Retaining every successful RGBA8 image permanently
+    // exhausted the 64 MiB budget and caused most later scene textures to be
+    // rejected. Keep only failed/pending uploads in the CPU staging cache.
+    const auto uploadedBytes = it->second.size();
+    gCapturedRgba8Textures.erase(it);
+    gCapturedRgba8Dimensions.erase(generation);
+    gCapturedRgba8Bytes = uploadedBytes <= gCapturedRgba8Bytes
+        ? gCapturedRgba8Bytes - uploadedBytes : 0u;
     return true;
 }
 

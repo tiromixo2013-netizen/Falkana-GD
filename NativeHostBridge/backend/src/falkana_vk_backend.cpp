@@ -503,6 +503,11 @@ void destroySpriteRenderObjects() {
         if (entry.second) vkDestroyPipeline(gDevice, entry.second, nullptr);
     }
     gSpritePipelines.clear();
+    for (auto& program : gCustomSpritePipelines) {
+        for (auto& variant : program.second)
+            if (variant.second) vkDestroyPipeline(gDevice, variant.second, nullptr);
+    }
+    gCustomSpritePipelines.clear();
     gSpritePipeline = VK_NULL_HANDLE;
     for (auto pool : gSpriteDescriptorPools) {
         if (pool) vkDestroyDescriptorPool(gDevice, pool, nullptr);
@@ -553,6 +558,12 @@ void destroyAll() {
     // Descriptor sets are owned by the swapchain render objects and refer
     // to texture views. Tear those sets down before destroying their views.
     destroySwapchain();
+    for (auto& program : gCustomShaderModules) {
+        if (program.second.vertex) vkDestroyShaderModule(gDevice, program.second.vertex, nullptr);
+        if (program.second.fragment) vkDestroyShaderModule(gDevice, program.second.fragment, nullptr);
+    }
+    gCustomShaderModules.clear();
+    gCustomSpritePipelines.clear();
     destroySpriteVertexBuffer();
     destroySpriteIndexBuffer();
     destroyTextures();

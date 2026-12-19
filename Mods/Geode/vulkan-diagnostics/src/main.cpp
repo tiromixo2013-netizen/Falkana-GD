@@ -62,7 +62,7 @@ using FalkanaVkStartupRequestedFn = int (*)();
 using FalkanaVkSetStartupRequestFn = int (*)(std::uint32_t);
 using FalkanaVkPrepareDeviceFn = int (*)();
 using FalkanaVkUploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
-using FalkanaVkRenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
+using FalkanaVkRenderDrawsFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
 
 bool persistVulkanStartupRequestFromGeode(bool enabled) {
     FILE* cmdline = std::fopen("/proc/self/cmdline", "rb");
@@ -2798,6 +2798,8 @@ struct FalkanaSpriteDrawRecord {
     float textureRectWidth = 0.f, textureRectHeight = 0.f;
     // Preserve the exact Cocos blend factors for Vulkan pipeline mapping.
     std::uint32_t blendSrc = 0, blendDst = 0;
+    // 0=quad sprite, 1=indexed grid triangle; sequence order is shared.
+    std::uint32_t drawKind = 0;
     // Exact Cocos quad order: top-left, bottom-left, top-right, bottom-right.
     FalkanaSpriteVertex vertices[4]{};
     float vertexZ = 0.f;
@@ -2989,6 +2991,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
             sprite.texture_generation = snapshot.textureGeneration;
             sprite.blend_src = snapshot.blendSrc;
             sprite.blend_dst = snapshot.blendDst;
+            sprite.draw_kind = snapshot.drawKind;
             sprite.stencil_mode = snapshot.stencilMode;
             sprite.stencil_reference = snapshot.stencilReference;
             sprite.stencil_compare_mask = snapshot.stencilCompareMask;
@@ -3088,8 +3091,8 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         return;
     }
 
-    auto render = reinterpret_cast<FalkanaVkRenderSpritesFn>(
-        dlsym(RTLD_DEFAULT, "falkana_vk_render_sprites_v1"));
+    auto render = reinterpret_cast<FalkanaVkRenderDrawsFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_render_draws_v1"));
     if (!render) {
         gVulkanHasPresentedFrame.store(false, std::memory_order_release);
         log::error("FALKANA_VK_PRESENT status=FAILED reason=RENDER_EXPORT_NOT_VISIBLE");
@@ -3263,6 +3266,7 @@ bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* ra
             record.textureHeight = texture->getPixelsHigh();
             record.blendSrc = static_cast<std::uint32_t>(blendSrc);
             record.blendDst = static_cast<std::uint32_t>(blendDst);
+            record.drawKind = 1u;
             record.transformValid = 1u;
             for (std::size_t v = 0; v < 3u; ++v) {
                 const auto& src = vertices[ids[v]];

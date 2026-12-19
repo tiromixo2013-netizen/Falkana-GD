@@ -80,11 +80,17 @@ jobs:
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_render_sprites_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_render_draws_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_render_meshes_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_create_render_target_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_render_to_target_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vulkan_backend.so" | grep -F 'falkana_vk_backend_destroy_render_target_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_render_meshes_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_upload_rgba8_texture_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_load_sprite_shaders_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_render_sprites_v1'
           "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_render_draws_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_create_render_target_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_render_to_target_v1'
+          "$TOOL" -D --defined-only "$RUNTIME/libfalkana_vk_early_bridge.so" | grep -F 'falkana_vk_destroy_render_target_v1'
       - name: Build Geode package
         id: build
         uses: geode-sdk/build-geode-mod@main

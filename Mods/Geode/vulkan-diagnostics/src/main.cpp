@@ -2599,7 +2599,7 @@ struct FalkanaCapturedShaderSource {
     std::string fragmentSource;
     std::vector<std::uint8_t> vertexSpirv;
     std::vector<std::uint8_t> fragmentSpirv;
-    bool pipelineRegistered = false;
+    bool backendShaderRegistered = false;
 };
 std::mutex gCustomShaderSourceMutex;
 std::unordered_map<cocos2d::CCGLProgram*, FalkanaCapturedShaderSource> gCustomShaderSources;
@@ -2945,7 +2945,7 @@ bool isVulkanSpriteProgramSupported(cocos2d::CCGLProgram* program) {
     if (supported && program == supported) return true;
     std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
     const auto it = gCustomShaderSources.find(program);
-    return it != gCustomShaderSources.end() && it->second.pipelineRegistered;
+    return it != gCustomShaderSources.end() && it->second.backendShaderRegistered;
 }
 bool isVulkanSpriteShaderSupported(cocos2d::CCNode* node) {
     if (!node) return false;
@@ -3274,7 +3274,7 @@ bool registerCapturedCustomShader(cocos2d::CCGLProgram* program) {
     auto it = gCustomShaderSources.find(program);
     if (it == gCustomShaderSources.end()) return false;
     auto& record = it->second;
-    if (record.pipelineRegistered) return true;
+    if (record.backendShaderRegistered) return true;
     if (record.vertexSpirv.empty() || record.fragmentSpirv.empty()) {
         std::string vertexError, fragmentError;
         if (!compileCapturedShaderToSpirv(FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource,
@@ -3290,8 +3290,8 @@ bool registerCapturedCustomShader(cocos2d::CCGLProgram* program) {
     const auto id = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(program));
     if (!registerShader(id, record.vertexSpirv.data(), record.vertexSpirv.size(),
                         record.fragmentSpirv.data(), record.fragmentSpirv.size())) return false;
-    record.pipelineRegistered = true;
-    log::info("FALKANA_CUSTOM_SHADER_PIPELINE status=REGISTERED program={} vertex_bytes={} fragment_bytes={} interface=SPRITE_POSITION_UV_COLOR_TEXTURE",
+    record.backendShaderRegistered = true;
+    log::info("FALKANA_CUSTOM_SHADER_BACKEND status=SHADER_MODULES_REGISTERED program={} vertex_bytes={} fragment_bytes={} pipeline=LAZY_ON_FIRST_DRAW interface=SPRITE_POSITION_UV_COLOR_TEXTURE",
         id, record.vertexSpirv.size(), record.fragmentSpirv.size());
     return true;
 }

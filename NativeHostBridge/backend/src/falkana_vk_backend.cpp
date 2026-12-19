@@ -2,6 +2,7 @@
 #include "falkana_vk_bridge_api.h"
 #include <vulkan/vulkan.h>
 #include <android/native_window.h>
+#include <android/log.h>
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -1335,8 +1336,8 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     VkExtent2D extent=caps.currentExtent;
     if(extent.width==UINT32_MAX){extent.width=std::clamp<std::uint32_t>(ANativeWindow_getWidth(window),caps.minImageExtent.width,caps.maxImageExtent.width);extent.height=std::clamp<std::uint32_t>(ANativeWindow_getHeight(window),caps.minImageExtent.height,caps.maxImageExtent.height);}
     gExtent=extent;
-    std::fprintf(stderr,
-        "FALKANA_VK_SURFACE_TRANSFORM current=0x%x supported=0x%x identity_supported=%s extent=%ux%u native=%dx%d min_extent=%ux%u max_extent=%ux%u\n",
+    __android_log_print(ANDROID_LOG_INFO, "FalkanaVulkan",
+        "FALKANA_VK_SURFACE_TRANSFORM current=0x%x supported=0x%x identity_supported=%s extent=%ux%u native=%dx%d min_extent=%ux%u max_extent=%ux%u",
         static_cast<unsigned int>(caps.currentTransform),
         static_cast<unsigned int>(caps.supportedTransforms),
         (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ? "yes" : "no",

@@ -110,6 +110,20 @@ void falkana_vk_resume_v1();
 __attribute__((visibility("default")))
 void falkana_vk_stop_v1();
 
+
+enum FalkanaVkShaderStageV1 : std::uint32_t {
+    FALKANA_VK_SHADER_VERTEX_V1 = 0,
+    FALKANA_VK_SHADER_FRAGMENT_V1 = 1
+};
+
+// Compiles GLSL source to Vulkan 1.1 / SPIR-V 1.3 at runtime.
+// The caller first queries required_size with output=nullptr/capacity=0,
+// then calls again with a sufficiently large output buffer.
+__attribute__((visibility("default")))
+int falkana_vk_compile_glsl_to_spirv_v1(std::uint32_t stage, const char* source,
+    std::size_t source_size, void* output, std::size_t output_capacity,
+    std::size_t* required_size, char* error_message, std::size_t error_capacity);
+
 // Creates Vulkan shader modules from validated Vulkan 1.1 SPIR-V bytecode.
 __attribute__((visibility("default")))
 int falkana_vk_load_sprite_shaders_v1(const void* vertex_bytes, std::size_t vertex_size,

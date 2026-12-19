@@ -3246,7 +3246,8 @@ class $modify(FalkanaProbeSprite, CCSprite) {
  // most heavily batched geometry.
 class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCSpriteBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3343,7 +3344,8 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
 // the original draw while preserving Cocos as the live renderer.
 class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCParticleSystemQuad::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3439,7 +3441,8 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
 // so their quads need a separate hook from individual particle systems.
 class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCParticleBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3533,7 +3536,8 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
 // sampling the reserved 1x1 white texture.
 class $modify(FalkanaProbeDrawNode, CCDrawNode) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCDrawNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3602,7 +3606,8 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
 // a texture. Preserve their per-corner colors through the reserved white texel.
 class $modify(FalkanaProbeLayerColor, CCLayerColor) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCLayerColor::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3668,7 +3673,8 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
 // the generated vertex fan covers both forms while retaining the sprite atlas.
 class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCProgressTimer::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3743,7 +3749,8 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
 // each adjacent segment as a quad with its own color and texture coordinates.
 class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCMotionStreak::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;

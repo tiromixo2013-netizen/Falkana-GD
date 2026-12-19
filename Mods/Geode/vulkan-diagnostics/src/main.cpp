@@ -440,12 +440,11 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    // This hook runs before the original eglCreateWindowSurface call claims
-    // the Android window. An explicit takeover request may therefore connect
-    // Vulkan first and give Cocos a pbuffer; the ownership map below still
-    // rejects any window already owned (or pending) in EGL. Requiring a prior
-    // EGL unbind/destroy or a completed Cocos frame here was circular on first
-    // launch: neither can happen until this surface creation has returned.
+    // This hook observes the window before the original EGL call, but this
+    // branch deliberately does not take it over: the full Cocos scene renderer
+    // is not validated, and the GLThread/context correlation is only available
+    // after the first real Cocos draw. Keep the original EGL owner until both
+    // renderer coverage and a safe, independently validated handoff exist.
     if (glThreadCandidate) {
         gVulkanTakeoverActive.store(false, std::memory_order_release);
         gVulkanPbufferSurface.store(0, std::memory_order_release);
@@ -2947,7 +2946,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0 || !completeSnapshot) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} partial_submit={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={}",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} batch_staged={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} vk_queue_submit=NO present=NO render_path=CAPTURE_ONLY",
                   frame, count, stagedCount, missingGeneration, invalidTransform, unsupportedBlend,
                   completeSnapshot ? "yes" : "no", hasRenderableSprites ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
@@ -2955,8 +2954,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
-                  gVulkanSuppressedGlesDraws.load(),
-                  !hasRenderableSprites ? "EMPTY" : (completeSnapshot ? "READY_FOR_SWAP" : "PARTIAL_FOR_SWAP"));
+                  gVulkanSuppressedGlesDraws.load());
     }
 }
 

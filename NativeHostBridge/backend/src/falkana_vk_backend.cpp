@@ -1032,7 +1032,6 @@ int createVulkanRenderTarget(std::uint64_t generation, std::uint32_t width, std:
     if (!gDevice || !gSpriteTextureRenderPass || !gSpriteDescriptorLayout ||
         !generation || !width || !height || gTextures.count(generation) ||
         gRenderTargets.count(generation)) return 0;
-    if (width > gPhysical ? false : false) {} // dimensions are bounded below by Vulkan limits
     VkPhysicalDeviceProperties properties{};
     vkGetPhysicalDeviceProperties(gPhysical, &properties);
     if (width > properties.limits.maxImageDimension2D ||
@@ -1888,6 +1887,35 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
         error("vkQueuePresentKHR(mesh)", result); return 0;
     }
     gDiag.flags |= FALKANA_VK_FRAME_PRESENTED;
+    return 1;
+}
+
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_create_render_target_v1(
+    std::uint64_t generation, std::uint32_t width, std::uint32_t height) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    return createVulkanRenderTarget(generation, width, height);
+}
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_to_target_v1(
+    std::uint64_t generation, const FalkanaVkSpriteV1* draws, std::size_t drawCount) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    return renderVulkanDrawsToTarget(generation, draws, drawCount);
+}
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_destroy_render_target_v1(
+    std::uint64_t generation) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    auto target = gRenderTargets.find(generation);
+    auto texture = gTextures.find(generation);
+    if (!gDevice || target == gRenderTargets.end() || texture == gTextures.end()) return 0;
+    if (vkDeviceWaitIdle(gDevice) != VK_SUCCESS) return 0;
+    if (target->second.framebuffer) vkDestroyFramebuffer(gDevice, target->second.framebuffer, nullptr);
+    if (target->second.stencil.view) vkDestroyImageView(gDevice, target->second.stencil.view, nullptr);
+    if (target->second.stencil.image) vkDestroyImage(gDevice, target->second.stencil.image, nullptr);
+    if (target->second.stencil.memory) vkFreeMemory(gDevice, target->second.stencil.memory, nullptr);
+    if (texture->second.sampler) vkDestroySampler(gDevice, texture->second.sampler, nullptr);
+    if (texture->second.view) vkDestroyImageView(gDevice, texture->second.view, nullptr);
+    if (texture->second.image) vkDestroyImage(gDevice, texture->second.image, nullptr);
+    if (texture->second.memory) vkFreeMemory(gDevice, texture->second.memory, nullptr);
+    gRenderTargets.erase(target); gTextures.erase(texture);
     return 1;
 }
 

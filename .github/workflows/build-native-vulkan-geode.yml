@@ -64,10 +64,8 @@ jobs:
           test "$(git -C /tmp/falkana-shaderc describe --tags --exact-match)" = "v2025.1"
           fetch_dep() {
             local url="$1" revision="$2" destination="$3"
-            mkdir -p "$destination"
-            git -C "$destination" init -q
-            git -C "$destination" fetch -q --depth 1 "$url" "$revision"
-            git -C "$destination" checkout -q --detach FETCH_HEAD
+            git clone -q "$url" "$destination"
+            git -C "$destination" checkout -q --detach "$revision"
           }
           fetch_dep https://github.com/KhronosGroup/SPIRV-Tools.git f289d047f49fb60488301ec62bafab85573668cc /tmp/falkana-shaderc/third_party/spirv-tools
           fetch_dep https://github.com/KhronosGroup/SPIRV-Headers.git 54a521dd130ae1b2f38fef79b09515702d135bdd /tmp/falkana-shaderc/third_party/spirv-headers

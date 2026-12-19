@@ -20,6 +20,7 @@ using StartFn = int (*)(void*, std::uint32_t, std::uint32_t);
 using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
 using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
 using LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);\nusing CompileGlslFn = int (*)(std::uint32_t, const char*, std::size_t, void*, std::size_t, std::size_t*, char*, std::size_t);
+using RegisterCustomShaderFn = int (*)(std::uint64_t, const void*, std::size_t, const void*, std::size_t);
 using RenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
 using RenderDrawsFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
 using RenderMeshesFn = int (*)(const FalkanaVkVertexV1*, std::size_t, const std::uint16_t*, std::size_t, const FalkanaVkMeshV1*, std::size_t);
@@ -40,6 +41,7 @@ StartFn gStart = nullptr;
 SurfaceFn gSurfaceChanged = nullptr;
 UploadTextureFn gUploadTexture = nullptr;
 LoadSpriteShadersFn gLoadSpriteShaders = nullptr;\nCompileGlslFn gCompileGlsl = nullptr;
+RegisterCustomShaderFn gRegisterCustomShader = nullptr;
 RenderSpritesFn gRenderSprites = nullptr;
 RenderDrawsFn gRenderDraws = nullptr;
 RenderMeshesFn gRenderMeshes = nullptr;
@@ -134,6 +136,7 @@ bool loadBackend() {
         !resolve(gSurfaceChanged, "falkana_vk_backend_surface_changed_v1") ||
         !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||
         !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||\n        !resolve(gCompileGlsl, "falkana_vk_backend_compile_glsl_to_spirv_v1") ||
+        !resolve(gRegisterCustomShader, "falkana_vk_backend_register_custom_shader_v1") ||
         !resolve(gRenderSprites, "falkana_vk_backend_render_sprites_v1") ||
         !resolve(gRenderDraws, "falkana_vk_backend_render_draws_v1") ||
         !resolve(gRenderMeshes, "falkana_vk_backend_render_meshes_v1") ||
@@ -222,6 +225,14 @@ int falkana_vk_compile_glsl_to_spirv_v1(std::uint32_t stage, const char* source,
     if (!gRequested.load(std::memory_order_acquire) || !gCompileGlsl) return 0;
     return gCompileGlsl(stage, source, sourceSize, output, outputCapacity,
         requiredSize, errorMessage, errorCapacity);
+}
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_register_custom_shader_v1(std::uint64_t programId,
+    const void* vertexBytes, std::size_t vertexSize,
+    const void* fragmentBytes, std::size_t fragmentSize) {
+    if (!gRequested.load(std::memory_order_acquire) || !gRegisterCustomShader) return 0;
+    return gRegisterCustomShader(programId, vertexBytes, vertexSize, fragmentBytes, fragmentSize);
 }
 
 int falkana_vk_load_sprite_shaders_v1(const void* vertexBytes, std::size_t vertexSize,

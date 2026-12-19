@@ -2600,6 +2600,9 @@ struct FalkanaCapturedShaderSource {
     std::vector<std::uint8_t> vertexSpirv;
     std::vector<std::uint8_t> fragmentSpirv;
     bool backendShaderRegistered = false;
+    bool translationFailed = false;
+    std::string vertexError;
+    std::string fragmentError;
 };
 std::mutex gCustomShaderSourceMutex;
 std::unordered_map<cocos2d::CCGLProgram*, FalkanaCapturedShaderSource> gCustomShaderSources;
@@ -3282,13 +3285,17 @@ bool registerCapturedCustomShader(cocos2d::CCGLProgram* program) {
     if (it == gCustomShaderSources.end()) return false;
     auto& record = it->second;
     if (record.backendShaderRegistered) return true;
+    if (record.translationFailed) return false;
     if (record.vertexSpirv.empty() || record.fragmentSpirv.empty()) {
         std::string vertexError, fragmentError;
         if (!compileCapturedShaderToSpirv(FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource,
                                           record.vertexSpirv, vertexError) ||
             !compileCapturedShaderToSpirv(FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource,
                                           record.fragmentSpirv, fragmentError)) {
-            log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION status=FAILED_LAZY vertex_error={} fragment_error={}",
+            record.translationFailed = true;
+            record.vertexError = vertexError;
+            record.fragmentError = fragmentError;
+            log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION status=FAILED_LAZY cached=yes vertex_error={} fragment_error={}",
                 vertexError.empty() ? "none" : vertexError,
                 fragmentError.empty() ? "none" : fragmentError);
             return false;
@@ -3346,7 +3353,15 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
                             static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(this)));
                     } else {
                         gCustomShaderCompileFailures.fetch_add(1, std::memory_order_relaxed);
-                        log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION compile=FAILED vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={}",
+                        {
+                            std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+                            auto& stored = gCustomShaderSources[this];
+                            stored = record;
+                            stored.translationFailed = true;
+                            stored.vertexError = vertexError;
+                            stored.fragmentError = fragmentError;
+                        }
+                        log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION compile=FAILED cached=yes vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={}",
                             vertexSpirv.size(), fragmentSpirv.size(),
                             vertexError.empty() ? "none" : vertexError,
                             fragmentError.empty() ? "none" : fragmentError);

@@ -2994,6 +2994,19 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         reinterpret_cast<std::uintptr_t>(surface) !=
             gVulkanPbufferSurface.load(std::memory_order_acquire)) return;
 
+    // Never present a partial scene: missing textures, unsupported blend state,
+    // snapshot overflow, or invalid transforms must keep GLES as the owner.
+    // This also prevents a partial Vulkan frame from authorizing GLES suppression.
+    if (!gVulkanSceneCoverageReady.load(std::memory_order_acquire)) {
+        gVulkanHasPresentedFrame.store(false, std::memory_order_release);
+        const auto skipped = gVulkanIncompleteSceneFrames.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (skipped <= 8 || skipped % 120 == 0) {
+            log::warn("FALKANA_VK_PRESENT status=SKIPPED reason=SCENE_COVERAGE_INCOMPLETE skipped_total={} policy=KEEP_GLES_OWNER",
+                skipped);
+        }
+        return;
+    }
+
     std::vector<FalkanaVkSpriteV1> frame;
     std::uint64_t frameNumber = 0;
     {

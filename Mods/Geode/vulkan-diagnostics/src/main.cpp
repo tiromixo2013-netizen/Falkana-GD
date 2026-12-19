@@ -3175,6 +3175,107 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
     }
 };
 
+// Convert Cocos grid triangles into ordered Vulkan triangle records. Each
+// triangle is represented as a degenerate four-vertex strip so it can share the
+// same frame batch, texture descriptors, blend/stencil/scissor state and single
+// queue-submit/present operation as ordinary sprites.
+bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* rawVertices,
+                           GLushort* indices, const cocos2d::CCSize& gridSize,
+                           const char* source) {
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return true;
+    if (!texture || !rawTexCoords || !rawVertices || !indices ||
+        !std::isfinite(gridSize.width) || !std::isfinite(gridSize.height) ||
+        gridSize.width < 1.f || gridSize.height < 1.f ||
+        std::floor(gridSize.width) != gridSize.width ||
+        std::floor(gridSize.height) != gridSize.height) {
+        markVulkanCaptureFailure(source);
+        return false;
+    }
+
+    const auto columns = static_cast<std::size_t>(gridSize.width);
+    const auto rows = static_cast<std::size_t>(gridSize.height);
+    if (columns > (std::numeric_limits<std::size_t>::max() / (rows ? rows : 1u)) ||
+        (columns + 1u) > std::numeric_limits<std::size_t>::max() / (rows + 1u)) {
+        markVulkanCaptureFailure("grid dimensions overflow");
+        return false;
+    }
+    const std::size_t vertexCount = (columns + 1u) * (rows + 1u);
+    const std::size_t indexCount = columns * rows * 6u;
+    if (!vertexCount || !indexCount || indexCount > kSpriteSnapshotCapacity) {
+        markVulkanCaptureFailure("grid mesh exceeds bounded frame snapshot capacity");
+        return false;
+    }
+
+    auto* texCoords = static_cast<const ccTex2F*>(rawTexCoords);
+    auto* vertices = static_cast<const ccVertex3F*>(rawVertices);
+    const auto generation = ensureVulkanTextureReady(texture);
+    auto* director = CCDirector::sharedDirector();
+    const auto origin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+    const auto visible = director ? director->getVisibleSize() : cocos2d::CCSize{};
+    if (!generation || !director || visible.width <= 0.f || visible.height <= 0.f) {
+        markVulkanCaptureFailure("grid texture upload or Cocos visible-space unavailable");
+        return false;
+    }
+
+    GLint blendSrc = GL_ONE, blendDst = GL_ZERO;
+    glGetIntegerv(GL_BLEND_SRC_RGB, &blendSrc);
+    glGetIntegerv(GL_BLEND_DST_RGB, &blendDst);
+    std::vector<FalkanaSpriteDrawRecord> triangles;
+    try {
+        triangles.reserve(indexCount / 3u);
+        for (std::size_t i = 0; i < indexCount; i += 3u) {
+            const auto ia = static_cast<std::size_t>(indices[i]);
+            const auto ib = static_cast<std::size_t>(indices[i + 1u]);
+            const auto ic = static_cast<std::size_t>(indices[i + 2u]);
+            if (ia >= vertexCount || ib >= vertexCount || ic >= vertexCount) {
+                markVulkanCaptureFailure("grid index references vertex outside grid allocation");
+                return false;
+            }
+            const std::size_t ids[3] = {ia, ib, ic};
+            FalkanaSpriteDrawRecord record{};
+            record.texture = reinterpret_cast<std::uintptr_t>(texture);
+            record.textureGeneration = generation;
+            record.glTexture = texture->getName();
+            record.textureWidth = texture->getPixelsWide();
+            record.textureHeight = texture->getPixelsHigh();
+            record.blendSrc = static_cast<std::uint32_t>(blendSrc);
+            record.blendDst = static_cast<std::uint32_t>(blendDst);
+            record.transformValid = 1u;
+            for (std::size_t v = 0; v < 3u; ++v) {
+                const auto& src = vertices[ids[v]];
+                const auto& uv = texCoords[ids[v]];
+                auto& dst = record.vertices[v];
+                if (!std::isfinite(src.x) || !std::isfinite(src.y) ||
+                    !std::isfinite(uv.u) || !std::isfinite(uv.v)) {
+                    markVulkanCaptureFailure("grid contains non-finite vertex or UV");
+                    return false;
+                }
+                dst.x = 2.f * (src.x - origin.x) / visible.width - 1.f;
+                dst.y = 2.f * (src.y - origin.y) / visible.height - 1.f;
+                dst.z = src.z;
+                dst.u = uv.u;
+                dst.v = uv.v;
+                dst.red = dst.green = dst.blue = dst.alpha = 255u;
+            }
+            record.vertices[3] = record.vertices[2]; // degenerate second strip triangle
+            captureVulkanStencilState(record);
+            triangles.emplace_back(record);
+        }
+    } catch (...) {
+        markVulkanCaptureFailure("grid triangle snapshot allocation failed");
+        return false;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+        for (const auto& record : triangles) {
+            const auto sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+            gSpriteDrawSnapshots[static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity)] = record;
+        }
+    }
+    return true;
+}
+
 // Grid and render-texture passes currently use framebuffer/mesh paths that the
 // sprite-only Vulkan ABI cannot represent. Observe them and fail the frame closed;
 // the original Cocos GLES calls remain untouched and authoritative.
@@ -3190,21 +3291,27 @@ class $modify(FalkanaProbeGrid, CCGridBase) {
 
 class $modify(FalkanaProbeGrid3D, CCGrid3D) {
     void blit() {
-        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
-            gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
-            markVulkanCaptureFailure("CCGrid3D::blit requires tessellated mesh Vulkan path");
-        }
         CCGrid3D::blit();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
+        if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
+            !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
+                                  m_sGridSize, "CCGrid3D mesh capture failed")) {
+            markVulkanCaptureFailure("CCGrid3D shader or mesh state is not representable");
+        }
     }
 };
 
 class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
     void blit() {
-        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
-            gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
-            markVulkanCaptureFailure("CCTiledGrid3D::blit requires tile mesh Vulkan path");
-        }
         CCTiledGrid3D::blit();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
+        if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
+            !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
+                                  m_sGridSize, "CCTiledGrid3D mesh capture failed")) {
+            markVulkanCaptureFailure("CCTiledGrid3D shader or mesh state is not representable");
+        }
     }
 };
 

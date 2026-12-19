@@ -3359,9 +3359,9 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
 // Convert Cocos grid triangles into ordered Vulkan draw records. Each triangle
 // keeps its three original vertices and is tagged as an indexed-triangle command;
 // sprites and grid commands are submitted together in one render pass/present.
-bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* rawVertices,
-                           GLushort* indices, const cocos2d::CCSize& gridSize,
-                           const char* source) {
+bool captureGridTriangles(CCTexture2D* texture, cocos2d::CCGLProgram* shaderProgram,
+                           GLvoid* rawTexCoords, GLvoid* rawVertices, GLushort* indices,
+                           const cocos2d::CCSize& gridSize, const char* source) {
     if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return true;
     if (!texture || !rawTexCoords || !rawVertices || !indices ||
         !std::isfinite(gridSize.width) || !std::isfinite(gridSize.height) ||
@@ -3438,6 +3438,8 @@ bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* ra
             record.blendSrc = static_cast<std::uint32_t>(blendSrc);
             record.blendDst = static_cast<std::uint32_t>(blendDst);
             record.drawKind = 1u;
+            record.shaderProgramId = shaderProgram && !isVulkanSpriteProgramSupported(shaderProgram)
+                ? static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(shaderProgram)) : 0u;
             record.transformValid = 1u;
             for (std::size_t v = 0; v < 3u; ++v) {
                 const auto& src = vertices[ids[v]];
@@ -3485,7 +3487,7 @@ class $modify(FalkanaProbeGrid3D, CCGrid3D) {
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
-            !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
+            !captureGridTriangles(m_pTexture, m_pShaderProgram, m_pTexCoordinates, m_pVertices, m_pIndices,
                                   m_sGridSize, "CCGrid3D mesh capture failed")) {
             gGridCaptureFailures.fetch_add(1, std::memory_order_relaxed);
             markVulkanCaptureFailure("CCGrid3D shader or mesh state is not representable");
@@ -3499,7 +3501,7 @@ class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
-            !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
+            !captureGridTriangles(m_pTexture, m_pShaderProgram, m_pTexCoordinates, m_pVertices, m_pIndices,
                                   m_sGridSize, "CCTiledGrid3D mesh capture failed")) {
             gGridCaptureFailures.fetch_add(1, std::memory_order_relaxed);
             markVulkanCaptureFailure("CCTiledGrid3D shader or mesh state is not representable");

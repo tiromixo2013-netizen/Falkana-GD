@@ -2810,6 +2810,13 @@ std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshot
 // Writers and frame readers share this mutex so the POD snapshot payload is never raced.
 std::mutex gSpriteSnapshotMutex;
 std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
+// Draw callbacks that cannot emit a Vulkan snapshot invalidate that Cocos frame.
+std::atomic<std::uint64_t> gVulkanCaptureFailureSequence{0};
+void markVulkanCaptureFailure(const char* reason) {
+    const auto count = gVulkanCaptureFailureSequence.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (count <= 16 || count % 120 == 0)
+        log::warn("FALKANA_VK_CAPTURE_FAILURE count={} reason={}", count, reason ? reason : "unknown");
+}
 std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};
 std::atomic<std::uint64_t> gSpriteSnapshotsWithoutTextureGeneration{0};
 std::atomic<std::uint64_t> gValidatedSpriteFrames{0};
@@ -2885,11 +2892,17 @@ void clearPendingVulkanFrame() {
     gPendingVulkanFrameNumber.store(0, std::memory_order_release);
 }
 
-void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
+void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firstFailureSequence) {
     clearPendingVulkanFrame();
     gVulkanSceneCoverageReady.store(false, std::memory_order_release);
     if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
     const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+    const auto endFailureSequence = gVulkanCaptureFailureSequence.load(std::memory_order_acquire);
+    const auto captureFailures = endFailureSequence - firstFailureSequence;
+    if (captureFailures != 0) {
+        log::warn("FALKANA_VK_FRAME_STAGE status=INCOMPLETE reason=UNSNAPSHOTTED_DRAW_CALLBACK failures={}", captureFailures);
+        return;
+    }
     if (endSequence <= firstSequence) return;
     const auto count = endSequence - firstSequence;
     if (count > kSpriteSnapshotCapacity) {
@@ -3128,6 +3141,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         auto* texture = getTexture();
         if (!texture) {
             gObservedSpriteNullTextures.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCSprite texture is null");
             return;
         }
 
@@ -3292,7 +3306,10 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
         const auto batchNumber = gObservedBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
         auto* texture = getTexture();
-        if (!atlas || !texture) return;
+        if (!atlas || !texture) {
+            markVulkanCaptureFailure("CCSpriteBatchNode atlas or texture is null");
+            return;
+        }
 
         const auto totalQuads = atlas->getTotalQuads();
         const auto* quads = atlas->getQuads();
@@ -3389,7 +3406,11 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
 
         const auto drawNumber = gObservedParticleDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
-        if (!texture || !m_pQuads) return;
+        if (!texture) {
+            markVulkanCaptureFailure("CCParticleSystemQuad texture is null");
+            return;
+        }
+        if (!m_pQuads) return;
 
         const auto particleCount = getParticleCount();
         if (particleCount == 0) return;
@@ -3487,7 +3508,10 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
         const auto drawNumber = gObservedParticleBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
         auto* texture = getTexture();
-        if (!atlas || !texture) return;
+        if (!atlas || !texture) {
+            markVulkanCaptureFailure("CCParticleBatchNode atlas or texture is null");
+            return;
+        }
 
         const auto totalQuads = atlas->getTotalQuads();
         const auto* quads = atlas->getQuads();
@@ -3717,7 +3741,10 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
         auto* texture = m_pSprite->getTexture();
-        if (!texture) return;
+        if (!texture) {
+            markVulkanCaptureFailure("CCProgressTimer texture is null");
+            return;
+        }
 
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -3794,6 +3821,10 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
         if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;
 
         auto* texture = m_pTexture;
+        if (!texture) {
+            markVulkanCaptureFailure("CCMotionStreak texture is null");
+            return;
+        }
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
@@ -4499,6 +4530,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         const auto frameFirstSpriteSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+        const auto frameFirstCaptureFailureSequence = gVulkanCaptureFailureSequence.load(std::memory_order_acquire);
         static std::atomic<bool> reported{false};        if (!reported.exchange(true)) {
             if (gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
                 rollbackAngleEglHooks();
@@ -4607,7 +4639,7 @@ class $modify(FalkanaProbeDirector, CCDirector) {
         }
         gTextureRetryFrame.fetch_add(1, std::memory_order_acq_rel);
         CCDirector::drawScene();
-        validateCapturedSpriteFrame(frameFirstSpriteSequence);
+        validateCapturedSpriteFrame(frameFirstSpriteSequence, frameFirstCaptureFailureSequence);
         tryStartVulkanSurfaceAfterThreadValidation();
     }
 };

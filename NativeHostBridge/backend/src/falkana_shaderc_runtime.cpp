@@ -17,6 +17,12 @@ std::string normalizeCocosGlsl(const char* source, std::size_t size, bool vertex
     text = std::regex_replace(text, std::regex(R"(\b(lowp|mediump|highp)\b)"), "");
     text = std::regex_replace(text, std::regex(R"(\btexture2D\s*\()"), "texture(");
     text = std::regex_replace(text, std::regex(R"(\btextureCube\s*\()"), "texture(");
+    // The current sprite descriptor layout exposes exactly one combined
+    // image sampler at set 0 / binding 0. Pin the conventional Cocos sampler
+    // there instead of relying on implementation-specific implicit bindings.
+    text = std::regex_replace(text,
+        std::regex(R"(\buniform\s+sampler2D\s+(\w+)\s*;)"),
+        "layout(set = 0, binding = 0) uniform sampler2D $1;");
     if (vertex) {
         text = std::regex_replace(text, std::regex(R"(\battribute\b)"), "in");
         text = std::regex_replace(text, std::regex(R"(\bvarying\b)"), "out");

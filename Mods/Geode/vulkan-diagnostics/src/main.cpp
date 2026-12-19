@@ -63,6 +63,9 @@ using FalkanaVkSetStartupRequestFn = int (*)(std::uint32_t);
 using FalkanaVkPrepareDeviceFn = int (*)();
 using FalkanaVkUploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
 using FalkanaVkRenderDrawsFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
+using FalkanaVkCreateRenderTargetFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t);
+using FalkanaVkRenderToTargetFn = int (*)(std::uint64_t, const FalkanaVkSpriteV1*, std::size_t);
+using FalkanaVkDestroyRenderTargetFn = int (*)(std::uint64_t);
 
 bool persistVulkanStartupRequestFromGeode(bool enabled) {
     FILE* cmdline = std::fopen("/proc/self/cmdline", "rb");
@@ -244,6 +247,10 @@ std::atomic<bool> gVulkanCaptureEnabled{false};
 // RenderTexture child draws are rasterized by Cocos into its GLES offscreen
 // texture, then the resulting texture is captured as the ordinary sprite after end().
 thread_local unsigned int gVulkanRenderTextureDepth = 0;
+struct FalkanaRenderTargetScope { std::uint64_t generation = 0; std::uint64_t firstSequence = 0; std::uint32_t width = 0, height = 0; };
+thread_local std::vector<FalkanaRenderTargetScope> gFalkanaRenderTargetStack;
+std::mutex gFalkanaRenderTargetMutex;
+std::unordered_map<std::uintptr_t, std::uint64_t> gFalkanaRenderTargetTextures;
 std::atomic<bool> gVulkanShadersReady{false};
 std::atomic<bool> gVulkanTakeoverFailed{false};
 std::mutex gEglWindowOwnershipMutex;
@@ -2800,6 +2807,7 @@ struct FalkanaSpriteDrawRecord {
     std::uint32_t blendSrc = 0, blendDst = 0;
     // 0=quad sprite, 1=indexed grid triangle; sequence order is shared.
     std::uint32_t drawKind = 0;
+    std::uint64_t renderTargetGeneration = 0;
     // Exact Cocos quad order: top-left, bottom-left, top-right, bottom-right.
     FalkanaSpriteVertex vertices[4]{};
     float vertexZ = 0.f;
@@ -3337,19 +3345,99 @@ class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
 
 class $modify(FalkanaProbeRenderTexture, CCRenderTexture) {
     void begin() {
-        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+        const bool capture = gVulkanCaptureEnabled.load(std::memory_order_acquire);
+        if (capture) {
             gObservedRenderTextureBegins.fetch_add(1, std::memory_order_relaxed);
             ++gVulkanRenderTextureDepth;
         }
         CCRenderTexture::begin();
+        if (!capture) return;
+        auto* outputSprite = getSprite();
+        auto* outputTexture = outputSprite ? outputSprite->getTexture() : nullptr;
+        const auto width = outputTexture ? outputTexture->getPixelsWide() : 0u;
+        const auto height = outputTexture ? outputTexture->getPixelsHigh() : 0u;
+        const auto generation = outputTexture ? findOrRegisterTextureGeneration(outputTexture) : 0u;
+        auto create = reinterpret_cast<FalkanaVkCreateRenderTargetFn>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_create_render_target_v1"));
+        if (!generation || !width || !height || !create || create(generation, width, height) != 1) {
+            gFalkanaRenderTargetStack.push_back({});
+            markVulkanCaptureFailure("Vulkan RenderTexture target creation failed");
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lock(gFalkanaRenderTargetMutex);
+            gFalkanaRenderTargetTextures[reinterpret_cast<std::uintptr_t>(outputTexture)] = generation;
+        }
+        gFalkanaRenderTargetStack.push_back({generation,
+            gSpriteSnapshotSequence.load(std::memory_order_acquire), width, height});
+        log::info("FALKANA_VK_RENDER_TARGET status=CREATED generation={} size={}x{} source=CCRenderTexture::begin",
+            generation, width, height);
     }
     void end() {
+        const bool capture = gVulkanCaptureEnabled.load(std::memory_order_acquire);
+        const auto scope = (!gFalkanaRenderTargetStack.empty()) ? gFalkanaRenderTargetStack.back() : FalkanaRenderTargetScope{};
         CCRenderTexture::end();
-        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
-            gObservedRenderTextureEnds.fetch_add(1, std::memory_order_relaxed);
-            if (gVulkanRenderTextureDepth > 0) --gVulkanRenderTextureDepth;
-            else markVulkanCaptureFailure("CCRenderTexture end without matching begin");
+        if (!capture) return;
+        gObservedRenderTextureEnds.fetch_add(1, std::memory_order_relaxed);
+        if (gVulkanRenderTextureDepth > 0) --gVulkanRenderTextureDepth;
+        else markVulkanCaptureFailure("CCRenderTexture end without matching begin");
+        if (!gFalkanaRenderTargetStack.empty()) gFalkanaRenderTargetStack.pop_back();
+        if (!scope.generation) return;
+        const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+        if (endSequence < scope.firstSequence || endSequence - scope.firstSequence > kSpriteSnapshotCapacity) {
+            markVulkanCaptureFailure("RenderTexture snapshot range overflow");
+            return;
         }
+        std::vector<FalkanaVkSpriteV1> draws;
+        try { draws.reserve(static_cast<std::size_t>(endSequence - scope.firstSequence)); }
+        catch (...) { markVulkanCaptureFailure("RenderTexture Vulkan batch allocation failed"); return; }
+        {
+            std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+            for (auto seq=scope.firstSequence; seq<endSequence; ++seq) {
+                const auto& snap=gSpriteDrawSnapshots[static_cast<std::size_t>(seq % kSpriteSnapshotCapacity)];
+                if (snap.renderTargetGeneration != scope.generation) continue;
+                if (!snap.textureGeneration || !snap.transformValid ||
+                    !isSupportedCocosBlendFactor(snap.blendSrc,true) ||
+                    !isSupportedCocosBlendFactor(snap.blendDst,false) ||
+                    (snap.colorWriteMask != 0x0fu &&
+                     !(snap.colorWriteMask == 0u && snap.stencilMode == 1u))) {
+                    markVulkanCaptureFailure("RenderTexture contains an unsupported Vulkan drawable");
+                    draws.clear();
+                    break;
+                }
+                FalkanaVkSpriteV1 d{};
+                d.texture_generation=snap.textureGeneration; d.blend_src=snap.blendSrc;
+                d.blend_dst=snap.blendDst; d.draw_kind=snap.drawKind;
+                d.stencil_mode=snap.stencilMode; d.stencil_reference=snap.stencilReference;
+                d.stencil_compare_mask=snap.stencilCompareMask; d.stencil_write_mask=snap.stencilWriteMask;
+                d.stencil_compare_op=snap.stencilCompareOp; d.stencil_fail_op=snap.stencilFailOp;
+                d.stencil_depth_fail_op=snap.stencilDepthFailOp; d.stencil_pass_op=snap.stencilPassOp;
+                d.scissor_enabled=snap.scissorEnabled; d.scissor_x=snap.scissorX; d.scissor_y=snap.scissorY;
+                d.scissor_width=snap.scissorWidth; d.scissor_height=snap.scissorHeight;
+                for (std::size_t v=0; v<4; ++v) {
+                    d.vertices[v].x=snap.vertices[v].x; d.vertices[v].y=snap.vertices[v].y;
+                    d.vertices[v].u=snap.vertices[v].u; d.vertices[v].v=snap.vertices[v].v;
+                    d.vertices[v].r=snap.vertices[v].red; d.vertices[v].g=snap.vertices[v].green;
+                    d.vertices[v].b=snap.vertices[v].blue; d.vertices[v].a=snap.vertices[v].alpha;
+                }
+                draws.emplace_back(d);
+            }
+        }
+        auto render = reinterpret_cast<FalkanaVkRenderToTargetFn>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_render_to_target_v1"));
+        if (!render || draws.empty() || render(scope.generation, draws.data(), draws.size()) != 1) {
+            markVulkanCaptureFailure("Vulkan RenderTexture draw submission failed");
+            auto destroy = reinterpret_cast<FalkanaVkDestroyRenderTargetFn>(
+                dlsym(RTLD_DEFAULT, "falkana_vk_destroy_render_target_v1"));
+            if (destroy) destroy(scope.generation);
+            std::lock_guard<std::mutex> lock(gFalkanaRenderTargetMutex);
+            auto* out=getSprite();
+            auto* tex=out ? out->getTexture() : nullptr;
+            if (tex) gFalkanaRenderTargetTextures.erase(reinterpret_cast<std::uintptr_t>(tex));
+            return;
+        }
+        log::info("FALKANA_VK_RENDER_TARGET status=RENDERED generation={} draws={} path=VULKAN_OFFSCREEN",
+            scope.generation, draws.size());
     }
 };
 
@@ -3359,7 +3447,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCSprite::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
         rejectUnsupportedSpriteShader(this, "CCSprite custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
 
@@ -3411,17 +3499,31 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         // Cocos, including per-corner color and normalized texture coordinates.
         const auto quad = getQuad();
         auto* director = CCDirector::sharedDirector();
+        GLfloat rtModelView[16]{}; GLfloat rtProjection[16]{};
+        const bool inVulkanRenderTarget = !gFalkanaRenderTargetStack.empty();
+        if (inVulkanRenderTarget) {
+            glGetFloatv(GL_MODELVIEW_MATRIX, rtModelView);
+            glGetFloatv(GL_PROJECTION_MATRIX, rtProjection);
+            snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
+        }
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto copyVertex = [&](FalkanaSpriteVertex& out, const ccV3F_C4B_T2F& in) {
             out.z = in.vertices.z;
-            if (canProject) {
-                // Cocos quad vertices are node-local. Convert through the full
-                // parent chain before mapping the visible design rect to Vulkan NDC.
+            if (inVulkanRenderTarget) {
+                const float x=in.vertices.x, y=in.vertices.y, z=in.vertices.z;
+                const float eyeX=rtModelView[0]*x+rtModelView[4]*y+rtModelView[8]*z+rtModelView[12];
+                const float eyeY=rtModelView[1]*x+rtModelView[5]*y+rtModelView[9]*z+rtModelView[13];
+                const float eyeZ=rtModelView[2]*x+rtModelView[6]*y+rtModelView[10]*z+rtModelView[14];
+                const float eyeW=rtModelView[3]*x+rtModelView[7]*y+rtModelView[11]*z+rtModelView[15];
+                const float clipX=rtProjection[0]*eyeX+rtProjection[4]*eyeY+rtProjection[8]*eyeZ+rtProjection[12]*eyeW;
+                const float clipY=rtProjection[1]*eyeX+rtProjection[5]*eyeY+rtProjection[9]*eyeZ+rtProjection[13]*eyeW;
+                const float clipW=rtProjection[3]*eyeX+rtProjection[7]*eyeY+rtProjection[11]*eyeZ+rtProjection[15]*eyeW;
+                if (std::abs(clipW)>1.0e-6f) { out.x=clipX/clipW; out.y=clipY/clipW; snapshot.transformValid=1; }
+            } else if (canProject) {
                 const auto world = convertToWorldSpace(cocos2d::CCPoint(in.vertices.x, in.vertices.y));
                 out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
-                // Positive Vulkan viewport height flips the framebuffer Y axis.
                 out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
                 snapshot.transformValid = 1;
             } else {
@@ -4552,6 +4654,11 @@ bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
 
 std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture) {
     if (!texture) return 0;
+    {
+        std::lock_guard<std::mutex> lock(gFalkanaRenderTargetMutex);
+        const auto it=gFalkanaRenderTargetTextures.find(reinterpret_cast<std::uintptr_t>(texture));
+        if (it != gFalkanaRenderTargetTextures.end()) return it->second;
+    }
     auto generation = findTextureGeneration(texture);
     if (!generation) generation = findOrRegisterTextureGeneration(texture);
     if (!generation || isVulkanTextureUploaded(generation)) return generation;

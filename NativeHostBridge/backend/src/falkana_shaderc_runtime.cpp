@@ -38,6 +38,9 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
     shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan,
                                            shaderc_env_version_vulkan_1_1);
     shaderc_compile_options_set_target_spirv(options, shaderc_spirv_version_1_3);
+    // Cocos GLSL ES sources commonly omit explicit attribute/varying locations.
+    // Let glslang assign deterministic SPIR-V locations for stage interfaces.
+    shaderc_compile_options_set_auto_map_locations(options, true);
     shaderc_compile_options_set_optimization_level(options, shaderc_optimization_level_performance);
 
     const auto kind = stage == FALKANA_VK_SHADER_VERTEX_V1

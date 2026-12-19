@@ -31,6 +31,17 @@ std::string normalizeCocosGlsl(const char* source, std::size_t size, bool vertex
         std::regex(R"((?:layout\s*\([^)]*\)\s*)?\buniform\s+sampler2D\s+(\w+)\s*;)"),
         "layout(set = 0, binding = 0) uniform sampler2D $1;");
     if (vertex) {
+        // Match the Vulkan SpriteGpuVertex layout exactly: position at 0,
+        // UV at 1, normalized color at 2. Do not rely on declaration order.
+        text = std::regex_replace(text,
+            std::regex(R"(\battribute\s+(\w+)\s+a_position\s*;)"),
+            "layout(location = 0) in $1 a_position;");
+        text = std::regex_replace(text,
+            std::regex(R"(\battribute\s+(\w+)\s+a_texCoord\s*;)"),
+            "layout(location = 1) in $1 a_texCoord;");
+        text = std::regex_replace(text,
+            std::regex(R"(\battribute\s+(\w+)\s+a_color\s*;)"),
+            "layout(location = 2) in $1 a_color;");
         text = std::regex_replace(text, std::regex(R"(\battribute\b)"), "in");
         text = std::regex_replace(text, std::regex(R"(\bvarying\b)"), "out");
     } else {

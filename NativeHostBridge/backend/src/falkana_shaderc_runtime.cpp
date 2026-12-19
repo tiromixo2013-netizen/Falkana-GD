@@ -4,6 +4,31 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <regex>
+
+namespace {
+std::string normalizeCocosGlsl(const char* source, std::size_t size, bool vertex) {
+    std::string text(source, size);
+    // Cocos 2.x commonly supplies GLSL ES 1.00. Vulkan GLSL requires a
+    // desktop profile with explicit stage interfaces and a fragment output.
+    text = std::regex_replace(text, std::regex(R"(^\\s*#\\s*version\\s+100[^\\n]*\\n?)", std::regex::icase), "");
+    text = std::regex_replace(text, std::regex(R"(^\\s*precision\\s+(lowp|mediump|highp)\\s+\\w+\\s*;[^\\n]*\\n?)", std::regex::icase | std::regex::multiline), "");
+    text = std::regex_replace(text, std::regex(R"(\\b(lowp|mediump|highp)\\b)"), "");
+    text = std::regex_replace(text, std::regex(R"(\\btexture2D\\s*\\()"), "texture(");
+    text = std::regex_replace(text, std::regex(R"(\\btextureCube\\s*\\()"), "texture(");
+    if (vertex) {
+        text = std::regex_replace(text, std::regex(R"(\\battribute\\b)"), "in");
+        text = std::regex_replace(text, std::regex(R"(\\bvarying\\b)"), "out");
+    } else {
+        text = std::regex_replace(text, std::regex(R"(\\bvarying\\b)"), "in");
+        text = std::regex_replace(text, std::regex(R"(\\bgl_FragColor\\b)"), "falkanaFragColor");
+        text.insert(0, "layout(location = 0) out vec4 falkanaFragColor;\\n");
+    }
+    text.insert(0, "#version 450\\n");
+    return text;
+}
+}
 
 extern "C" __attribute__((visibility("default")))
 int falkana_vk_backend_compile_glsl_to_spirv_v1(
@@ -35,6 +60,8 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
     }
 
     shaderc_compile_options_set_source_language(options, shaderc_source_language_glsl);
+    const std::string normalizedSource = normalizeCocosGlsl(source, sourceSize,
+        stage == FALKANA_VK_SHADER_VERTEX_V1);
     shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan,
                                            shaderc_env_version_vulkan_1_1);
     shaderc_compile_options_set_target_spirv(options, shaderc_spirv_version_1_3);
@@ -46,7 +73,7 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
     const auto kind = stage == FALKANA_VK_SHADER_VERTEX_V1
         ? shaderc_vertex_shader : shaderc_fragment_shader;
     shaderc_compilation_result_t result = shaderc_compile_into_spv(
-        compiler, source, sourceSize, kind, "falkana-runtime-shader", "main", options);
+        compiler, normalizedSource.data(), normalizedSource.size(), kind, "falkana-runtime-shader", "main", options);
 
     int ok = 0;
     if (!result) {

@@ -1190,9 +1190,14 @@ int renderVulkanDrawsToTarget(std::uint64_t generation,
         if (draws[i].draw_kind > 1u) return 0;
         auto texture = gTextures.find(draws[i].texture_generation);
         if (texture == gTextures.end() || !texture->second.descriptor) return 0;
-        if (!spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst,
-            draws[i].stencil_mode, draws[i].stencil_compare_op, draws[i].stencil_fail_op,
-            draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op)) return 0;
+        const auto pipeline = draws[i].shader_program_id
+            ? customSpritePipelineForBlend(draws[i].shader_program_id, draws[i].blend_src,
+                draws[i].blend_dst, draws[i].stencil_mode, draws[i].stencil_compare_op,
+                draws[i].stencil_fail_op, draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op)
+            : spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst,
+                draws[i].stencil_mode, draws[i].stencil_compare_op, draws[i].stencil_fail_op,
+                draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op);
+        if (!pipeline) return 0;
     }
     if (vkDeviceWaitIdle(gDevice) != VK_SUCCESS) return 0;
     const VkDeviceSize vertexBytes = static_cast<VkDeviceSize>(drawCount * 4u * sizeof(SpriteGpuVertex));
@@ -1234,8 +1239,11 @@ int renderVulkanDrawsToTarget(std::uint64_t generation,
     VkPipeline active=VK_NULL_HANDLE;
     for(std::size_t i=0;i<drawCount;++i){
         const auto& d=draws[i];
-        const auto pipeline=spritePipelineForBlend(d.blend_src,d.blend_dst,d.stencil_mode,
-            d.stencil_compare_op,d.stencil_fail_op,d.stencil_depth_fail_op,d.stencil_pass_op);
+        const auto pipeline=d.shader_program_id
+            ? customSpritePipelineForBlend(d.shader_program_id,d.blend_src,d.blend_dst,d.stencil_mode,
+                d.stencil_compare_op,d.stencil_fail_op,d.stencil_depth_fail_op,d.stencil_pass_op)
+            : spritePipelineForBlend(d.blend_src,d.blend_dst,d.stencil_mode,
+                d.stencil_compare_op,d.stencil_fail_op,d.stencil_depth_fail_op,d.stencil_pass_op);
         if(!pipeline){vkCmdEndRenderPass(cmd);return finish(0);}
         if(active!=pipeline){vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline);active=pipeline;}
         if(d.stencil_mode){vkCmdSetStencilReference(cmd,VK_STENCIL_FACE_FRONT_AND_BACK,d.stencil_reference);

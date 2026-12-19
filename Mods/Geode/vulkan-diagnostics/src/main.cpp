@@ -3841,7 +3841,14 @@ bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
     }
     const auto* source = static_cast<const std::uint8_t*>(data);
     if (format == kCCTexture2DPixelFormat_RGBA8888) {
-        std::memcpy(output.data(), source, outputBytes);
+        // RGBA rows are normally tightly packed for UNPACK_ALIGNMENT 1/2/4,
+        // but an odd pixel width with alignment 8 has per-row padding.
+        // Copy each row using the same pitch as the stock GLES upload.
+        const auto outputRowBytes = width * 4u;
+        for (std::size_t y = 0; y < height; ++y) {
+            std::memcpy(output.data() + y * outputRowBytes,
+                        source + y * sourceRowBytes, outputRowBytes);
+        }
         return true;
     }
 

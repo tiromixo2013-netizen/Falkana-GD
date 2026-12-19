@@ -1,6 +1,5 @@
 #pragma once
 #include <cstdint>
-#include <cstdint>
 #include <cstddef>
 
 #define FALKANA_VK_BRIDGE_ABI_V1 1u

@@ -12,6 +12,9 @@
 #include <Geode/modify/CCProgressTimer.hpp>
 #include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCTexture2D.hpp>
+#include <Geode/modify/CCGridBase.hpp>
+#include <Geode/modify/CCRenderTexture.hpp>
+#include <Geode/cocos/shaders/CCShaderCache.h>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
 #include <Geode/utils/file.hpp>
@@ -2563,6 +2566,10 @@ std::atomic<std::uint64_t> gObservedDrawNodeTriangles{0};
 std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
 std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
 std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
+std::atomic<std::uint64_t> gObservedGridBlits{0};
+std::atomic<std::uint64_t> gObservedRenderTextureBegins{0};
+std::atomic<std::uint64_t> gObservedRenderTextureEnds{0};
+std::atomic<std::uint64_t> gRejectedCustomShaderDraws{0};
 std::atomic<std::uint64_t> gVulkanSuppressedGlesDraws{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
@@ -2892,6 +2899,20 @@ void clearPendingVulkanFrame() {
     gPendingVulkanFrameNumber.store(0, std::memory_order_release);
 }
 
+bool isVulkanSpriteShaderSupported(cocos2d::CCNode* node) {
+    if (!node) return false;
+    auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
+    auto* supported = cache ? cache->programForKey(kCCShader_PositionTextureColor) : nullptr;
+    return supported && node->getShaderProgram() == supported;
+}
+void rejectUnsupportedSpriteShader(cocos2d::CCNode* node, const char* drawable) {
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+    if (!isVulkanSpriteShaderSupported(node)) {
+        gRejectedCustomShaderDraws.fetch_add(1, std::memory_order_relaxed);
+        markVulkanCaptureFailure(drawable);
+    }
+}
+
 void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firstFailureSequence) {
     clearPendingVulkanFrame();
     gVulkanSceneCoverageReady.store(false, std::memory_order_release);
@@ -3129,6 +3150,36 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
     snapshot.stencilWriteMask = static_cast<std::uint32_t>(writeMask);
 }
 
+// Grid and render-texture passes currently use framebuffer/mesh paths that the
+// sprite-only Vulkan ABI cannot represent. Observe them and fail the frame closed;
+// the original Cocos GLES calls remain untouched and authoritative.
+class $modify(FalkanaProbeGrid, CCGridBase) {
+    void blit() {
+        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+            gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCGridBase::blit requires grid mesh Vulkan path");
+        }
+        CCGridBase::blit();
+    }
+};
+
+class $modify(FalkanaProbeRenderTexture, CCRenderTexture) {
+    void begin() {
+        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+            gObservedRenderTextureBegins.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCRenderTexture::begin requires offscreen Vulkan target");
+        }
+        CCRenderTexture::begin();
+    }
+    void end() {
+        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+            gObservedRenderTextureEnds.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCRenderTexture::end requires offscreen Vulkan resolve");
+        }
+        CCRenderTexture::end();
+    }
+};
+
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {
         const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
@@ -3136,6 +3187,8 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         if (!suppressGles) CCSprite::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCSprite custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
 
         const auto drawNumber = gObservedSpriteDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
@@ -3302,6 +3355,8 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
         if (!suppressGles) CCSpriteBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCSpriteBatchNode custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
 
         const auto batchNumber = gObservedBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
@@ -3403,6 +3458,8 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
         if (!suppressGles) CCParticleSystemQuad::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCParticleSystemQuad custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
 
         const auto drawNumber = gObservedParticleDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
@@ -3504,6 +3561,8 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
         if (!suppressGles) CCParticleBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCParticleBatchNode custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
 
         const auto drawNumber = gObservedParticleBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
@@ -3739,6 +3798,8 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
         if (!suppressGles) CCProgressTimer::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCProgressTimer custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
         auto* texture = m_pSprite->getTexture();
         if (!texture) {
@@ -3818,6 +3879,8 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
         if (!suppressGles) CCMotionStreak::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCMotionStreak custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;
 
         auto* texture = m_pTexture;

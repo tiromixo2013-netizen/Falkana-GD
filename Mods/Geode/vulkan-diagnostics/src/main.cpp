@@ -3275,7 +3275,18 @@ bool registerCapturedCustomShader(cocos2d::CCGLProgram* program) {
     if (it == gCustomShaderSources.end()) return false;
     auto& record = it->second;
     if (record.pipelineRegistered) return true;
-    if (record.vertexSpirv.empty() || record.fragmentSpirv.empty()) return false;
+    if (record.vertexSpirv.empty() || record.fragmentSpirv.empty()) {
+        std::string vertexError, fragmentError;
+        if (!compileCapturedShaderToSpirv(FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource,
+                                          record.vertexSpirv, vertexError) ||
+            !compileCapturedShaderToSpirv(FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource,
+                                          record.fragmentSpirv, fragmentError)) {
+            log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION status=FAILED_LAZY vertex_error={} fragment_error={}",
+                vertexError.empty() ? "none" : vertexError,
+                fragmentError.empty() ? "none" : fragmentError);
+            return false;
+        }
+    }
     const auto id = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(program));
     if (!registerShader(id, record.vertexSpirv.data(), record.vertexSpirv.size(),
                         record.fragmentSpirv.data(), record.fragmentSpirv.size())) return false;

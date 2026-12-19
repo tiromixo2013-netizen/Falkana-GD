@@ -460,7 +460,15 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
     const bool eglWindowReleasedForVulkan =
         gGameEglContextUnbound.load(std::memory_order_acquire) &&
         gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
-    const bool takeoverSetting = startupRequested &&
+    // Never hand a system RenderThread/HWUI window to the game Vulkan path.
+    // Authorization must match the already-correlated Cocos render thread;
+    // EGL hooks are process-wide and also observe Android's own UI surfaces.
+    const bool authorizedCocosRenderThread =
+        tid != 0 &&
+        tid == gGlThreadTid.load(std::memory_order_acquire) &&
+        gCocosThreadCorrelationValidated.load(std::memory_order_acquire);
+    const bool takeoverSetting = authorizedCocosRenderThread &&
+        startupRequested &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
         gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
         !gVulkanTakeoverFailed.load(std::memory_order_acquire) &&

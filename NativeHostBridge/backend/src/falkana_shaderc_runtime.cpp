@@ -28,7 +28,7 @@ std::string normalizeCocosGlsl(const char* source, std::size_t size, bool vertex
     // image sampler at set 0 / binding 0. Unsupported uniforms/samplers are
     // rejected below rather than silently compiled into unbound descriptors.
     text = std::regex_replace(text,
-        std::regex(R"(\buniform\s+sampler2D\s+(\w+)\s*;)"),
+        std::regex(R"((?:layout\s*\([^)]*\)\s*)?\buniform\s+sampler2D\s+(\w+)\s*;)"),
         "layout(set = 0, binding = 0) uniform sampler2D $1;");
     if (vertex) {
         text = std::regex_replace(text, std::regex(R"(\battribute\b)"), "in");
@@ -60,8 +60,12 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
 
     const std::string originalSource(source, sourceSize);
     const bool isVertex = stage == FALKANA_VK_SHADER_VERTEX_V1;
-    const std::regex samplerDecl(R"(\buniform\s+(sampler\w+)\s+(\w+)\s*;)");
-    const auto samplerBegin = std::sregex_iterator(originalSource.begin(), originalSource.end(), samplerDecl);
+    // Ignore comments while inspecting declarations so documentation snippets
+    // do not accidentally trip the supported-interface gate.
+    const std::string inspectSource = std::regex_replace(originalSource,
+        std::regex(R"(//[^\n]*|/\*[\s\S]*?\*/)"), "");
+    const std::regex samplerDecl(R"((?:layout\s*\([^)]*\)\s*)?\buniform\s+(sampler\w+)\s+(\w+)\s*;)");
+    const auto samplerBegin = std::sregex_iterator(inspectSource.begin(), inspectSource.end(), samplerDecl);
     const auto samplerEnd = std::sregex_iterator();
     std::size_t samplerCount = 0;
     for (auto it = samplerBegin; it != samplerEnd; ++it) {
@@ -74,10 +78,19 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
             return 0;
         }
     }
-    std::string checkedSource = std::regex_replace(originalSource,
+    const std::regex supportedSamplerLayout(
+        R"(layout\s*\(\s*set\s*=\s*0\s*,\s*binding\s*=\s*0\s*\)\s*uniform\s+sampler2D\s+\w+\s*;)");
+    std::string checkedSource = std::regex_replace(inspectSource,
         std::regex(R"(\buniform\s+mat4\s+(CC_MVPMatrix|CC_PMatrix|CC_MVMatrix)\s*;)"), "");
     checkedSource = std::regex_replace(checkedSource,
-        std::regex(R"(\buniform\s+sampler2D\s+\w+\s*;)"), "");
+        std::regex(R"((?:layout\s*\([^)]*\)\s*)?\buniform\s+sampler2D\s+\w+\s*;)"), "");
+    if (std::regex_search(inspectSource, std::regex(R"(layout\s*\([^)]*\)\s*uniform\s+sampler2D)")) &&
+        !std::regex_search(inspectSource, supportedSamplerLayout)) {
+        if (errorMessage && errorCapacity)
+            std::snprintf(errorMessage, errorCapacity,
+                "unsupported custom shader descriptor: only set 0 binding 0 is available");
+        return 0;
+    }
     if (std::regex_search(checkedSource, std::regex(R"(\buniform\b)"))) {
         if (errorMessage && errorCapacity)
             std::snprintf(errorMessage, errorCapacity,

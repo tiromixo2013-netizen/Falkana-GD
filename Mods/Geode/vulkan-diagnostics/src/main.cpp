@@ -440,44 +440,41 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    // This hook observes the window before the original EGL call, but this
-    // branch deliberately does not take it over: the full Cocos scene renderer
-    // is not validated, and the GLThread/context correlation is only available
-    // after the first real Cocos draw. Keep the original EGL owner until both
-    // renderer coverage and a safe, independently validated handoff exist.
-    if (glThreadCandidate) {
-        gVulkanTakeoverActive.store(false, std::memory_order_release);
-        gVulkanPbufferSurface.store(0, std::memory_order_release);
-    }
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
-    // Never attach Vulkan WSI to a native window while its previous EGL
-    // window surface/context is still live. Wait for the GLThread to unbind
-    // its context and destroy the exact game EGLSurface, then take ownership
-    // on the next SurfaceView surface-create callback.
     const bool eglWindowReleasedForVulkan =
         gGameEglContextUnbound.load(std::memory_order_acquire) &&
         gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
-    // Never hand a system RenderThread/HWUI window to the game Vulkan path.
-    // Authorization must match the already-correlated Cocos render thread;
-    // EGL hooks are process-wide and also observe Android's own UI surfaces.
+
+    // On the first SurfaceView window callback, EGL has not claimed this
+    // ANativeWindow yet. The early GLThread identity was captured at
+    // eglGetDisplay, so Vulkan can take the window before the original EGL
+    // call and Cocos can continue traversing on a same-size Pbuffer.
+    // Subsequent recreations still require the exact old EGL surface/context
+    // release observed by the lifecycle hooks.
+    const bool firstCocosWindowBeforeEglClaim =
+        count == 1 && glThreadCandidate && tid != 0 &&
+        tid == gFirstGlThreadTid.load(std::memory_order_acquire);
     const bool authorizedCocosRenderThread =
-        tid != 0 &&
-        tid == gGlThreadTid.load(std::memory_order_acquire) &&
-        gCocosThreadCorrelationValidated.load(std::memory_order_acquire);
-    // Experimental opt-in handoff: only proceed after at least one complete
-    // captured Cocos frame has been staged for Vulkan. Device visual parity is
-    // still required; the setting is the user's explicit test authorization.
-    const bool kVulkanFullSceneRendererValidated =
+        (tid != 0 &&
+         tid == gGlThreadTid.load(std::memory_order_acquire) &&
+         gCocosThreadCorrelationValidated.load(std::memory_order_acquire)) ||
+        firstCocosWindowBeforeEglClaim;
+    const bool sceneFrameReady =
         gVulkanSceneCoverageReady.load(std::memory_order_acquire);
-    const bool takeoverSetting = kVulkanFullSceneRendererValidated &&
+    const bool firstWindowHandoff = firstCocosWindowBeforeEglClaim &&
+        !eglWindowReleasedForVulkan;
+    // First-window handoff is an explicitly experimental opt-in: the first
+    // complete Cocos frame is captured on the Pbuffer and then submitted to
+    // Vulkan. Later handoffs require a previously complete captured frame.
+    const bool takeoverSetting = (sceneFrameReady || firstWindowHandoff) &&
         authorizedCocosRenderThread &&
         startupRequested &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
         gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
         !gVulkanTakeoverFailed.load(std::memory_order_acquire) &&
-        eglWindowReleasedForVulkan;
+        (eglWindowReleasedForVulkan || firstWindowHandoff);
     if (authorizedCocosRenderThread && startupRequested &&
         !kVulkanFullSceneRendererValidated) {
         log::warn("FALKANA_VK_WINDOW_TAKEOVER status=BLOCKED reason=FULL_SCENE_RENDERER_NOT_VALIDATED policy=KEEP_EGL_DISPLAY_AND_GLES_VISIBLE");
@@ -506,11 +503,10 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         }
     }
 
-    // Experimental ownership transfer is allowed only on a later
-    // SurfaceView recreation, after observeEglMakeCurrent has seen the
-    // GLThread unbind and observeEglDestroySurface has seen the matching game
-    // EGLSurface destroyed. Vulkan then acquires the released ANativeWindow;
-    // Cocos receives a same-size Pbuffer for CPU-side scene traversal.
+    // For the initial window this runs before EGL's original call, so the
+    // native window is still unclaimed. For later recreations, the release
+    // flags above prove the previous EGL owner has let go. Cocos receives a
+    // same-size Pbuffer while Vulkan owns the Android presentation surface.
     if (takeoverSetting && startupRequested && !gVulkanTakeoverFailed.load(std::memory_order_acquire) && gVulkanShadersReady.load(std::memory_order_acquire) && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
         EGLint surfaceBits = 0;
         const bool pbufferSupported =
@@ -808,7 +804,7 @@ EGLBoolean EGLAPIENTRY observeEglSwapBuffers(EGLDisplay display, EGLSurface surf
         reinterpret_cast<std::uintptr_t>(surface) == gCocosCurrentSurface.load();
     const bool cocosContextMatch = reinterpret_cast<std::uintptr_t>(currentContext) == gCocosCurrentContext.load() && currentContext != EGL_NO_CONTEXT;
     const bool cocosCandidate = sameCocosTid || cocosSurfaceMatch || cocosContextMatch;
-    if (count <= 8 || count % 300 == 0 || cocosCandidate) {
+    if (count <= 8 || count % 300 == 0) {
         log::info("FALKANA_EGL_SWAP_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} same_cocos_tid={} cocos_surface_match={} cocos_context_match={} cocos_candidate={} display={} surface={} current_system_context={} tracked_cocos_context={} tracked_cocos_surface={}",
             count, result == EGL_TRUE ? "yes" : "no", tid, threadName,
             glThread ? "yes" : "no", sameCocosTid ? "yes" : "no",

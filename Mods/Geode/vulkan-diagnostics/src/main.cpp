@@ -2769,60 +2769,35 @@ std::atomic<bool> gVulkanSurfaceOwnershipBlockerReported{false};
 // present a Vulkan frame; GLES remains the live presentation owner.
 void tryStartVulkanSurfaceAfterThreadValidation() {
     if (!gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
-        gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
-        gVulkanSurfaceStartAttempts.load(std::memory_order_acquire) >= 3) return;
+        gVulkanSurfaceStarted.load(std::memory_order_acquire)) return;
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     if (!requested || requested() != 1) return;
 
-    // EGL and Vulkan WSI cannot safely compete for the same Android native
-    // window. Keep the game on its original EGL surface until the GLThread has
-    // explicitly unbound its context and destroyed that exact game surface.
-    if (!gGameEglContextUnbound.load(std::memory_order_acquire) ||
-        !gGameEglSurfaceDestroyed.load(std::memory_order_acquire)) {
-        bool expectedBlocker = false;
+    // Do not create WSI from this per-frame callback: after EGL releases its
+    // old surface, gVulkanNativeWindow may still refer to the retired window.
+    // The only authorized start point is observeEglCreateWindowSurface, which
+    // receives the replacement ANativeWindow before EGL can claim it and can
+    // atomically choose Vulkan WSI plus a Cocos pbuffer.
+    const bool eglReleased =
+        gGameEglContextUnbound.load(std::memory_order_acquire) &&
+        gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
+    if (eglReleased) {
+        bool expected = false;
         if (gVulkanSurfaceOwnershipBlockerReported.compare_exchange_strong(
-                expectedBlocker, true, std::memory_order_acq_rel)) {
-            log::warn("FALKANA_VK_SURFACE_START status=BLOCKED reason=EGL_STILL_OWNS_GAME_WINDOW context_unbound={} surface_destroyed={} policy=NO_COMPETING_WSI",
-                gGameEglContextUnbound.load() ? "yes" : "no",
-                gGameEglSurfaceDestroyed.load() ? "yes" : "no");
+                expected, true, std::memory_order_acq_rel)) {
+            log::info("FALKANA_VK_SURFACE_START status=WAITING_FOR_REPLACEMENT_WINDOW reason=EGL_RELEASE_CONFIRMED action=DEFER_TO_GLTHREAD_SURFACE_CREATE_CALLBACK policy=NO_STALE_NATIVE_WINDOW");
         }
         return;
     }
 
     bool expected = false;
-    if (!gVulkanSurfaceStartInProgress.compare_exchange_strong(
-            expected, true, std::memory_order_acq_rel)) return;
-
-    ANativeWindow* window = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(gVulkanWindowMutex);
-        window = gVulkanNativeWindow;
-        if (window) ANativeWindow_acquire(window);
+    if (gVulkanSurfaceOwnershipBlockerReported.compare_exchange_strong(
+            expected, true, std::memory_order_acq_rel)) {
+        log::warn("FALKANA_VK_SURFACE_START status=BLOCKED reason=EGL_STILL_OWNS_GAME_WINDOW context_unbound={} surface_destroyed={} policy=NO_COMPETING_WSI",
+            gGameEglContextUnbound.load(std::memory_order_acquire) ? "yes" : "no",
+            gGameEglSurfaceDestroyed.load(std::memory_order_acquire) ? "yes" : "no");
     }
-    if (!window) {
-        gVulkanSurfaceStartInProgress.store(false, std::memory_order_release);
-        return;
-    }
-
-    gVulkanSurfaceStartAttempts.fetch_add(1, std::memory_order_acq_rel);
-    const int width = ANativeWindow_getWidth(window);
-    const int height = ANativeWindow_getHeight(window);
-    auto start = reinterpret_cast<int (*)(void*, std::uint32_t, std::uint32_t)>(
-        dlsym(RTLD_DEFAULT, "falkana_vk_start_v1"));
-    const bool started = start && width > 0 && height > 0 &&
-        start(window, static_cast<std::uint32_t>(width),
-              static_cast<std::uint32_t>(height)) == 1;
-    ANativeWindow_release(window);
-    if (started) {
-        gVulkanSurfaceStarted.store(true, std::memory_order_release);
-        uploadPendingRgba8Textures();
-        log::info("FALKANA_VK_SURFACE_START status=READY surface=CREATED swapchain=CREATED frame_presented=NO gles_owner=UNCHANGED");
-    } else {
-        log::warn("FALKANA_VK_SURFACE_START status=RETRYABLE_FAILURE width={} height={} start_export={} frame_presented=NO",
-                  width, height, start ? "yes" : "no");
-    }
-    gVulkanSurfaceStartInProgress.store(false, std::memory_order_release);
 }
 
 bool isSupportedCocosBlendFactor(std::uint32_t factor) {

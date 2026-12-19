@@ -891,6 +891,9 @@ VkPipeline customSpritePipelineForBlend(std::uint64_t programId, std::uint32_t s
     if (!pipeline) return VK_NULL_HANDLE;
     try { gCustomSpritePipelines[programId].emplace(stateKey, pipeline); }
     catch (...) { vkDestroyPipeline(gDevice, pipeline, nullptr); return VK_NULL_HANDLE; }
+    std::snprintf(gDiag.last_error, sizeof(gDiag.last_error),
+        "custom Vulkan sprite pipeline created program=%llu",
+        static_cast<unsigned long long>(programId));
     return pipeline;
 }
 

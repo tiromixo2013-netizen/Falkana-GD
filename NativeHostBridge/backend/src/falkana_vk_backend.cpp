@@ -881,13 +881,15 @@ VkPipeline customSpritePipelineForBlend(std::uint64_t programId, std::uint32_t s
         !mapCocosStencilOp(depthFailGl, depthFail) || !mapCocosStencilOp(passGl, pass) || stencilMode > 2u)
         return VK_NULL_HANDLE;
     const auto stateKey = spriteBlendPipelineKey(source, destination, stencilMode, compare, fail, depthFail, pass);
-    auto& variants = gCustomSpritePipelines[programId];
-    const auto found = variants.find(stateKey);
-    if (found != variants.end()) return found->second;
+    auto program = gCustomSpritePipelines.find(programId);
+    if (program != gCustomSpritePipelines.end()) {
+        const auto found = program->second.find(stateKey);
+        if (found != program->second.end()) return found->second;
+    }
     const auto pipeline = createSpritePipeline(source, destination, stencilMode, compare, fail, depthFail, pass,
         modules->second.vertex, modules->second.fragment);
     if (!pipeline) return VK_NULL_HANDLE;
-    try { variants.emplace(stateKey, pipeline); }
+    try { gCustomSpritePipelines[programId].emplace(stateKey, pipeline); }
     catch (...) { vkDestroyPipeline(gDevice, pipeline, nullptr); return VK_NULL_HANDLE; }
     return pipeline;
 }

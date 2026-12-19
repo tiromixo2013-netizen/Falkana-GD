@@ -3033,6 +3033,9 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
                   gVulkanSuppressedGlesDraws.load());
+        log::info("FALKANA_VK_UNSUPPORTED_PATHS grid_blits={} render_texture_begin={} render_texture_end={} custom_shader_draws={} policy=KEEP_GLES_OWNER",
+                  gObservedGridBlits.load(), gObservedRenderTextureBegins.load(),
+                  gObservedRenderTextureEnds.load(), gRejectedCustomShaderDraws.load());
     }
 }
 

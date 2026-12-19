@@ -53,6 +53,8 @@ struct FalkanaVkSpriteV1 {
     std::int32_t scissor_height;
     // 0=quad sprite (6 indices), 1=single indexed grid triangle (3 indices).
     std::uint32_t draw_kind;
+    // 0 selects the stock sprite shader; nonzero selects a registered custom Vulkan shader program.
+    std::uint64_t shader_program_id;
 };
 
 struct FalkanaVkMeshV1 {
@@ -77,7 +79,7 @@ struct FalkanaVkMeshV1 {
 };
 
 static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
-static_assert(sizeof(FalkanaVkSpriteV1) == 152, "FalkanaVkSpriteV1 ABI size changed");
+static_assert(sizeof(FalkanaVkSpriteV1) == 160, "FalkanaVkSpriteV1 ABI size changed");
 
 extern "C" {
 __attribute__((visibility("default")))
@@ -126,6 +128,10 @@ int falkana_vk_compile_glsl_to_spirv_v1(std::uint32_t stage, const char* source,
 
 // Creates Vulkan shader modules from validated Vulkan 1.1 SPIR-V bytecode.
 __attribute__((visibility("default")))
+int falkana_vk_register_custom_shader_v1(std::uint64_t program_id,
+    const void* vertex_spirv, std::size_t vertex_size,
+    const void* fragment_spirv, std::size_t fragment_size);
+
 int falkana_vk_load_sprite_shaders_v1(const void* vertex_bytes, std::size_t vertex_size,
     const void* fragment_bytes, std::size_t fragment_size);
 

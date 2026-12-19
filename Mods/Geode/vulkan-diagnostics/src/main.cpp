@@ -3284,18 +3284,9 @@ bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* ra
     return true;
 }
 
-// Grid and render-texture passes currently use framebuffer/mesh paths that the
-// sprite-only Vulkan ABI cannot represent. Observe them and fail the frame closed;
-// the original Cocos GLES calls remain untouched and authoritative.
-class $modify(FalkanaProbeGrid, CCGridBase) {
-    void blit() {
-        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
-            gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
-            markVulkanCaptureFailure("CCGridBase::blit requires grid mesh Vulkan path");
-        }
-        CCGridBase::blit();
-    }
-};
+// Concrete Grid3D and TiledGrid3D hooks below capture their indexed triangles.
+// Do not reject the abstract base hook: doing so would invalidate a successfully
+// captured subclass when Cocos dispatches through the base implementation.
 
 class $modify(FalkanaProbeGrid3D, CCGrid3D) {
     void blit() {

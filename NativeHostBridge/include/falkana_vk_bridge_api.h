@@ -133,6 +133,20 @@ int falkana_vk_render_meshes_v1(const FalkanaVkVertexV1* vertices, std::size_t v
     const std::uint16_t* indices, std::size_t index_count,
     const FalkanaVkMeshV1* meshes, std::size_t mesh_count);
 
+// Creates a Vulkan color-attachment + sampled-image target. The target is a normal
+// texture generation and can be sampled by subsequent sprite draws.
+__attribute__((visibility("default")))
+int falkana_vk_create_render_target_v1(std::uint64_t generation, std::uint32_t width,
+    std::uint32_t height);
+
+// Renders an ordered draw stream into an offscreen Vulkan target; it does not present.
+__attribute__((visibility("default")))
+int falkana_vk_render_to_target_v1(std::uint64_t generation,
+    const FalkanaVkSpriteV1* draws, std::size_t draw_count);
+
+__attribute__((visibility("default")))
+int falkana_vk_destroy_render_target_v1(std::uint64_t generation);
+
 // Uploads a tightly packed RGBA8 texture after the Vulkan device is ready.
 // Returns 1 only when the image and device-local memory are created and populated.
 __attribute__((visibility("default")))

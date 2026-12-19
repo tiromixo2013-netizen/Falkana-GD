@@ -21,6 +21,7 @@ using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
 using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
 using LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);
 using RenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
+using RenderMeshesFn = int (*)(const FalkanaVkVertexV1*, std::size_t, const std::uint16_t*, std::size_t, const FalkanaVkMeshV1*, std::size_t);
 using VoidFn = void (*)();
 
 FalkanaVkDiagnosticsV1 gDiag{
@@ -36,6 +37,7 @@ SurfaceFn gSurfaceChanged = nullptr;
 UploadTextureFn gUploadTexture = nullptr;
 LoadSpriteShadersFn gLoadSpriteShaders = nullptr;
 RenderSpritesFn gRenderSprites = nullptr;
+RenderMeshesFn gRenderMeshes = nullptr;
 VoidFn gPause = nullptr;
 VoidFn gResume = nullptr;
 VoidFn gStop = nullptr;
@@ -125,6 +127,7 @@ bool loadBackend() {
         !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||
         !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||
         !resolve(gRenderSprites, "falkana_vk_backend_render_sprites_v1") ||
+        !resolve(gRenderMeshes, "falkana_vk_backend_render_meshes_v1") ||
         !resolve(gPause, "falkana_vk_backend_pause_v1") ||
         !resolve(gResume, "falkana_vk_backend_resume_v1") ||
         !resolve(gStop, "falkana_vk_backend_stop_v1")) {
@@ -210,6 +213,15 @@ extern "C" __attribute__((visibility("default")))
 int falkana_vk_render_sprites_v1(const FalkanaVkSpriteV1* sprites, std::size_t count) {
     if (!gRequested.load(std::memory_order_acquire) || !gRenderSprites) return 0;
     return gRenderSprites(sprites, count);
+}
+
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_render_meshes_v1(const FalkanaVkVertexV1* vertices, std::size_t vertexCount,
+    const std::uint16_t* indices, std::size_t indexCount,
+    const FalkanaVkMeshV1* meshes, std::size_t meshCount) {
+    if (!gRequested.load(std::memory_order_acquire) || !gRenderMeshes) return 0;
+    return gRenderMeshes(vertices, vertexCount, indices, indexCount, meshes, meshCount);
 }
 
 extern "C" __attribute__((visibility("default")))

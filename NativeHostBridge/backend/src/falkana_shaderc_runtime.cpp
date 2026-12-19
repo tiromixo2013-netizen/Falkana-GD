@@ -49,6 +49,18 @@ std::string normalizeCocosGlsl(const char* source, std::size_t size, bool vertex
         text = std::regex_replace(text, std::regex(R"(\bgl_FragColor\b)"), "falkanaFragColor");
         text.insert(0, "layout(location = 0) out vec4 falkanaFragColor;\n");
     }
+    if (vertex) {
+        std::string builtins;
+        const char* names[] = {"CC_MVPMatrix", "CC_PMatrix", "CC_MVMatrix"};
+        for (const char* name : names) {
+            const std::regex identifier(std::string(R"(\b)") + name + R"(\b)");
+            const std::regex declaration(std::string(R"(\b(?:uniform|const)\s+mat4\s+)") + name + R"(\b)");
+            if (std::regex_search(text, identifier) && !std::regex_search(text, declaration)) {
+                builtins += std::string("const mat4 ") + name + " = mat4(1.0);\n";
+            }
+        }
+        text.insert(0, builtins);
+    }
     text.insert(0, "#version 450\n");
     return text;
 }

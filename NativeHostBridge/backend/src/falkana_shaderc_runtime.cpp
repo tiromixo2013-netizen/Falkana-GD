@@ -17,9 +17,16 @@ std::string normalizeCocosGlsl(const char* source, std::size_t size, bool vertex
     text = std::regex_replace(text, std::regex(R"(\b(lowp|mediump|highp)\b)"), "");
     text = std::regex_replace(text, std::regex(R"(\btexture2D\s*\()"), "texture(");
     text = std::regex_replace(text, std::regex(R"(\btextureCube\s*\()"), "texture(");
+    // Geometry is already transformed to normalized device coordinates by
+    // the Cocos capture layer. Cocos' standard MVP uniforms therefore become
+    // identity constants; leaving them as ordinary GLSL uniforms would create
+    // descriptors the current Vulkan pipeline layout cannot bind.
+    text = std::regex_replace(text,
+        std::regex(R"(\buniform\s+mat4\s+(CC_MVPMatrix|CC_PMatrix|CC_MVMatrix)\s*;)"),
+        "const mat4 $1 = mat4(1.0);");
     // The current sprite descriptor layout exposes exactly one combined
-    // image sampler at set 0 / binding 0. Pin the conventional Cocos sampler
-    // there instead of relying on implementation-specific implicit bindings.
+    // image sampler at set 0 / binding 0. Unsupported uniforms/samplers are
+    // rejected below rather than silently compiled into unbound descriptors.
     text = std::regex_replace(text,
         std::regex(R"(\buniform\s+sampler2D\s+(\w+)\s*;)"),
         "layout(set = 0, binding = 0) uniform sampler2D $1;");
@@ -66,8 +73,33 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
     }
 
     shaderc_compile_options_set_source_language(options, shaderc_source_language_glsl);
-    const std::string normalizedSource = normalizeCocosGlsl(source, sourceSize,
-        stage == FALKANA_VK_SHADER_VERTEX_V1);
+    const std::string originalSource(source, sourceSize);
+    const bool isVertex = stage == FALKANA_VK_SHADER_VERTEX_V1;
+    const std::regex samplerDecl(R"(\buniform\s+(sampler\w+)\s+(\w+)\s*;)");
+    const auto samplerBegin = std::sregex_iterator(originalSource.begin(), originalSource.end(), samplerDecl);
+    const auto samplerEnd = std::sregex_iterator();
+    std::size_t samplerCount = 0;
+    for (auto it = samplerBegin; it != samplerEnd; ++it) {
+        ++samplerCount;
+        const auto type = (*it)[1].str();
+        if (isVertex || type != "sampler2D" || samplerCount > 1u) {
+            if (errorMessage && errorCapacity)
+                std::snprintf(errorMessage, errorCapacity,
+                    "unsupported custom shader sampler interface: only one fragment sampler2D at set 0 binding 0 is supported");
+            return 0;
+        }
+    }
+    std::string checkedSource = std::regex_replace(originalSource,
+        std::regex(R"(\buniform\s+mat4\s+(CC_MVPMatrix|CC_PMatrix|CC_MVMatrix)\s*;)"), "");
+    checkedSource = std::regex_replace(checkedSource,
+        std::regex(R"(\buniform\s+sampler2D\s+\w+\s*;)"), "");
+    if (std::regex_search(checkedSource, std::regex(R"(\buniform\b)"))) {
+        if (errorMessage && errorCapacity)
+            std::snprintf(errorMessage, errorCapacity,
+                "unsupported custom shader uniform: Cocos scalar/vector/matrix and extra descriptor uniforms are not yet bridged");
+        return 0;
+    }
+    const std::string normalizedSource = normalizeCocosGlsl(source, sourceSize, isVertex);
     shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan,
                                            shaderc_env_version_vulkan_1_1);
     shaderc_compile_options_set_target_spirv(options, shaderc_spirv_version_1_3);

@@ -2588,11 +2588,15 @@ std::atomic<std::uint64_t> gObservedRenderTextureEnds{0};
 std::atomic<std::uint64_t> gRejectedCustomShaderDraws{0};
 std::atomic<std::uint64_t> gCapturedCustomShaderPrograms{0};
 std::atomic<std::uint64_t> gCustomShaderSourceBytes{0};
+std::atomic<std::uint64_t> gCustomShaderCompileSuccesses{0};
+std::atomic<std::uint64_t> gCustomShaderCompileFailures{0};
 struct FalkanaCapturedShaderSource {
     std::uint64_t vertexHash = 0;
     std::uint64_t fragmentHash = 0;
     std::size_t vertexBytes = 0;
     std::size_t fragmentBytes = 0;
+    std::string vertexSource;
+    std::string fragmentSource;
 };
 std::mutex gCustomShaderSourceMutex;
 std::unordered_map<cocos2d::CCGLProgram*, FalkanaCapturedShaderSource> gCustomShaderSources;
@@ -3192,9 +3196,9 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
     snapshot.stencilWriteMask = static_cast<std::uint32_t>(writeMask);
 }
 
-// Capture the original Cocos GLSL ES byte arrays before the GL program is
-// linked. This is source inventory only: Vulkan never consumes these strings
-// until a real ES-to-Vulkan translator and reflected pipeline ABI are available.
+// Capture the original Cocos GLSL ES byte arrays and submit them to the
+// runtime shaderc compiler. Compilation is a separate step from pipeline creation:
+// a successful SPIR-V result is not yet a drawable Vulkan program.
 std::uint64_t falkanaShaderSourceHash(const char* source) {
     if (!source) return 0;
     std::uint64_t hash = 1469598103934665603ull;
@@ -3208,6 +3212,47 @@ std::uint64_t falkanaShaderSourceHash(const char* source) {
 // Observe every Cocos shader bind, including custom node classes that do not
 // inherit from the sprite hooks. Only the exact stock textured-color program
 // currently matches the Vulkan sprite fragment/vertex pipeline.
+using FalkanaVkCompileGlslFn = int (*)(std::uint32_t, const char*, std::size_t,
+    void*, std::size_t, std::size_t*, char*, std::size_t);
+
+bool compileCapturedShaderToSpirv(std::uint32_t stage, const std::string& source,
+                                  std::vector<std::uint8_t>& spirv, std::string& error) {
+    auto compile = reinterpret_cast<FalkanaVkCompileGlslFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_compile_glsl_to_spirv_v1"));
+    if (!compile) {
+        error = "runtime shaderc bridge export unavailable";
+        return false;
+    }
+    std::size_t required = 0;
+    char diagnostic[2048]{};
+    (void)compile(stage, source.data(), source.size(), nullptr, 0,
+                  &required, diagnostic, sizeof(diagnostic));
+    if (!required || required > 4u * 1024u * 1024u) {
+        error = diagnostic[0] ? diagnostic : "shaderc returned invalid SPIR-V size";
+        return false;
+    }
+    try {
+        spirv.resize(required);
+    } catch (...) {
+        error = "SPIR-V output allocation failed";
+        return false;
+    }
+    if (!compile(stage, source.data(), source.size(), spirv.data(), spirv.size(),
+                 &required, diagnostic, sizeof(diagnostic))) {
+        spirv.clear();
+        error = diagnostic[0] ? diagnostic : "shaderc compilation failed";
+        return false;
+    }
+    if (required != spirv.size() || required < 20u ||
+        (required % 4u) != 0u ||
+        *reinterpret_cast<const std::uint32_t*>(spirv.data()) != 0x07230203u) {
+        spirv.clear();
+        error = "shaderc returned malformed SPIR-V";
+        return false;
+    }
+    return true;
+}
+
 class $modify(FalkanaProbeGLProgram, CCGLProgram) {
     bool initWithVertexShaderByteArray(const char* vertexSource, const char* fragmentSource) {
         const bool initialized = CCGLProgram::initWithVertexShaderByteArray(vertexSource, fragmentSource);
@@ -3217,14 +3262,33 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
             record.fragmentHash = falkanaShaderSourceHash(fragmentSource);
             record.vertexBytes = std::strlen(vertexSource);
             record.fragmentBytes = std::strlen(fragmentSource);
+            record.vertexSource.assign(vertexSource, record.vertexBytes);
+            record.fragmentSource.assign(fragmentSource, record.fragmentBytes);
             if (!isVulkanSpriteProgramSupported(this)) {
-                std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
-                gCustomShaderSources[this] = record;
+                {
+                    std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+                    gCustomShaderSources[this] = record;
+                }
                 gCapturedCustomShaderPrograms.fetch_add(1, std::memory_order_relaxed);
                 gCustomShaderSourceBytes.fetch_add(record.vertexBytes + record.fragmentBytes,
                     std::memory_order_relaxed);
-                log::info("FALKANA_CUSTOM_SHADER_SOURCE status=CAPTURED vertex_bytes={} fragment_bytes={} vertex_hash={:016x} fragment_hash={:016x} translation=NOT_YET_IMPLEMENTED",
-                    record.vertexBytes, record.fragmentBytes, record.vertexHash, record.fragmentHash);
+                std::vector<std::uint8_t> vertexSpirv;
+                std::vector<std::uint8_t> fragmentSpirv;
+                std::string vertexError, fragmentError;
+                const bool vertexCompiled = compileCapturedShaderToSpirv(
+                    FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource, vertexSpirv, vertexError);
+                const bool fragmentCompiled = compileCapturedShaderToSpirv(
+                    FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource, fragmentSpirv, fragmentError);
+                const bool bothCompiled = vertexCompiled && fragmentCompiled;
+                if (bothCompiled)
+                    gCustomShaderCompileSuccesses.fetch_add(1, std::memory_order_relaxed);
+                else
+                    gCustomShaderCompileFailures.fetch_add(1, std::memory_order_relaxed);
+                log::info("FALKANA_CUSTOM_SHADER_TRANSLATION compile={} vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={} pipeline=NOT_YET_CONNECTED",
+                    bothCompiled ? "SPIRV_READY" : "FAILED",
+                    vertexSpirv.size(), fragmentSpirv.size(),
+                    vertexError.empty() ? "none" : vertexError,
+                    fragmentError.empty() ? "none" : fragmentError);
             }
         }
         return initialized;

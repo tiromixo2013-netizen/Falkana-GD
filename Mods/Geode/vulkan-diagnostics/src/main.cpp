@@ -241,6 +241,9 @@ std::atomic<bool> gVulkanTakeoverActive{false};
 std::atomic<bool> gVulkanSceneCoverageReady{false};
 std::atomic<unsigned> gVulkanIncompleteSceneFrames{0};
 std::atomic<bool> gVulkanCaptureEnabled{false};
+// RenderTexture child draws are rasterized by Cocos into its GLES offscreen
+// texture, then the resulting texture is captured as the ordinary sprite after end().
+thread_local unsigned int gVulkanRenderTextureDepth = 0;
 std::atomic<bool> gVulkanShadersReady{false};
 std::atomic<bool> gVulkanTakeoverFailed{false};
 std::mutex gEglWindowOwnershipMutex;
@@ -3318,16 +3321,17 @@ class $modify(FalkanaProbeRenderTexture, CCRenderTexture) {
     void begin() {
         if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
             gObservedRenderTextureBegins.fetch_add(1, std::memory_order_relaxed);
-            markVulkanCaptureFailure("CCRenderTexture::begin requires offscreen Vulkan target");
+            ++gVulkanRenderTextureDepth;
         }
         CCRenderTexture::begin();
     }
     void end() {
+        CCRenderTexture::end();
         if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
             gObservedRenderTextureEnds.fetch_add(1, std::memory_order_relaxed);
-            markVulkanCaptureFailure("CCRenderTexture::end requires offscreen Vulkan resolve");
+            if (gVulkanRenderTextureDepth > 0) --gVulkanRenderTextureDepth;
+            else markVulkanCaptureFailure("CCRenderTexture end without matching begin");
         }
-        CCRenderTexture::end();
     }
 };
 

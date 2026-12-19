@@ -3229,8 +3229,18 @@ bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* ra
     }
 
     GLint blendSrc = GL_ONE, blendDst = GL_ZERO;
+    GLint blendSrcAlpha = GL_ONE, blendDstAlpha = GL_ZERO;
     glGetIntegerv(GL_BLEND_SRC_RGB, &blendSrc);
     glGetIntegerv(GL_BLEND_DST_RGB, &blendDst);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &blendSrcAlpha);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &blendDstAlpha);
+    // The current Vulkan pipeline ABI carries one source/destination pair for
+    // both color and alpha. Never silently flatten glBlendFuncSeparate state:
+    // a grid rendered with different alpha factors would otherwise diverge.
+    if (blendSrcAlpha != blendSrc || blendDstAlpha != blendDst) {
+        markVulkanCaptureFailure("grid uses separate RGB/alpha blend factors unsupported by current Vulkan pipeline ABI");
+        return false;
+    }
     std::vector<FalkanaSpriteDrawRecord> triangles;
     try {
         triangles.reserve(indexCount / 3u);

@@ -2597,6 +2597,9 @@ struct FalkanaCapturedShaderSource {
     std::size_t fragmentBytes = 0;
     std::string vertexSource;
     std::string fragmentSource;
+    std::vector<std::uint8_t> vertexSpirv;
+    std::vector<std::uint8_t> fragmentSpirv;
+    bool pipelineRegistered = false;
 };
 std::mutex gCustomShaderSourceMutex;
 std::unordered_map<cocos2d::CCGLProgram*, FalkanaCapturedShaderSource> gCustomShaderSources;
@@ -2824,6 +2827,7 @@ struct FalkanaSpriteDrawRecord {
     // 0=quad sprite, 1=indexed grid triangle; sequence order is shared.
     std::uint32_t drawKind = 0;
     std::uint64_t renderTargetGeneration = 0;
+    std::uint64_t shaderProgramId = 0;
     // Exact Cocos quad order: top-left, bottom-left, top-right, bottom-right.
     FalkanaSpriteVertex vertices[4]{};
     float vertexZ = 0.f;
@@ -2935,9 +2939,13 @@ void clearPendingVulkanFrame() {
 }
 
 bool isVulkanSpriteProgramSupported(cocos2d::CCGLProgram* program) {
+    if (!program) return false;
     auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
     auto* supported = cache ? cache->programForKey(kCCShader_PositionTextureColor) : nullptr;
-    return program && supported && program == supported;
+    if (supported && program == supported) return true;
+    std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+    const auto it = gCustomShaderSources.find(program);
+    return it != gCustomShaderSources.end() && it->second.pipelineRegistered;
 }
 bool isVulkanSpriteShaderSupported(cocos2d::CCNode* node) {
     if (!node) return false;
@@ -3018,6 +3026,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
             sprite.blend_src = snapshot.blendSrc;
             sprite.blend_dst = snapshot.blendDst;
             sprite.draw_kind = snapshot.drawKind;
+            sprite.shader_program_id = snapshot.shaderProgramId;
             sprite.stencil_mode = snapshot.stencilMode;
             sprite.stencil_reference = snapshot.stencilReference;
             sprite.stencil_compare_mask = snapshot.stencilCompareMask;
@@ -3214,6 +3223,7 @@ std::uint64_t falkanaShaderSourceHash(const char* source) {
 // currently matches the Vulkan sprite fragment/vertex pipeline.
 using FalkanaVkCompileGlslFn = int (*)(std::uint32_t, const char*, std::size_t,
     void*, std::size_t, std::size_t*, char*, std::size_t);
+using FalkanaVkRegisterCustomShaderFn = int (*)(std::uint64_t, const void*, std::size_t, const void*, std::size_t);
 
 bool compileCapturedShaderToSpirv(std::uint32_t stage, const std::string& source,
                                   std::vector<std::uint8_t>& spirv, std::string& error) {
@@ -3255,6 +3265,26 @@ bool compileCapturedShaderToSpirv(std::uint32_t stage, const std::string& source
     return true;
 }
 
+bool registerCapturedCustomShader(cocos2d::CCGLProgram* program) {
+    if (!program) return false;
+    auto registerShader = reinterpret_cast<FalkanaVkRegisterCustomShaderFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_register_custom_shader_v1"));
+    if (!registerShader) return false;
+    std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+    auto it = gCustomShaderSources.find(program);
+    if (it == gCustomShaderSources.end()) return false;
+    auto& record = it->second;
+    if (record.pipelineRegistered) return true;
+    if (record.vertexSpirv.empty() || record.fragmentSpirv.empty()) return false;
+    const auto id = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(program));
+    if (!registerShader(id, record.vertexSpirv.data(), record.vertexSpirv.size(),
+                        record.fragmentSpirv.data(), record.fragmentSpirv.size())) return false;
+    record.pipelineRegistered = true;
+    log::info("FALKANA_CUSTOM_SHADER_PIPELINE status=REGISTERED program={} vertex_bytes={} fragment_bytes={} interface=SPRITE_POSITION_UV_COLOR_TEXTURE",
+        id, record.vertexSpirv.size(), record.fragmentSpirv.size());
+    return true;
+}
+
 class $modify(FalkanaProbeGLProgram, CCGLProgram) {
     bool initWithVertexShaderByteArray(const char* vertexSource, const char* fragmentSource) {
         const bool initialized = CCGLProgram::initWithVertexShaderByteArray(vertexSource, fragmentSource);
@@ -3283,15 +3313,26 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
                     const bool fragmentCompiled = compileCapturedShaderToSpirv(
                         FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource, fragmentSpirv, fragmentError);
                     const bool bothCompiled = vertexCompiled && fragmentCompiled;
-                    if (bothCompiled)
+                    if (bothCompiled) {
+                        {
+                            std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+                            auto& stored = gCustomShaderSources[this];
+                            stored = record;
+                            stored.vertexSpirv = std::move(vertexSpirv);
+                            stored.fragmentSpirv = std::move(fragmentSpirv);
+                        }
                         gCustomShaderCompileSuccesses.fetch_add(1, std::memory_order_relaxed);
-                    else
+                        const bool registered = registerCapturedCustomShader(this);
+                        log::info("FALKANA_CUSTOM_SHADER_TRANSLATION compile=SPIRV_READY pipeline={} program_id={} vertex_error=none fragment_error=none",
+                            registered ? "REGISTERED" : "PENDING_DEVICE_READY",
+                            static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(this)));
+                    } else {
                         gCustomShaderCompileFailures.fetch_add(1, std::memory_order_relaxed);
-                    log::info("FALKANA_CUSTOM_SHADER_TRANSLATION compile={} vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={} pipeline=NOT_YET_CONNECTED",
-                        bothCompiled ? "SPIRV_READY" : "FAILED",
-                        vertexSpirv.size(), fragmentSpirv.size(),
-                        vertexError.empty() ? "none" : vertexError,
-                        fragmentError.empty() ? "none" : fragmentError);
+                        log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION compile=FAILED vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={}",
+                            vertexSpirv.size(), fragmentSpirv.size(),
+                            vertexError.empty() ? "none" : vertexError,
+                            fragmentError.empty() ? "none" : fragmentError);
+                    }
                 }
             }
         }
@@ -3301,8 +3342,7 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
     void use() {
         if (gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
             gVulkanRenderTextureDepth == 0 && !isVulkanSpriteProgramSupported(this)) {
-            gRejectedCustomShaderDraws.fetch_add(1, std::memory_order_relaxed);
-            markVulkanCaptureFailure("CCGLProgram::use selected a custom shader without a Vulkan translation pipeline");
+            (void)registerCapturedCustomShader(this);
         }
         CCGLProgram::use();
     }
@@ -3523,7 +3563,7 @@ class $modify(FalkanaProbeRenderTexture, CCRenderTexture) {
                 }
                 FalkanaVkSpriteV1 d{};
                 d.texture_generation=snap.textureGeneration; d.blend_src=snap.blendSrc;
-                d.blend_dst=snap.blendDst; d.draw_kind=snap.drawKind;
+                d.blend_dst=snap.blendDst; d.draw_kind=snap.drawKind; d.shader_program_id=snap.shaderProgramId;
                 d.stencil_mode=snap.stencilMode; d.stencil_reference=snap.stencilReference;
                 d.stencil_compare_mask=snap.stencilCompareMask; d.stencil_write_mask=snap.stencilWriteMask;
                 d.stencil_compare_op=snap.stencilCompareOp; d.stencil_fail_op=snap.stencilFailOp;
@@ -3564,8 +3604,11 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         if (!suppressGles) CCSprite::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
-        rejectUnsupportedSpriteShader(this, "CCSprite custom shader is not mapped to Vulkan pipeline");
-        if (!isVulkanSpriteShaderSupported(this)) return;
+        auto* activeProgram = getShaderProgram();
+        if (!isVulkanSpriteProgramSupported(activeProgram)) {
+            rejectUnsupportedSpriteShader(this, "CCSprite custom shader has no registered Vulkan pipeline");
+            return;
+        }
 
         const auto drawNumber = gObservedSpriteDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
@@ -3584,6 +3627,8 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         // or modified and the original GLES submission remains authoritative.
         FalkanaSpriteDrawRecord snapshot{};
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+        snapshot.shaderProgramId = activeProgram && !isVulkanSpriteShaderSupported(this)
+            ? static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(activeProgram)) : 0u;
         snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
         snapshot.textureGeneration = ensureVulkanTextureReady(texture);
         snapshot.glTexture = textureName;

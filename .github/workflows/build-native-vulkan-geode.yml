@@ -61,6 +61,7 @@ jobs:
           NDK="$ANDROID_HOME/ndk/27.2.12479018"
           git clone --depth 1 --branch v2025.1 --recurse-submodules \
             https://github.com/google/shaderc.git /tmp/falkana-shaderc
+          test "$(git -C /tmp/falkana-shaderc describe --tags --exact-match)" = "v2025.1"
           cmake -S NativeHostBridge/backend -B /tmp/falkana-vk-backend \
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DFALKANA_SHADERC_SOURCE_DIR=/tmp/falkana-shaderc \

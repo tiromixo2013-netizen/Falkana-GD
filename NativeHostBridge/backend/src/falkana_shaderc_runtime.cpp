@@ -34,13 +34,13 @@ std::string normalizeCocosGlsl(const char* source, std::size_t size, bool vertex
         // Match the Vulkan SpriteGpuVertex layout exactly: position at 0,
         // UV at 1, normalized color at 2. Do not rely on declaration order.
         text = std::regex_replace(text,
-            std::regex(R"(\battribute\s+(\w+)\s+a_position\s*;)"),
+            std::regex(R"(\b(?:attribute|in)\s+(\w+)\s+a_position\s*;)"),
             "layout(location = 0) in $1 a_position;");
         text = std::regex_replace(text,
-            std::regex(R"(\battribute\s+(\w+)\s+a_texCoord\s*;)"),
+            std::regex(R"(\b(?:attribute|in)\s+(\w+)\s+a_texCoord\s*;)"),
             "layout(location = 1) in $1 a_texCoord;");
         text = std::regex_replace(text,
-            std::regex(R"(\battribute\s+(\w+)\s+a_color\s*;)"),
+            std::regex(R"(\b(?:attribute|in)\s+(\w+)\s+a_color\s*;)"),
             "layout(location = 2) in $1 a_color;");
         text = std::regex_replace(text, std::regex(R"(\battribute\b)"), "in");
         text = std::regex_replace(text, std::regex(R"(\bvarying\b)"), "out");
@@ -91,6 +91,19 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
     }
     const std::regex supportedSamplerLayout(
         R"(layout\s*\(\s*set\s*=\s*0\s*,\s*binding\s*=\s*0\s*\)\s*uniform\s+sampler2D\s+\w+\s*;)");
+    if (isVertex) {
+        const std::regex attributeDecl(R"(\b(?:attribute|in)\s+\w+\s+(\w+)\s*;)");
+        for (auto it = std::sregex_iterator(inspectSource.begin(), inspectSource.end(), attributeDecl);
+             it != std::sregex_iterator(); ++it) {
+            const auto name = (*it)[1].str();
+            if (name != "a_position" && name != "a_texCoord" && name != "a_color") {
+                if (errorMessage && errorCapacity)
+                    std::snprintf(errorMessage, errorCapacity,
+                        "unsupported custom vertex attribute: only a_position, a_texCoord and a_color match the Vulkan sprite vertex layout");
+                return 0;
+            }
+        }
+    }
     std::string checkedSource = std::regex_replace(inspectSource,
         std::regex(R"(\buniform\s+mat4\s+(CC_MVPMatrix|CC_PMatrix|CC_MVMatrix)\s*;)"), "");
     checkedSource = std::regex_replace(checkedSource,

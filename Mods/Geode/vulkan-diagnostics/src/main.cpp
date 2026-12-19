@@ -4587,8 +4587,10 @@ $on_mod(Loaded) {
             gVulkanShadersReady.store(shadersReady, std::memory_order_release);
         }
     }
-    gVulkanCaptureEnabled.store(requestNativeVulkan && devicePrepared, std::memory_order_release);
-    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} scene_capture={}",
+    // Runtime scene capture is disabled during normal gameplay: this diagnostic-only path adds per-draw CPU, allocation, texture-upload, and logging overhead, and is not a complete renderer.
+    constexpr bool kEnableRuntimeSceneCapture = false;
+    gVulkanCaptureEnabled.store(kEnableRuntimeSceneCapture && requestNativeVulkan && devicePrepared, std::memory_order_release);
+    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} scene_capture={} policy=GAMEPLAY_CAPTURE_DISABLED",
               bridgeReady ? "READY" : "NOT_READY", devicePrepared ? "PASS" : "SKIPPED",
               gVulkanCaptureEnabled.load() ? "ENABLED" : "DISABLED");
     listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {

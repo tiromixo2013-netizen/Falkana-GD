@@ -3243,9 +3243,11 @@ bool compileCapturedShaderToSpirv(std::uint32_t stage, const std::string& source
         error = diagnostic[0] ? diagnostic : "shaderc compilation failed";
         return false;
     }
+    std::uint32_t spirvMagic = 0;
+    if (spirv.size() >= sizeof(spirvMagic))
+        std::memcpy(&spirvMagic, spirv.data(), sizeof(spirvMagic));
     if (required != spirv.size() || required < 20u ||
-        (required % 4u) != 0u ||
-        *reinterpret_cast<const std::uint32_t*>(spirv.data()) != 0x07230203u) {
+        (required % 4u) != 0u || spirvMagic != 0x07230203u) {
         spirv.clear();
         error = "shaderc returned malformed SPIR-V";
         return false;

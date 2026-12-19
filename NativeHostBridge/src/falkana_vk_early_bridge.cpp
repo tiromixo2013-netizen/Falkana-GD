@@ -238,6 +238,7 @@ int falkana_vk_register_custom_shader_v1(std::uint64_t programId,
     return gRegisterCustomShader(programId, vertexBytes, vertexSize, fragmentBytes, fragmentSize);
 }
 
+extern "C" __attribute__((visibility("default")))
 int falkana_vk_load_sprite_shaders_v1(const void* vertexBytes, std::size_t vertexSize,
     const void* fragmentBytes, std::size_t fragmentSize) {
     if (!gRequested.load(std::memory_order_acquire) || !gLoadSpriteShaders) return 0;

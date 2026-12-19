@@ -4017,6 +4017,7 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         const auto blend = getBlendFunc();
 
         FalkanaSpriteDrawRecord snapshot{};
+        if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
         snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;
         snapshot.textureWidth = 1;

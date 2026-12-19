@@ -2586,6 +2586,16 @@ std::atomic<std::uint64_t> gGridCaptureFailures{0};
 std::atomic<std::uint64_t> gObservedRenderTextureBegins{0};
 std::atomic<std::uint64_t> gObservedRenderTextureEnds{0};
 std::atomic<std::uint64_t> gRejectedCustomShaderDraws{0};
+std::atomic<std::uint64_t> gCapturedCustomShaderPrograms{0};
+std::atomic<std::uint64_t> gCustomShaderSourceBytes{0};
+struct FalkanaCapturedShaderSource {
+    std::uint64_t vertexHash = 0;
+    std::uint64_t fragmentHash = 0;
+    std::size_t vertexBytes = 0;
+    std::size_t fragmentBytes = 0;
+};
+std::mutex gCustomShaderSourceMutex;
+std::unordered_map<cocos2d::CCGLProgram*, FalkanaCapturedShaderSource> gCustomShaderSources;
 std::atomic<std::uint64_t> gVulkanSuppressedGlesDraws{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
@@ -3182,15 +3192,49 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
     snapshot.stencilWriteMask = static_cast<std::uint32_t>(writeMask);
 }
 
+// Capture the original Cocos GLSL ES byte arrays before the GL program is
+// linked. This is source inventory only: Vulkan never consumes these strings
+// until a real ES-to-Vulkan translator and reflected pipeline ABI are available.
+std::uint64_t falkanaShaderSourceHash(const char* source) {
+    if (!source) return 0;
+    std::uint64_t hash = 1469598103934665603ull;
+    for (const auto* p = reinterpret_cast<const unsigned char*>(source); *p; ++p) {
+        hash ^= *p;
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+
 // Observe every Cocos shader bind, including custom node classes that do not
 // inherit from the sprite hooks. Only the exact stock textured-color program
 // currently matches the Vulkan sprite fragment/vertex pipeline.
 class $modify(FalkanaProbeGLProgram, CCGLProgram) {
+    bool initWithVertexShaderByteArray(const char* vertexSource, const char* fragmentSource) {
+        const bool initialized = CCGLProgram::initWithVertexShaderByteArray(vertexSource, fragmentSource);
+        if (initialized && vertexSource && fragmentSource) {
+            FalkanaCapturedShaderSource record{};
+            record.vertexHash = falkanaShaderSourceHash(vertexSource);
+            record.fragmentHash = falkanaShaderSourceHash(fragmentSource);
+            record.vertexBytes = std::strlen(vertexSource);
+            record.fragmentBytes = std::strlen(fragmentSource);
+            if (!isVulkanSpriteProgramSupported(this)) {
+                std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+                gCustomShaderSources[this] = record;
+                gCapturedCustomShaderPrograms.fetch_add(1, std::memory_order_relaxed);
+                gCustomShaderSourceBytes.fetch_add(record.vertexBytes + record.fragmentBytes,
+                    std::memory_order_relaxed);
+                log::info("FALKANA_CUSTOM_SHADER_SOURCE status=CAPTURED vertex_bytes={} fragment_bytes={} vertex_hash={:016x} fragment_hash={:016x} translation=NOT_YET_IMPLEMENTED",
+                    record.vertexBytes, record.fragmentBytes, record.vertexHash, record.fragmentHash);
+            }
+        }
+        return initialized;
+    }
+
     void use() {
         if (gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
             gVulkanRenderTextureDepth == 0 && !isVulkanSpriteProgramSupported(this)) {
             gRejectedCustomShaderDraws.fetch_add(1, std::memory_order_relaxed);
-            markVulkanCaptureFailure("CCGLProgram::use selected a non-Vulkan sprite shader");
+            markVulkanCaptureFailure("CCGLProgram::use selected a custom shader without a Vulkan translation pipeline");
         }
         CCGLProgram::use();
     }

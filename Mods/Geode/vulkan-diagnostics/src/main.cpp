@@ -3274,23 +3274,25 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
                 gCapturedCustomShaderPrograms.fetch_add(1, std::memory_order_relaxed);
                 gCustomShaderSourceBytes.fetch_add(record.vertexBytes + record.fragmentBytes,
                     std::memory_order_relaxed);
-                std::vector<std::uint8_t> vertexSpirv;
-                std::vector<std::uint8_t> fragmentSpirv;
-                std::string vertexError, fragmentError;
-                const bool vertexCompiled = compileCapturedShaderToSpirv(
-                    FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource, vertexSpirv, vertexError);
-                const bool fragmentCompiled = compileCapturedShaderToSpirv(
-                    FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource, fragmentSpirv, fragmentError);
-                const bool bothCompiled = vertexCompiled && fragmentCompiled;
-                if (bothCompiled)
-                    gCustomShaderCompileSuccesses.fetch_add(1, std::memory_order_relaxed);
-                else
-                    gCustomShaderCompileFailures.fetch_add(1, std::memory_order_relaxed);
-                log::info("FALKANA_CUSTOM_SHADER_TRANSLATION compile={} vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={} pipeline=NOT_YET_CONNECTED",
-                    bothCompiled ? "SPIRV_READY" : "FAILED",
-                    vertexSpirv.size(), fragmentSpirv.size(),
-                    vertexError.empty() ? "none" : vertexError,
-                    fragmentError.empty() ? "none" : fragmentError);
+                if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+                    std::vector<std::uint8_t> vertexSpirv;
+                    std::vector<std::uint8_t> fragmentSpirv;
+                    std::string vertexError, fragmentError;
+                    const bool vertexCompiled = compileCapturedShaderToSpirv(
+                        FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource, vertexSpirv, vertexError);
+                    const bool fragmentCompiled = compileCapturedShaderToSpirv(
+                        FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource, fragmentSpirv, fragmentError);
+                    const bool bothCompiled = vertexCompiled && fragmentCompiled;
+                    if (bothCompiled)
+                        gCustomShaderCompileSuccesses.fetch_add(1, std::memory_order_relaxed);
+                    else
+                        gCustomShaderCompileFailures.fetch_add(1, std::memory_order_relaxed);
+                    log::info("FALKANA_CUSTOM_SHADER_TRANSLATION compile={} vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={} pipeline=NOT_YET_CONNECTED",
+                        bothCompiled ? "SPIRV_READY" : "FAILED",
+                        vertexSpirv.size(), fragmentSpirv.size(),
+                        vertexError.empty() ? "none" : vertexError,
+                        fragmentError.empty() ? "none" : fragmentError);
+                }
             }
         }
         return initialized;

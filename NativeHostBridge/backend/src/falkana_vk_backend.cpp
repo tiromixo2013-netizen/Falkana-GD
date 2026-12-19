@@ -1044,6 +1044,32 @@ bool createSurfaceAndSwapchain(ANativeWindow* window) {
     }
     gDiag.flags|=FALKANA_VK_SWAPCHAIN_READY;return true;
 }
+
+bool recreateSwapchainAfterOutOfDate(const char* stage) {
+    if (!gDevice || !gWindow) {
+        error("swapchain recreation has no live device/window", VK_ERROR_INITIALIZATION_FAILED);
+        return false;
+    }
+    std::fprintf(stderr,
+        "FALKANA_VK_SWAPCHAIN_RECOVERY stage=%s status=BEGIN native=%dx%d old_extent=%ux%u\n",
+        stage ? stage : "unknown", ANativeWindow_getWidth(gWindow),
+        ANativeWindow_getHeight(gWindow), gExtent.width, gExtent.height);
+    gDiag.flags &= ~(FALKANA_VK_SWAPCHAIN_READY | FALKANA_VK_FRAME_PRESENTED);
+    destroySwapchain();
+    if (!createSurfaceAndSwapchain(gWindow)) {
+        gDiag.flags &= ~(FALKANA_VK_SWAPCHAIN_READY | FALKANA_VK_FRAME_PRESENTED);
+        std::fprintf(stderr,
+            "FALKANA_VK_SWAPCHAIN_RECOVERY stage=%s status=FAILED policy=KEEP_GLES_OWNER\n",
+            stage ? stage : "unknown");
+        return false;
+    }
+    std::fprintf(stderr,
+        "FALKANA_VK_SWAPCHAIN_RECOVERY stage=%s status=READY extent=%ux%u native=%dx%d\n",
+        stage ? stage : "unknown", gExtent.width, gExtent.height,
+        ANativeWindow_getWidth(gWindow), ANativeWindow_getHeight(gWindow));
+    return true;
+}
+
 [[maybe_unused]] bool presentClearFrame() {
     if(gPaused||!gSwapchain)return false;
     VkResult r=vkWaitForFences(gDevice,1,&gFence,VK_TRUE,UINT64_MAX);if(r!=VK_SUCCESS){error("vkWaitForFences",r);return false;}
@@ -1248,6 +1274,10 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
 
     std::uint32_t imageIndex = 0;
     result = vkAcquireNextImageKHR(gDevice, gSwapchain, UINT64_MAX, gAcquire, VK_NULL_HANDLE, &imageIndex);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        recreateSwapchainAfterOutOfDate("acquire");
+        return 0;
+    }
     if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
         error("vkAcquireNextImageKHR(sprite)", result); return 0;
     }
@@ -1357,6 +1387,10 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     present.waitSemaphoreCount = 1; present.pWaitSemaphores = &gCompletePerImage[imageIndex];
     present.swapchainCount = 1; present.pSwapchains = &gSwapchain; present.pImageIndices = &imageIndex;
     result = vkQueuePresentKHR(gQueue, &present);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        recreateSwapchainAfterOutOfDate("present");
+        return 0;
+    }
     if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
         error("vkQueuePresentKHR(sprite)", result); return 0;
     }

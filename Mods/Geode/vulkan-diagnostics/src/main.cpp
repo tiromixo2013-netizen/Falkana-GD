@@ -17,6 +17,7 @@
 #include <Geode/modify/CCTiledGrid3D.hpp>
 #include <Geode/modify/CCRenderTexture.hpp>
 #include <Geode/cocos/shaders/CCShaderCache.h>
+#include <Geode/modify/CCGLProgram.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
 #include <Geode/utils/file.hpp>
@@ -2901,6 +2902,11 @@ void clearPendingVulkanFrame() {
     gPendingVulkanFrameNumber.store(0, std::memory_order_release);
 }
 
+bool isVulkanSpriteProgramSupported(cocos2d::CCGLProgram* program) {
+    auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
+    auto* supported = cache ? cache->programForKey(kCCShader_PositionTextureColor) : nullptr;
+    return program && supported && program == supported;
+}
 bool isVulkanSpriteShaderSupported(cocos2d::CCNode* node) {
     if (!node) return false;
     auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
@@ -3154,6 +3160,20 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
     snapshot.stencilCompareMask = static_cast<std::uint32_t>(compareMask);
     snapshot.stencilWriteMask = static_cast<std::uint32_t>(writeMask);
 }
+
+// Observe every Cocos shader bind, including custom node classes that do not
+// inherit from the sprite hooks. Only the exact stock textured-color program
+// currently matches the Vulkan sprite fragment/vertex pipeline.
+class $modify(FalkanaProbeGLProgram, CCGLProgram) {
+    void use() {
+        if (gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
+            !isVulkanSpriteProgramSupported(this)) {
+            gRejectedCustomShaderDraws.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCGLProgram::use selected a non-Vulkan sprite shader");
+        }
+        CCGLProgram::use();
+    }
+};
 
 // Grid and render-texture passes currently use framebuffer/mesh paths that the
 // sprite-only Vulkan ABI cannot represent. Observe them and fail the frame closed;

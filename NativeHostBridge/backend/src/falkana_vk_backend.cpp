@@ -1639,8 +1639,14 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
         // permanently on every subsequent frame.
         if (!it->second.descriptor && !allocateTextureDescriptor(it->second)) return 0;
 
-        if (!spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst, draws[i].stencil_mode, draws[i].stencil_compare_op,
-            draws[i].stencil_fail_op, draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op)) return 0;
+        const auto pipeline = draws[i].shader_program_id
+            ? customSpritePipelineForBlend(draws[i].shader_program_id, draws[i].blend_src,
+                draws[i].blend_dst, draws[i].stencil_mode, draws[i].stencil_compare_op,
+                draws[i].stencil_fail_op, draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op)
+            : spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst, draws[i].stencil_mode,
+                draws[i].stencil_compare_op, draws[i].stencil_fail_op,
+                draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op);
+        if (!pipeline) return 0;
     }
 
     // Wait only before reusing the single-frame command buffer and mapped

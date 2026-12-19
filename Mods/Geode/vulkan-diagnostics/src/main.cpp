@@ -467,12 +467,22 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         tid != 0 &&
         tid == gGlThreadTid.load(std::memory_order_acquire) &&
         gCocosThreadCorrelationValidated.load(std::memory_order_acquire);
-    const bool takeoverSetting = authorizedCocosRenderThread &&
+    // The current Vulkan sprite path is still incomplete: live captures can
+    // contain missing texture generations and unsupported Cocos draw classes.
+    // Do not detach EGL from the Android window or suppress GLES until a full
+    // scene renderer has been implemented and visually validated on-device.
+    constexpr bool kVulkanFullSceneRendererValidated = false;
+    const bool takeoverSetting = kVulkanFullSceneRendererValidated &&
+        authorizedCocosRenderThread &&
         startupRequested &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
         gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
         !gVulkanTakeoverFailed.load(std::memory_order_acquire) &&
         eglWindowReleasedForVulkan;
+    if (authorizedCocosRenderThread && startupRequested &&
+        !kVulkanFullSceneRendererValidated) {
+        log::warn("FALKANA_VK_WINDOW_TAKEOVER status=BLOCKED reason=FULL_SCENE_RENDERER_NOT_VALIDATED policy=KEEP_EGL_DISPLAY_AND_GLES_VISIBLE");
+    }
     if (glThreadCandidate && startupRequested &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
         !eglWindowReleasedForVulkan) {

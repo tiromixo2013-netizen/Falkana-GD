@@ -10,6 +10,7 @@
 #include <vector>
 #include <unordered_map>
 #include <limits>
+#include <utility>
 // Native Vulkan stencil pipeline defaults are explicit Vulkan enum values.
 
 namespace {
@@ -60,6 +61,9 @@ std::vector<VkDescriptorPool> gSpriteDescriptorPools;
 VkPipelineLayout gSpritePipelineLayout=VK_NULL_HANDLE;
 VkPipeline gSpritePipeline=VK_NULL_HANDLE;
 std::unordered_map<std::uint64_t, VkPipeline> gSpritePipelines;
+struct CustomShaderModules { VkShaderModule vertex=VK_NULL_HANDLE; VkShaderModule fragment=VK_NULL_HANDLE; };
+std::unordered_map<std::uint64_t, CustomShaderModules> gCustomShaderModules;
+std::unordered_map<std::uint64_t, std::unordered_map<std::uint64_t, VkPipeline>> gCustomSpritePipelines;
 bool gSwapchainColorAttachment=false;
 struct SpriteGpuVertex { float x, y, u, v; std::uint8_t r, g, b, a; };
 ANativeWindow* gWindow=nullptr;
@@ -727,17 +731,18 @@ std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destina
 }
 
 VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination, std::uint32_t stencilMode,
-    VkCompareOp compare, VkStencilOp fail, VkStencilOp depthFail, VkStencilOp pass) {
+    VkCompareOp compare, VkStencilOp fail, VkStencilOp depthFail, VkStencilOp pass,
+    VkShaderModule vertexOverride = VK_NULL_HANDLE, VkShaderModule fragmentOverride = VK_NULL_HANDLE) {
     if (!gDevice || !gSpriteRenderPass || !gSpritePipelineLayout ||
-        !gSpriteVertexShader || !gSpriteFragmentShader) return VK_NULL_HANDLE;
+        ! (vertexOverride ? vertexOverride : gSpriteVertexShader) || !(fragmentOverride ? fragmentOverride : gSpriteFragmentShader)) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo stages[2]{};
     stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-    stages[0].module = gSpriteVertexShader;
+    stages[0].module = vertexOverride ? vertexOverride : gSpriteVertexShader;
     stages[0].pName = "main";
     stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    stages[1].module = gSpriteFragmentShader;
+    stages[1].module = fragmentOverride ? fragmentOverride : gSpriteFragmentShader;
     stages[1].pName = "main";
 
     VkVertexInputBindingDescription binding{0, sizeof(SpriteGpuVertex), VK_VERTEX_INPUT_RATE_VERTEX};
@@ -849,6 +854,30 @@ VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinat
         vkDestroyPipeline(gDevice, pipeline, nullptr);
         return VK_NULL_HANDLE;
     }
+    return pipeline;
+}
+
+VkPipeline customSpritePipelineForBlend(std::uint64_t programId, std::uint32_t sourceGl,
+    std::uint32_t destinationGl, std::uint32_t stencilMode, std::uint32_t compareOpGl,
+    std::uint32_t failGl, std::uint32_t depthFailGl, std::uint32_t passGl) {
+    const auto modules = gCustomShaderModules.find(programId);
+    if (!programId || modules == gCustomShaderModules.end()) return VK_NULL_HANDLE;
+    VkBlendFactor source{}, destination{};
+    VkCompareOp compare{};
+    VkStencilOp fail{}, depthFail{}, pass{};
+    if (!mapCocosBlendFactor(sourceGl, source) || !mapCocosBlendFactor(destinationGl, destination) ||
+        !mapCocosStencilCompare(compareOpGl, compare) || !mapCocosStencilOp(failGl, fail) ||
+        !mapCocosStencilOp(depthFailGl, depthFail) || !mapCocosStencilOp(passGl, pass) || stencilMode > 2u)
+        return VK_NULL_HANDLE;
+    const auto stateKey = spriteBlendPipelineKey(source, destination, stencilMode, compare, fail, depthFail, pass);
+    auto& variants = gCustomSpritePipelines[programId];
+    const auto found = variants.find(stateKey);
+    if (found != variants.end()) return found->second;
+    const auto pipeline = createSpritePipeline(source, destination, stencilMode, compare, fail, depthFail, pass,
+        modules->second.vertex, modules->second.fragment);
+    if (!pipeline) return VK_NULL_HANDLE;
+    try { variants.emplace(stateKey, pipeline); }
+    catch (...) { vkDestroyPipeline(gDevice, pipeline, nullptr); return VK_NULL_HANDLE; }
     return pipeline;
 }
 
@@ -1531,6 +1560,41 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_load_sp
     return 1;
 }
 
+extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_register_custom_shader_v1(
+    std::uint64_t programId, const void* vertexBytes, std::size_t vertexSize,
+    const void* fragmentBytes, std::size_t fragmentSize) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    auto validSpirv = [](const void* bytes, std::size_t size) {
+        if (!bytes || size < 20 || (size % 4u) != 0u) return false;
+        std::uint32_t magic = 0; std::memcpy(&magic, bytes, sizeof(magic));
+        return magic == 0x07230203u;
+    };
+    if (!programId || !gDevice || !gSpritePipelineLayout || !gSpriteRenderPass ||
+        !validSpirv(vertexBytes, vertexSize) || !validSpirv(fragmentBytes, fragmentSize)) return 0;
+    VkShaderModuleCreateInfo vi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    vi.codeSize = vertexSize; vi.pCode = static_cast<const std::uint32_t*>(vertexBytes);
+    VkShaderModule vertex = VK_NULL_HANDLE, fragment = VK_NULL_HANDLE;
+    VkResult result = vkCreateShaderModule(gDevice, &vi, nullptr, &vertex);
+    if (result != VK_SUCCESS) { error("vkCreateShaderModule(custom vertex)", result); return 0; }
+    VkShaderModuleCreateInfo fi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    fi.codeSize = fragmentSize; fi.pCode = static_cast<const std::uint32_t*>(fragmentBytes);
+    result = vkCreateShaderModule(gDevice, &fi, nullptr, &fragment);
+    if (result != VK_SUCCESS) { vkDestroyShaderModule(gDevice, vertex, nullptr); error("vkCreateShaderModule(custom fragment)", result); return 0; }
+    auto old = gCustomShaderModules.find(programId);
+    if (old != gCustomShaderModules.end()) {
+        for (auto& variant : gCustomSpritePipelines[programId])
+            if (variant.second) vkDestroyPipeline(gDevice, variant.second, nullptr);
+        gCustomSpritePipelines.erase(programId);
+        if (old->second.vertex) vkDestroyShaderModule(gDevice, old->second.vertex, nullptr);
+        if (old->second.fragment) vkDestroyShaderModule(gDevice, old->second.fragment, nullptr);
+        old->second = {vertex, fragment};
+    } else {
+        try { gCustomShaderModules.emplace(programId, CustomShaderModules{vertex, fragment}); }
+        catch (...) { vkDestroyShaderModule(gDevice, vertex, nullptr); vkDestroyShaderModule(gDevice, fragment, nullptr); return 0; }
+    }
+    return 1;
+}
+
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_draws_v1(
     const FalkanaVkSpriteV1* draws, std::size_t drawCount) {
     std::lock_guard<std::mutex> lock(gMutex);
@@ -1638,9 +1702,13 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
 
     VkPipeline activePipeline = VK_NULL_HANDLE;
     for (std::size_t i = 0; i < drawCount; ++i) {
-        const auto pipeline = spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst, draws[i].stencil_mode,
-            draws[i].stencil_compare_op, draws[i].stencil_fail_op,
-            draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op);
+        const auto pipeline = draws[i].shader_program_id
+            ? customSpritePipelineForBlend(draws[i].shader_program_id, draws[i].blend_src, draws[i].blend_dst,
+                draws[i].stencil_mode, draws[i].stencil_compare_op, draws[i].stencil_fail_op,
+                draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op)
+            : spritePipelineForBlend(draws[i].blend_src, draws[i].blend_dst, draws[i].stencil_mode,
+                draws[i].stencil_compare_op, draws[i].stencil_fail_op,
+                draws[i].stencil_depth_fail_op, draws[i].stencil_pass_op);
         if (!pipeline) {
             vkCmdEndRenderPass(cmd);
             error("sprite blend pipeline disappeared during recording", VK_ERROR_INITIALIZATION_FAILED);

@@ -2574,6 +2574,8 @@ std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
 std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
 std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
 std::atomic<std::uint64_t> gObservedGridBlits{0};
+std::atomic<std::uint64_t> gCapturedGridTriangles{0};
+std::atomic<std::uint64_t> gGridCaptureFailures{0};
 std::atomic<std::uint64_t> gObservedRenderTextureBegins{0};
 std::atomic<std::uint64_t> gObservedRenderTextureEnds{0};
 std::atomic<std::uint64_t> gRejectedCustomShaderDraws{0};
@@ -3045,9 +3047,9 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
                   gVulkanSuppressedGlesDraws.load());
-        log::info("FALKANA_VK_UNSUPPORTED_PATHS grid_blits={} render_texture_begin={} render_texture_end={} custom_shader_draws={} policy=KEEP_GLES_OWNER",
-                  gObservedGridBlits.load(), gObservedRenderTextureBegins.load(),
-                  gObservedRenderTextureEnds.load(), gRejectedCustomShaderDraws.load());
+        log::info("FALKANA_VK_UNSUPPORTED_PATHS grid_blits={} grid_triangles_captured={} grid_capture_failures={} render_texture_begin={} render_texture_end={} render_texture_backend=GLES_FBO custom_shader_draws={} mesh_backend=AVAILABLE_NOT_IN_FRAME_STREAM policy=KEEP_GLES_OWNER",
+                  gObservedGridBlits.load(), gCapturedGridTriangles.load(), gGridCaptureFailures.load(),
+                  gObservedRenderTextureBegins.load(), gObservedRenderTextureEnds.load(), gRejectedCustomShaderDraws.load());
     }
 }
 
@@ -3294,6 +3296,7 @@ bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* ra
             gSpriteDrawSnapshots[static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity)] = record;
         }
     }
+    gCapturedGridTriangles.fetch_add(static_cast<std::uint64_t>(triangles.size()), std::memory_order_relaxed);
     return true;
 }
 
@@ -3309,6 +3312,7 @@ class $modify(FalkanaProbeGrid3D, CCGrid3D) {
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
             !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
                                   m_sGridSize, "CCGrid3D mesh capture failed")) {
+            gGridCaptureFailures.fetch_add(1, std::memory_order_relaxed);
             markVulkanCaptureFailure("CCGrid3D shader or mesh state is not representable");
         }
     }
@@ -3322,6 +3326,7 @@ class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
             !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
                                   m_sGridSize, "CCTiledGrid3D mesh capture failed")) {
+            gGridCaptureFailures.fetch_add(1, std::memory_order_relaxed);
             markVulkanCaptureFailure("CCTiledGrid3D shader or mesh state is not representable");
         }
     }

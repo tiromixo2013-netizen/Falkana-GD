@@ -120,6 +120,24 @@ jobs:
           sdk: given
           build-config: Release
           android-min-sdk: "23"
+      - name: Strip debug information from packaged Android binaries
+        shell: bash
+        env:
+          BUILD_OUTPUT: ${{ steps.build.outputs.build-output }}
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          PACKAGE="$(find "$BUILD_OUTPUT" -maxdepth 2 -type f -name '*.geode' -print -quit)"
+          test -n "$PACKAGE"
+          TMP="$(mktemp -d)"
+          unzip -q "$PACKAGE" -d "$TMP"
+          while IFS= read -r -d '' SO; do
+            "$STRIP" --strip-debug "$SO"
+          done < <(find "$TMP" -type f -name '*.so' -print0)
+          (cd "$TMP" && zip -X -q -r "$PACKAGE" .)
+          echo "FALKANA_PACKAGE_DEBUG_SYMBOLS_STRIPPED=PASS"
+          ls -lh "$PACKAGE"
       - name: Verify native Vulkan loader symbols are dynamically resolved
         shell: bash
         env:

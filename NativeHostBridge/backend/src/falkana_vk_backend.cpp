@@ -1494,68 +1494,166 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     const FalkanaVkVertexV1* vertices, std::size_t vertexCount,
     const std::uint16_t* indices, std::size_t indexCount,
     const FalkanaVkMeshV1* meshes, std::size_t meshCount) {
-    if (!vertices || !indices || !meshes || !vertexCount || !indexCount || !meshCount)
-        return 0;
-    if (indexCount > std::numeric_limits<std::uint32_t>::max() ||
-        meshCount > std::numeric_limits<std::size_t>::max() / 3u)
-        return 0;
+    std::lock_guard<std::mutex> lock(gMutex);
+    if (gPaused || !vertices || !indices || !meshes || !vertexCount || !indexCount || !meshCount ||
+        !gDevice || !gSwapchain || !gSpritePipeline || !gSpriteRenderPass ||
+        gSpriteFramebuffers.empty() || gCommands.empty()) return 0;
+    if (vertexCount > std::numeric_limits<std::size_t>::max() / sizeof(SpriteGpuVertex) ||
+        indexCount > std::numeric_limits<std::size_t>::max() / sizeof(std::uint32_t) ||
+        indexCount > std::numeric_limits<std::uint32_t>::max()) return 0;
 
-    std::size_t triangleCount = 0;
+    // Validate every range and referenced vertex before touching mapped GPU buffers.
     for (std::size_t i = 0; i < meshCount; ++i) {
         const auto& mesh = meshes[i];
         const std::uint64_t end = static_cast<std::uint64_t>(mesh.first_index) + mesh.index_count;
-        if (mesh.index_count == 0 || (mesh.index_count % 3u) != 0u || end > indexCount)
+        if (!mesh.index_count || (mesh.index_count % 3u) != 0u || end > indexCount)
             return 0;
-        if (triangleCount > std::numeric_limits<std::size_t>::max() - mesh.index_count / 3u)
-            return 0;
-        triangleCount += mesh.index_count / 3u;
+        const auto texture = gTextures.find(mesh.texture_generation);
+        if (texture == gTextures.end()) return 0;
+        if (!texture->second.descriptor && !allocateTextureDescriptor(texture->second)) return 0;
+        if (!spritePipelineForBlend(mesh.blend_src, mesh.blend_dst, mesh.stencil_mode,
+            mesh.stencil_compare_op, mesh.stencil_fail_op, mesh.stencil_depth_fail_op,
+            mesh.stencil_pass_op)) return 0;
+        for (std::uint32_t j = 0; j < mesh.index_count; ++j)
+            if (indices[mesh.first_index + j] >= vertexCount) return 0;
     }
-    if (!triangleCount || triangleCount > std::numeric_limits<std::uint32_t>::max() / 4u)
+
+    VkResult result = vkWaitForFences(gDevice, 1, &gFence, VK_TRUE, UINT64_MAX);
+    if (result != VK_SUCCESS) { error("vkWaitForFences(mesh)", result); return 0; }
+    const VkDeviceSize vertexBytes = static_cast<VkDeviceSize>(vertexCount * sizeof(SpriteGpuVertex));
+    const VkDeviceSize indexBytes = static_cast<VkDeviceSize>(indexCount * sizeof(std::uint32_t));
+    if (!ensureSpriteVertexBuffer(vertexBytes) || !ensureSpriteIndexBuffer(indexBytes)) return 0;
+
+    // Preserve the caller's vertex/index topology. Only widen 16-bit indices to
+    // the backend's reusable UINT32 index buffer; no triangle-to-quad expansion.
+    std::memcpy(gSpriteVertexMapped, vertices, static_cast<std::size_t>(vertexBytes));
+    auto* gpuIndices = static_cast<std::uint32_t*>(gSpriteIndexMapped);
+    for (std::size_t i = 0; i < indexCount; ++i) gpuIndices[i] = indices[i];
+
+    std::uint32_t imageIndex = 0;
+    result = vkAcquireNextImageKHR(gDevice, gSwapchain, UINT64_MAX, gAcquire, VK_NULL_HANDLE, &imageIndex);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        recreateSwapchainAfterOutOfDate("mesh acquire");
         return 0;
+    }
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        error("vkAcquireNextImageKHR(mesh)", result); return 0;
+    }
+    if (imageIndex >= gSpriteFramebuffers.size() || imageIndex >= gCompletePerImage.size()) {
+        error("acquired mesh image index has no framebuffer/semaphore", VK_ERROR_INITIALIZATION_FAILED);
+        return 0;
+    }
 
-    std::vector<FalkanaVkSpriteV1> expanded;
-    try {
-        expanded.reserve(triangleCount);
-        for (std::size_t i = 0; i < meshCount; ++i) {
-            const auto& mesh = meshes[i];
-            for (std::uint32_t offset = 0; offset < mesh.index_count; offset += 3u) {
-                const auto ia = indices[mesh.first_index + offset];
-                const auto ib = indices[mesh.first_index + offset + 1u];
-                const auto ic = indices[mesh.first_index + offset + 2u];
-                if (ia >= vertexCount || ib >= vertexCount || ic >= vertexCount)
-                    return 0;
+    VkCommandBuffer cmd = gCommands[0];
+    result = vkResetCommandBuffer(cmd, 0);
+    if (result != VK_SUCCESS) { error("vkResetCommandBuffer(mesh)", result); return 0; }
+    VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    result = vkBeginCommandBuffer(cmd, &begin);
+    if (result != VK_SUCCESS) { error("vkBeginCommandBuffer(mesh)", result); return 0; }
 
-                FalkanaVkSpriteV1 triangle{};
-                triangle.texture_generation = mesh.texture_generation;
-                triangle.blend_src = mesh.blend_src;
-                triangle.blend_dst = mesh.blend_dst;
-                triangle.stencil_mode = mesh.stencil_mode;
-                triangle.stencil_reference = mesh.stencil_reference;
-                triangle.stencil_compare_mask = mesh.stencil_compare_mask;
-                triangle.stencil_write_mask = mesh.stencil_write_mask;
-                triangle.stencil_compare_op = mesh.stencil_compare_op;
-                triangle.stencil_fail_op = mesh.stencil_fail_op;
-                triangle.stencil_depth_fail_op = mesh.stencil_depth_fail_op;
-                triangle.stencil_pass_op = mesh.stencil_pass_op;
-                triangle.scissor_enabled = mesh.scissor_enabled;
-                triangle.scissor_x = mesh.scissor_x;
-                triangle.scissor_y = mesh.scissor_y;
-                triangle.scissor_width = mesh.scissor_width;
-                triangle.scissor_height = mesh.scissor_height;
-                triangle.vertices[0] = vertices[ia];
-                triangle.vertices[1] = vertices[ib];
-                triangle.vertices[2] = vertices[ic];
-                triangle.vertices[3] = vertices[ic]; // degenerate second strip triangle
-                expanded.emplace_back(triangle);
-            }
+    VkClearValue clear[2]{};
+    clear[0].color.float32[0] = 0.015f; clear[0].color.float32[1] = 0.025f;
+    clear[0].color.float32[2] = 0.045f; clear[0].color.float32[3] = 1.0f;
+    clear[1].depthStencil.depth = 1.0f;
+    clear[1].depthStencil.stencil = 0;
+    VkRenderPassBeginInfo render{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    render.renderPass = gSpriteRenderPass;
+    render.framebuffer = gSpriteFramebuffers[imageIndex];
+    render.renderArea.extent = gExtent;
+    render.clearValueCount = 2; render.pClearValues = clear;
+    vkCmdBeginRenderPass(cmd, &render, VK_SUBPASS_CONTENTS_INLINE);
+
+    VkViewport viewport{};
+    viewport.width = static_cast<float>(gExtent.width);
+    viewport.height = static_cast<float>(gExtent.height);
+    viewport.minDepth = 0.0f; viewport.maxDepth = 1.0f;
+    VkRect2D fullScissor{}; fullScissor.extent = gExtent;
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &fullScissor);
+    VkDeviceSize vertexOffset = 0;
+    vkCmdBindVertexBuffers(cmd, 0, 1, &gSpriteVertexBuffer, &vertexOffset);
+    vkCmdBindIndexBuffer(cmd, gSpriteIndexBuffer, 0, VK_INDEX_TYPE_UINT32);
+
+    VkPipeline activePipeline = VK_NULL_HANDLE;
+    for (std::size_t i = 0; i < meshCount; ++i) {
+        const auto& mesh = meshes[i];
+        const auto pipeline = spritePipelineForBlend(mesh.blend_src, mesh.blend_dst,
+            mesh.stencil_mode, mesh.stencil_compare_op, mesh.stencil_fail_op,
+            mesh.stencil_depth_fail_op, mesh.stencil_pass_op);
+        if (!pipeline) {
+            vkCmdEndRenderPass(cmd);
+            error("mesh blend pipeline disappeared during recording", VK_ERROR_INITIALIZATION_FAILED);
+            return 0;
         }
-    } catch (...) {
+        if (pipeline != activePipeline) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            activePipeline = pipeline;
+        }
+
+        VkRect2D drawScissor{};
+        bool skipDraw = false;
+        if (mesh.scissor_enabled) {
+            const std::int64_t left = std::max<std::int64_t>(0, mesh.scissor_x);
+            const std::int64_t bottom = std::max<std::int64_t>(0, mesh.scissor_y);
+            const std::int64_t right = std::min<std::int64_t>(gExtent.width,
+                static_cast<std::int64_t>(mesh.scissor_x) + mesh.scissor_width);
+            const std::int64_t topGl = std::min<std::int64_t>(gExtent.height,
+                static_cast<std::int64_t>(mesh.scissor_y) + mesh.scissor_height);
+            const std::int64_t clampedLeft = std::min<std::int64_t>(left, gExtent.width);
+            const std::int64_t clampedBottom = std::min<std::int64_t>(bottom, gExtent.height);
+            if (mesh.scissor_width <= 0 || mesh.scissor_height <= 0 ||
+                right <= clampedLeft || topGl <= clampedBottom) {
+                skipDraw = true;
+            } else {
+                drawScissor.offset.x = static_cast<std::int32_t>(clampedLeft);
+                drawScissor.offset.y = static_cast<std::int32_t>(gExtent.height - topGl);
+                drawScissor.extent.width = static_cast<std::uint32_t>(right - clampedLeft);
+                drawScissor.extent.height = static_cast<std::uint32_t>(topGl - clampedBottom);
+            }
+        } else {
+            drawScissor.extent = gExtent;
+        }
+        if (!skipDraw) vkCmdSetScissor(cmd, 0, 1, &drawScissor);
+        if (mesh.stencil_mode != 0u) {
+            vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, mesh.stencil_reference);
+            vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, mesh.stencil_compare_mask);
+            vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, mesh.stencil_write_mask);
+        }
+        if (skipDraw) continue;
+        const auto& texture = gTextures.find(mesh.texture_generation)->second;
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipelineLayout,
+            0, 1, &texture.descriptor, 0, nullptr);
+        vkCmdDrawIndexed(cmd, mesh.index_count, 1, mesh.first_index, 0, 0);
+    }
+    vkCmdEndRenderPass(cmd);
+    result = vkEndCommandBuffer(cmd);
+    if (result != VK_SUCCESS) { error("vkEndCommandBuffer(mesh)", result); return 0; }
+
+    VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.waitSemaphoreCount = 1; submit.pWaitSemaphores = &gAcquire;
+    submit.pWaitDstStageMask = &waitStage;
+    submit.commandBufferCount = 1; submit.pCommandBuffers = &cmd;
+    submit.signalSemaphoreCount = 1; submit.pSignalSemaphores = &gCompletePerImage[imageIndex];
+    result = vkResetFences(gDevice, 1, &gFence);
+    if (result != VK_SUCCESS) { error("vkResetFences(mesh)", result); return 0; }
+    result = vkQueueSubmit(gQueue, 1, &submit, gFence);
+    if (result != VK_SUCCESS) { error("vkQueueSubmit(mesh)", result); return 0; }
+
+    VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+    present.waitSemaphoreCount = 1; present.pWaitSemaphores = &gCompletePerImage[imageIndex];
+    present.swapchainCount = 1; present.pSwapchains = &gSwapchain; present.pImageIndices = &imageIndex;
+    result = vkQueuePresentKHR(gQueue, &present);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        recreateSwapchainAfterOutOfDate("mesh present");
         return 0;
     }
-    // Reuse the established Vulkan texture, blend, stencil, scissor and
-    // present path. The adapter is deliberately CPU-expanded for correctness
-    // first; a native GPU index-buffer path can replace it without ABI changes.
-    return falkana_vk_backend_render_sprites_v1(expanded.data(), expanded.size());
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        error("vkQueuePresentKHR(mesh)", result); return 0;
+    }
+    gDiag.flags |= FALKANA_VK_FRAME_PRESENTED;
+    return 1;
 }
 
 extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_upload_rgba8_texture_v1(std::uint64_t generation,std::uint32_t width,std::uint32_t height,const void* pixels,std::size_t byteCount){std::lock_guard<std::mutex> lock(gMutex);return uploadRgba8Texture(generation,width,height,pixels,byteCount)?1:0;}

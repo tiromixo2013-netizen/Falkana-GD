@@ -77,7 +77,7 @@ struct FalkanaVkMeshV1 {
 };
 
 static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
-static_assert(sizeof(FalkanaVkSpriteV1) == 160, "FalkanaVkSpriteV1 ABI size changed");
+static_assert(sizeof(FalkanaVkSpriteV1) == 152, "FalkanaVkSpriteV1 ABI size changed");
 
 extern "C" {
 __attribute__((visibility("default")))

@@ -76,6 +76,7 @@ jobs:
           cmake -S NativeHostBridge/backend -B /tmp/falkana-vk-backend \
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DFALKANA_SHADERC_SOURCE_DIR=/tmp/falkana-shaderc \
+            -DCMAKE_SKIP_INSTALL_RULES=ON \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/falkana-vk-backend --parallel 2
           cmake -S NativeHostBridge/host -B /tmp/falkana-vk-bridge \

@@ -58,21 +58,6 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
         return 0;
     }
 
-    shaderc_compiler_t compiler = shaderc_compiler_initialize();
-    if (!compiler) {
-        if (errorMessage && errorCapacity)
-            std::snprintf(errorMessage, errorCapacity, "shaderc compiler initialization failed");
-        return 0;
-    }
-    shaderc_compile_options_t options = shaderc_compile_options_initialize();
-    if (!options) {
-        shaderc_compiler_release(compiler);
-        if (errorMessage && errorCapacity)
-            std::snprintf(errorMessage, errorCapacity, "shaderc options initialization failed");
-        return 0;
-    }
-
-    shaderc_compile_options_set_source_language(options, shaderc_source_language_glsl);
     const std::string originalSource(source, sourceSize);
     const bool isVertex = stage == FALKANA_VK_SHADER_VERTEX_V1;
     const std::regex samplerDecl(R"(\buniform\s+(sampler\w+)\s+(\w+)\s*;)");
@@ -99,6 +84,21 @@ int falkana_vk_backend_compile_glsl_to_spirv_v1(
                 "unsupported custom shader uniform: Cocos scalar/vector/matrix and extra descriptor uniforms are not yet bridged");
         return 0;
     }
+    shaderc_compiler_t compiler = shaderc_compiler_initialize();
+    if (!compiler) {
+        if (errorMessage && errorCapacity)
+            std::snprintf(errorMessage, errorCapacity, "shaderc compiler initialization failed");
+        return 0;
+    }
+    shaderc_compile_options_t options = shaderc_compile_options_initialize();
+    if (!options) {
+        shaderc_compiler_release(compiler);
+        if (errorMessage && errorCapacity)
+            std::snprintf(errorMessage, errorCapacity, "shaderc options initialization failed");
+        return 0;
+    }
+
+    shaderc_compile_options_set_source_language(options, shaderc_source_language_glsl);
     const std::string normalizedSource = normalizeCocosGlsl(source, sourceSize, isVertex);
     shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan,
                                            shaderc_env_version_vulkan_1_1);

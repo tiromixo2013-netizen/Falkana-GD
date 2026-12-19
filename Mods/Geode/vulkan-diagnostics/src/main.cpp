@@ -3050,7 +3050,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firs
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
                   gVulkanSuppressedGlesDraws.load());
-        log::info("FALKANA_VK_UNSUPPORTED_PATHS grid_blits={} grid_triangles_captured={} grid_capture_failures={} render_texture_begin={} render_texture_end={} render_texture_backend=GLES_FBO custom_shader_draws={} mesh_backend=AVAILABLE_NOT_IN_FRAME_STREAM policy=KEEP_GLES_OWNER",
+        log::info("FALKANA_VK_UNSUPPORTED_PATHS grid_blits={} grid_triangles_captured={} grid_capture_failures={} render_texture_begin={} render_texture_end={} render_texture_backend=GLES_FBO custom_shader_draws={} ordered_draw_stream=SPRITE_PLUS_GRID_TRIANGLE_SINGLE_PASS policy=KEEP_GLES_OWNER",
                   gObservedGridBlits.load(), gCapturedGridTriangles.load(), gGridCaptureFailures.load(),
                   gObservedRenderTextureBegins.load(), gObservedRenderTextureEnds.load(), gRejectedCustomShaderDraws.load());
     }
@@ -3106,7 +3106,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         ? gVulkanPresentedFrames.fetch_add(1, std::memory_order_relaxed) + 1
         : gVulkanPresentFailures.fetch_add(1, std::memory_order_relaxed) + 1;
     if (resultCount <= 8 || resultCount % 120 == 0) {
-        log::info("FALKANA_VK_PRESENT frame={} sprites={} present_api={} result_count={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
+        log::info("FALKANA_VK_PRESENT frame={} ordered_draws={} present_api={} result_count={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
             frameNumber, frame.size(), presented ? "PASS" : "FAIL", resultCount);
     }
 }
@@ -3184,10 +3184,9 @@ class $modify(FalkanaProbeGLProgram, CCGLProgram) {
     }
 };
 
-// Convert Cocos grid triangles into ordered Vulkan triangle records. Each
-// triangle occupies a four-vertex record; the backend emits it through the
-// reusable indexed triangle-list buffer (the second triangle is degenerate),
-// preserving texture, blend/stencil/scissor state and one frame present.
+// Convert Cocos grid triangles into ordered Vulkan draw records. Each triangle
+// keeps its three original vertices and is tagged as an indexed-triangle command;
+// sprites and grid commands are submitted together in one render pass/present.
 bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* rawVertices,
                            GLushort* indices, const cocos2d::CCSize& gridSize,
                            const char* source) {

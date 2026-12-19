@@ -25,6 +25,7 @@ add_library(falkana_vulkan_backend SHARED
 target_include_directories(falkana_vulkan_backend PRIVATE
   ../include
   ../gles/include
+  "${FALKANA_SHADERC_SOURCE_DIR}/libshaderc/include"
 )
 target_compile_features(falkana_vulkan_backend PRIVATE cxx_std_17)
 target_compile_definitions(falkana_vulkan_backend PRIVATE VK_USE_PLATFORM_ANDROID_KHR=1)

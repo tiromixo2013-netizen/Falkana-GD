@@ -4597,22 +4597,13 @@ $on_mod(Loaded) {
         syncVulkanStartupPreference(enabled);
         log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");
     });
-    reportEarlyVulkanBridge();
+    // Keep gameplay safety guards, but disable passive diagnostic observers,
+    // EGL lifecycle hooks, startup snapshots, and the worker probe. The current
+    // renderer is not yet a complete Vulkan presenter; do not start a competing
+    // or diagnostic window path while GLES still owns the game's surface.
     installPauseSafetyGuard();
     installTouchSafetyGuard();
     modLoadedNs.store(nowNs());
-    log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
-    snapshotAtModLoad();
-    // Native Vulkan bring-up branch: do not stage ANGLE, install ANGLE routing,
-    // or patch Cocos GLES relocations. EGL hooks remain passive observers only.
-    const bool lifecycleObserversReady = installEglLifecycleObservers();
-    const bool windowObserverReady = installEglCreateWindowSurfaceObserver();
-    log::info("FALKANA_NATIVE_VULKAN_OBSERVERS lifecycle={} native_window={} policy=PASS_THROUGH_DEFAULT_EXPERIMENTAL_PBUFFER_TAKEOVER legacy_angle_runtime=NOT_USED gles_dispatch_patch=DISABLED",
-        lifecycleObserversReady ? "installed" : "partial",
-        windowObserverReady ? "installed" : "missing");
-#if defined(GEODE_IS_ANDROID64)
-    std::thread([] { runNativeVulkan11Probe(); }).detach();
-#endif
-    log::info("FALKANA_PROBE native Vulkan 1.1 device bring-up complete; default renderer=ORIGINAL_EGL_GLES experimental_pbuffer_takeover=OFF full_scene_validation=REQUIRED");
+    log::info("FALKANA_RUNTIME mode=VULKAN_DEVICE_READY renderer=GLES_PENDING_FULL_VULKAN_SCENE egl_observers=DISABLED capture=DISABLED worker_probe=DISABLED");
+
 }

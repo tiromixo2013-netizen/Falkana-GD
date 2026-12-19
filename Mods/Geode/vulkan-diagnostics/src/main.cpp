@@ -3322,7 +3322,8 @@ bool captureGridTriangles(CCTexture2D* texture, GLvoid* rawTexCoords, GLvoid* ra
 class $modify(FalkanaProbeGrid3D, CCGrid3D) {
     void blit() {
         CCGrid3D::blit();
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
             !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
@@ -3336,7 +3337,8 @@ class $modify(FalkanaProbeGrid3D, CCGrid3D) {
 class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
     void blit() {
         CCTiledGrid3D::blit();
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
         if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
             !captureGridTriangles(m_pTexture, m_pTexCoordinates, m_pVertices, m_pIndices,
@@ -3634,7 +3636,8 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCSpriteBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCSpriteBatchNode custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
 
@@ -3737,7 +3740,8 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCParticleSystemQuad::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCParticleSystemQuad custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
 
@@ -3840,7 +3844,8 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCParticleBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCParticleBatchNode custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
 
@@ -3940,7 +3945,8 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCDrawNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         if (!m_pBuffer || m_nBufferCount < 3) return;
 
         auto* director = CCDirector::sharedDirector();
@@ -4010,7 +4016,8 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCLayerColor::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
@@ -4077,7 +4084,8 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCProgressTimer::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCProgressTimer custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
@@ -4158,7 +4166,8 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
             gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCMotionStreak::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
-        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        if (gVulkanRenderTextureDepth > 0) { markVulkanCaptureFailure("non-CCSprite drawable inside Vulkan RenderTexture is not yet mapped"); return; }
         rejectUnsupportedSpriteShader(this, "CCMotionStreak custom shader is not mapped to Vulkan pipeline");
         if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;

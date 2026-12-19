@@ -2814,6 +2814,7 @@ std::mutex gPendingVulkanFrameMutex;
 std::vector<FalkanaVkSpriteV1> gPendingVulkanFrame;
 std::atomic<std::uint64_t> gPendingVulkanFrameNumber{0};
 std::atomic<std::uint64_t> gVulkanPresentedFrames{0};
+std::atomic<bool> gVulkanHasPresentedFrame{false};
 std::atomic<std::uint64_t> gVulkanPresentFailures{0};
 std::atomic<std::uint64_t> gVulkanNoCaptureFrames{0};
 std::atomic<bool> gVulkanSurfaceStartInProgress{false};
@@ -3014,6 +3015,9 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         return;
     }
     const bool presented = render(frame.data(), frame.size()) == 1;
+    // A takeover request is not proof that Vulkan owns presentation. Only
+    // suppress GLES after the backend reports successful queue submit/present.
+    gVulkanHasPresentedFrame.store(presented, std::memory_order_release);
     const auto resultCount = presented
         ? gVulkanPresentedFrames.fetch_add(1, std::memory_order_relaxed) + 1
         : gVulkanPresentFailures.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -3077,7 +3081,8 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
 
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCSprite::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;

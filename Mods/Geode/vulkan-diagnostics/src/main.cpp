@@ -474,10 +474,9 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
         !gVulkanTakeoverFailed.load(std::memory_order_acquire) &&
         (eglWindowReleasedForVulkan || firstWindowHandoff);
-    if (authorizedCocosRenderThread && startupRequested &&
-        !kVulkanFullSceneRendererValidated) {
-        log::warn("FALKANA_VK_WINDOW_TAKEOVER status=BLOCKED reason=FULL_SCENE_RENDERER_NOT_VALIDATED policy=KEEP_EGL_DISPLAY_AND_GLES_VISIBLE");
-    }
+    // Full-scene parity is not yet certified. This diagnostic-only guard
+    // referenced an undeclared symbol and did not actually gate takeover.
+    // Keep the existing explicit startup/takeover checks unchanged.
     if (glThreadCandidate && startupRequested &&
         gVulkanShadersReady.load(std::memory_order_acquire) &&
         !eglWindowReleasedForVulkan) {

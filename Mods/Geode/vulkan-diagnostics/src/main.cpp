@@ -12,6 +12,12 @@
 #include <Geode/modify/CCProgressTimer.hpp>
 #include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCTexture2D.hpp>
+#include <Geode/modify/CCGridBase.hpp>
+#include <Geode/modify/CCGrid3D.hpp>
+#include <Geode/modify/CCTiledGrid3D.hpp>
+#include <Geode/modify/CCRenderTexture.hpp>
+#include <Geode/cocos/shaders/CCShaderCache.h>
+#include <Geode/modify/CCGLProgram.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Tulip.hpp>
 #include <Geode/utils/file.hpp>
@@ -44,6 +50,7 @@
 #include <vector>
 #include <thread>
 #include <chrono>
+#include <cmath>
 #include <mutex>
 #include <tuple>
 
@@ -55,7 +62,10 @@ using FalkanaVkStartupRequestedFn = int (*)();
 using FalkanaVkSetStartupRequestFn = int (*)(std::uint32_t);
 using FalkanaVkPrepareDeviceFn = int (*)();
 using FalkanaVkUploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
-using FalkanaVkRenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
+using FalkanaVkRenderDrawsFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
+using FalkanaVkCreateRenderTargetFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t);
+using FalkanaVkRenderToTargetFn = int (*)(std::uint64_t, const FalkanaVkSpriteV1*, std::size_t);
+using FalkanaVkDestroyRenderTargetFn = int (*)(std::uint64_t);
 
 bool persistVulkanStartupRequestFromGeode(bool enabled) {
     FILE* cmdline = std::fopen("/proc/self/cmdline", "rb");
@@ -231,7 +241,16 @@ std::atomic<bool> gGameEglContextUnbound{false};
 std::atomic<bool> gGameEglSurfaceDestroyed{false};
 std::atomic<std::uintptr_t> gVulkanPbufferSurface{0};
 std::atomic<bool> gVulkanTakeoverActive{false};
+std::atomic<bool> gVulkanSceneCoverageReady{false};
+std::atomic<unsigned> gVulkanIncompleteSceneFrames{0};
 std::atomic<bool> gVulkanCaptureEnabled{false};
+// RenderTexture child draws are rasterized by Cocos into its GLES offscreen
+// texture, then the resulting texture is captured as the ordinary sprite after end().
+thread_local unsigned int gVulkanRenderTextureDepth = 0;
+struct FalkanaRenderTargetScope { std::uint64_t generation = 0; std::uint64_t firstSequence = 0; std::uint32_t width = 0, height = 0; };
+thread_local std::vector<FalkanaRenderTargetScope> gFalkanaRenderTargetStack;
+std::mutex gFalkanaRenderTargetMutex;
+std::unordered_map<std::uintptr_t, std::uint64_t> gFalkanaRenderTargetTextures;
 std::atomic<bool> gVulkanShadersReady{false};
 std::atomic<bool> gVulkanTakeoverFailed{false};
 std::mutex gEglWindowOwnershipMutex;
@@ -439,19 +458,50 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
 
     EGLSurface surface = EGL_NO_SURFACE;
     bool usedPbuffer = false;
-    // Do not replace the game's EGL window with a pbuffer. The current
-    // Vulkan scene renderer does not cover every Cocos drawable/texture path;
-    // taking over here drops UI elements and can produce an incorrectly
-    // composed screen. Keep the original EGL/GLES renderer as presentation
-    // owner until a complete native Vulkan scene renderer is available.
-    const bool takeoverSetting = false;
-    if (glThreadCandidate) {
-        gVulkanTakeoverActive.store(false, std::memory_order_release);
-        gVulkanPbufferSurface.store(0, std::memory_order_release);
-    }
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     const bool startupRequested = requested && requested() == 1;
+    const bool eglWindowReleasedForVulkan =
+        gGameEglContextUnbound.load(std::memory_order_acquire) &&
+        gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
+
+    // On a GLThread SurfaceView window callback, EGL has not claimed this
+    // incoming ANativeWindow yet. The early GLThread identity was captured at
+    // eglGetDisplay, so Vulkan can take an unowned replacement window before
+    // the original EGL call and Cocos can traverse on a same-size Pbuffer.
+    // A window already present in the EGL ownership map is still rejected.
+    const bool firstCocosWindowBeforeEglClaim =
+        glThreadCandidate && tid != 0 &&
+        tid == gFirstGlThreadTid.load(std::memory_order_acquire);
+    const bool authorizedCocosRenderThread =
+        (tid != 0 &&
+         tid == gGlThreadTid.load(std::memory_order_acquire) &&
+         gCocosThreadCorrelationValidated.load(std::memory_order_acquire)) ||
+        firstCocosWindowBeforeEglClaim;
+    const bool sceneFrameReady =
+        gVulkanSceneCoverageReady.load(std::memory_order_acquire);
+    const bool firstWindowHandoff = firstCocosWindowBeforeEglClaim &&
+        !eglWindowReleasedForVulkan;
+    // First-window handoff is an explicitly experimental opt-in: the first
+    // complete Cocos frame is captured on the Pbuffer and then submitted to
+    // Vulkan. Later handoffs require a previously complete captured frame.
+    const bool takeoverSetting = (sceneFrameReady || firstWindowHandoff) &&
+        authorizedCocosRenderThread &&
+        startupRequested &&
+        gVulkanShadersReady.load(std::memory_order_acquire) &&
+        gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
+        !gVulkanTakeoverFailed.load(std::memory_order_acquire) &&
+        (eglWindowReleasedForVulkan || firstWindowHandoff);
+    // Full-scene parity is not yet certified. This diagnostic-only guard
+    // referenced an undeclared symbol and did not actually gate takeover.
+    // Keep the existing explicit startup/takeover checks unchanged.
+    if (glThreadCandidate && startupRequested &&
+        gVulkanShadersReady.load(std::memory_order_acquire) &&
+        !eglWindowReleasedForVulkan) {
+        log::warn("FALKANA_VK_WINDOW_TAKEOVER status=DEFERRED reason=WAITING_FOR_REAL_EGL_WINDOW_RELEASE context_unbound={} game_surface_destroyed={} action=KEEP_NATIVE_VULKAN_REQUEST_PENDING",
+            gGameEglContextUnbound.load(std::memory_order_acquire) ? "yes" : "no",
+            gGameEglSurfaceDestroyed.load(std::memory_order_acquire) ? "yes" : "no");
+    }
     bool nativeWindowAlreadyEglOwned =
         gEglWindowOwnershipTrackingFailed.load(std::memory_order_acquire);
     if (window && !nativeWindowAlreadyEglOwned) {
@@ -469,10 +519,10 @@ EGLSurface EGLAPIENTRY observeEglCreateWindowSurface(
         }
     }
 
-    // Experimental ownership transfer: Vulkan connects to the real Android
-    // window first. Cocos receives a same-size EGL pbuffer so its update,
-    // scheduler, and CPU-side scene traversal can continue without competing
-    // with Vulkan for the window's BufferQueue.
+    // For the initial window this runs before EGL's original call, so the
+    // native window is still unclaimed. For later recreations, the release
+    // flags above prove the previous EGL owner has let go. Cocos receives a
+    // same-size Pbuffer while Vulkan owns the Android presentation surface.
     if (takeoverSetting && startupRequested && !gVulkanTakeoverFailed.load(std::memory_order_acquire) && gVulkanShadersReady.load(std::memory_order_acquire) && window && nw > 0 && nh > 0 && !nativeWindowAlreadyEglOwned) {
         EGLint surfaceBits = 0;
         const bool pbufferSupported =
@@ -770,7 +820,7 @@ EGLBoolean EGLAPIENTRY observeEglSwapBuffers(EGLDisplay display, EGLSurface surf
         reinterpret_cast<std::uintptr_t>(surface) == gCocosCurrentSurface.load();
     const bool cocosContextMatch = reinterpret_cast<std::uintptr_t>(currentContext) == gCocosCurrentContext.load() && currentContext != EGL_NO_CONTEXT;
     const bool cocosCandidate = sameCocosTid || cocosSurfaceMatch || cocosContextMatch;
-    if (count <= 8 || count % 300 == 0 || cocosCandidate) {
+    if (count <= 8 || count % 300 == 0) {
         log::info("FALKANA_EGL_SWAP_OBSERVER event={} success={} tid={} thread={} gl_thread_candidate={} same_cocos_tid={} cocos_surface_match={} cocos_context_match={} cocos_candidate={} display={} surface={} current_system_context={} tracked_cocos_context={} tracked_cocos_surface={}",
             count, result == EGL_TRUE ? "yes" : "no", tid, threadName,
             glThread ? "yes" : "no", sameCocosTid ? "yes" : "no",
@@ -1925,10 +1975,23 @@ bool rollbackCocosEglRelocations(const char* reason) {
     return failed == 0;
 }
 
+struct GlesDrawImportAudit {
+    unsigned arrays_slots = 0;
+    unsigned elements_slots = 0;
+    unsigned arrays_system = 0;
+    unsigned elements_system = 0;
+    unsigned arrays_angle = 0;
+    unsigned elements_angle = 0;
+    unsigned arrays_other = 0;
+    unsigned elements_other = 0;
+    unsigned arrays_unresolved = 0;
+    unsigned elements_unresolved = 0;
+};
+
 void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
                        const ElfW(Rela)& rel, std::unordered_set<std::uintptr_t>& seen,
                        unsigned& total, unsigned& resolved, unsigned& angle,
-                       unsigned& system, unsigned& unknown) {
+                       unsigned& system, unsigned& unknown, GlesDrawImportAudit& draws) {
     const auto type = ELF64_R_TYPE(rel.r_info);
     if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT) return;
     const auto symIndex = ELF64_R_SYM(rel.r_info);
@@ -1937,10 +2000,14 @@ void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
     if (nameOffset >= d.strsz) return;
     const char* name = d.strtab + nameOffset;
     if (!isGlesImport(name)) return;
+    const bool isArrays = std::strcmp(name, "glDrawArrays") == 0;
+    const bool isElements = std::strcmp(name, "glDrawElements") == 0;
     const auto slotAddress = m.base + static_cast<std::uintptr_t>(rel.r_offset);
     if (!inModule(m, slotAddress, sizeof(std::uintptr_t)) || !seen.insert(slotAddress).second) return;
 
     ++total;
+    if (isArrays) ++draws.arrays_slots;
+    if (isElements) ++draws.elements_slots;
     std::uintptr_t target = 0;
     std::memcpy(&target, reinterpret_cast<const void*>(slotAddress), sizeof(target));
     Dl_info owner{};
@@ -1948,9 +2015,22 @@ void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
     const char* path = hasOwner && owner.dli_fname ? owner.dli_fname : "unresolved";
     if (hasOwner) {
         ++resolved;
-        if (std::strstr(path, "libGLESv2_angle.so")) ++angle;
-        else if (std::strstr(path, "libGLESv2.so")) ++system;
-        else ++unknown;
+        if (std::strstr(path, "libGLESv2_angle.so")) {
+            ++angle;
+            if (isArrays) ++draws.arrays_angle;
+            if (isElements) ++draws.elements_angle;
+        } else if (std::strstr(path, "libGLESv2.so")) {
+            ++system;
+            if (isArrays) ++draws.arrays_system;
+            if (isElements) ++draws.elements_system;
+        } else {
+            ++unknown;
+            if (isArrays) ++draws.arrays_other;
+            if (isElements) ++draws.elements_other;
+        }
+    } else {
+        if (isArrays) ++draws.arrays_unresolved;
+        if (isElements) ++draws.elements_unresolved;
     }
     log::info("FALKANA_GOT symbol={} owner={} address=0x{:x}", name, path,
               static_cast<unsigned long long>(target));
@@ -1970,18 +2050,22 @@ void auditCocosGlesGot() {
     }
     std::unordered_set<std::uintptr_t> seen;
     unsigned total = 0, resolved = 0, angle = 0, system = 0, unknown = 0;
+    GlesDrawImportAudit draws{};
     if (dyn.rela) {
         const auto count = dyn.relasz / sizeof(ElfW(Rela));
         for (std::size_t i = 0; i < count; ++i)
-            inspectRelocation(module, dyn, dyn.rela[i], seen, total, resolved, angle, system, unknown);
+            inspectRelocation(module, dyn, dyn.rela[i], seen, total, resolved, angle, system, unknown, draws);
     }
     if (dyn.jmprela) {
         const auto count = dyn.pltrelsz / sizeof(ElfW(Rela));
         for (std::size_t i = 0; i < count; ++i)
-            inspectRelocation(module, dyn, dyn.jmprela[i], seen, total, resolved, angle, system, unknown);
+            inspectRelocation(module, dyn, dyn.jmprela[i], seen, total, resolved, angle, system, unknown, draws);
     }
     log::info("FALKANA_GOT SUMMARY cocos_gles_slots={} resolved={} angle={} system_gles={} other_owner={} unresolved={}",
               total, resolved, angle, system, unknown, total - resolved);
+    log::info("FALKANA_GLES_DRAW_IMPORT_AUDIT glDrawArrays_slots={} system={} angle={} other={} unresolved={} glDrawElements_slots={} system={} angle={} other={} unresolved={} runtime_calls=NOT_COUNTED capture_coverage=NOT_PROVEN",
+        draws.arrays_slots, draws.arrays_system, draws.arrays_angle, draws.arrays_other, draws.arrays_unresolved,
+        draws.elements_slots, draws.elements_system, draws.elements_angle, draws.elements_other, draws.elements_unresolved);
     log::info("FALKANA_GOT audit_complete dispatch_ready={} ; owner counts cover function relocations found in loaded Cocos ELF tables", gAngleGlesDispatchReady.load() ? "yes" : "no");
 }
 
@@ -2496,6 +2580,32 @@ std::atomic<std::uint64_t> gObservedDrawNodeTriangles{0};
 std::atomic<std::uint64_t> gObservedLayerColorDraws{0};
 std::atomic<std::uint64_t> gObservedProgressTimerTriangles{0};
 std::atomic<std::uint64_t> gObservedMotionStreakSegments{0};
+std::atomic<std::uint64_t> gObservedGridBlits{0};
+std::atomic<std::uint64_t> gCapturedGridTriangles{0};
+std::atomic<std::uint64_t> gGridCaptureFailures{0};
+std::atomic<std::uint64_t> gObservedRenderTextureBegins{0};
+std::atomic<std::uint64_t> gObservedRenderTextureEnds{0};
+std::atomic<std::uint64_t> gRejectedCustomShaderDraws{0};
+std::atomic<std::uint64_t> gCapturedCustomShaderPrograms{0};
+std::atomic<std::uint64_t> gCustomShaderSourceBytes{0};
+std::atomic<std::uint64_t> gCustomShaderCompileSuccesses{0};
+std::atomic<std::uint64_t> gCustomShaderCompileFailures{0};
+struct FalkanaCapturedShaderSource {
+    std::uint64_t vertexHash = 0;
+    std::uint64_t fragmentHash = 0;
+    std::size_t vertexBytes = 0;
+    std::size_t fragmentBytes = 0;
+    std::string vertexSource;
+    std::string fragmentSource;
+    std::vector<std::uint8_t> vertexSpirv;
+    std::vector<std::uint8_t> fragmentSpirv;
+    bool backendShaderRegistered = false;
+    bool translationFailed = false;
+    std::string vertexError;
+    std::string fragmentError;
+};
+std::mutex gCustomShaderSourceMutex;
+std::unordered_map<cocos2d::CCGLProgram*, FalkanaCapturedShaderSource> gCustomShaderSources;
 std::atomic<std::uint64_t> gVulkanSuppressedGlesDraws{0};
 std::mutex gSpriteTextureInventoryMutex;
 std::unordered_set<unsigned int> gSpriteTextureNames;
@@ -2506,13 +2616,21 @@ constexpr std::size_t kMaxLoggedSpriteTextures = 32;
 // and pointer reuse without dereferencing stale pointers on the render path.
 std::mutex gTextureGenerationMutex;
 std::unordered_map<std::uintptr_t, std::uint64_t> gTextureGenerations;
-std::unordered_set<std::uint64_t> gTextureReadbackAttempts;
+struct TextureReadbackAttemptState {
+    std::uint8_t attempts = 0;
+    std::uint64_t lastFrame = 0;
+};
+std::unordered_map<std::uint64_t, TextureReadbackAttemptState> gTextureReadbackAttempts;
+std::atomic<std::uint64_t> gTextureRetryFrame{0};
+constexpr std::uint8_t kTextureReadbackMaxAttempts = 4;
 std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> gCapturedRgba8Textures;
 std::unordered_map<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> gCapturedRgba8Dimensions;
 std::unordered_set<std::uint64_t> gVulkanUploadedTextureGenerations;
 std::size_t gCapturedRgba8Bytes = 0;
-constexpr std::size_t kTextureCaptureBudgetBytes = 64u * 1024u * 1024u;
-constexpr std::size_t kTextureCaptureMaxSingleBytes = 16u * 1024u * 1024u;
+// This is a transient CPU staging budget, not a permanent texture cache.
+// Successfully uploaded generations release their RGBA8 staging bytes immediately.
+constexpr std::size_t kTextureCaptureBudgetBytes = 96u * 1024u * 1024u;
+constexpr std::size_t kTextureCaptureMaxSingleBytes = 64u * 1024u * 1024u;
 std::atomic<std::uint64_t> gNextTextureGeneration{1};
 std::atomic<std::uint64_t> gTextureCaptureSuccesses{0};
 std::atomic<std::uint64_t> gTextureCaptureBudgetDrops{0};
@@ -2534,9 +2652,15 @@ std::uint64_t findOrRegisterTextureGeneration(CCTexture2D* texture) {
 
 bool claimTextureReadbackAttempt(std::uint64_t generation) {
     if (!generation) return false;
+    const auto frame = gTextureRetryFrame.load(std::memory_order_acquire);
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     try {
-        return gTextureReadbackAttempts.insert(generation).second;
+        auto& state = gTextureReadbackAttempts[generation];
+        if (state.lastFrame == frame || state.attempts >= kTextureReadbackMaxAttempts)
+            return false;
+        state.lastFrame = frame;
+        ++state.attempts;
+        return true;
     } catch (...) {
         return false;
     }
@@ -2556,6 +2680,7 @@ std::uint64_t registerTextureGeneration(CCTexture2D* texture) {
         }
         gCapturedRgba8Dimensions.erase(old->second);
         gVulkanUploadedTextureGenerations.erase(old->second);
+        gTextureReadbackAttempts.erase(old->second);
     }
     gTextureGenerations[key] = generation;
     return generation;
@@ -2608,20 +2733,32 @@ bool uploadRetainedRgba8Texture(std::uint64_t generation, std::uint32_t width,
     if (!upload) return false;
     const bool uploaded = upload(generation, width, height, it->second.data(), it->second.size()) == 1;
     if (!uploaded) return false;
-    // The backend may already own this generation when host allocation fails.
-    // Keep the hook non-throwing; a later replay may retry the bookkeeping/upload.
+    // Record backend ownership before releasing the CPU staging copy. If the
+    // bookkeeping allocation fails, keep the bytes so a later replay can retry.
     try {
         gVulkanUploadedTextureGenerations.insert(generation);
     } catch (...) {
-        log::error("FALKANA_VK_TEXTURE_TRACKING status=FAILED generation={} reason=ALLOCATION_FAILURE backend_upload=SUCCEEDED", generation);
+        log::error("FALKANA_VK_TEXTURE_TRACKING status=FAILED generation={} reason=ALLOCATION_FAILURE backend_upload=SUCCEEDED staging=RETAINED", generation);
         return false;
     }
+
+    // The Vulkan backend has synchronously copied the supplied bytes into its
+    // upload resources. Retaining every successful RGBA8 image permanently
+    // exhausted the 64 MiB budget and caused most later scene textures to be
+    // rejected. Keep only failed/pending uploads in the CPU staging cache.
+    const auto uploadedBytes = it->second.size();
+    gCapturedRgba8Textures.erase(it);
+    gCapturedRgba8Dimensions.erase(generation);
+    gCapturedRgba8Bytes = uploadedBytes <= gCapturedRgba8Bytes
+        ? gCapturedRgba8Bytes - uploadedBytes : 0u;
     return true;
 }
 
 bool isVulkanTextureUploaded(std::uint64_t generation) {
     if (generation == FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1) return true;
     if (!generation) return false;
+    { std::lock_guard<std::mutex> targetLock(gFalkanaRenderTargetMutex);
+      for (const auto& entry : gFalkanaRenderTargetTextures) if (entry.second == generation) return true; }
     std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
     return gVulkanUploadedTextureGenerations.find(generation) != gVulkanUploadedTextureGenerations.end();
 }
@@ -2690,6 +2827,10 @@ struct FalkanaSpriteDrawRecord {
     float textureRectWidth = 0.f, textureRectHeight = 0.f;
     // Preserve the exact Cocos blend factors for Vulkan pipeline mapping.
     std::uint32_t blendSrc = 0, blendDst = 0;
+    // 0=quad sprite, 1=indexed grid triangle; sequence order is shared.
+    std::uint32_t drawKind = 0;
+    std::uint64_t renderTargetGeneration = 0;
+    std::uint64_t shaderProgramId = 0;
     // Exact Cocos quad order: top-left, bottom-left, top-right, bottom-right.
     FalkanaSpriteVertex vertices[4]{};
     float vertexZ = 0.f;
@@ -2697,12 +2838,34 @@ struct FalkanaSpriteDrawRecord {
     std::uint8_t red = 255, green = 255, blue = 255, opacity = 255;
     std::uint8_t flipX = 0, flipY = 0;
     std::uint8_t transformValid = 0;
+    std::uint32_t stencilMode = 0;
+    std::uint32_t stencilReference = 0;
+    std::uint32_t stencilCompareMask = 0xffu;
+    std::uint32_t stencilWriteMask = 0xffu;
+    std::uint32_t stencilCompareOp = GL_ALWAYS;
+    std::uint32_t stencilFailOp = GL_KEEP;
+    std::uint32_t stencilDepthFailOp = GL_KEEP;
+    std::uint32_t stencilPassOp = GL_KEEP;
+    // Current Vulkan pipeline supports full writes or the explicit stencil-mask pass only.
+    std::uint32_t colorWriteMask = 0x0fu;
+    std::uint32_t scissorEnabled = 0;
+    std::int32_t scissorX = 0;
+    std::int32_t scissorY = 0;
+    std::int32_t scissorWidth = 0;
+    std::int32_t scissorHeight = 0;
 };
 constexpr std::size_t kSpriteSnapshotCapacity = 16384;
 std::array<FalkanaSpriteDrawRecord, kSpriteSnapshotCapacity> gSpriteDrawSnapshots{};
 // Writers and frame readers share this mutex so the POD snapshot payload is never raced.
 std::mutex gSpriteSnapshotMutex;
 std::atomic<std::uint64_t> gSpriteSnapshotSequence{0};
+// Draw callbacks that cannot emit a Vulkan snapshot invalidate that Cocos frame.
+std::atomic<std::uint64_t> gVulkanCaptureFailureSequence{0};
+void markVulkanCaptureFailure(const char* reason) {
+    const auto count = gVulkanCaptureFailureSequence.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (count <= 16 || count % 120 == 0)
+        log::warn("FALKANA_VK_CAPTURE_FAILURE count={} reason={}", count, reason ? reason : "unknown");
+}
 std::atomic<std::uint64_t> gSpriteSnapshotOverwrites{0};
 std::atomic<std::uint64_t> gSpriteSnapshotsWithoutTextureGeneration{0};
 std::atomic<std::uint64_t> gValidatedSpriteFrames{0};
@@ -2710,6 +2873,7 @@ std::mutex gPendingVulkanFrameMutex;
 std::vector<FalkanaVkSpriteV1> gPendingVulkanFrame;
 std::atomic<std::uint64_t> gPendingVulkanFrameNumber{0};
 std::atomic<std::uint64_t> gVulkanPresentedFrames{0};
+std::atomic<bool> gVulkanHasPresentedFrame{false};
 std::atomic<std::uint64_t> gVulkanPresentFailures{0};
 std::atomic<std::uint64_t> gVulkanNoCaptureFrames{0};
 std::atomic<bool> gVulkanSurfaceStartInProgress{false};
@@ -2722,68 +2886,47 @@ std::atomic<bool> gVulkanSurfaceOwnershipBlockerReported{false};
 // present a Vulkan frame; GLES remains the live presentation owner.
 void tryStartVulkanSurfaceAfterThreadValidation() {
     if (!gCocosThreadCorrelationValidated.load(std::memory_order_acquire) ||
-        gVulkanSurfaceStarted.load(std::memory_order_acquire) ||
-        gVulkanSurfaceStartAttempts.load(std::memory_order_acquire) >= 3) return;
+        gVulkanSurfaceStarted.load(std::memory_order_acquire)) return;
     auto requested = reinterpret_cast<FalkanaVkStartupRequestedFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_startup_requested_v1"));
     if (!requested || requested() != 1) return;
 
-    // EGL and Vulkan WSI cannot safely compete for the same Android native
-    // window. Keep the game on its original EGL surface until the GLThread has
-    // explicitly unbound its context and destroyed that exact game surface.
-    if (!gGameEglContextUnbound.load(std::memory_order_acquire) ||
-        !gGameEglSurfaceDestroyed.load(std::memory_order_acquire)) {
-        bool expectedBlocker = false;
+    // Do not create WSI from this per-frame callback: after EGL releases its
+    // old surface, gVulkanNativeWindow may still refer to the retired window.
+    // The only authorized start point is observeEglCreateWindowSurface, which
+    // receives the replacement ANativeWindow before EGL can claim it and can
+    // atomically choose Vulkan WSI plus a Cocos pbuffer.
+    const bool eglReleased =
+        gGameEglContextUnbound.load(std::memory_order_acquire) &&
+        gGameEglSurfaceDestroyed.load(std::memory_order_acquire);
+    if (eglReleased) {
+        bool expected = false;
         if (gVulkanSurfaceOwnershipBlockerReported.compare_exchange_strong(
-                expectedBlocker, true, std::memory_order_acq_rel)) {
-            log::warn("FALKANA_VK_SURFACE_START status=BLOCKED reason=EGL_STILL_OWNS_GAME_WINDOW context_unbound={} surface_destroyed={} policy=NO_COMPETING_WSI",
-                gGameEglContextUnbound.load() ? "yes" : "no",
-                gGameEglSurfaceDestroyed.load() ? "yes" : "no");
+                expected, true, std::memory_order_acq_rel)) {
+            log::info("FALKANA_VK_SURFACE_START status=WAITING_FOR_REPLACEMENT_WINDOW reason=EGL_RELEASE_CONFIRMED action=DEFER_TO_GLTHREAD_SURFACE_CREATE_CALLBACK policy=NO_STALE_NATIVE_WINDOW");
         }
         return;
     }
 
     bool expected = false;
-    if (!gVulkanSurfaceStartInProgress.compare_exchange_strong(
-            expected, true, std::memory_order_acq_rel)) return;
-
-    ANativeWindow* window = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(gVulkanWindowMutex);
-        window = gVulkanNativeWindow;
-        if (window) ANativeWindow_acquire(window);
+    if (gVulkanSurfaceOwnershipBlockerReported.compare_exchange_strong(
+            expected, true, std::memory_order_acq_rel)) {
+        log::warn("FALKANA_VK_SURFACE_START status=BLOCKED reason=EGL_STILL_OWNS_GAME_WINDOW context_unbound={} surface_destroyed={} policy=NO_COMPETING_WSI",
+            gGameEglContextUnbound.load(std::memory_order_acquire) ? "yes" : "no",
+            gGameEglSurfaceDestroyed.load(std::memory_order_acquire) ? "yes" : "no");
     }
-    if (!window) {
-        gVulkanSurfaceStartInProgress.store(false, std::memory_order_release);
-        return;
-    }
-
-    gVulkanSurfaceStartAttempts.fetch_add(1, std::memory_order_acq_rel);
-    const int width = ANativeWindow_getWidth(window);
-    const int height = ANativeWindow_getHeight(window);
-    auto start = reinterpret_cast<int (*)(void*, std::uint32_t, std::uint32_t)>(
-        dlsym(RTLD_DEFAULT, "falkana_vk_start_v1"));
-    const bool started = start && width > 0 && height > 0 &&
-        start(window, static_cast<std::uint32_t>(width),
-              static_cast<std::uint32_t>(height)) == 1;
-    ANativeWindow_release(window);
-    if (started) {
-        gVulkanSurfaceStarted.store(true, std::memory_order_release);
-        uploadPendingRgba8Textures();
-        log::info("FALKANA_VK_SURFACE_START status=READY surface=CREATED swapchain=CREATED frame_presented=NO gles_owner=UNCHANGED");
-    } else {
-        log::warn("FALKANA_VK_SURFACE_START status=RETRYABLE_FAILURE width={} height={} start_export={} frame_presented=NO",
-                  width, height, start ? "yes" : "no");
-    }
-    gVulkanSurfaceStartInProgress.store(false, std::memory_order_release);
 }
 
-bool isSupportedCocosBlendFactor(std::uint32_t factor) {
+bool isSupportedCocosBlendFactor(std::uint32_t factor, bool sourceFactor) {
     switch (factor) {
         case 0x0000u: case 0x0001u:
         case 0x0300u: case 0x0301u: case 0x0302u: case 0x0303u:
         case 0x0304u: case 0x0305u: case 0x0306u: case 0x0307u:
             return true;
+        // Vulkan permits SRC_ALPHA_SATURATE only as the source color factor.
+        // Accepting it as a destination factor creates an invalid pipeline.
+        case 0x0308u: // GL_SRC_ALPHA_SATURATE
+            return sourceFactor;
         default:
             return false;
     }
@@ -2798,10 +2941,47 @@ void clearPendingVulkanFrame() {
     gPendingVulkanFrameNumber.store(0, std::memory_order_release);
 }
 
-void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
+bool isVulkanSpriteProgramSupported(cocos2d::CCGLProgram* program) {
+    if (!program) return false;
+    auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
+    auto* supported = cache ? cache->programForKey(kCCShader_PositionTextureColor) : nullptr;
+    if (supported && program == supported) return true;
+    std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+    const auto it = gCustomShaderSources.find(program);
+    return it != gCustomShaderSources.end() && it->second.backendShaderRegistered;
+}
+bool isVulkanSpriteShaderSupported(cocos2d::CCNode* node) {
+    return node && isVulkanSpriteProgramSupported(node->getShaderProgram());
+}
+std::uint64_t vulkanCustomShaderProgramId(cocos2d::CCGLProgram* program) {
+    if (!program) return 0u;
+    auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
+    auto* stock = cache ? cache->programForKey(kCCShader_PositionTextureColor) : nullptr;
+    if (program == stock) return 0u;
+    std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+    const auto it = gCustomShaderSources.find(program);
+    return it != gCustomShaderSources.end() && it->second.backendShaderRegistered
+        ? static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(program)) : 0u;
+}
+void rejectUnsupportedSpriteShader(cocos2d::CCNode* node, const char* drawable) {
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
+    if (!isVulkanSpriteShaderSupported(node)) {
+        gRejectedCustomShaderDraws.fetch_add(1, std::memory_order_relaxed);
+        markVulkanCaptureFailure(drawable);
+    }
+}
+
+void validateCapturedSpriteFrame(std::uint64_t firstSequence, std::uint64_t firstFailureSequence) {
     clearPendingVulkanFrame();
-    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+    gVulkanSceneCoverageReady.store(false, std::memory_order_release);
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
     const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+    const auto endFailureSequence = gVulkanCaptureFailureSequence.load(std::memory_order_acquire);
+    const auto captureFailures = endFailureSequence - firstFailureSequence;
+    if (captureFailures != 0) {
+        log::warn("FALKANA_VK_FRAME_STAGE status=INCOMPLETE reason=UNSNAPSHOTTED_DRAW_CALLBACK failures={}", captureFailures);
+        return;
+    }
     if (endSequence <= firstSequence) return;
     const auto count = endSequence - firstSequence;
     if (count > kSpriteSnapshotCapacity) {
@@ -2810,9 +2990,11 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         return;
     }
 
+    std::size_t renderTargetRecords = 0;
     std::size_t missingGeneration = 0;
     std::size_t invalidTransform = 0;
     std::size_t unsupportedBlend = 0;
+    std::size_t unsupportedColorMask = 0;
     std::vector<FalkanaVkSpriteV1> batch;
     try {
         batch.reserve(static_cast<std::size_t>(count));
@@ -2825,6 +3007,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         for (std::uint64_t sequence = firstSequence; sequence < endSequence; ++sequence) {
             const auto& snapshot = gSpriteDrawSnapshots[
                 static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity)];
+            if (snapshot.renderTargetGeneration != 0) { ++renderTargetRecords; continue; }
             if (!snapshot.textureGeneration || !isVulkanTextureUploaded(snapshot.textureGeneration)) {
                 ++missingGeneration;
                 continue;
@@ -2836,15 +3019,37 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
             // Common Cocos blend factors are mapped to cached Vulkan
             // graphics-pipeline variants. Unsupported extension/constant
             // factors remain excluded rather than being rendered incorrectly.
-            if (!isSupportedCocosBlendFactor(snapshot.blendSrc) ||
-                !isSupportedCocosBlendFactor(snapshot.blendDst)) {
+            if (!isSupportedCocosBlendFactor(snapshot.blendSrc, true) ||
+                !isSupportedCocosBlendFactor(snapshot.blendDst, false)) {
                 ++unsupportedBlend;
+                continue;
+            }
+            // Partial GL channel masks are not represented by the Vulkan pipeline ABI.
+            // All-off is allowed only for the explicit stencil-mask pass.
+            if (snapshot.colorWriteMask != 0x0fu &&
+                !(snapshot.colorWriteMask == 0u && snapshot.stencilMode == 1u)) {
+                ++unsupportedColorMask;
                 continue;
             }
             FalkanaVkSpriteV1 sprite{};
             sprite.texture_generation = snapshot.textureGeneration;
             sprite.blend_src = snapshot.blendSrc;
             sprite.blend_dst = snapshot.blendDst;
+            sprite.draw_kind = snapshot.drawKind;
+            sprite.shader_program_id = snapshot.shaderProgramId;
+            sprite.stencil_mode = snapshot.stencilMode;
+            sprite.stencil_reference = snapshot.stencilReference;
+            sprite.stencil_compare_mask = snapshot.stencilCompareMask;
+            sprite.stencil_write_mask = snapshot.stencilWriteMask;
+            sprite.stencil_compare_op = snapshot.stencilCompareOp;
+            sprite.stencil_fail_op = snapshot.stencilFailOp;
+            sprite.stencil_depth_fail_op = snapshot.stencilDepthFailOp;
+            sprite.stencil_pass_op = snapshot.stencilPassOp;
+            sprite.scissor_enabled = snapshot.scissorEnabled;
+            sprite.scissor_x = snapshot.scissorX;
+            sprite.scissor_y = snapshot.scissorY;
+            sprite.scissor_width = snapshot.scissorWidth;
+            sprite.scissor_height = snapshot.scissorHeight;
             for (std::size_t vertex = 0; vertex < 4; ++vertex) {
                 const auto& source = snapshot.vertices[vertex];
                 auto& target = sprite.vertices[vertex];
@@ -2863,8 +3068,13 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
-        unsupportedBlend == 0 && batch.size() == count;
+        unsupportedBlend == 0 && unsupportedColorMask == 0 && batch.size() + renderTargetRecords == count;
+    // This is an opt-in device handoff test, not a claim of final visual parity.
+    // Require every captured record in this Cocos frame to have a Vulkan texture,
+    // transform, and supported blend mapping before allowing the next-window test.
     const std::size_t stagedCount = batch.size();
+    gVulkanSceneCoverageReady.store(completeSnapshot && stagedCount != 0,
+                                    std::memory_order_release);
 
     // Keep the Vulkan image advancing when an individual texture or drawable
     // cannot be represented. Previously one missing texture invalidated the
@@ -2876,16 +3086,18 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0 || !completeSnapshot) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} partial_submit={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} submit={}",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} unsupported_color_mask={} capture_complete={} batch_staged={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} vk_queue_submit=NO present=NO render_path=CAPTURE_ONLY",
                   frame, count, stagedCount, missingGeneration, invalidTransform, unsupportedBlend,
-                  completeSnapshot ? "yes" : "no", hasRenderableSprites ? "yes" : "no",
+                  unsupportedColorMask, completeSnapshot ? "yes" : "no", hasRenderableSprites ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
                   gObservedParticleDraws.load(), gObservedParticleQuads.load(),
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
                   gObservedDrawNodeTriangles.load(), gObservedLayerColorDraws.load(),
                   gObservedProgressTimerTriangles.load(), gObservedMotionStreakSegments.load(),
-                  gVulkanSuppressedGlesDraws.load(),
-                  !hasRenderableSprites ? "EMPTY" : (completeSnapshot ? "READY_FOR_SWAP" : "PARTIAL_FOR_SWAP"));
+                  gVulkanSuppressedGlesDraws.load());
+        log::info("FALKANA_VK_UNSUPPORTED_PATHS grid_blits={} grid_triangles_captured={} grid_capture_failures={} render_texture_begin={} render_texture_end={} render_texture_backend=GLES_FBO custom_shader_draws={} ordered_draw_stream=SPRITE_PLUS_GRID_TRIANGLE_SINGLE_PASS policy=KEEP_GLES_OWNER",
+                  gObservedGridBlits.load(), gCapturedGridTriangles.load(), gGridCaptureFailures.load(),
+                  gObservedRenderTextureBegins.load(), gObservedRenderTextureEnds.load(), gRejectedCustomShaderDraws.load());
     }
 }
 
@@ -2895,6 +3107,19 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         reinterpret_cast<std::uintptr_t>(surface) !=
             gVulkanPbufferSurface.load(std::memory_order_acquire)) return;
 
+    // Never present a partial scene: missing textures, unsupported blend state,
+    // snapshot overflow, or invalid transforms must keep GLES as the owner.
+    // This also prevents a partial Vulkan frame from authorizing GLES suppression.
+    if (!gVulkanSceneCoverageReady.load(std::memory_order_acquire)) {
+        gVulkanHasPresentedFrame.store(false, std::memory_order_release);
+        const auto skipped = gVulkanIncompleteSceneFrames.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (skipped <= 8 || skipped % 120 == 0) {
+            log::warn("FALKANA_VK_PRESENT status=SKIPPED reason=SCENE_COVERAGE_INCOMPLETE skipped_total={} policy=KEEP_GLES_OWNER",
+                skipped);
+        }
+        return;
+    }
+
     std::vector<FalkanaVkSpriteV1> frame;
     std::uint64_t frameNumber = 0;
     {
@@ -2903,6 +3128,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         frameNumber = gPendingVulkanFrameNumber.exchange(0, std::memory_order_acq_rel);
     }
     if (frame.empty()) {
+        gVulkanHasPresentedFrame.store(false, std::memory_order_release);
         const auto skipped = gVulkanNoCaptureFrames.fetch_add(1, std::memory_order_relaxed) + 1;
         if (skipped <= 8 || skipped % 120 == 0) {
             log::warn("FALKANA_VK_PRESENT status=SKIPPED reason=NO_COMPLETE_CAPTURED_FRAME skipped_total={}", skipped);
@@ -2910,18 +3136,22 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         return;
     }
 
-    auto render = reinterpret_cast<FalkanaVkRenderSpritesFn>(
-        dlsym(RTLD_DEFAULT, "falkana_vk_render_sprites_v1"));
+    auto render = reinterpret_cast<FalkanaVkRenderDrawsFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_render_draws_v1"));
     if (!render) {
+        gVulkanHasPresentedFrame.store(false, std::memory_order_release);
         log::error("FALKANA_VK_PRESENT status=FAILED reason=RENDER_EXPORT_NOT_VISIBLE");
         return;
     }
     const bool presented = render(frame.data(), frame.size()) == 1;
+    // A takeover request is not proof that Vulkan owns presentation. Only
+    // suppress GLES after the backend reports successful queue submit/present.
+    gVulkanHasPresentedFrame.store(presented, std::memory_order_release);
     const auto resultCount = presented
         ? gVulkanPresentedFrames.fetch_add(1, std::memory_order_relaxed) + 1
         : gVulkanPresentFailures.fetch_add(1, std::memory_order_relaxed) + 1;
     if (resultCount <= 8 || resultCount % 120 == 0) {
-        log::info("FALKANA_VK_PRESENT frame={} sprites={} present_api={} result_count={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
+        log::info("FALKANA_VK_PRESENT frame={} ordered_draws={} present_api={} result_count={} visual_validation=REQUIRED handoff=EXPERIMENTAL_PBUFFER_AFTER_EGL_SWAP",
             frameNumber, frame.size(), presented ? "PASS" : "FAIL", resultCount);
     }
 }
@@ -2932,18 +3162,493 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
 bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
                                unsigned int width, unsigned int height,
                                GLenum& framebufferStatus);
+std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture);
+
+
+// Capture the Cocos GL stencil state after the original draw. Cocos' standard
+// ClippingNode mask pass disables color writes and uses GL_INVERT on stencil
+// failure; the following child pass uses GL_EQUAL/GL_NOTEQUAL with color writes.
+void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
+    // Scissor is independent of stencil and must be captured for every drawable.
+    snapshot.scissorEnabled = glIsEnabled(GL_SCISSOR_TEST) ? 1u : 0u;
+    if (snapshot.scissorEnabled) {
+        GLint box[4] = {0, 0, 0, 0};
+        glGetIntegerv(GL_SCISSOR_BOX, box);
+        snapshot.scissorX = box[0];
+        snapshot.scissorY = box[1];
+        snapshot.scissorWidth = std::max(0, box[2]);
+        snapshot.scissorHeight = std::max(0, box[3]);
+    }
+    GLboolean colorMask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
+    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+    snapshot.colorWriteMask =
+        (colorMask[0] == GL_TRUE ? 0x1u : 0u) |
+        (colorMask[1] == GL_TRUE ? 0x2u : 0u) |
+        (colorMask[2] == GL_TRUE ? 0x4u : 0u) |
+        (colorMask[3] == GL_TRUE ? 0x8u : 0u);
+    if (!glIsEnabled(GL_STENCIL_TEST)) return;
+    GLint stencilFail = GL_KEEP, stencilDepthFail = GL_KEEP, stencilPass = GL_KEEP, stencilFunc = GL_ALWAYS;
+    GLint reference = 0, compareMask = 0xff, writeMask = 0xff;
+    glGetIntegerv(GL_STENCIL_FAIL, &stencilFail);
+    glGetIntegerv(GL_STENCIL_PASS_DEPTH_FAIL, &stencilDepthFail);
+    glGetIntegerv(GL_STENCIL_PASS_DEPTH_PASS, &stencilPass);
+    glGetIntegerv(GL_STENCIL_FUNC, &stencilFunc);
+    glGetIntegerv(GL_STENCIL_REF, &reference);
+    glGetIntegerv(GL_STENCIL_VALUE_MASK, &compareMask);
+    glGetIntegerv(GL_STENCIL_WRITEMASK, &writeMask);
+    const bool colorDisabled = colorMask[0] == GL_FALSE && colorMask[1] == GL_FALSE &&
+        colorMask[2] == GL_FALSE && colorMask[3] == GL_FALSE;
+    snapshot.stencilFailOp = static_cast<std::uint32_t>(stencilFail);
+    snapshot.stencilDepthFailOp = static_cast<std::uint32_t>(stencilDepthFail);
+    snapshot.stencilPassOp = static_cast<std::uint32_t>(stencilPass);
+    snapshot.stencilCompareOp = static_cast<std::uint32_t>(stencilFunc);
+    const bool writesStencil = stencilFail != GL_KEEP || stencilDepthFail != GL_KEEP || stencilPass != GL_KEEP;
+    if (colorDisabled && writesStencil) {
+        snapshot.stencilMode = 1u;
+    } else if (stencilFunc != GL_ALWAYS || writesStencil) {
+        // Stencil can be updated while color writes remain enabled (for example
+        // GL_ALWAYS + GL_REPLACE). It still needs a stencil-enabled Vulkan pipeline.
+        snapshot.stencilMode = 2u;
+    }
+    snapshot.stencilReference = static_cast<std::uint32_t>(reference);
+    snapshot.stencilCompareMask = static_cast<std::uint32_t>(compareMask);
+    snapshot.stencilWriteMask = static_cast<std::uint32_t>(writeMask);
+}
+
+// Capture the original Cocos GLSL ES byte arrays and submit them to the
+// runtime shaderc compiler. Compilation is a separate step from pipeline creation:
+// a successful SPIR-V result is not yet a drawable Vulkan program.
+std::uint64_t falkanaShaderSourceHash(const char* source) {
+    if (!source) return 0;
+    std::uint64_t hash = 1469598103934665603ull;
+    for (const auto* p = reinterpret_cast<const unsigned char*>(source); *p; ++p) {
+        hash ^= *p;
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+
+// Observe every Cocos shader bind, including custom node classes that do not
+// inherit from the sprite hooks. Only the exact stock textured-color program
+// currently matches the Vulkan sprite fragment/vertex pipeline.
+using FalkanaVkCompileGlslFn = int (*)(std::uint32_t, const char*, std::size_t,
+    void*, std::size_t, std::size_t*, char*, std::size_t);
+using FalkanaVkRegisterCustomShaderFn = int (*)(std::uint64_t, const void*, std::size_t, const void*, std::size_t);
+
+bool compileCapturedShaderToSpirv(std::uint32_t stage, const std::string& source,
+                                  std::vector<std::uint8_t>& spirv, std::string& error) {
+    auto compile = reinterpret_cast<FalkanaVkCompileGlslFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_compile_glsl_to_spirv_v1"));
+    if (!compile) {
+        error = "runtime shaderc bridge export unavailable";
+        return false;
+    }
+    std::size_t required = 0;
+    char diagnostic[2048]{};
+    (void)compile(stage, source.data(), source.size(), nullptr, 0,
+                  &required, diagnostic, sizeof(diagnostic));
+    if (!required || required > 4u * 1024u * 1024u) {
+        error = diagnostic[0] ? diagnostic : "shaderc returned invalid SPIR-V size";
+        return false;
+    }
+    try {
+        spirv.resize(required);
+    } catch (...) {
+        error = "SPIR-V output allocation failed";
+        return false;
+    }
+    if (!compile(stage, source.data(), source.size(), spirv.data(), spirv.size(),
+                 &required, diagnostic, sizeof(diagnostic))) {
+        spirv.clear();
+        error = diagnostic[0] ? diagnostic : "shaderc compilation failed";
+        return false;
+    }
+    std::uint32_t spirvMagic = 0;
+    if (spirv.size() >= sizeof(spirvMagic))
+        std::memcpy(&spirvMagic, spirv.data(), sizeof(spirvMagic));
+    if (required != spirv.size() || required < 20u ||
+        (required % 4u) != 0u || spirvMagic != 0x07230203u) {
+        spirv.clear();
+        error = "shaderc returned malformed SPIR-V";
+        return false;
+    }
+    return true;
+}
+
+bool registerCapturedCustomShader(cocos2d::CCGLProgram* program) {
+    if (!program) return false;
+    auto registerShader = reinterpret_cast<FalkanaVkRegisterCustomShaderFn>(
+        dlsym(RTLD_DEFAULT, "falkana_vk_register_custom_shader_v1"));
+    if (!registerShader) return false;
+    std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+    auto it = gCustomShaderSources.find(program);
+    if (it == gCustomShaderSources.end()) return false;
+    auto& record = it->second;
+    if (record.backendShaderRegistered) return true;
+    if (record.translationFailed) return false;
+    if (record.vertexSpirv.empty() || record.fragmentSpirv.empty()) {
+        std::string vertexError, fragmentError;
+        if (!compileCapturedShaderToSpirv(FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource,
+                                          record.vertexSpirv, vertexError) ||
+            !compileCapturedShaderToSpirv(FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource,
+                                          record.fragmentSpirv, fragmentError)) {
+            record.translationFailed = true;
+            record.vertexError = vertexError;
+            record.fragmentError = fragmentError;
+            log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION status=FAILED_LAZY cached=yes vertex_error={} fragment_error={}",
+                vertexError.empty() ? "none" : vertexError,
+                fragmentError.empty() ? "none" : fragmentError);
+            return false;
+        }
+    }
+    const auto id = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(program));
+    if (!registerShader(id, record.vertexSpirv.data(), record.vertexSpirv.size(),
+                        record.fragmentSpirv.data(), record.fragmentSpirv.size())) return false;
+    record.backendShaderRegistered = true;
+    log::info("FALKANA_CUSTOM_SHADER_BACKEND status=SHADER_MODULES_REGISTERED program={} vertex_bytes={} fragment_bytes={} pipeline=LAZY_ON_FIRST_DRAW interface=SPRITE_POSITION_UV_COLOR_TEXTURE",
+        id, record.vertexSpirv.size(), record.fragmentSpirv.size());
+    return true;
+}
+
+class $modify(FalkanaProbeGLProgram, CCGLProgram) {
+    bool initWithVertexShaderByteArray(const char* vertexSource, const char* fragmentSource) {
+        const bool initialized = CCGLProgram::initWithVertexShaderByteArray(vertexSource, fragmentSource);
+        if (initialized && vertexSource && fragmentSource) {
+            FalkanaCapturedShaderSource record{};
+            record.vertexHash = falkanaShaderSourceHash(vertexSource);
+            record.fragmentHash = falkanaShaderSourceHash(fragmentSource);
+            record.vertexBytes = std::strlen(vertexSource);
+            record.fragmentBytes = std::strlen(fragmentSource);
+            record.vertexSource.assign(vertexSource, record.vertexBytes);
+            record.fragmentSource.assign(fragmentSource, record.fragmentBytes);
+            if (!isVulkanSpriteProgramSupported(this)) {
+                {
+                    std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+                    gCustomShaderSources[this] = record;
+                }
+                gCapturedCustomShaderPrograms.fetch_add(1, std::memory_order_relaxed);
+                gCustomShaderSourceBytes.fetch_add(record.vertexBytes + record.fragmentBytes,
+                    std::memory_order_relaxed);
+                if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+                    std::vector<std::uint8_t> vertexSpirv;
+                    std::vector<std::uint8_t> fragmentSpirv;
+                    std::string vertexError, fragmentError;
+                    const bool vertexCompiled = compileCapturedShaderToSpirv(
+                        FALKANA_VK_SHADER_VERTEX_V1, record.vertexSource, vertexSpirv, vertexError);
+                    const bool fragmentCompiled = compileCapturedShaderToSpirv(
+                        FALKANA_VK_SHADER_FRAGMENT_V1, record.fragmentSource, fragmentSpirv, fragmentError);
+                    const bool bothCompiled = vertexCompiled && fragmentCompiled;
+                    if (bothCompiled) {
+                        {
+                            std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+                            auto& stored = gCustomShaderSources[this];
+                            stored = record;
+                            stored.vertexSpirv = std::move(vertexSpirv);
+                            stored.fragmentSpirv = std::move(fragmentSpirv);
+                        }
+                        gCustomShaderCompileSuccesses.fetch_add(1, std::memory_order_relaxed);
+                        const bool registered = registerCapturedCustomShader(this);
+                        log::info("FALKANA_CUSTOM_SHADER_TRANSLATION compile=SPIRV_READY pipeline={} program_id={} vertex_error=none fragment_error=none",
+                            registered ? "REGISTERED" : "PENDING_DEVICE_READY",
+                            static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(this)));
+                    } else {
+                        gCustomShaderCompileFailures.fetch_add(1, std::memory_order_relaxed);
+                        {
+                            std::lock_guard<std::mutex> lock(gCustomShaderSourceMutex);
+                            auto& stored = gCustomShaderSources[this];
+                            stored = record;
+                            stored.translationFailed = true;
+                            stored.vertexError = vertexError;
+                            stored.fragmentError = fragmentError;
+                        }
+                        log::warn("FALKANA_CUSTOM_SHADER_TRANSLATION compile=FAILED cached=yes vertex_spirv_bytes={} fragment_spirv_bytes={} vertex_error={} fragment_error={}",
+                            vertexSpirv.size(), fragmentSpirv.size(),
+                            vertexError.empty() ? "none" : vertexError,
+                            fragmentError.empty() ? "none" : fragmentError);
+                    }
+                }
+            }
+        }
+        return initialized;
+    }
+
+    void use() {
+        if (gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
+            gVulkanRenderTextureDepth == 0 && !isVulkanSpriteProgramSupported(this)) {
+            (void)registerCapturedCustomShader(this);
+        }
+        CCGLProgram::use();
+    }
+};
+
+// Convert Cocos grid triangles into ordered Vulkan draw records. Each triangle
+// keeps its three original vertices and is tagged as an indexed-triangle command;
+// sprites and grid commands are submitted together in one render pass/present.
+bool captureGridTriangles(CCTexture2D* texture, cocos2d::CCGLProgram* shaderProgram,
+                           GLvoid* rawTexCoords, GLvoid* rawVertices, GLushort* indices,
+                           const cocos2d::CCSize& gridSize, const char* source) {
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return true;
+    if (!texture || !rawTexCoords || !rawVertices || !indices ||
+        !std::isfinite(gridSize.width) || !std::isfinite(gridSize.height) ||
+        gridSize.width < 1.f || gridSize.height < 1.f ||
+        std::floor(gridSize.width) != gridSize.width ||
+        std::floor(gridSize.height) != gridSize.height) {
+        markVulkanCaptureFailure(source);
+        return false;
+    }
+
+    const auto columns = static_cast<std::size_t>(gridSize.width);
+    const auto rows = static_cast<std::size_t>(gridSize.height);
+    const auto maxSize = std::numeric_limits<std::size_t>::max();
+    if (columns == maxSize || rows == maxSize ||
+        columns > maxSize / rows ||
+        (columns + 1u) > maxSize / (rows + 1u)) {
+        markVulkanCaptureFailure("grid dimensions overflow");
+        return false;
+    }
+    const std::size_t vertexCount = (columns + 1u) * (rows + 1u);
+    const std::size_t cells = columns * rows;
+    if (cells > maxSize / 6u) {
+        markVulkanCaptureFailure("grid index count overflow");
+        return false;
+    }
+    const std::size_t indexCount = cells * 6u;
+    if (!vertexCount || !indexCount || indexCount / 3u > kSpriteSnapshotCapacity) {
+        markVulkanCaptureFailure("grid mesh exceeds bounded frame snapshot capacity");
+        return false;
+    }
+
+    auto* texCoords = static_cast<const ccTex2F*>(rawTexCoords);
+    auto* vertices = static_cast<const ccVertex3F*>(rawVertices);
+    const auto generation = ensureVulkanTextureReady(texture);
+    auto* director = CCDirector::sharedDirector();
+    const auto origin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
+    const auto visible = director ? director->getVisibleSize() : cocos2d::CCSize{};
+    if (!generation || !director || visible.width <= 0.f || visible.height <= 0.f) {
+        markVulkanCaptureFailure("grid texture upload or Cocos visible-space unavailable");
+        return false;
+    }
+
+    GLint blendSrc = GL_ONE, blendDst = GL_ZERO;
+    GLint blendSrcAlpha = GL_ONE, blendDstAlpha = GL_ZERO;
+    glGetIntegerv(GL_BLEND_SRC_RGB, &blendSrc);
+    glGetIntegerv(GL_BLEND_DST_RGB, &blendDst);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &blendSrcAlpha);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &blendDstAlpha);
+    // The current Vulkan pipeline ABI carries one source/destination pair for
+    // both color and alpha. Never silently flatten glBlendFuncSeparate state:
+    // a grid rendered with different alpha factors would otherwise diverge.
+    if (blendSrcAlpha != blendSrc || blendDstAlpha != blendDst) {
+        markVulkanCaptureFailure("grid uses separate RGB/alpha blend factors unsupported by current Vulkan pipeline ABI");
+        return false;
+    }
+    std::vector<FalkanaSpriteDrawRecord> triangles;
+    try {
+        triangles.reserve(indexCount / 3u);
+        for (std::size_t i = 0; i < indexCount; i += 3u) {
+            const auto ia = static_cast<std::size_t>(indices[i]);
+            const auto ib = static_cast<std::size_t>(indices[i + 1u]);
+            const auto ic = static_cast<std::size_t>(indices[i + 2u]);
+            if (ia >= vertexCount || ib >= vertexCount || ic >= vertexCount) {
+                markVulkanCaptureFailure("grid index references vertex outside grid allocation");
+                return false;
+            }
+            const std::size_t ids[3] = {ia, ib, ic};
+            FalkanaSpriteDrawRecord record{};
+            record.texture = reinterpret_cast<std::uintptr_t>(texture);
+            record.textureGeneration = generation;
+            record.glTexture = texture->getName();
+            record.textureWidth = texture->getPixelsWide();
+            record.textureHeight = texture->getPixelsHigh();
+            record.blendSrc = static_cast<std::uint32_t>(blendSrc);
+            record.blendDst = static_cast<std::uint32_t>(blendDst);
+            record.drawKind = 1u;
+            record.shaderProgramId = vulkanCustomShaderProgramId(shaderProgram);
+            record.transformValid = 1u;
+            for (std::size_t v = 0; v < 3u; ++v) {
+                const auto& src = vertices[ids[v]];
+                const auto& uv = texCoords[ids[v]];
+                auto& dst = record.vertices[v];
+                if (!std::isfinite(src.x) || !std::isfinite(src.y) ||
+                    !std::isfinite(uv.u) || !std::isfinite(uv.v)) {
+                    markVulkanCaptureFailure("grid contains non-finite vertex or UV");
+                    return false;
+                }
+                dst.x = 2.f * (src.x - origin.x) / visible.width - 1.f;
+                dst.y = 2.f * (src.y - origin.y) / visible.height - 1.f;
+                dst.z = src.z;
+                dst.u = uv.u;
+                dst.v = uv.v;
+                dst.red = dst.green = dst.blue = dst.alpha = 255u;
+            }
+            record.vertices[3] = record.vertices[2]; // degenerate second strip triangle
+            captureVulkanStencilState(record);
+            triangles.emplace_back(record);
+        }
+    } catch (...) {
+        markVulkanCaptureFailure("grid triangle snapshot allocation failed");
+        return false;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+        for (const auto& record : triangles) {
+            const auto sequence = gSpriteSnapshotSequence.fetch_add(1, std::memory_order_relaxed);
+            gSpriteDrawSnapshots[static_cast<std::size_t>(sequence % kSpriteSnapshotCapacity)] = record;
+        }
+    }
+    gCapturedGridTriangles.fetch_add(static_cast<std::uint64_t>(triangles.size()), std::memory_order_relaxed);
+    return true;
+}
+
+// Concrete Grid3D and TiledGrid3D hooks below capture their indexed triangles.
+// Do not reject the abstract base hook: doing so would invalidate a successfully
+// captured subclass when Cocos dispatches through the base implementation.
+
+class $modify(FalkanaProbeGrid3D, CCGrid3D) {
+    void blit() {
+        CCGrid3D::blit();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
+        if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
+            !captureGridTriangles(m_pTexture, m_pShaderProgram, m_pTexCoordinates, m_pVertices, m_pIndices,
+                                  m_sGridSize, "CCGrid3D mesh capture failed")) {
+            gGridCaptureFailures.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCGrid3D shader or mesh state is not representable");
+        }
+    }
+};
+
+class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
+    void blit() {
+        CCTiledGrid3D::blit();
+        if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
+        if (!isVulkanSpriteProgramSupported(m_pShaderProgram) ||
+            !captureGridTriangles(m_pTexture, m_pShaderProgram, m_pTexCoordinates, m_pVertices, m_pIndices,
+                                  m_sGridSize, "CCTiledGrid3D mesh capture failed")) {
+            gGridCaptureFailures.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCTiledGrid3D shader or mesh state is not representable");
+        }
+    }
+};
+
+class $modify(FalkanaProbeRenderTexture, CCRenderTexture) {
+    void begin() {
+        const bool capture = gVulkanCaptureEnabled.load(std::memory_order_acquire);
+        if (capture) {
+            gObservedRenderTextureBegins.fetch_add(1, std::memory_order_relaxed);
+            ++gVulkanRenderTextureDepth;
+        }
+        CCRenderTexture::begin();
+        if (!capture) return;
+        auto* outputSprite = getSprite();
+        auto* outputTexture = outputSprite ? outputSprite->getTexture() : nullptr;
+        const auto width = outputTexture ? outputTexture->getPixelsWide() : 0u;
+        const auto height = outputTexture ? outputTexture->getPixelsHigh() : 0u;
+        const auto generation = outputTexture ? findOrRegisterTextureGeneration(outputTexture) : 0u;
+        auto create = reinterpret_cast<FalkanaVkCreateRenderTargetFn>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_create_render_target_v1"));
+        if (!generation || !width || !height || !create || create(generation, width, height) != 1) {
+            gFalkanaRenderTargetStack.push_back({});
+            markVulkanCaptureFailure("Vulkan RenderTexture target creation failed");
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lock(gFalkanaRenderTargetMutex);
+            gFalkanaRenderTargetTextures[reinterpret_cast<std::uintptr_t>(outputTexture)] = generation;
+        }
+        gFalkanaRenderTargetStack.push_back({generation,
+            gSpriteSnapshotSequence.load(std::memory_order_acquire), width, height});
+        log::info("FALKANA_VK_RENDER_TARGET status=CREATED generation={} size={}x{} source=CCRenderTexture::begin",
+            generation, width, height);
+    }
+    void end() {
+        const bool capture = gVulkanCaptureEnabled.load(std::memory_order_acquire);
+        const auto scope = (!gFalkanaRenderTargetStack.empty()) ? gFalkanaRenderTargetStack.back() : FalkanaRenderTargetScope{};
+        CCRenderTexture::end();
+        if (!capture) return;
+        gObservedRenderTextureEnds.fetch_add(1, std::memory_order_relaxed);
+        if (gVulkanRenderTextureDepth > 0) --gVulkanRenderTextureDepth;
+        else markVulkanCaptureFailure("CCRenderTexture end without matching begin");
+        if (!gFalkanaRenderTargetStack.empty()) gFalkanaRenderTargetStack.pop_back();
+        if (!scope.generation) return;
+        const auto endSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+        if (endSequence < scope.firstSequence || endSequence - scope.firstSequence > kSpriteSnapshotCapacity) {
+            markVulkanCaptureFailure("RenderTexture snapshot range overflow");
+            return;
+        }
+        std::vector<FalkanaVkSpriteV1> draws;
+        try { draws.reserve(static_cast<std::size_t>(endSequence - scope.firstSequence)); }
+        catch (...) { markVulkanCaptureFailure("RenderTexture Vulkan batch allocation failed"); return; }
+        {
+            std::lock_guard<std::mutex> lock(gSpriteSnapshotMutex);
+            for (auto seq=scope.firstSequence; seq<endSequence; ++seq) {
+                const auto& snap=gSpriteDrawSnapshots[static_cast<std::size_t>(seq % kSpriteSnapshotCapacity)];
+                if (snap.renderTargetGeneration != scope.generation) continue;
+                if (!snap.textureGeneration || !snap.transformValid ||
+                    !isSupportedCocosBlendFactor(snap.blendSrc,true) ||
+                    !isSupportedCocosBlendFactor(snap.blendDst,false) ||
+                    (snap.colorWriteMask != 0x0fu &&
+                     !(snap.colorWriteMask == 0u && snap.stencilMode == 1u))) {
+                    markVulkanCaptureFailure("RenderTexture contains an unsupported Vulkan drawable");
+                    draws.clear();
+                    break;
+                }
+                FalkanaVkSpriteV1 d{};
+                d.texture_generation=snap.textureGeneration; d.blend_src=snap.blendSrc;
+                d.blend_dst=snap.blendDst; d.draw_kind=snap.drawKind; d.shader_program_id=snap.shaderProgramId;
+                d.stencil_mode=snap.stencilMode; d.stencil_reference=snap.stencilReference;
+                d.stencil_compare_mask=snap.stencilCompareMask; d.stencil_write_mask=snap.stencilWriteMask;
+                d.stencil_compare_op=snap.stencilCompareOp; d.stencil_fail_op=snap.stencilFailOp;
+                d.stencil_depth_fail_op=snap.stencilDepthFailOp; d.stencil_pass_op=snap.stencilPassOp;
+                d.scissor_enabled=snap.scissorEnabled; d.scissor_x=snap.scissorX; d.scissor_y=snap.scissorY;
+                d.scissor_width=snap.scissorWidth; d.scissor_height=snap.scissorHeight;
+                for (std::size_t v=0; v<4; ++v) {
+                    d.vertices[v].x=snap.vertices[v].x; d.vertices[v].y=snap.vertices[v].y;
+                    d.vertices[v].u=snap.vertices[v].u; d.vertices[v].v=snap.vertices[v].v;
+                    d.vertices[v].r=snap.vertices[v].red; d.vertices[v].g=snap.vertices[v].green;
+                    d.vertices[v].b=snap.vertices[v].blue; d.vertices[v].a=snap.vertices[v].alpha;
+                }
+                draws.emplace_back(d);
+            }
+        }
+        auto render = reinterpret_cast<FalkanaVkRenderToTargetFn>(
+            dlsym(RTLD_DEFAULT, "falkana_vk_render_to_target_v1"));
+        if (!render || draws.empty() || render(scope.generation, draws.data(), draws.size()) != 1) {
+            markVulkanCaptureFailure("Vulkan RenderTexture draw submission failed");
+            auto destroy = reinterpret_cast<FalkanaVkDestroyRenderTargetFn>(
+                dlsym(RTLD_DEFAULT, "falkana_vk_destroy_render_target_v1"));
+            if (destroy) destroy(scope.generation);
+            std::lock_guard<std::mutex> lock(gFalkanaRenderTargetMutex);
+            auto* out=getSprite();
+            auto* tex=out ? out->getTexture() : nullptr;
+            if (tex) gFalkanaRenderTargetTextures.erase(reinterpret_cast<std::uintptr_t>(tex));
+            return;
+        }
+        log::info("FALKANA_VK_RENDER_TARGET status=RENDERED generation={} draws={} path=VULKAN_OFFSCREEN",
+            scope.generation, draws.size());
+    }
+};
 
 class $modify(FalkanaProbeSprite, CCSprite) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCSprite::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        auto* activeProgram = getShaderProgram();
+        if (!isVulkanSpriteProgramSupported(activeProgram)) {
+            rejectUnsupportedSpriteShader(this, "CCSprite custom shader has no registered Vulkan pipeline");
+            return;
+        }
 
         const auto drawNumber = gObservedSpriteDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
         if (!texture) {
             gObservedSpriteNullTextures.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCSprite texture is null");
             return;
         }
 
@@ -2956,40 +3661,9 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         // or modified and the original GLES submission remains authoritative.
         FalkanaSpriteDrawRecord snapshot{};
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+        snapshot.shaderProgramId = vulkanCustomShaderProgramId(activeProgram);
         snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
-        snapshot.textureGeneration = findTextureGeneration(texture);
-        if (!snapshot.textureGeneration)
-            snapshot.textureGeneration = findOrRegisterTextureGeneration(texture);
-
-        // A generation can be known even when its original loader path did not
-        // provide Vulkan pixels (e.g. initWithImage/ETC/PVR FBO readback failed).
-        // Retry once at first actual sprite draw, where the GL object is known
-        // to be live and the game EGL context should be current. Do not gate this
-        // on a missing generation: that was silently skipping all registered-
-        // but-not-uploaded textures and caused large holes in the scene.
-        if (snapshot.textureGeneration &&
-            !isVulkanTextureUploaded(snapshot.textureGeneration)) {
-            const auto currentContext = eglGetCurrentContext();
-            const auto currentSurface = eglGetCurrentSurface(EGL_DRAW);
-            if (currentContext != EGL_NO_CONTEXT &&
-                currentSurface != EGL_NO_SURFACE &&
-                claimTextureReadbackAttempt(snapshot.textureGeneration)) {
-                GLenum fallbackFramebufferStatus = 0;
-                const bool recovered = captureAndUploadGlTexture(
-                    snapshot.textureGeneration, textureName, width, height,
-                    fallbackFramebufferStatus);
-                static std::atomic<unsigned> fallbackReports{0};
-                const auto report = fallbackReports.fetch_add(1, std::memory_order_relaxed) + 1;
-                if (report <= 32 || report % 128 == 0) {
-                    log::info("FALKANA_TEXTURE_FALLBACK generation={} gl_name={} size={}x{} recovered={} fbo_status=0x{:x} context={} draw_surface={} tid={} report={}",
-                        snapshot.textureGeneration, textureName, width, height,
-                        recovered ? "yes" : "no", fallbackFramebufferStatus,
-                        reinterpret_cast<void*>(currentContext),
-                        reinterpret_cast<void*>(currentSurface),
-                        static_cast<long long>(syscall(SYS_gettid)), report);
-                }
-            }
-        }
+        snapshot.textureGeneration = ensureVulkanTextureReady(texture);
         snapshot.glTexture = textureName;
         snapshot.textureWidth = width;
         snapshot.textureHeight = height;
@@ -3019,17 +3693,27 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         // Cocos, including per-corner color and normalized texture coordinates.
         const auto quad = getQuad();
         auto* director = CCDirector::sharedDirector();
+        const bool inVulkanRenderTarget = gVulkanRenderTextureDepth > 0;
+        if (inVulkanRenderTarget && (gFalkanaRenderTargetStack.empty() || !gFalkanaRenderTargetStack.back().generation)) return;
+        if (inVulkanRenderTarget) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto copyVertex = [&](FalkanaSpriteVertex& out, const ccV3F_C4B_T2F& in) {
             out.z = in.vertices.z;
-            if (canProject) {
-                // Cocos quad vertices are node-local. Convert through the full
-                // parent chain before mapping the visible design rect to Vulkan NDC.
+            if (inVulkanRenderTarget || canProject) {
+                const auto world = convertToWorldSpace(cocos2d::CCPoint(in.vertices.x, in.vertices.y));
+                if (canProject) {
+                    out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
+                    out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
+                    snapshot.transformValid = 1;
+                } else {
+                    out.x = in.vertices.x;
+                    out.y = in.vertices.y;
+                }
+            } else if (canProject) {
                 const auto world = convertToWorldSpace(cocos2d::CCPoint(in.vertices.x, in.vertices.y));
                 out.x = 2.f * (world.x - visibleOrigin.x) / visibleSize.width - 1.f;
-                // Positive Vulkan viewport height flips the framebuffer Y axis.
                 out.y = 1.f - 2.f * (world.y - visibleOrigin.y) / visibleSize.height;
                 snapshot.transformValid = 1;
             } else {
@@ -3055,6 +3739,7 @@ class $modify(FalkanaProbeSprite, CCSprite) {
         snapshot.opacity = getDisplayedOpacity();
         snapshot.flipX = isFlipX() ? 1u : 0u;
         snapshot.flipY = isFlipY() ? 1u : 0u;
+        captureVulkanStencilState(snapshot);
         std::uint64_t sequence = 0;
         // Sequence allocation and slot publication share one lock so concurrent
         // draw callbacks cannot publish records out of sequence or race readers.
@@ -3130,15 +3815,21 @@ class $modify(FalkanaProbeSprite, CCSprite) {
  // most heavily batched geometry.
 class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCSpriteBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCSpriteBatchNode custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
 
         const auto batchNumber = gObservedBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
         auto* texture = getTexture();
-        if (!atlas || !texture) return;
+        if (!atlas || !texture) {
+            markVulkanCaptureFailure("CCSpriteBatchNode atlas or texture is null");
+            return;
+        }
 
         const auto totalQuads = atlas->getTotalQuads();
         const auto* quads = atlas->getQuads();
@@ -3147,7 +3838,7 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
         const auto textureName = static_cast<unsigned int>(texture->getName());
         const auto width = texture->getPixelsWide();
         const auto height = texture->getPixelsHigh();
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
         const auto blend = getBlendFunc();
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -3158,6 +3849,7 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
         for (unsigned int index = 0; index < totalQuads; ++index) {
             const auto& quad = quads[index];
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = descendants && index < descendants->count()
                 ? reinterpret_cast<std::uintptr_t>(descendants->objectAtIndex(index))
                 : reinterpret_cast<std::uintptr_t>(this);
@@ -3198,6 +3890,7 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
             snapshot.opacity = quad.tl.colors.a;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3226,14 +3919,21 @@ class $modify(FalkanaProbeBatchNode, CCSpriteBatchNode) {
 // the original draw while preserving Cocos as the live renderer.
 class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCParticleSystemQuad::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCParticleSystemQuad custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
 
         const auto drawNumber = gObservedParticleDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* texture = getTexture();
-        if (!texture || !m_pQuads) return;
+        if (!texture) {
+            markVulkanCaptureFailure("CCParticleSystemQuad texture is null");
+            return;
+        }
+        if (!m_pQuads) return;
 
         const auto particleCount = getParticleCount();
         if (particleCount == 0) return;
@@ -3246,7 +3946,7 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
         const auto textureName = static_cast<unsigned int>(texture->getName());
         const auto width = texture->getPixelsWide();
         const auto height = texture->getPixelsHigh();
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
         const auto blend = getBlendFunc();
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -3256,7 +3956,9 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
         for (unsigned int index = 0; index < particleCount; ++index) {
             const auto& quad = m_pQuads[index];
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.shaderProgramId = vulkanCustomShaderProgramId(getShaderProgram());
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
             snapshot.glTexture = textureName;
@@ -3294,6 +3996,7 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
             snapshot.opacity = quad.tl.colors.a;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3321,15 +4024,21 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
 // so their quads need a separate hook from individual particle systems.
 class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCParticleBatchNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCParticleBatchNode custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
 
         const auto drawNumber = gObservedParticleBatchDraws.fetch_add(1, std::memory_order_relaxed) + 1;
         auto* atlas = getTextureAtlas();
         auto* texture = getTexture();
-        if (!atlas || !texture) return;
+        if (!atlas || !texture) {
+            markVulkanCaptureFailure("CCParticleBatchNode atlas or texture is null");
+            return;
+        }
 
         const auto totalQuads = atlas->getTotalQuads();
         const auto* quads = atlas->getQuads();
@@ -3338,7 +4047,7 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
         const auto textureName = static_cast<unsigned int>(texture->getName());
         const auto width = texture->getPixelsWide();
         const auto height = texture->getPixelsHigh();
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
         const auto blend = getBlendFunc();
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
@@ -3348,7 +4057,9 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
         for (unsigned int index = 0; index < totalQuads; ++index) {
             const auto& quad = quads[index];
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.shaderProgramId = vulkanCustomShaderProgramId(getShaderProgram());
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
             snapshot.glTexture = textureName;
@@ -3386,6 +4097,7 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
             snapshot.green = quad.tl.colors.g;
             snapshot.blue = quad.tl.colors.b;
             snapshot.opacity = quad.tl.colors.a;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3414,7 +4126,8 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
 // sampling the reserved 1x1 white texture.
 class $modify(FalkanaProbeDrawNode, CCDrawNode) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCDrawNode::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3429,7 +4142,9 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
 
         for (unsigned int triangle = 0; triangle < triangleCount; ++triangle) {
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.shaderProgramId = vulkanCustomShaderProgramId(getShaderProgram());
             snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;
             snapshot.textureWidth = 1;
             snapshot.textureHeight = 1;
@@ -3463,6 +4178,7 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
             copyVertex(snapshot.vertices[2], m_pBuffer[base + 2u]);
             snapshot.vertices[3] = snapshot.vertices[2];
             snapshot.vertexZ = 0.f;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3482,7 +4198,8 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
 // a texture. Preserve their per-corner colors through the reserved white texel.
 class $modify(FalkanaProbeLayerColor, CCLayerColor) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCLayerColor::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
@@ -3493,6 +4210,7 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         const auto blend = getBlendFunc();
 
         FalkanaSpriteDrawRecord snapshot{};
+        if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
         snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
         snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;
         snapshot.textureWidth = 1;
@@ -3529,6 +4247,7 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
         snapshot.green = snapshot.vertices[0].green;
         snapshot.blue = snapshot.vertices[0].blue;
         snapshot.opacity = snapshot.vertices[0].alpha;
+        captureVulkanStencilState(snapshot);
 
         std::uint64_t sequence = 0;
         {
@@ -3547,26 +4266,35 @@ class $modify(FalkanaProbeLayerColor, CCLayerColor) {
 // the generated vertex fan covers both forms while retaining the sprite atlas.
 class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCProgressTimer::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCProgressTimer custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pSprite || !m_pVertexData || m_nVertexDataCount < 3) return;
         auto* texture = m_pSprite->getTexture();
-        if (!texture) return;
+        if (!texture) {
+            markVulkanCaptureFailure("CCProgressTimer texture is null");
+            return;
+        }
 
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto blend = m_pSprite->getBlendFunc();
+        const auto textureGeneration = ensureVulkanTextureReady(texture);
         const auto triangleCount = static_cast<unsigned int>(m_nVertexDataCount - 2);
 
         for (unsigned int triangle = 0; triangle < triangleCount; ++triangle) {
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.shaderProgramId = vulkanCustomShaderProgramId(getShaderProgram());
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
-            snapshot.textureGeneration = findTextureGeneration(texture);
+            snapshot.textureGeneration = textureGeneration;
             snapshot.glTexture = static_cast<unsigned int>(texture->getName());
             snapshot.textureWidth = texture->getPixelsWide();
             snapshot.textureHeight = texture->getPixelsHigh();
@@ -3599,6 +4327,7 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
             copyVertex(snapshot.vertices[2], m_pVertexData[triangle + 2u]);
             snapshot.vertices[3] = snapshot.vertices[2];
             snapshot.vertexZ = 0.f;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3620,23 +4349,32 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
 // each adjacent segment as a quad with its own color and texture coordinates.
 class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
     void draw() {
-        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire);
+        const bool suppressGles = gVulkanTakeoverActive.load(std::memory_order_acquire) &&
+            gVulkanHasPresentedFrame.load(std::memory_order_acquire);
         if (!suppressGles) CCMotionStreak::draw();
         else gVulkanSuppressedGlesDraws.fetch_add(1, std::memory_order_relaxed);
         if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return;
+        rejectUnsupportedSpriteShader(this, "CCMotionStreak custom shader is not mapped to Vulkan pipeline");
+        if (!isVulkanSpriteShaderSupported(this)) return;
         if (!m_pTexture || !m_pVertices || !m_pColorPointer || !m_pTexCoords || m_uNuPoints < 2) return;
 
         auto* texture = m_pTexture;
+        if (!texture) {
+            markVulkanCaptureFailure("CCMotionStreak texture is null");
+            return;
+        }
         auto* director = CCDirector::sharedDirector();
         const auto visibleOrigin = director ? director->getVisibleOrigin() : cocos2d::CCPoint{};
         const auto visibleSize = director ? director->getVisibleSize() : cocos2d::CCSize{};
         const bool canProject = director && visibleSize.width > 0.f && visibleSize.height > 0.f;
         const auto blend = m_tBlendFunc;
-        const auto generation = findTextureGeneration(texture);
+        const auto generation = ensureVulkanTextureReady(texture);
 
         for (unsigned int segment = 0; segment + 1u < m_uNuPoints; ++segment) {
             FalkanaSpriteDrawRecord snapshot{};
+            if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            snapshot.shaderProgramId = vulkanCustomShaderProgramId(getShaderProgram());
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
             snapshot.glTexture = static_cast<unsigned int>(texture->getName());
@@ -3674,6 +4412,7 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
             copyVertex(snapshot.vertices[2], base + 2u);
             copyVertex(snapshot.vertices[3], base + 3u);
             snapshot.vertexZ = 0.f;
+            captureVulkanStencilState(snapshot);
 
             std::uint64_t sequence = 0;
             {
@@ -3752,7 +4491,14 @@ bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
     }
     const auto* source = static_cast<const std::uint8_t*>(data);
     if (format == kCCTexture2DPixelFormat_RGBA8888) {
-        std::memcpy(output.data(), source, outputBytes);
+        // RGBA rows are normally tightly packed for UNPACK_ALIGNMENT 1/2/4,
+        // but an odd pixel width with alignment 8 has per-row padding.
+        // Copy each row using the same pitch as the stock GLES upload.
+        const auto outputRowBytes = width * 4u;
+        for (std::size_t y = 0; y < height; ++y) {
+            std::memcpy(output.data() + y * outputRowBytes,
+                        source + y * sourceRowBytes, outputRowBytes);
+        }
         return true;
     }
 
@@ -3826,6 +4572,41 @@ bool convertTextureDataToRgba8(const void* data, CCTexture2DPixelFormat format,
     return true;
 }
 
+// Copy decoded CCImage pixels before Cocos uploads/owns the GL texture.
+// This is the primary path for ordinary PNG/JPEG/WebP assets: Vulkan receives
+// the original decoded RGB/RGBA bytes without sampling a GLES texture or using
+// an FBO/glReadPixels round-trip.
+bool convertCcImageToRgba8(CCImage* image, std::vector<std::uint8_t>& output) {
+    if (!image || !image->getData() || image->getBitsPerComponent() != 8) return false;
+    const auto width = static_cast<std::size_t>(image->getWidth());
+    const auto height = static_cast<std::size_t>(image->getHeight());
+    const std::size_t channels = image->hasAlpha() ? 4u : 3u;
+    if (!width || !height ||
+        width > std::numeric_limits<std::size_t>::max() / channels / height ||
+        width > std::numeric_limits<std::size_t>::max() / 4u / height) return false;
+    const auto sourceBytes = width * height * channels;
+    const auto outputBytes = width * height * 4u;
+    if (outputBytes > kTextureCaptureMaxSingleBytes) return false;
+    {
+        std::lock_guard<std::mutex> lock(gTextureGenerationMutex);
+        if (outputBytes > kTextureCaptureBudgetBytes - gCapturedRgba8Bytes) return false;
+    }
+    const auto* source = image->getData();
+    try { output.resize(outputBytes); }
+    catch (...) { output.clear(); return false; }
+    if (channels == 4u) {
+        std::memcpy(output.data(), source, outputBytes);
+    } else {
+        for (std::size_t pixel = 0; pixel < width * height; ++pixel) {
+            output[pixel * 4u + 0u] = source[pixel * 3u + 0u];
+            output[pixel * 4u + 1u] = source[pixel * 3u + 1u];
+            output[pixel * 4u + 2u] = source[pixel * 3u + 2u];
+            output[pixel * 4u + 3u] = 255u;
+        }
+    }
+    return true;
+}
+
 const char* texturePixelFormatName(CCTexture2DPixelFormat format) {
     switch (format) {
         case kCCTexture2DPixelFormat_RGBA8888: return "RGBA8888";
@@ -3850,6 +4631,12 @@ bool renderGlTextureToRgba8(GLuint textureName, unsigned int width,
                             unsigned int height, std::vector<std::uint8_t>& output,
                             GLenum& framebufferStatus) {
     framebufferStatus = 0;
+    // Do not let an unrelated stale GLES error from the game's previous draw
+    // poison this off-screen texture conversion. Consume only the bounded ES2
+    // error queue before beginning our own checked operations.
+    for (unsigned int staleError = 0; staleError < 16u; ++staleError) {
+        if (glGetError() == GL_NO_ERROR) break;
+    }
     if (!textureName || !width || !height ||
         width > static_cast<unsigned int>(std::numeric_limits<GLsizei>::max()) ||
         height > static_cast<unsigned int>(std::numeric_limits<GLsizei>::max()) ||
@@ -4067,6 +4854,38 @@ bool captureAndUploadGlTexture(std::uint64_t generation, GLuint textureName,
 }
 
 
+std::uint64_t ensureVulkanTextureReady(CCTexture2D* texture) {
+    if (!texture) return 0;
+    {
+        std::lock_guard<std::mutex> lock(gFalkanaRenderTargetMutex);
+        const auto it=gFalkanaRenderTargetTextures.find(reinterpret_cast<std::uintptr_t>(texture));
+        if (it != gFalkanaRenderTargetTextures.end()) return it->second;
+    }
+    auto generation = findTextureGeneration(texture);
+    if (!generation) generation = findOrRegisterTextureGeneration(texture);
+    if (!generation || isVulkanTextureUploaded(generation)) return generation;
+    if (!gVulkanCaptureEnabled.load(std::memory_order_acquire)) return generation;
+
+    const EGLContext context = eglGetCurrentContext();
+    const EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+    if (context == EGL_NO_CONTEXT || surface == EGL_NO_SURFACE ||
+        !claimTextureReadbackAttempt(generation)) return generation;
+
+    GLenum framebufferStatus = 0;
+    const bool uploaded = captureAndUploadGlTexture(
+        generation, static_cast<GLuint>(texture->getName()),
+        texture->getPixelsWide(), texture->getPixelsHigh(), framebufferStatus);
+    static std::atomic<unsigned> reports{0};
+    const auto report = reports.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (!uploaded && (report <= 32 || report % 128 == 0)) {
+        log::warn("FALKANA_TEXTURE_DRAW_RECOVERY status=DEFERRED generation={} gl_name={} size={}x{} fbo_status=0x{:x} attempts_limited={}",
+            generation, texture->getName(), texture->getPixelsWide(),
+            texture->getPixelsHigh(), framebufferStatus, kTextureReadbackMaxAttempts);
+    }
+    return generation;
+}
+
+
 class $modify(FalkanaProbeTexture, CCTexture2D) {
     bool initWithData(
         const void* data,
@@ -4160,22 +4979,39 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
     // their resulting CCTexture2D metadata as well; do not copy encoded files
     // or assume that these paths expose linear RGBA source bytes.
     bool initWithImage(CCImage* image) {
+        // Snapshot decoded pixels while CCImage still owns the authoritative
+        // source. No GL texture sampling/readback is needed for RGB/RGBA assets.
+        std::vector<std::uint8_t> sourceRgba8;
+        const bool sourceCaptured = gVulkanCaptureEnabled.load(std::memory_order_acquire) &&
+            convertCcImageToRgba8(image, sourceRgba8);
+        const auto sourceWidth = image ? static_cast<unsigned int>(image->getWidth()) : 0u;
+        const auto sourceHeight = image ? static_cast<unsigned int>(image->getHeight()) : 0u;
         const bool initialized = CCTexture2D::initWithImage(image);
         if (initialized) {
             auto textureGeneration = findTextureGeneration(this);
             const bool generationReused = textureGeneration != 0;
             if (!textureGeneration) textureGeneration = registerTextureGeneration(this);
             const auto format = getPixelFormat();
+            const bool dimensionsMatch = sourceWidth == getPixelsWide() &&
+                sourceHeight == getPixelsHigh();
+            const bool directSourceRetained = sourceCaptured && dimensionsMatch &&
+                retainRgba8Texture(textureGeneration, getPixelsWide(), getPixelsHigh(),
+                                   std::move(sourceRgba8));
+            const bool directSourceUploaded = directSourceRetained &&
+                uploadRetainedRgba8Texture(textureGeneration, getPixelsWide(), getPixelsHigh());
             GLenum framebufferStatus = 0;
-            const bool readbackUploaded = !isVulkanTextureUploaded(textureGeneration) &&
+            const bool readbackUploaded = !directSourceUploaded &&
+                !isVulkanTextureUploaded(textureGeneration) &&
                 captureAndUploadGlTexture(textureGeneration, getName(), getPixelsWide(),
                                           getPixelsHigh(), framebufferStatus);
             log::info(
-                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{} readback_upload={} fbo_status=0x{:x}",
+                "FALKANA_TEXTURE_SOURCE result=OK source=initWithImage generation={} generation_reused={} vk_uploaded={} gl_name={} format={} format_name={} bpp={} size={}x{} direct_source={} direct_upload={} readback_fallback={} fbo_status=0x{:x}",
                 textureGeneration, generationReused ? "yes" : "no",
                 isVulkanTextureUploaded(textureGeneration) ? "yes" : "no",
                 getName(), static_cast<unsigned int>(format), texturePixelFormatName(format),
                 bitsPerPixelForFormat(format), getPixelsWide(), getPixelsHigh(),
+                sourceCaptured && dimensionsMatch ? "decoded_rgb_rgba" : "unavailable_or_mismatch",
+                directSourceUploaded ? "yes" : "no",
                 readbackUploaded ? "yes" : "no", framebufferStatus
             );
         } else {
@@ -4239,6 +5075,7 @@ class $modify(FalkanaProbeTexture, CCTexture2D) {
 class $modify(FalkanaProbeDirector, CCDirector) {
     void drawScene() {
         const auto frameFirstSpriteSequence = gSpriteSnapshotSequence.load(std::memory_order_acquire);
+        const auto frameFirstCaptureFailureSequence = gVulkanCaptureFailureSequence.load(std::memory_order_acquire);
         static std::atomic<bool> reported{false};        if (!reported.exchange(true)) {
             if (gAngleHandoffEnabled.load() && !gAngleGlesDispatchReady.load()) {
                 rollbackAngleEglHooks();
@@ -4345,8 +5182,9 @@ class $modify(FalkanaProbeDirector, CCDirector) {
                 gVulkanSurfaceStarted.load() ? "CONNECTED" : "NOT_CONNECTED",
                 gVulkanTakeoverActive.load() ? "VULKAN_NATIVE_WINDOW_PLUS_EGL_PBUFFER" : "SYSTEM_EGL");
         }
+        gTextureRetryFrame.fetch_add(1, std::memory_order_acq_rel);
         CCDirector::drawScene();
-        validateCapturedSpriteFrame(frameFirstSpriteSequence);
+        validateCapturedSpriteFrame(frameFirstSpriteSequence, frameFirstCaptureFailureSequence);
         tryStartVulkanSurfaceAfterThreadValidation();
     }
 };
@@ -4369,30 +5207,27 @@ $on_mod(Loaded) {
             gVulkanShadersReady.store(shadersReady, std::memory_order_release);
         }
     }
-    gVulkanCaptureEnabled.store(requestNativeVulkan && devicePrepared, std::memory_order_release);
-    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} scene_capture={}",
+    // Enable the existing Cocos draw snapshot bridge only when the user opted
+    // into native Vulkan startup and device/shader preparation succeeded.
+    constexpr bool kEnableRuntimeSceneCapture = true;
+    gVulkanCaptureEnabled.store(kEnableRuntimeSceneCapture && requestNativeVulkan && devicePrepared, std::memory_order_release);
+    log::info("FALKANA_VK_GEODE_BRIDGE startup_stage={} device_prepare={} scene_capture={} policy=GAMEPLAY_CAPTURE_DISABLED",
               bridgeReady ? "READY" : "NOT_READY", devicePrepared ? "PASS" : "SKIPPED",
               gVulkanCaptureEnabled.load() ? "ENABLED" : "DISABLED");
     listenForSettingChanges<bool>("native-vulkan-startup", [](bool enabled) {
         syncVulkanStartupPreference(enabled);
         log::info("FALKANA_VK_STARTUP_REQUEST change_saved full_restart_required=yes live_renderer_switch=NO");
     });
-    reportEarlyVulkanBridge();
+    // Reconnect the Geode bridge to the real Android EGL/GLSurfaceView lifecycle.
+    // These hooks are pass-through until the game EGL surface is actually released;
+    // Vulkan never attaches to a window still owned by EGL.
+    const bool eglLifecycleReady = installEglLifecycleObservers();
+    const bool windowCreateReady = installEglCreateWindowSurfaceObserver();
     installPauseSafetyGuard();
     installTouchSafetyGuard();
     modLoadedNs.store(nowNs());
-    log::info("FALKANA_PROBE GEODE_MOD_LOADED monotonic_ns={}", modLoadedNs.load());
-    log::info("FALKANA_THREAD_DIAGNOSTICS mode=PASSIVE egl_hooks=UNARMED redirect=NONE dispatch=SYSTEM_ONLY policy=GLOBAL_INTERCEPT_SELECTIVE_CONTEXT_ROUTE");
-    snapshotAtModLoad();
-    // Native Vulkan bring-up branch: do not stage ANGLE, install ANGLE routing,
-    // or patch Cocos GLES relocations. EGL hooks remain passive observers only.
-    const bool lifecycleObserversReady = installEglLifecycleObservers();
-    const bool windowObserverReady = installEglCreateWindowSurfaceObserver();
-    log::info("FALKANA_NATIVE_VULKAN_OBSERVERS lifecycle={} native_window={} policy=PASS_THROUGH_DEFAULT_EXPERIMENTAL_PBUFFER_TAKEOVER legacy_angle_runtime=NOT_USED gles_dispatch_patch=DISABLED",
-        lifecycleObserversReady ? "installed" : "partial",
-        windowObserverReady ? "installed" : "missing");
-#if defined(GEODE_IS_ANDROID64)
-    std::thread([] { runNativeVulkan11Probe(); }).detach();
-#endif
-    log::info("FALKANA_PROBE native Vulkan 1.1 device bring-up complete; default renderer=ORIGINAL_EGL_GLES experimental_pbuffer_takeover=OFF full_scene_validation=REQUIRED");
+    log::info("FALKANA_RUNTIME mode=VULKAN_BRIDGE_CONNECTED renderer=VULKAN_EXPERIMENTAL egl_lifecycle={} window_create={} capture={} takeover=WAIT_FOR_COMPLETE_FRAME_AND_EGL_RELEASE astc=DEFERRED",
+        eglLifecycleReady ? "READY" : "PARTIAL", windowCreateReady ? "READY" : "MISSING",
+        gVulkanCaptureEnabled.load() ? "ENABLED" : "DISABLED");
+
 }

@@ -20,7 +20,14 @@ using StartFn = int (*)(void*, std::uint32_t, std::uint32_t);
 using SurfaceFn = void (*)(void*, std::uint32_t, std::uint32_t);
 using UploadTextureFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t, const void*, std::size_t);
 using LoadSpriteShadersFn = int (*)(const void*, std::size_t, const void*, std::size_t);
+using CompileGlslFn = int (*)(std::uint32_t, const char*, std::size_t, void*, std::size_t, std::size_t*, char*, std::size_t);
+using RegisterCustomShaderFn = int (*)(std::uint64_t, const void*, std::size_t, const void*, std::size_t);
 using RenderSpritesFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
+using RenderDrawsFn = int (*)(const FalkanaVkSpriteV1*, std::size_t);
+using RenderMeshesFn = int (*)(const FalkanaVkVertexV1*, std::size_t, const std::uint16_t*, std::size_t, const FalkanaVkMeshV1*, std::size_t);
+using CreateRenderTargetFn = int (*)(std::uint64_t, std::uint32_t, std::uint32_t);
+using RenderToTargetFn = int (*)(std::uint64_t, const FalkanaVkSpriteV1*, std::size_t);
+using DestroyRenderTargetFn = int (*)(std::uint64_t);
 using VoidFn = void (*)();
 
 FalkanaVkDiagnosticsV1 gDiag{
@@ -35,7 +42,14 @@ StartFn gStart = nullptr;
 SurfaceFn gSurfaceChanged = nullptr;
 UploadTextureFn gUploadTexture = nullptr;
 LoadSpriteShadersFn gLoadSpriteShaders = nullptr;
+CompileGlslFn gCompileGlsl = nullptr;
+RegisterCustomShaderFn gRegisterCustomShader = nullptr;
 RenderSpritesFn gRenderSprites = nullptr;
+RenderDrawsFn gRenderDraws = nullptr;
+RenderMeshesFn gRenderMeshes = nullptr;
+CreateRenderTargetFn gCreateRenderTarget = nullptr;
+RenderToTargetFn gRenderToTarget = nullptr;
+DestroyRenderTargetFn gDestroyRenderTarget = nullptr;
 VoidFn gPause = nullptr;
 VoidFn gResume = nullptr;
 VoidFn gStop = nullptr;
@@ -124,7 +138,14 @@ bool loadBackend() {
         !resolve(gSurfaceChanged, "falkana_vk_backend_surface_changed_v1") ||
         !resolve(gUploadTexture, "falkana_vk_backend_upload_rgba8_texture_v1") ||
         !resolve(gLoadSpriteShaders, "falkana_vk_backend_load_sprite_shaders_v1") ||
+        !resolve(gCompileGlsl, "falkana_vk_backend_compile_glsl_to_spirv_v1") ||
+        !resolve(gRegisterCustomShader, "falkana_vk_backend_register_custom_shader_v1") ||
         !resolve(gRenderSprites, "falkana_vk_backend_render_sprites_v1") ||
+        !resolve(gRenderDraws, "falkana_vk_backend_render_draws_v1") ||
+        !resolve(gRenderMeshes, "falkana_vk_backend_render_meshes_v1") ||
+        !resolve(gCreateRenderTarget, "falkana_vk_backend_create_render_target_v1") ||
+        !resolve(gRenderToTarget, "falkana_vk_backend_render_to_target_v1") ||
+        !resolve(gDestroyRenderTarget, "falkana_vk_backend_destroy_render_target_v1") ||
         !resolve(gPause, "falkana_vk_backend_pause_v1") ||
         !resolve(gResume, "falkana_vk_backend_resume_v1") ||
         !resolve(gStop, "falkana_vk_backend_stop_v1")) {
@@ -200,6 +221,24 @@ void falkana_vk_surface_changed_v1(void* window, std::uint32_t width, std::uint3
 }
 
 extern "C" __attribute__((visibility("default")))
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_compile_glsl_to_spirv_v1(std::uint32_t stage, const char* source,
+    std::size_t sourceSize, void* output, std::size_t outputCapacity,
+    std::size_t* requiredSize, char* errorMessage, std::size_t errorCapacity) {
+    if (!gRequested.load(std::memory_order_acquire) || !gCompileGlsl) return 0;
+    return gCompileGlsl(stage, source, sourceSize, output, outputCapacity,
+        requiredSize, errorMessage, errorCapacity);
+}
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_register_custom_shader_v1(std::uint64_t programId,
+    const void* vertexBytes, std::size_t vertexSize,
+    const void* fragmentBytes, std::size_t fragmentSize) {
+    if (!gRequested.load(std::memory_order_acquire) || !gRegisterCustomShader) return 0;
+    return gRegisterCustomShader(programId, vertexBytes, vertexSize, fragmentBytes, fragmentSize);
+}
+
+extern "C" __attribute__((visibility("default")))
 int falkana_vk_load_sprite_shaders_v1(const void* vertexBytes, std::size_t vertexSize,
     const void* fragmentBytes, std::size_t fragmentSize) {
     if (!gRequested.load(std::memory_order_acquire) || !gLoadSpriteShaders) return 0;
@@ -210,6 +249,37 @@ extern "C" __attribute__((visibility("default")))
 int falkana_vk_render_sprites_v1(const FalkanaVkSpriteV1* sprites, std::size_t count) {
     if (!gRequested.load(std::memory_order_acquire) || !gRenderSprites) return 0;
     return gRenderSprites(sprites, count);
+}
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_render_draws_v1(const FalkanaVkSpriteV1* draws, std::size_t count) {
+    if (!gRequested.load(std::memory_order_acquire) || !gRenderDraws) return 0;
+    return gRenderDraws(draws, count);
+}
+
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_render_meshes_v1(const FalkanaVkVertexV1* vertices, std::size_t vertexCount,
+    const std::uint16_t* indices, std::size_t indexCount,
+    const FalkanaVkMeshV1* meshes, std::size_t meshCount) {
+    if (!gRequested.load(std::memory_order_acquire) || !gRenderMeshes) return 0;
+    return gRenderMeshes(vertices, vertexCount, indices, indexCount, meshes, meshCount);
+}
+
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_create_render_target_v1(std::uint64_t generation, std::uint32_t width, std::uint32_t height) {
+    if (!gRequested.load(std::memory_order_acquire) || !gCreateRenderTarget) return 0;
+    return gCreateRenderTarget(generation, width, height);
+}
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_render_to_target_v1(std::uint64_t generation, const FalkanaVkSpriteV1* draws, std::size_t count) {
+    if (!gRequested.load(std::memory_order_acquire) || !gRenderToTarget) return 0;
+    return gRenderToTarget(generation, draws, count);
+}
+extern "C" __attribute__((visibility("default")))
+int falkana_vk_destroy_render_target_v1(std::uint64_t generation) {
+    if (!gRequested.load(std::memory_order_acquire) || !gDestroyRenderTarget) return 0;
+    return gDestroyRenderTarget(generation);
 }
 
 extern "C" __attribute__((visibility("default")))

@@ -586,6 +586,7 @@ bool mapCocosBlendFactor(std::uint32_t factor, VkBlendFactor& mapped) {
         case 0x0305u: mapped = VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA; return true;
         case 0x0306u: mapped = VK_BLEND_FACTOR_DST_COLOR; return true;
         case 0x0307u: mapped = VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR; return true;
+        case 0x0308u: mapped = VK_BLEND_FACTOR_SRC_ALPHA_SATURATE; return true; // GL_SRC_ALPHA_SATURATE
         default: return false;
     }
 }

@@ -3001,6 +3001,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
         frameNumber = gPendingVulkanFrameNumber.exchange(0, std::memory_order_acq_rel);
     }
     if (frame.empty()) {
+        gVulkanHasPresentedFrame.store(false, std::memory_order_release);
         const auto skipped = gVulkanNoCaptureFrames.fetch_add(1, std::memory_order_relaxed) + 1;
         if (skipped <= 8 || skipped % 120 == 0) {
             log::warn("FALKANA_VK_PRESENT status=SKIPPED reason=NO_COMPLETE_CAPTURED_FRAME skipped_total={}", skipped);
@@ -3011,6 +3012,7 @@ void renderValidatedVulkanFrameAfterEglSwap(EGLSurface surface) {
     auto render = reinterpret_cast<FalkanaVkRenderSpritesFn>(
         dlsym(RTLD_DEFAULT, "falkana_vk_render_sprites_v1"));
     if (!render) {
+        gVulkanHasPresentedFrame.store(false, std::memory_order_release);
         log::error("FALKANA_VK_PRESENT status=FAILED reason=RENDER_EXPORT_NOT_VISIBLE");
         return;
     }

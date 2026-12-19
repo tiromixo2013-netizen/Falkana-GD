@@ -35,9 +35,25 @@ struct FalkanaVkSpriteV1 {
     std::uint32_t blend_src;
     std::uint32_t blend_dst;
     FalkanaVkVertexV1 vertices[4];
+    // 0=normal, 1=stencil mask write, 2=stencil-tested content.
+    std::uint32_t stencil_mode;
+    std::uint32_t stencil_reference;
+    std::uint32_t stencil_compare_mask;
+    std::uint32_t stencil_write_mask;
+    std::uint32_t stencil_compare_op;
+    std::uint32_t stencil_fail_op;
+    std::uint32_t stencil_depth_fail_op;
+    std::uint32_t stencil_pass_op;
+    // Per-draw Cocos GL scissor state. GL scissor coordinates use a bottom-left
+    // origin; the Vulkan backend converts them to its framebuffer coordinate space.
+    std::uint32_t scissor_enabled;
+    std::int32_t scissor_x;
+    std::int32_t scissor_y;
+    std::int32_t scissor_width;
+    std::int32_t scissor_height;
 };
 static_assert(sizeof(FalkanaVkVertexV1) == 20, "FalkanaVkVertexV1 ABI size changed");
-static_assert(sizeof(FalkanaVkSpriteV1) == 96, "FalkanaVkSpriteV1 ABI size changed");
+static_assert(sizeof(FalkanaVkSpriteV1) == 152, "FalkanaVkSpriteV1 ABI size changed");
 
 extern "C" {
 __attribute__((visibility("default")))
@@ -75,7 +91,7 @@ __attribute__((visibility("default")))
 int falkana_vk_load_sprite_shaders_v1(const void* vertex_bytes, std::size_t vertex_size,
     const void* fragment_bytes, std::size_t fragment_size);
 
-// Submits an ordered batch of textured sprite quads. Positions must be normalized device coordinates.
+// Submits ordered quads with optional captured Cocos stencil state. Positions must be normalized device coordinates.
 __attribute__((visibility("default")))
 int falkana_vk_render_sprites_v1(const FalkanaVkSpriteV1* sprites, std::size_t sprite_count);
 

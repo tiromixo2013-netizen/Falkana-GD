@@ -10,6 +10,7 @@
 #include <vector>
 #include <unordered_map>
 #include <limits>
+// Native Vulkan stencil pipeline defaults are explicit Vulkan enum values.
 
 namespace {
 FalkanaVkDiagnosticsV1 gDiag{FALKANA_VK_BRIDGE_ABI_V1,sizeof(FalkanaVkDiagnosticsV1),0,0,{},{},{},{}};
@@ -41,8 +42,16 @@ VkShaderModule gSpriteVertexShader=VK_NULL_HANDLE;
 VkShaderModule gSpriteFragmentShader=VK_NULL_HANDLE;
 VkRenderPass gSpriteRenderPass=VK_NULL_HANDLE;
 std::vector<VkFramebuffer> gSpriteFramebuffers;
+struct SpriteStencilAttachment {
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+};
+std::vector<SpriteStencilAttachment> gSpriteStencilAttachments;
+VkFormat gSpriteStencilFormat = VK_FORMAT_UNDEFINED;
 VkDescriptorSetLayout gSpriteDescriptorLayout=VK_NULL_HANDLE;
 VkDescriptorPool gSpriteDescriptorPool=VK_NULL_HANDLE;
+std::vector<VkDescriptorPool> gSpriteDescriptorPools;
 VkPipelineLayout gSpritePipelineLayout=VK_NULL_HANDLE;
 VkPipeline gSpritePipeline=VK_NULL_HANDLE;
 std::unordered_map<std::uint64_t, VkPipeline> gSpritePipelines;
@@ -182,14 +191,56 @@ void destroyTextures() {
     gTextures.clear();
 }
 
+bool createSpriteDescriptorPool() {
+    if (!gDevice || !gSpriteDescriptorLayout) return false;
+    VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2048};
+    VkDescriptorPoolCreateInfo pool{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+    pool.maxSets = 2048;
+    pool.poolSizeCount = 1;
+    pool.pPoolSizes = &poolSize;
+    VkDescriptorPool created = VK_NULL_HANDLE;
+    const VkResult result = vkCreateDescriptorPool(gDevice, &pool, nullptr, &created);
+    if (result != VK_SUCCESS) {
+        error("vkCreateDescriptorPool(texture page)", result);
+        return false;
+    }
+    try {
+        gSpriteDescriptorPools.push_back(created);
+    } catch (...) {
+        vkDestroyDescriptorPool(gDevice, created, nullptr);
+        error("tracking sprite descriptor pool", VK_ERROR_OUT_OF_HOST_MEMORY);
+        return false;
+    }
+    gSpriteDescriptorPool = created;
+    return true;
+}
+
 bool allocateTextureDescriptor(TextureResource& texture) {
-    if (!gSpriteDescriptorPool || !gSpriteDescriptorLayout || !texture.view || !texture.sampler) return false;
+    if (!gSpriteDescriptorLayout || !texture.view || !texture.sampler) return false;
+    if (gSpriteDescriptorPools.empty() && !createSpriteDescriptorPool()) return false;
+
     VkDescriptorSetAllocateInfo alloc{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-    alloc.descriptorPool = gSpriteDescriptorPool;
     alloc.descriptorSetCount = 1;
     alloc.pSetLayouts = &gSpriteDescriptorLayout;
-    VkResult result = vkAllocateDescriptorSets(gDevice, &alloc, &texture.descriptor);
-    if (result != VK_SUCCESS) { error("vkAllocateDescriptorSets(texture)", result); return false; }
+    VkResult result = VK_ERROR_OUT_OF_POOL_MEMORY;
+    for (const auto pool : gSpriteDescriptorPools) {
+        alloc.descriptorPool = pool;
+        result = vkAllocateDescriptorSets(gDevice, &alloc, &texture.descriptor);
+        if (result == VK_SUCCESS) break;
+        if (result != VK_ERROR_OUT_OF_POOL_MEMORY && result != VK_ERROR_FRAGMENTED_POOL) {
+            error("vkAllocateDescriptorSets(texture)", result);
+            return false;
+        }
+    }
+    if (result != VK_SUCCESS) {
+        if (!createSpriteDescriptorPool()) return false;
+        alloc.descriptorPool = gSpriteDescriptorPool;
+        result = vkAllocateDescriptorSets(gDevice, &alloc, &texture.descriptor);
+        if (result != VK_SUCCESS) {
+            error("vkAllocateDescriptorSets(new texture page)", result);
+            return false;
+        }
+    }
     VkDescriptorImageInfo image{};
     image.sampler = texture.sampler; image.imageView = texture.view;
     image.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -362,12 +413,22 @@ void destroySpriteRenderObjects() {
     if (!gDevice) return;
     for (auto fb : gSpriteFramebuffers) if (fb) vkDestroyFramebuffer(gDevice, fb, nullptr);
     gSpriteFramebuffers.clear();
+    for (auto& attachment : gSpriteStencilAttachments) {
+        if (attachment.view) vkDestroyImageView(gDevice, attachment.view, nullptr);
+        if (attachment.image) vkDestroyImage(gDevice, attachment.image, nullptr);
+        if (attachment.memory) vkFreeMemory(gDevice, attachment.memory, nullptr);
+    }
+    gSpriteStencilAttachments.clear();
+    gSpriteStencilFormat = VK_FORMAT_UNDEFINED;
     for (const auto& entry : gSpritePipelines) {
         if (entry.second) vkDestroyPipeline(gDevice, entry.second, nullptr);
     }
     gSpritePipelines.clear();
     gSpritePipeline = VK_NULL_HANDLE;
-    if (gSpriteDescriptorPool) vkDestroyDescriptorPool(gDevice, gSpriteDescriptorPool, nullptr);
+    for (auto pool : gSpriteDescriptorPools) {
+        if (pool) vkDestroyDescriptorPool(gDevice, pool, nullptr);
+    }
+    gSpriteDescriptorPools.clear();
     gSpriteDescriptorPool = VK_NULL_HANDLE;
     for (auto& entry : gTextures) entry.second.descriptor = VK_NULL_HANDLE;
     if (gSpritePipelineLayout) vkDestroyPipelineLayout(gDevice, gSpritePipelineLayout, nullptr);
@@ -429,6 +490,26 @@ bool chooseDevice() {
         VkPhysicalDeviceProperties props{};
         vkGetPhysicalDeviceProperties(p,&props);
         if(props.apiVersion < VK_API_VERSION_1_1)continue;
+
+        // Framebuffer compression is normally an implementation detail of the
+        // mobile GPU/driver (for example UBWC/AFBC). Vulkan does not expose a
+        // portable switch to force those schemes. Keep application-owned color
+        // images on OPTIMAL tiling and report capabilities without claiming
+        // that format support proves compression is active.
+        VkFormatProperties rgba8Properties{};
+        VkFormatProperties bgra8Properties{};
+        vkGetPhysicalDeviceFormatProperties(p, VK_FORMAT_R8G8B8A8_UNORM, &rgba8Properties);
+        vkGetPhysicalDeviceFormatProperties(p, VK_FORMAT_B8G8R8A8_UNORM, &bgra8Properties);
+        const bool compressionControlAdvertised =
+            hasExtension(p, "VK_EXT_image_compression_control");
+        std::fprintf(stderr,
+            "FALKANA_VK_FRAMEBUFFER_MEMORY_POLICY vendor=0x%04x device=0x%04x type=%u "
+            "tiling=OPTIMAL driver_managed_compression=YES explicit_compression_control_ext=%s "
+            "rgba8_optimal_features=0x%08x bgra8_optimal_features=0x%08x "
+            "note=capability_probe_only_compression_state_not_exposed_portably\\n",
+            props.vendorID, props.deviceID, static_cast<unsigned int>(props.deviceType),
+            compressionControlAdvertised ? "advertised" : "not_advertised",
+            rgba8Properties.optimalTilingFeatures, bgra8Properties.optimalTilingFeatures);
 
         std::uint32_t qn=0;
         vkGetPhysicalDeviceQueueFamilyProperties(p,&qn,nullptr);
@@ -509,12 +590,50 @@ bool mapCocosBlendFactor(std::uint32_t factor, VkBlendFactor& mapped) {
     }
 }
 
-std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destination) {
-    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(source)) << 32u) |
-        static_cast<std::uint32_t>(destination);
+bool mapCocosStencilOp(std::uint32_t op, VkStencilOp& mapped) {
+    switch (op) {
+        case 0x0000u: mapped = VK_STENCIL_OP_ZERO; return true; // GL_ZERO
+        case 0x1e00u: mapped = VK_STENCIL_OP_KEEP; return true; // GL_KEEP
+        case 0x1e01u: mapped = VK_STENCIL_OP_REPLACE; return true;
+        case 0x1e02u: mapped = VK_STENCIL_OP_INCREMENT_AND_CLAMP; return true;
+        case 0x1e03u: mapped = VK_STENCIL_OP_DECREMENT_AND_CLAMP; return true;
+        case 0x150au: mapped = VK_STENCIL_OP_INVERT; return true;
+        case 0x8507u: mapped = VK_STENCIL_OP_INCREMENT_AND_WRAP; return true;
+        case 0x8508u: mapped = VK_STENCIL_OP_DECREMENT_AND_WRAP; return true;
+        default: return false;
+    }
 }
 
-VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination) {
+bool mapCocosStencilCompare(std::uint32_t op, VkCompareOp& mapped) {
+    switch (op) {
+        case 0x0200u: mapped = VK_COMPARE_OP_NEVER; return true;
+        case 0x0201u: mapped = VK_COMPARE_OP_LESS; return true;
+        case 0x0202u: mapped = VK_COMPARE_OP_EQUAL; return true;
+        case 0x0203u: mapped = VK_COMPARE_OP_LESS_OR_EQUAL; return true;
+        case 0x0204u: mapped = VK_COMPARE_OP_GREATER; return true;
+        case 0x0205u: mapped = VK_COMPARE_OP_NOT_EQUAL; return true;
+        case 0x0206u: mapped = VK_COMPARE_OP_GREATER_OR_EQUAL; return true;
+        case 0x0207u: mapped = VK_COMPARE_OP_ALWAYS; return true;
+        default: return false;
+    }
+}
+
+std::uint64_t spriteBlendPipelineKey(VkBlendFactor source, VkBlendFactor destination,
+    std::uint32_t stencilMode, VkCompareOp compare, VkStencilOp fail,
+    VkStencilOp depthFail, VkStencilOp pass) {
+    std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(source)) << 32u) |
+        static_cast<std::uint32_t>(destination);
+    const std::uint64_t stencilKey = (static_cast<std::uint64_t>(stencilMode) & 3u) |
+        ((static_cast<std::uint64_t>(compare) & 7u) << 2u) |
+        ((static_cast<std::uint64_t>(fail) & 7u) << 5u) |
+        ((static_cast<std::uint64_t>(depthFail) & 7u) << 8u) |
+        ((static_cast<std::uint64_t>(pass) & 7u) << 11u);
+    key ^= stencilKey + 0x9e3779b97f4a7c15ull + (key << 6u) + (key >> 2u);
+    return key;
+}
+
+VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination, std::uint32_t stencilMode,
+    VkCompareOp compare, VkStencilOp fail, VkStencilOp depthFail, VkStencilOp pass) {
     if (!gDevice || !gSpriteRenderPass || !gSpritePipelineLayout ||
         !gSpriteVertexShader || !gSpriteFragmentShader) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo stages[2]{};
@@ -561,13 +680,30 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination)
     attachment.alphaBlendOp = VK_BLEND_OP_ADD;
     attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
         VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    if (stencilMode == 1u) attachment.colorWriteMask = 0;
     VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
     blend.attachmentCount = 1;
     blend.pAttachments = &attachment;
 
-    VkDynamicState dynamicStates[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkPipelineDepthStencilStateCreateInfo depthStencil{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+    if (stencilMode != 0u) {
+        depthStencil.stencilTestEnable = VK_TRUE;
+        VkStencilOpState stencil{};
+        stencil.failOp = fail;
+        stencil.passOp = pass;
+        stencil.depthFailOp = depthFail;
+        stencil.compareOp = compare;
+        stencil.compareMask = 0xffu;
+        stencil.writeMask = 0xffu;
+        stencil.reference = 0u;
+        depthStencil.front = stencil;
+        depthStencil.back = stencil;
+    }
+    VkDynamicState dynamicStates[5] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR,
+        VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK,
+        VK_DYNAMIC_STATE_STENCIL_WRITE_MASK};
     VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-    dynamic.dynamicStateCount = 2;
+    dynamic.dynamicStateCount = 5;
     dynamic.pDynamicStates = dynamicStates;
 
     VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
@@ -578,6 +714,7 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination)
     info.pViewportState = &vp;
     info.pRasterizationState = &rs;
     info.pMultisampleState = &ms;
+    info.pDepthStencilState = &depthStencil;
     info.pColorBlendState = &blend;
     info.pDynamicState = &dynamic;
     info.layout = gSpritePipelineLayout;
@@ -593,14 +730,24 @@ VkPipeline createSpritePipeline(VkBlendFactor source, VkBlendFactor destination)
     return pipeline;
 }
 
-VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinationGl) {
+VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinationGl,
+    std::uint32_t stencilMode = 0u, std::uint32_t compareOpGl = 0x0207u,
+    std::uint32_t failGl = 0x1e00u, std::uint32_t depthFailGl = 0x1e00u,
+    std::uint32_t passGl = 0x1e00u) {
     VkBlendFactor source{}, destination{};
+    VkCompareOp compare{};
+    VkStencilOp fail{}, depthFail{}, pass{};
     if (!mapCocosBlendFactor(sourceGl, source) ||
-        !mapCocosBlendFactor(destinationGl, destination)) return VK_NULL_HANDLE;
-    const auto key = spriteBlendPipelineKey(source, destination);
+        !mapCocosBlendFactor(destinationGl, destination) ||
+        !mapCocosStencilCompare(compareOpGl, compare) ||
+        !mapCocosStencilOp(failGl, fail) ||
+        !mapCocosStencilOp(depthFailGl, depthFail) ||
+        !mapCocosStencilOp(passGl, pass)) return VK_NULL_HANDLE;
+    if (stencilMode > 2u) return VK_NULL_HANDLE;
+    const auto key = spriteBlendPipelineKey(source, destination, stencilMode, compare, fail, depthFail, pass);
     const auto found = gSpritePipelines.find(key);
     if (found != gSpritePipelines.end()) return found->second;
-    const auto pipeline = createSpritePipeline(source, destination);
+    const auto pipeline = createSpritePipeline(source, destination, stencilMode, compare, fail, depthFail, pass);
     if (!pipeline) return VK_NULL_HANDLE;
     try {
         gSpritePipelines.emplace(key, pipeline);
@@ -611,8 +758,80 @@ VkPipeline spritePipelineForBlend(std::uint32_t sourceGl, std::uint32_t destinat
     return pipeline;
 }
 
+VkFormat chooseSpriteStencilFormat() {
+    const VkFormat candidates[] = {
+        VK_FORMAT_D24_UNORM_S8_UINT,
+        VK_FORMAT_D32_SFLOAT_S8_UINT,
+        VK_FORMAT_D16_UNORM_S8_UINT
+    };
+    for (const auto format : candidates) {
+        VkFormatProperties properties{};
+        vkGetPhysicalDeviceFormatProperties(gPhysical, format, &properties);
+        if (properties.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
+            return format;
+    }
+    return VK_FORMAT_UNDEFINED;
+}
+
+bool createSpriteStencilAttachment(SpriteStencilAttachment& out) {
+    VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = gSpriteStencilFormat;
+    imageInfo.extent = {gExtent.width, gExtent.height, 1};
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    VkResult result = vkCreateImage(gDevice, &imageInfo, nullptr, &out.image);
+    if (result != VK_SUCCESS) { error("vkCreateImage(sprite stencil)", result); return false; }
+
+    VkMemoryRequirements requirements{};
+    vkGetImageMemoryRequirements(gDevice, out.image, &requirements);
+    const auto memoryType = findMemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (memoryType == UINT32_MAX) {
+        error("no device-local memory type for sprite stencil", VK_ERROR_FEATURE_NOT_PRESENT);
+        return false;
+    }
+    VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    allocation.allocationSize = requirements.size;
+    allocation.memoryTypeIndex = memoryType;
+    result = vkAllocateMemory(gDevice, &allocation, nullptr, &out.memory);
+    if (result != VK_SUCCESS) { error("vkAllocateMemory(sprite stencil)", result); return false; }
+    result = vkBindImageMemory(gDevice, out.image, out.memory, 0);
+    if (result != VK_SUCCESS) { error("vkBindImageMemory(sprite stencil)", result); return false; }
+
+    VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    viewInfo.image = out.image;
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = gSpriteStencilFormat;
+    viewInfo.subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1};
+    result = vkCreateImageView(gDevice, &viewInfo, nullptr, &out.view);
+    if (result != VK_SUCCESS) { error("vkCreateImageView(sprite stencil)", result); return false; }
+    return true;
+}
+
 bool createSpriteRenderObjects() {
     if (!gDevice || !gSwapchainColorAttachment || gViews.empty()) return false;
+    gSpriteStencilFormat = chooseSpriteStencilFormat();
+    if (gSpriteStencilFormat == VK_FORMAT_UNDEFINED) {
+        error("no Vulkan depth/stencil attachment format supports stencil", VK_ERROR_FORMAT_NOT_SUPPORTED);
+        return false;
+    }
+    gSpriteStencilAttachments.clear();
+    gSpriteStencilAttachments.reserve(gViews.size());
+    for (std::size_t i = 0; i < gViews.size(); ++i) {
+        SpriteStencilAttachment attachment{};
+        if (!createSpriteStencilAttachment(attachment)) {
+            if (attachment.view) vkDestroyImageView(gDevice, attachment.view, nullptr);
+            if (attachment.image) vkDestroyImage(gDevice, attachment.image, nullptr);
+            if (attachment.memory) vkFreeMemory(gDevice, attachment.memory, nullptr);
+            return false;
+        }
+        gSpriteStencilAttachments.push_back(attachment);
+    }
     VkAttachmentDescription color{};
     color.format = gFormat; color.samples = VK_SAMPLE_COUNT_1_BIT;
     color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -620,25 +839,43 @@ bool createSpriteRenderObjects() {
     color.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     color.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     color.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    VkAttachmentDescription stencil{};
+    stencil.format = gSpriteStencilFormat;
+    stencil.samples = VK_SAMPLE_COUNT_1_BIT;
+    stencil.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    stencil.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    stencil.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    stencil.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    stencil.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    stencil.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    VkAttachmentDescription attachments[] = {color, stencil};
     VkAttachmentReference colorRef{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkAttachmentReference stencilRef{1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
     VkSubpassDescription subpass{};
     subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     subpass.colorAttachmentCount = 1; subpass.pColorAttachments = &colorRef;
+    subpass.pDepthStencilAttachment = &stencilRef;
     VkSubpassDependency dependency{};
     dependency.srcSubpass = VK_SUBPASS_EXTERNAL; dependency.dstSubpass = 0;
-    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
-    rp.attachmentCount = 1; rp.pAttachments = &color;
+    rp.attachmentCount = 2; rp.pAttachments = attachments;
     rp.subpassCount = 1; rp.pSubpasses = &subpass;
     rp.dependencyCount = 1; rp.pDependencies = &dependency;
     VkResult vr = vkCreateRenderPass(gDevice, &rp, nullptr, &gSpriteRenderPass);
     if (vr != VK_SUCCESS) { error("vkCreateRenderPass(sprite)", vr); return false; }
 
-    for (auto view : gViews) {
+    for (std::size_t i = 0; i < gViews.size(); ++i) {
+        VkImageView framebufferAttachments[] = {gViews[i], gSpriteStencilAttachments[i].view};
         VkFramebufferCreateInfo fb{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-        fb.renderPass = gSpriteRenderPass; fb.attachmentCount = 1; fb.pAttachments = &view;
+        fb.renderPass = gSpriteRenderPass;
+        fb.attachmentCount = 2;
+        fb.pAttachments = framebufferAttachments;
         fb.width = gExtent.width; fb.height = gExtent.height; fb.layers = 1;
         VkFramebuffer framebuffer = VK_NULL_HANDLE;
         vr = vkCreateFramebuffer(gDevice, &fb, nullptr, &framebuffer);
@@ -654,11 +891,7 @@ bool createSpriteRenderObjects() {
     ds.bindingCount = 1; ds.pBindings = &textureBinding;
     vr = vkCreateDescriptorSetLayout(gDevice, &ds, nullptr, &gSpriteDescriptorLayout);
     if (vr != VK_SUCCESS) { error("vkCreateDescriptorSetLayout(sprite)", vr); return false; }
-    VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2048};
-    VkDescriptorPoolCreateInfo pool{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-    pool.maxSets = 2048; pool.poolSizeCount = 1; pool.pPoolSizes = &poolSize;
-    vr = vkCreateDescriptorPool(gDevice, &pool, nullptr, &gSpriteDescriptorPool);
-    if (vr != VK_SUCCESS) { error("vkCreateDescriptorPool(sprite)", vr); return false; }
+    if (!createSpriteDescriptorPool()) return false;
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1; pl.pSetLayouts = &gSpriteDescriptorLayout;
     vr = vkCreatePipelineLayout(gDevice, &pl, nullptr, &gSpritePipelineLayout);
@@ -669,10 +902,12 @@ bool createSpriteRenderObjects() {
 
     if (!gSpriteVertexShader || !gSpriteFragmentShader) return true;
     const auto defaultPipeline = createSpritePipeline(
-        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);
+        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, VK_COMPARE_OP_ALWAYS,
+        VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP);
     if (!defaultPipeline) return false;
     const auto defaultKey = spriteBlendPipelineKey(
-        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);
+        VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, 0u, VK_COMPARE_OP_ALWAYS,
+        VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP);
     try {
         gSpritePipelines.emplace(defaultKey, defaultPipeline);
     } catch (...) {
@@ -977,9 +1212,18 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     if (spriteCount > (std::numeric_limits<std::size_t>::max() / (4u * sizeof(SpriteGpuVertex))) ||
         spriteCount > (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) / 4u)) return 0;
     for (std::size_t i = 0; i < spriteCount; ++i) {
-        const auto it = gTextures.find(sprites[i].texture_generation);
-        if (it == gTextures.end() || !it->second.descriptor) return 0;
-        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst)) return 0;
+        auto it = gTextures.find(sprites[i].texture_generation);
+        if (it == gTextures.end()) return 0;
+
+        // Textures may be uploaded as soon as the Vulkan device is ready,
+        // before the sprite descriptor layout/pool is created with the swapchain.
+        // Keep those image resources and finish their descriptor binding lazily
+        // once the renderer objects are available instead of rejecting them
+        // permanently on every subsequent frame.
+        if (!it->second.descriptor && !allocateTextureDescriptor(it->second)) return 0;
+
+        if (!spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode, sprites[i].stencil_compare_op,
+            sprites[i].stencil_fail_op, sprites[i].stencil_depth_fail_op, sprites[i].stencil_pass_op)) return 0;
     }
 
     // Wait only before reusing the single-frame command buffer and mapped
@@ -1019,14 +1263,16 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
     result = vkBeginCommandBuffer(cmd, &begin);
     if (result != VK_SUCCESS) { error("vkBeginCommandBuffer(sprite)", result); return 0; }
 
-    VkClearValue clear{};
-    clear.color.float32[0] = 0.015f; clear.color.float32[1] = 0.025f;
-    clear.color.float32[2] = 0.045f; clear.color.float32[3] = 1.0f;
+    VkClearValue clear[2]{};
+    clear[0].color.float32[0] = 0.015f; clear[0].color.float32[1] = 0.025f;
+    clear[0].color.float32[2] = 0.045f; clear[0].color.float32[3] = 1.0f;
+    clear[1].depthStencil.depth = 1.0f;
+    clear[1].depthStencil.stencil = 0;
     VkRenderPassBeginInfo render{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     render.renderPass = gSpriteRenderPass;
     render.framebuffer = gSpriteFramebuffers[imageIndex];
     render.renderArea.extent = gExtent;
-    render.clearValueCount = 1; render.pClearValues = &clear;
+    render.clearValueCount = 2; render.pClearValues = clear;
     vkCmdBeginRenderPass(cmd, &render, VK_SUBPASS_CONTENTS_INLINE);
 
     VkViewport viewport{};
@@ -1042,7 +1288,9 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
 
     VkPipeline activePipeline = VK_NULL_HANDLE;
     for (std::size_t i = 0; i < spriteCount; ++i) {
-        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst);
+        const auto pipeline = spritePipelineForBlend(sprites[i].blend_src, sprites[i].blend_dst, sprites[i].stencil_mode,
+            sprites[i].stencil_compare_op, sprites[i].stencil_fail_op,
+            sprites[i].stencil_depth_fail_op, sprites[i].stencil_pass_op);
         if (!pipeline) {
             vkCmdEndRenderPass(cmd);
             error("sprite blend pipeline disappeared during recording", VK_ERROR_INITIALIZATION_FAILED);
@@ -1052,7 +1300,39 @@ extern "C" __attribute__((visibility("default"))) int falkana_vk_backend_render_
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             activePipeline = pipeline;
         }
+        // GL_SCISSOR_BOX is bottom-left based; Vulkan VkRect2D is top-left based.
+        // Clamp in signed 64-bit space to avoid overflow from hostile/invalid GL state.
+        VkRect2D drawScissor{};
+        bool skipScissoredDraw = false;
+        if (sprites[i].scissor_enabled != 0u) {
+            const std::int64_t left = std::max<std::int64_t>(0, sprites[i].scissor_x);
+            const std::int64_t bottom = std::max<std::int64_t>(0, sprites[i].scissor_y);
+            const std::int64_t right = std::min<std::int64_t>(gExtent.width,
+                static_cast<std::int64_t>(sprites[i].scissor_x) + sprites[i].scissor_width);
+            const std::int64_t topGl = std::min<std::int64_t>(gExtent.height,
+                static_cast<std::int64_t>(sprites[i].scissor_y) + sprites[i].scissor_height);
+            const std::int64_t clampedLeft = std::min<std::int64_t>(left, gExtent.width);
+            const std::int64_t clampedBottom = std::min<std::int64_t>(bottom, gExtent.height);
+            if (sprites[i].scissor_width <= 0 || sprites[i].scissor_height <= 0 ||
+                right <= clampedLeft || topGl <= clampedBottom) {
+                skipScissoredDraw = true;
+            } else {
+                drawScissor.offset.x = static_cast<std::int32_t>(clampedLeft);
+                drawScissor.offset.y = static_cast<std::int32_t>(gExtent.height - topGl);
+                drawScissor.extent.width = static_cast<std::uint32_t>(right - clampedLeft);
+                drawScissor.extent.height = static_cast<std::uint32_t>(topGl - clampedBottom);
+            }
+        } else {
+            drawScissor.extent = gExtent;
+        }
+        if (!skipScissoredDraw) vkCmdSetScissor(cmd, 0, 1, &drawScissor);
         const auto& texture = gTextures.find(sprites[i].texture_generation)->second;
+        if (sprites[i].stencil_mode != 0u) {
+            vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_reference);
+            vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_compare_mask);
+            vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, sprites[i].stencil_write_mask);
+        }
+        if (skipScissoredDraw) continue;
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gSpritePipelineLayout,
             0, 1, &texture.descriptor, 0, nullptr);
         vkCmdDraw(cmd, 4, 1, static_cast<std::uint32_t>(i * 4u), 0);

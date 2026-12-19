@@ -1963,10 +1963,23 @@ bool rollbackCocosEglRelocations(const char* reason) {
     return failed == 0;
 }
 
+struct GlesDrawImportAudit {
+    unsigned arrays_slots = 0;
+    unsigned elements_slots = 0;
+    unsigned arrays_system = 0;
+    unsigned elements_system = 0;
+    unsigned arrays_angle = 0;
+    unsigned elements_angle = 0;
+    unsigned arrays_other = 0;
+    unsigned elements_other = 0;
+    unsigned arrays_unresolved = 0;
+    unsigned elements_unresolved = 0;
+};
+
 void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
                        const ElfW(Rela)& rel, std::unordered_set<std::uintptr_t>& seen,
                        unsigned& total, unsigned& resolved, unsigned& angle,
-                       unsigned& system, unsigned& unknown) {
+                       unsigned& system, unsigned& unknown, GlesDrawImportAudit& draws) {
     const auto type = ELF64_R_TYPE(rel.r_info);
     if (type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT) return;
     const auto symIndex = ELF64_R_SYM(rel.r_info);
@@ -1975,10 +1988,14 @@ void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
     if (nameOffset >= d.strsz) return;
     const char* name = d.strtab + nameOffset;
     if (!isGlesImport(name)) return;
+    const bool isArrays = std::strcmp(name, "glDrawArrays") == 0;
+    const bool isElements = std::strcmp(name, "glDrawElements") == 0;
     const auto slotAddress = m.base + static_cast<std::uintptr_t>(rel.r_offset);
     if (!inModule(m, slotAddress, sizeof(std::uintptr_t)) || !seen.insert(slotAddress).second) return;
 
     ++total;
+    if (isArrays) ++draws.arrays_slots;
+    if (isElements) ++draws.elements_slots;
     std::uintptr_t target = 0;
     std::memcpy(&target, reinterpret_cast<const void*>(slotAddress), sizeof(target));
     Dl_info owner{};
@@ -1986,9 +2003,22 @@ void inspectRelocation(const ModuleInfo& m, const DynamicInfo& d,
     const char* path = hasOwner && owner.dli_fname ? owner.dli_fname : "unresolved";
     if (hasOwner) {
         ++resolved;
-        if (std::strstr(path, "libGLESv2_angle.so")) ++angle;
-        else if (std::strstr(path, "libGLESv2.so")) ++system;
-        else ++unknown;
+        if (std::strstr(path, "libGLESv2_angle.so")) {
+            ++angle;
+            if (isArrays) ++draws.arrays_angle;
+            if (isElements) ++draws.elements_angle;
+        } else if (std::strstr(path, "libGLESv2.so")) {
+            ++system;
+            if (isArrays) ++draws.arrays_system;
+            if (isElements) ++draws.elements_system;
+        } else {
+            ++unknown;
+            if (isArrays) ++draws.arrays_other;
+            if (isElements) ++draws.elements_other;
+        }
+    } else {
+        if (isArrays) ++draws.arrays_unresolved;
+        if (isElements) ++draws.elements_unresolved;
     }
     log::info("FALKANA_GOT symbol={} owner={} address=0x{:x}", name, path,
               static_cast<unsigned long long>(target));
@@ -2008,18 +2038,22 @@ void auditCocosGlesGot() {
     }
     std::unordered_set<std::uintptr_t> seen;
     unsigned total = 0, resolved = 0, angle = 0, system = 0, unknown = 0;
+    GlesDrawImportAudit draws{};
     if (dyn.rela) {
         const auto count = dyn.relasz / sizeof(ElfW(Rela));
         for (std::size_t i = 0; i < count; ++i)
-            inspectRelocation(module, dyn, dyn.rela[i], seen, total, resolved, angle, system, unknown);
+            inspectRelocation(module, dyn, dyn.rela[i], seen, total, resolved, angle, system, unknown, draws);
     }
     if (dyn.jmprela) {
         const auto count = dyn.pltrelsz / sizeof(ElfW(Rela));
         for (std::size_t i = 0; i < count; ++i)
-            inspectRelocation(module, dyn, dyn.jmprela[i], seen, total, resolved, angle, system, unknown);
+            inspectRelocation(module, dyn, dyn.jmprela[i], seen, total, resolved, angle, system, unknown, draws);
     }
     log::info("FALKANA_GOT SUMMARY cocos_gles_slots={} resolved={} angle={} system_gles={} other_owner={} unresolved={}",
               total, resolved, angle, system, unknown, total - resolved);
+    log::info("FALKANA_GLES_DRAW_IMPORT_AUDIT glDrawArrays_slots={} system={} angle={} other={} unresolved={} glDrawElements_slots={} system={} angle={} other={} unresolved={} runtime_calls=NOT_COUNTED capture_coverage=NOT_PROVEN",
+        draws.arrays_slots, draws.arrays_system, draws.arrays_angle, draws.arrays_other, draws.arrays_unresolved,
+        draws.elements_slots, draws.elements_system, draws.elements_angle, draws.elements_other, draws.elements_unresolved);
     log::info("FALKANA_GOT audit_complete dispatch_ready={} ; owner counts cover function relocations found in loaded Cocos ELF tables", gAngleGlesDispatchReady.load() ? "yes" : "no");
 }
 

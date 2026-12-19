@@ -2797,6 +2797,8 @@ struct FalkanaSpriteDrawRecord {
     std::uint32_t stencilFailOp = GL_KEEP;
     std::uint32_t stencilDepthFailOp = GL_KEEP;
     std::uint32_t stencilPassOp = GL_KEEP;
+    // Current Vulkan pipeline supports full writes or the explicit stencil-mask pass only.
+    std::uint32_t colorWriteMask = 0x0fu;
     std::uint32_t scissorEnabled = 0;
     std::int32_t scissorX = 0;
     std::int32_t scissorY = 0;
@@ -2899,6 +2901,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     std::size_t missingGeneration = 0;
     std::size_t invalidTransform = 0;
     std::size_t unsupportedBlend = 0;
+    std::size_t unsupportedColorMask = 0;
     std::vector<FalkanaVkSpriteV1> batch;
     try {
         batch.reserve(static_cast<std::size_t>(count));
@@ -2925,6 +2928,13 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
             if (!isSupportedCocosBlendFactor(snapshot.blendSrc, true) ||
                 !isSupportedCocosBlendFactor(snapshot.blendDst, false)) {
                 ++unsupportedBlend;
+                continue;
+            }
+            // Partial GL channel masks are not represented by the Vulkan pipeline ABI.
+            // All-off is allowed only for the explicit stencil-mask pass.
+            if (snapshot.colorWriteMask != 0x0fu &&
+                !(snapshot.colorWriteMask == 0u && snapshot.stencilMode == 1u)) {
+                ++unsupportedColorMask;
                 continue;
             }
             FalkanaVkSpriteV1 sprite{};
@@ -2962,7 +2972,7 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
 
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
-        unsupportedBlend == 0 && batch.size() == count;
+        unsupportedBlend == 0 && unsupportedColorMask == 0 && batch.size() == count;
     // This is an opt-in device handoff test, not a claim of final visual parity.
     // Require every captured record in this Cocos frame to have a Vulkan texture,
     // transform, and supported blend mapping before allowing the next-window test.
@@ -2980,9 +2990,9 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
         gPendingVulkanFrameNumber.store(frame, std::memory_order_release);
     }
     if (frame <= 8 || frame % 120 == 0 || !completeSnapshot) {
-        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} capture_complete={} batch_staged={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} vk_queue_submit=NO present=NO render_path=CAPTURE_ONLY",
+        log::info("FALKANA_VK_FRAME_STAGE frame={} source_records={} staged={} missing_texture_generation={} invalid_transform={} unsupported_blend={} unsupported_color_mask={} capture_complete={} batch_staged={} scene_coverage=UNVERIFIED sprite_draws={} batch_draws={} batch_quads={} particle_draws={} particle_quads={} particle_batch_draws={} particle_batch_quads={} drawnode_triangles={} layer_color_draws={} progress_timer_triangles={} motionstreak_segments={} gles_draws_suppressed={} vk_queue_submit=NO present=NO render_path=CAPTURE_ONLY",
                   frame, count, stagedCount, missingGeneration, invalidTransform, unsupportedBlend,
-                  completeSnapshot ? "yes" : "no", hasRenderableSprites ? "yes" : "no",
+                  unsupportedColorMask, completeSnapshot ? "yes" : "no", hasRenderableSprites ? "yes" : "no",
                   gObservedSpriteDraws.load(), gObservedBatchDraws.load(), gObservedBatchQuads.load(),
                   gObservedParticleDraws.load(), gObservedParticleQuads.load(),
                   gObservedParticleBatchDraws.load(), gObservedParticleBatchQuads.load(),
@@ -3070,11 +3080,16 @@ void captureVulkanStencilState(FalkanaSpriteDrawRecord& snapshot) {
         snapshot.scissorWidth = std::max(0, box[2]);
         snapshot.scissorHeight = std::max(0, box[3]);
     }
-    if (!glIsEnabled(GL_STENCIL_TEST)) return;
     GLboolean colorMask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
+    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+    snapshot.colorWriteMask =
+        (colorMask[0] == GL_TRUE ? 0x1u : 0u) |
+        (colorMask[1] == GL_TRUE ? 0x2u : 0u) |
+        (colorMask[2] == GL_TRUE ? 0x4u : 0u) |
+        (colorMask[3] == GL_TRUE ? 0x8u : 0u);
+    if (!glIsEnabled(GL_STENCIL_TEST)) return;
     GLint stencilFail = GL_KEEP, stencilDepthFail = GL_KEEP, stencilPass = GL_KEEP, stencilFunc = GL_ALWAYS;
     GLint reference = 0, compareMask = 0xff, writeMask = 0xff;
-    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
     glGetIntegerv(GL_STENCIL_FAIL, &stencilFail);
     glGetIntegerv(GL_STENCIL_PASS_DEPTH_FAIL, &stencilDepthFail);
     glGetIntegerv(GL_STENCIL_PASS_DEPTH_PASS, &stencilPass);

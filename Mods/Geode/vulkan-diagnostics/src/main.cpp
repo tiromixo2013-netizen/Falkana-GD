@@ -2948,10 +2948,7 @@ bool isVulkanSpriteProgramSupported(cocos2d::CCGLProgram* program) {
     return it != gCustomShaderSources.end() && it->second.backendShaderRegistered;
 }
 bool isVulkanSpriteShaderSupported(cocos2d::CCNode* node) {
-    if (!node) return false;
-    auto* cache = cocos2d::CCShaderCache::sharedShaderCache();
-    auto* supported = cache ? cache->programForKey(kCCShader_PositionTextureColor) : nullptr;
-    return supported && node->getShaderProgram() == supported;
+    return node && isVulkanSpriteProgramSupported(node->getShaderProgram());
 }
 void rejectUnsupportedSpriteShader(cocos2d::CCNode* node, const char* drawable) {
     if (!gVulkanCaptureEnabled.load(std::memory_order_acquire) || gVulkanRenderTextureDepth > 0) return;
@@ -3936,6 +3933,11 @@ class $modify(FalkanaProbeParticleQuad, CCParticleSystemQuad) {
             FalkanaSpriteDrawRecord snapshot{};
             if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            if (auto* drawableProgram = getShaderProgram();
+                drawableProgram && !isVulkanSpriteProgramSupported(drawableProgram)) {
+                snapshot.shaderProgramId = static_cast<std::uint64_t>(
+                    reinterpret_cast<std::uintptr_t>(drawableProgram));
+            }
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
             snapshot.glTexture = textureName;
@@ -4036,6 +4038,11 @@ class $modify(FalkanaProbeParticleBatchNode, CCParticleBatchNode) {
             FalkanaSpriteDrawRecord snapshot{};
             if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            if (auto* drawableProgram = getShaderProgram();
+                drawableProgram && !isVulkanSpriteProgramSupported(drawableProgram)) {
+                snapshot.shaderProgramId = static_cast<std::uint64_t>(
+                    reinterpret_cast<std::uintptr_t>(drawableProgram));
+            }
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
             snapshot.glTexture = textureName;
@@ -4120,6 +4127,11 @@ class $modify(FalkanaProbeDrawNode, CCDrawNode) {
             FalkanaSpriteDrawRecord snapshot{};
             if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            if (auto* drawableProgram = getShaderProgram();
+                drawableProgram && !isVulkanSpriteProgramSupported(drawableProgram)) {
+                snapshot.shaderProgramId = static_cast<std::uint64_t>(
+                    reinterpret_cast<std::uintptr_t>(drawableProgram));
+            }
             snapshot.textureGeneration = FALKANA_VK_SOLID_WHITE_TEXTURE_GENERATION_V1;
             snapshot.textureWidth = 1;
             snapshot.textureHeight = 1;
@@ -4267,6 +4279,11 @@ class $modify(FalkanaProbeProgressTimer, CCProgressTimer) {
             FalkanaSpriteDrawRecord snapshot{};
             if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            if (auto* drawableProgram = getShaderProgram();
+                drawableProgram && !isVulkanSpriteProgramSupported(drawableProgram)) {
+                snapshot.shaderProgramId = static_cast<std::uint64_t>(
+                    reinterpret_cast<std::uintptr_t>(drawableProgram));
+            }
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = textureGeneration;
             snapshot.glTexture = static_cast<unsigned int>(texture->getName());
@@ -4348,6 +4365,11 @@ class $modify(FalkanaProbeMotionStreak, CCMotionStreak) {
             FalkanaSpriteDrawRecord snapshot{};
             if (gVulkanRenderTextureDepth > 0 && !gFalkanaRenderTargetStack.empty()) snapshot.renderTargetGeneration = gFalkanaRenderTargetStack.back().generation;
             snapshot.sprite = reinterpret_cast<std::uintptr_t>(this);
+            if (auto* drawableProgram = getShaderProgram();
+                drawableProgram && !isVulkanSpriteProgramSupported(drawableProgram)) {
+                snapshot.shaderProgramId = static_cast<std::uint64_t>(
+                    reinterpret_cast<std::uintptr_t>(drawableProgram));
+            }
             snapshot.texture = reinterpret_cast<std::uintptr_t>(texture);
             snapshot.textureGeneration = generation;
             snapshot.glTexture = static_cast<unsigned int>(texture->getName());

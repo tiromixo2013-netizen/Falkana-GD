@@ -2930,7 +2930,11 @@ void validateCapturedSpriteFrame(std::uint64_t firstSequence) {
     const auto frame = gValidatedSpriteFrames.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool completeSnapshot = missingGeneration == 0 && invalidTransform == 0 &&
         unsupportedBlend == 0 && batch.size() == count;
-    gVulkanSceneCoverageReady.store(completeSnapshot, std::memory_order_release);
+    // A complete sprite snapshot is not proof that every Cocos draw path is
+    // represented. Keep scene coverage closed until the full renderer has
+    // independent device-side visual validation; never promote it from this
+    // per-frame capture check alone.
+    gVulkanSceneCoverageReady.store(false, std::memory_order_release);
     const std::size_t stagedCount = batch.size();
 
     // Keep the Vulkan image advancing when an individual texture or drawable

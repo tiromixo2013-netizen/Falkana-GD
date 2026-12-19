@@ -13,6 +13,8 @@
 #include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCTexture2D.hpp>
 #include <Geode/modify/CCGridBase.hpp>
+#include <Geode/modify/CCGrid3D.hpp>
+#include <Geode/modify/CCTiledGrid3D.hpp>
 #include <Geode/modify/CCRenderTexture.hpp>
 #include <Geode/cocos/shaders/CCShaderCache.h>
 #include <Geode/loader/Mod.hpp>
@@ -3163,6 +3165,26 @@ class $modify(FalkanaProbeGrid, CCGridBase) {
             markVulkanCaptureFailure("CCGridBase::blit requires grid mesh Vulkan path");
         }
         CCGridBase::blit();
+    }
+};
+
+class $modify(FalkanaProbeGrid3D, CCGrid3D) {
+    void blit() {
+        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+            gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCGrid3D::blit requires tessellated mesh Vulkan path");
+        }
+        CCGrid3D::blit();
+    }
+};
+
+class $modify(FalkanaProbeTiledGrid3D, CCTiledGrid3D) {
+    void blit() {
+        if (gVulkanCaptureEnabled.load(std::memory_order_acquire)) {
+            gObservedGridBlits.fetch_add(1, std::memory_order_relaxed);
+            markVulkanCaptureFailure("CCTiledGrid3D::blit requires tile mesh Vulkan path");
+        }
+        CCTiledGrid3D::blit();
     }
 };
 

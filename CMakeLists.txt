@@ -14,6 +14,7 @@ option(FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
 if(ANDROID)
     set(AX_ENABLE_VK ON CACHE BOOL "Build Axmol Vulkan backend" FORCE)
     set(AX_ENABLE_GL OFF CACHE BOOL "Disable Axmol GLES backend" FORCE)
+    set(AX_ENABLE_AUDIO ON CACHE BOOL "Enable Axmol audio compatibility layer" FORCE)
     set(AX_RENDER_API "vk" CACHE STRING "Falkana Android renderer" FORCE)
 endif()
 

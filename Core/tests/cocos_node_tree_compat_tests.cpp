@@ -9,6 +9,7 @@ struct FakeNode {
     int tag{};
 
     FakeNode* getParent() const { return parent; }
+    const std::vector<FakeNode*>& getChildren() const { return children; }
     int getLocalZOrder() const { return z; }
     void addChild(FakeNode* child, int localZ, int childTag) {
         if (!child || child->parent) return;
@@ -48,6 +49,11 @@ int main() {
     assert(child.getLocalZOrder() == -3);
     assert(child.tag == 42);
     assert(!tree.attach(&originalParent, &originalChild, parent, child, 0, 0));
+
+    int originalGrandchild{};
+    FakeNode grandchild;
+    assert(tree.registerNode(&originalGrandchild, grandchild, Registry::Ownership::Borrowed));
+    assert(tree.attach(&originalChild, &originalGrandchild, child, grandchild, 0, 7));
     assert(!tree.reorder(&unrelatedOriginal, &originalChild, unrelated, child, 8));
     assert(tree.reorder(&originalParent, &originalChild, parent, child, 8));
     assert(child.getLocalZOrder() == 8);
@@ -62,6 +68,7 @@ int main() {
     assert(stale);
     assert(tree.detach(&originalParent, &originalChild, parent, child, true));
     assert(!registry.findOriginal(&originalChild));
+    assert(!registry.findOriginal(&originalGrandchild));
     assert(registry.resolve(*stale) == nullptr);
     assert(!tree.attach(&originalParent, &originalChild, parent, child, 0, 0));
 }

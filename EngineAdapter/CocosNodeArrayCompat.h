@@ -70,7 +70,7 @@ bool synchronizeChildArrivalOrder(
             return false;
     }
     for (auto* child : ordered) {
-        if (!currentSet.contains(child) || child->getParent() != &axmolParent)
+        if (currentSet.find(child) == currentSet.end() || child->getParent() != &axmolParent)
             return false;
     }
 

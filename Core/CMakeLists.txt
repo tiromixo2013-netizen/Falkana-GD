@@ -28,7 +28,6 @@ if(FALKANA_ENABLE_EXPERIMENTAL_PLAYER_MOTION_PROTOTYPE)
     add_test(NAME player_motion_prototype_tests COMMAND player_motion_prototype_tests)
 endif()
 
-enable_testing()
 add_executable(falkana_core_tests tests/core_tests.cpp)
 target_link_libraries(falkana_core_tests PRIVATE falkana_core)
 add_test(NAME falkana_core_tests COMMAND falkana_core_tests)

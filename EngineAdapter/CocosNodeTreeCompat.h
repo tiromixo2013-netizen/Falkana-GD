@@ -2,6 +2,9 @@
 
 #include "CocosNodeBindingRegistry.h"
 
+#include <cstddef>
+#include <vector>
+
 namespace falkana::compat {
 
 // Source-level scene-graph adapter. NodeType is ax::Node in production and a
@@ -46,8 +49,10 @@ public:
             child.getParent() != &parent)
             return false;
 
-        // Invalidate identity before cleanup can release/destroy the Axmol node.
-        if (cleanup && !registry_.unbindOriginal(originalChild))
+        // Invalidate the entire subtree before cleanup can synchronously destroy
+        // descendants. Keeping only the root mapping would leave dangling entries
+        // for every mapped child released by Axmol's recursive cleanup.
+        if (cleanup && !unbindSubtree(child))
             return false;
         parent.removeChild(&child, cleanup);
         // cleanup=true may destroy child synchronously; never dereference it again.
@@ -55,6 +60,24 @@ public:
     }
 
 private:
+    bool unbindSubtree(NodeType& node) {
+        // Snapshot descendants while the subtree is still alive.
+        const auto& children = node.getChildren();
+        std::vector<NodeType*> descendants;
+        descendants.reserve(static_cast<std::size_t>(children.size()));
+        for (std::size_t i = 0; i < static_cast<std::size_t>(children.size()); ++i)
+            descendants.push_back(children.at(static_cast<decltype(children.size())>(i)));
+
+        for (auto* descendant : descendants) {
+            if (!descendant || !unbindSubtree(*descendant))
+                return false;
+        }
+        const auto binding = registry_.findAxmol(&node);
+        if (binding && !registry_.unbindAxmol(&node))
+            return false;
+        return true;
+    }
+
     bool isBound(const void* original, NodeType& axmol) const {
         const auto handle = registry_.findOriginal(original);
         return handle && registry_.resolve(*handle) == &axmol;

@@ -47,7 +47,7 @@ void Gd22AxmolRuntime::update(float renderDelta) {
         const auto readTimewarp = [this]() {
             return _timewarpProvider ? _timewarpProvider() : 1.0;
         };
-        core::Gd22SimulationPipeline::runAdaptive(
+        core::Gd22SimulationPipeline::runCompleteAdaptive(
             modifiedDelta, timewarp, readTimewarp, _callbacks);
         ++_frameIndex;
         _lastUpdateValid = true;

@@ -11,6 +11,8 @@
 #include "Gd22StepPlan.h"
 #include "MotionDepthProvider.h"
 
+namespace ax { class Action; class Sprite; class SpriteFrame; class Texture2D; }
+
 namespace falkana::engine {
 
 // Axmol update-loop adapter for the Geometry Dash 2.2 simulation core.
@@ -79,6 +81,15 @@ public:
                                                       originalChildren, _nodeBindings);
     }
     compat::CocosNodeBindingRegistry& nodeBindings() noexcept { return _nodeBindings; }
+
+    // Dispatch Cocos-style action/frame operations through the mapped Axmol
+    // object. The original pointer is identity-only; no Cocos pointer is cast.
+    bool runActionForOriginalNode(const void* original, ax::Action* action);
+    bool stopActionByTagForOriginalNode(const void* original, int tag);
+    bool stopAllActionsForOriginalNode(const void* original);
+    std::size_t originalNodeRunningActionCount(const void* original) const;
+    bool setSpriteFrameForOriginalNode(const void* original, ax::SpriteFrame* frame);
+    bool setSpriteTextureForOriginalNode(const void* original, ax::Texture2D* texture);
 
     bool hasSimulationCallbacks() const noexcept;
     std::uint64_t frameIndex() const noexcept { return _frameIndex; }

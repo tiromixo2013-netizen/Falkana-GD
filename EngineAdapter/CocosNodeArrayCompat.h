@@ -39,4 +39,44 @@ bool resolveOriginalNodeArray(
     return true;
 }
 
+ 
+// Recreate the original Cocos sibling arrival sequence on Axmol without
+// forcing a sort. Both engines sort lazily by (local Z, arrival) on visit;
+// calling reorderChild in source-array order reproduces the relative arrival
+// order, including equal-Z siblings, while preserving each Axmol node's Z.
+template <class NodeType>
+bool synchronizeChildArrivalOrder(
+    const void* originalParent,
+    NodeType& axmolParent,
+    const gd22081::cocos_abi::CCArrayStorageAbi& source,
+    const CocosNodeBindingRegistry& registry) {
+    const auto parentBinding = registry.findOriginal(originalParent);
+    if (!parentBinding || registry.resolve(*parentBinding) != &axmolParent)
+        return false;
+
+    std::vector<NodeType*> ordered;
+    if (!resolveOriginalNodeArray(source, registry, ordered))
+        return false;
+
+    const auto& currentChildren = axmolParent.getChildren();
+    if (static_cast<std::size_t>(currentChildren.size()) != ordered.size())
+        return false;
+
+    // Validate the complete sibling set before mutating any arrival order.
+    std::unordered_set<NodeType*> currentSet;
+    for (std::size_t i = 0; i < static_cast<std::size_t>(currentChildren.size()); ++i) {
+        auto* child = currentChildren.at(static_cast<decltype(currentChildren.size())>(i));
+        if (!child || child->getParent() != &axmolParent || !currentSet.insert(child).second)
+            return false;
+    }
+    for (auto* child : ordered) {
+        if (!currentSet.contains(child) || child->getParent() != &axmolParent)
+            return false;
+    }
+
+    for (auto* child : ordered)
+        axmolParent.reorderChild(child, child->getLocalZOrder());
+    return true;
+}
+
 } // namespace falkana::compat

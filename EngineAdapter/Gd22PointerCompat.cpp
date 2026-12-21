@@ -34,9 +34,8 @@ bool Gd22PointerCompat::registerForOriginalNode(
     if (!binding || _bindings.resolve(*binding) != &node)
         return false;
 
-    auto* dispatcher = ax::Director::getInstance()
-        ? ax::Director::getInstance()->getEventDispatcher()
-        : nullptr;
+    auto* director = ax::Director::getInstance();
+    auto* dispatcher = director ? director->getEventDispatcher() : nullptr;
     if (!dispatcher)
         return false;
 
@@ -46,8 +45,7 @@ bool Gd22PointerCompat::registerForOriginalNode(
 
     auto sharedCallbacks = std::make_shared<Callbacks>(std::move(callbacks));
     // Cocos targeted touch delegates are prioritized by scene graph but are
-    // not clipped to the target node's content rectangle. Preserve that
-    // behavior instead of Axmol's default rectangle hit test.
+    // not clipped to the target node's content rectangle.
     listener->onPointerHitTest = [](ax::PointerEvent*, ax::Vec3* hitPoint) {
         if (hitPoint)
             *hitPoint = ax::Vec3::zero;
@@ -79,9 +77,9 @@ bool Gd22PointerCompat::registerForOriginalNode(
     else
         dispatcher->addEventListenerWithFixedPriority(listener, priority);
 
-    if (!listener->isAttached())
-        return false;
-
+    // EventDispatcher owns/attaches the listener. EventListener::isAttached()
+    // is protected in this Axmol revision, so registration success is based
+    // on the validated dispatcher + listener path above.
     _dispatcher = dispatcher;
     _listeners.emplace(original, listener);
     return true;

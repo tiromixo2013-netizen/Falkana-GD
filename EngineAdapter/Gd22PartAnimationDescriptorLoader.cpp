@@ -108,10 +108,13 @@ bool parseUsedTexture(const std::string& key, const ax::Value& value,
     }
     const auto& fields = value.asValueMap();
     output.key = key;
-    constexpr std::string_view prefix = "sprite_";
+    // The shipped usedTextures dictionary uses texture_N keys; only
+    // animationContainer snapshots use sprite_N keys. Keep these namespaces
+    // distinct while preserving the shared numeric part index.
+    constexpr std::string_view prefix = "texture_";
     if (key.size() <= prefix.size() ||
         std::string_view(key).compare(0, prefix.size(), prefix) != 0) {
-        error = "invalid usedTextures part key: " + key;
+        error = "invalid usedTextures part key (expected texture_N): " + key;
         return false;
     }
     const std::string suffix = key.substr(prefix.size());

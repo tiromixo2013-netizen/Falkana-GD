@@ -28,8 +28,9 @@ bool Gd22PartSpriteTransform::applyFrame(
     const std::vector<Gd22PartFrame>& frame,
     std::string& error) {
     error.clear();
-    std::vector<bool> active(parts.size(), false);
-
+    // Validate the complete frame before mutating any sprite. The original
+    // custom-tag/frame replacement path has not yet been ported, so reject it
+    // explicitly instead of displaying a stale texture with new transforms.
     for (const auto& description : frame) {
         if (description.partIndex < 0 ||
             static_cast<std::size_t>(description.partIndex) >= parts.size()) {
@@ -37,16 +38,23 @@ bool Gd22PartSpriteTransform::applyFrame(
                     description.frameName + "/" + description.partKey;
             return false;
         }
-
-        auto* sprite = parts[static_cast<std::size_t>(description.partIndex)];
-        if (!sprite) {
+        if (!parts[static_cast<std::size_t>(description.partIndex)]) {
             error = "initialized part sprite is null: " +
                     description.frameName + "/" + description.partKey;
             return false;
         }
+        if (description.usesCustomTag) {
+            error = "custom part-frame replacement is not yet supported: " +
+                    description.frameName + "/" + description.partKey;
+            return false;
+        }
+    }
 
-        apply(*sprite, description);
-        active[static_cast<std::size_t>(description.partIndex)] = true;
+    std::vector<bool> active(parts.size(), false);
+    for (const auto& description : frame) {
+        const auto index = static_cast<std::size_t>(description.partIndex);
+        apply(*parts[index], description);
+        active[index] = true;
     }
 
     // Original setDisplayFrame calls hideInactive only after every

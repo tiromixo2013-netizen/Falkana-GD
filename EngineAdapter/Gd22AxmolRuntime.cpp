@@ -1,5 +1,9 @@
 #include "Gd22AxmolRuntime.h"
 
+#include "axmol/2d/Action.h"
+#include "axmol/2d/Sprite.h"
+#include "axmol/2d/SpriteFrame.h"
+
 #include <cmath>
 #include <new>
 #include <utility>
@@ -70,6 +74,57 @@ void Gd22AxmolRuntime::setPhaseCallback(
 void Gd22AxmolRuntime::clearPhaseCallbacks() {
     for (auto& callback : _callbacks)
         callback = {};
+}
+
+ax::Node* Gd22AxmolRuntime::resolveOriginalNode(const void* original) const {
+    const auto handle = _nodeBindings.findOriginal(original);
+    if (!handle)
+        return nullptr;
+    return static_cast<ax::Node*>(_nodeBindings.resolve(*handle));
+}
+
+bool Gd22AxmolRuntime::runActionForOriginalNode(const void* original, ax::Action* action) {
+    auto* node = resolveOriginalNode(original);
+    return node && action && node->runAction(action) != nullptr;
+}
+
+bool Gd22AxmolRuntime::stopActionByTagForOriginalNode(const void* original, int tag) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !node->getActionByTag(tag))
+        return false;
+    node->stopActionByTag(tag);
+    return true;
+}
+
+bool Gd22AxmolRuntime::stopAllActionsForOriginalNode(const void* original) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->stopAllActions();
+    return true;
+}
+
+std::size_t Gd22AxmolRuntime::originalNodeRunningActionCount(const void* original) const {
+    auto* node = resolveOriginalNode(original);
+    return node ? static_cast<std::size_t>(node->getNumberOfRunningActions()) : 0U;
+}
+
+bool Gd22AxmolRuntime::setSpriteFrameForOriginalNode(
+    const void* original, ax::SpriteFrame* frame) {
+    auto* sprite = dynamic_cast<ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite || !frame)
+        return false;
+    sprite->setSpriteFrame(frame);
+    return sprite->isFrameDisplayed(frame);
+}
+
+bool Gd22AxmolRuntime::setSpriteTextureForOriginalNode(
+    const void* original, ax::Texture2D* texture) {
+    auto* sprite = dynamic_cast<ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite || !texture)
+        return false;
+    sprite->setTexture(texture);
+    return sprite->getTexture() == texture;
 }
 
 bool Gd22AxmolRuntime::hasSimulationCallbacks() const noexcept {

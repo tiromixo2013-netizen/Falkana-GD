@@ -16,7 +16,7 @@ class Sprite;
 namespace falkana::engine {
 
 // Runtime Axmol counterpart for the verified non-custom CCPartAnimSprite path.
-// Sprite frames must already be registered in Axmol's SpriteFrameCache.
+// Can load its atlas from a GD object definition or use preloaded frames directly.
 class Gd22PartAnimationNode final : public ax::Node {
 public:
     static Gd22PartAnimationNode* createFromDescriptor(

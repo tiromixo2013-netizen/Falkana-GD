@@ -178,3 +178,7 @@ add_test(NAME cocos_node_binding_registry_tests COMMAND cocos_node_binding_regis
 add_executable(cocos_node_tree_compat_tests tests/cocos_node_tree_compat_tests.cpp)
 target_include_directories(cocos_node_tree_compat_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME cocos_node_tree_compat_tests COMMAND cocos_node_tree_compat_tests)
+
+add_executable(cocos_node_array_compat_tests tests/cocos_node_array_compat_tests.cpp)
+target_include_directories(cocos_node_array_compat_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME cocos_node_array_compat_tests COMMAND cocos_node_array_compat_tests)

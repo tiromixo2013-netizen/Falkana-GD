@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gd22PartAnimationDescriptorLoader.h"
+#include "Gd22AnimationDefinitionLoader.h"
 #include "axmol/scene/Node.h"
 
 #include <string>
@@ -20,6 +21,13 @@ class Gd22PartAnimationNode final : public ax::Node {
 public:
     static Gd22PartAnimationNode* createFromDescriptor(
         std::string_view descriptorPath, std::string& error);
+    static Gd22PartAnimationNode* createFromObjectDefinition(
+        std::string_view objectDefinitionsPath, std::string_view objectName,
+        std::string& error);
+
+    const Gd22AnimationSetDefinition& animationDefinition() const noexcept {
+        return _animationDefinition;
+    }
 
     bool setDisplayFrame(std::string_view frameName, std::string& error);
 
@@ -31,6 +39,7 @@ public:
 private:
     bool initFromDescriptor(std::string_view descriptorPath, std::string& error);
 
+    Gd22AnimationSetDefinition _animationDefinition;
     Gd22PartAnimationDescriptor _descriptor;
     std::vector<ax::Sprite*> _parts;
     std::unordered_map<std::string, std::vector<std::size_t>> _frameRecords;

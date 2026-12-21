@@ -3,6 +3,7 @@
 #include "axmol/2d/Action.h"
 #include "axmol/2d/Sprite.h"
 #include "axmol/2d/SpriteFrame.h"
+#include "axmol/math/Color.h"
 
 #include <cmath>
 #include <new>
@@ -125,6 +126,66 @@ bool Gd22AxmolRuntime::setSpriteTextureForOriginalNode(
         return false;
     sprite->setTexture(texture);
     return sprite->getTexture() == texture;
+}
+
+bool Gd22AxmolRuntime::setPositionForOriginalNode(
+    const void* original, const ax::Vec2& position) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setPosition(position);
+    return node->getPosition() == position;
+}
+
+bool Gd22AxmolRuntime::setRotationForOriginalNode(const void* original, float degrees) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(degrees))
+        return false;
+    node->setRotation(degrees);
+    return node->getRotation() == degrees;
+}
+
+bool Gd22AxmolRuntime::setScaleForOriginalNode(const void* original, float scale) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(scale))
+        return false;
+    node->setScale(scale);
+    return node->getScaleX() == scale && node->getScaleY() == scale;
+}
+
+bool Gd22AxmolRuntime::setScaleXYForOriginalNode(
+    const void* original, float scaleX, float scaleY) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(scaleX) || !std::isfinite(scaleY))
+        return false;
+    node->setScale(scaleX, scaleY);
+    return node->getScaleX() == scaleX && node->getScaleY() == scaleY;
+}
+
+bool Gd22AxmolRuntime::setVisibleForOriginalNode(const void* original, bool visible) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setVisible(visible);
+    return node->isVisible() == visible;
+}
+
+bool Gd22AxmolRuntime::setOpacityForOriginalNode(
+    const void* original, std::uint8_t opacity) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setOpacity(opacity);
+    return node->getOpacity() == opacity;
+}
+
+bool Gd22AxmolRuntime::setColorForOriginalNode(
+    const void* original, const ax::Color32& color) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setColor(color);
+    return node->getColor() == color;
 }
 
 bool Gd22AxmolRuntime::hasSimulationCallbacks() const noexcept {

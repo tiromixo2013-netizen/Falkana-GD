@@ -108,6 +108,22 @@ bool parseUsedTexture(const std::string& key, const ax::Value& value,
     }
     const auto& fields = value.asValueMap();
     output.key = key;
+    constexpr std::string_view prefix = "sprite_";
+    if (key.size() <= prefix.size() ||
+        std::string_view(key).compare(0, prefix.size(), prefix) != 0) {
+        error = "invalid usedTextures part key: " + key;
+        return false;
+    }
+    const std::string suffix = key.substr(prefix.size());
+    char* indexEnd = nullptr;
+    errno = 0;
+    const long index = std::strtol(suffix.c_str(), &indexEnd, 10);
+    if (errno == ERANGE || indexEnd == suffix.c_str() || *indexEnd != '\\0' ||
+        index < 0 || index > INT_MAX) {
+        error = "invalid usedTextures part index: " + key;
+        return false;
+    }
+    output.partIndex = static_cast<int>(index);
     if (!requiredString(fields, "texture", output.texture, error))
         return false;
     const auto* tag = findValue(fields, "tag");

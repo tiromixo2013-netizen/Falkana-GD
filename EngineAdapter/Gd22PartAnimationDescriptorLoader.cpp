@@ -137,6 +137,24 @@ bool parsePartFrame(const std::string& frameName, const std::string& partKey,
     output.frameName = frameName;
     output.partKey = partKey;
 
+    constexpr std::string_view prefix = "sprite_";
+    if (!std::string_view(partKey).starts_with(prefix) ||
+        !parseInt(ax::Value(std::string_view(partKey).substr(prefix.size()).data()), output.partIndex)) {
+        // The descriptor's sprite_N key is the part-array index. Parse it
+        // separately below from an owned string to avoid relying on Value casts.
+        const std::string suffix = std::string_view(partKey).starts_with(prefix)
+            ? partKey.substr(prefix.size()) : std::string{};
+        char* end = nullptr;
+        errno = 0;
+        const long index = std::strtol(suffix.c_str(), &end, 10);
+        if (suffix.empty() || errno == ERANGE || end == suffix.c_str() ||
+            *end != '\\0' || index < 0 || index > INT_MAX) {
+            error = "invalid part-array key: " + frameName + "/" + partKey;
+            return false;
+        }
+        output.partIndex = static_cast<int>(index);
+    }
+
     if (!requiredString(fields, "texture", output.texture, error))
         return false;
 

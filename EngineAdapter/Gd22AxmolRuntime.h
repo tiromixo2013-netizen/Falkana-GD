@@ -12,7 +12,7 @@
 #include "Gd22StepPlan.h"
 #include "MotionDepthProvider.h"
 
-namespace ax { class Action; class Sprite; class SpriteFrame; class Texture2D; }
+namespace ax { class Action; class Sprite; class SpriteFrame; class Texture2D; struct Color32; struct Vec2; }
 
 namespace falkana::engine {
 
@@ -91,6 +91,13 @@ public:
     std::size_t originalNodeRunningActionCount(const void* original) const;
     bool setSpriteFrameForOriginalNode(const void* original, ax::SpriteFrame* frame);
     bool setSpriteTextureForOriginalNode(const void* original, ax::Texture2D* texture);
+    bool setPositionForOriginalNode(const void* original, const ax::Vec2& position);
+    bool setRotationForOriginalNode(const void* original, float degrees);
+    bool setScaleForOriginalNode(const void* original, float scale);
+    bool setScaleXYForOriginalNode(const void* original, float scaleX, float scaleY);
+    bool setVisibleForOriginalNode(const void* original, bool visible);
+    bool setOpacityForOriginalNode(const void* original, std::uint8_t opacity);
+    bool setColorForOriginalNode(const void* original, const ax::Color32& color);
 
     bool hasSimulationCallbacks() const noexcept;
     std::uint64_t frameIndex() const noexcept { return _frameIndex; }

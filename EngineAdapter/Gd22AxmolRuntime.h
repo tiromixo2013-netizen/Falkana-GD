@@ -97,6 +97,8 @@ public:
     bool lastUpdateValid() const noexcept { return _lastUpdateValid; }
 
 private:
+    ax::Node* resolveOriginalNode(const void* original) const;
+
     // Declared before _nodeTree so the tree always references a live registry.
     compat::CocosNodeBindingRegistry _nodeBindings;
     compat::CocosNodeTreeCompat<ax::Node> _nodeTree{_nodeBindings};

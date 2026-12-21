@@ -70,8 +70,24 @@ int main() {
     assert(!falkana::compat::resolveOriginalNodeArray(storage, registry, output));
     assert(output[0] == &nc && output[1] == &nb && output[2] == &na);
 
+    // Pending CCArray child-index compaction uses null tombstones. The
+    // resolver scans childIndex slots, skips tombstones, and checks live count.
+    Object* tombstones[] = {&a, nullptr, &c, &b};
+    storage.count = 2;
+    storage.capacity = 4;
+    storage.childIndex = 3;
+    storage.objects = reinterpret_cast<std::uintptr_t>(tombstones);
+    assert(falkana::compat::resolveOriginalNodeArray(storage, registry, output));
+    assert(output.size() == 2 && output[0] == &na && output[1] == &nc);
+
+    // A mismatch between physical non-null entries and logical count is invalid.
+    storage.count = 3;
+    assert(!falkana::compat::resolveOriginalNodeArray(storage, registry, output));
+    assert(output.size() == 2 && output[0] == &na && output[1] == &nc);
+
     // The empty CCArray is a valid complete snapshot only for an empty parent.
     storage.count = 0;
+    storage.childIndex = -1;
     storage.objects = 0;
     assert(falkana::compat::resolveOriginalNodeArray(storage, registry, output));
     assert(output.empty());

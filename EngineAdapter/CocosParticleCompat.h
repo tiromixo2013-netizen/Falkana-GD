@@ -12,9 +12,15 @@ namespace falkana::compat {
 // 0x63fa60. Axmol's ParticleSystem exposes the same setAngle(float) operation.
 //
 // Keep the receivers separate at the original call sites and preserve the
-// separately-computed angle values and update order. This adapter deliberately
-// does not own, cache, merge, or create either particle system.
+// separately-computed angle values and update order. The independent particle
+// system at PlayerObject offset 2232 also receives isActive() checks at
+// 0x63f78c and 0x63fe5c; keep both original conditional checks in place.
+// This adapter deliberately does not own, cache, merge, or create systems.
 struct CocosParticleCompat final {
+    static bool isActive(const ax::ParticleSystem& system) {
+        return system.isActive();
+    }
+
     static void setAngle(ax::ParticleSystem& system, float angle) {
         system.setAngle(angle);
     }

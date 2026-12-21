@@ -65,3 +65,26 @@ Do not replace these with guessed C++ or claim RobTop parity from function names
 5. Keep the existing Vulkan temporal motion/depth pipeline experimental until per-pixel output and Adreno 610 performance are measured.
 
 The extraction is useful research evidence, not a finished gameplay port and not proof that the complete game is playable.
+
+
+## Fresh full Ghidra pass — workflow 50921834686 (2026-12-21)
+
+The verified APK was re-downloaded, SHA-256 checked, and the ARM64 ELF was analyzed again. The Ghidra decompilation job completed successfully and uploaded artifact `geometry-dash-2.2081-native-physics-research` (artifact ID `17488589345`).
+
+Newly confirmed readable C output in `physics-candidates.c.priority.c`:
+
+- `PlayerObject::collidedWithObjectInternal(float, GameObject*, CCRect, bool)`: ELF VA `0x0062ea78`, size 6768 bytes; decompilation normalized successfully.
+- `PlayerObject::spiderTestJumpInternal(bool)`: ELF VA `0x00633ef4`, size 3208 bytes; decompilation normalized successfully.
+- `GJBaseGameLayer::collisionCheckObjects(PlayerObject*, vector<GameObject*>*, int, float)`: ELF VA `0x0088b734`, size 4132 bytes; decompilation normalized successfully.
+- `PlayerObject::gameEventTriggered(int, int)`: ELF VA `0x00623f78`, size 24 bytes; decompilation normalized successfully.
+
+The two collision routines are coupled to the original GameObject vtable, PlayerObject state, CCRect/CCPoint semantics, per-frame vectors, and GJBaseGameLayer state. The Spider path also uses original player flags, portal bounds, virtual bounds/position calls, arrays, and collision data. Their readable decompilation is evidence for reconstructing contracts; it is not a safe direct call interface or a finished portable implementation.
+
+Still unresolved by C normalization (ARM64 fallback retained):
+
+- `PlayerObject::ringJump`: ELF VA `0x0063bc08`.
+- `PlayerObject::updateJump`: ELF VA `0x00634c40`.
+- `PlayerObject::flipGravity`: ELF VA `0x0062e7d8`.
+- `PlayerObject::updateMove`: ELF VA `0x0062b290`.
+
+The successful output does not recover the complete PlayerObject/GameObject layouts or constructor/destructor ownership contracts. Do not wire these methods through raw pointers. The next safe porting target is a typed collision/Spider behavior interface whose inputs and side effects are recovered from the complete call graph and whose object callbacks are supplied by the Axmol compatibility layer.

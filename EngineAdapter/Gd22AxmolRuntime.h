@@ -11,6 +11,7 @@
 #include "CocosNodeTreeCompat.h"
 #include "Gd22SimulationPipeline.h"
 #include "Gd22AudioCompat.h"
+#include "Gd22PointerCompat.h"
 #include "Gd22StepPlan.h"
 #include "MotionDepthProvider.h"
 
@@ -76,7 +77,21 @@ public:
     }
     bool detachOriginalNode(const void* originalParent, const void* originalChild,
                             ax::Node& parent, ax::Node& child, bool cleanup) {
+        if (cleanup && !_pointerCompat.removeForSubtree(child))
+            return false;
         return _nodeTree.detach(originalParent, originalChild, parent, child, cleanup);
+    }
+    bool registerPointerCallbacksForOriginalNode(
+        const void* original, ax::Node& node, Gd22PointerCompat::Callbacks callbacks,
+        int priority = 0, bool swallowTouches = false) {
+        return _pointerCompat.registerForOriginalNode(
+            original, node, std::move(callbacks), priority, swallowTouches);
+    }
+    bool removePointerCallbacksForOriginalNode(const void* original) {
+        return _pointerCompat.removeForOriginalNode(original);
+    }
+    std::size_t originalNodePointerListenerCount() const noexcept {
+        return _pointerCompat.size();
     }
     bool synchronizeOriginalChildren(const void* originalParent, ax::Node& parent,
         const gd22081::cocos_abi::CCArrayStorageAbi& originalChildren) {
@@ -125,8 +140,9 @@ private:
 
     Gd22AudioCompat _audio;
 
-    // Declared before _nodeTree so the tree always references a live registry.
+    // Registry outlives both adapters that reference it.
     compat::CocosNodeBindingRegistry _nodeBindings;
+    Gd22PointerCompat _pointerCompat{_nodeBindings};
     compat::CocosNodeTreeCompat<ax::Node> _nodeTree{_nodeBindings};
     core::Gd22SimulationPipeline::PhaseCallbacks _callbacks{};
     DeltaProvider _deltaProvider;

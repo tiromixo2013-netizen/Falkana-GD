@@ -53,6 +53,18 @@ jobs:
           ref: ${{ github.ref }}
           submodules: recursive
 
+      - name: Download and verify original Geometry Dash 2.2081 APK assets
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/original"
+          curl --location --retry 4 --retry-all-errors --fail --silent --show-error \
+            'https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1' \
+            -o "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk"
+          echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  $RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" | sha256sum -c -
+          python3 tools/prepare_original_gd_assets.py \
+            --apk "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" \
+            --destination Content
+
       - name: Prepare upstream Git object format
         run: git config --global --unset init.defaultObjectFormat
 
@@ -127,6 +139,29 @@ jobs:
       - name: Build installable Android APK
         run: |
           gradle -p proj.android -P__1K_CMAKE_VERSION=3.31.0 :app:assembleVulkanParallelDebug :app:assembleVulkanSerialDebug
+
+      - name: Verify APK includes original Geometry Dash resources
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          apks = glob.glob('proj.android/app/build/outputs/apk/**/*.apk', recursive=True)
+          if not apks:
+              raise SystemExit('No installable APKs were produced')
+          required = (
+              'assets/levels/1.txt',
+              'assets/GJ_GameSheet.plist',
+              'assets/GJ_GameSheet.png',
+              'assets/GJ_GameSheet02.plist',
+              'assets/GJ_GameSheet02.png',
+          )
+          for apk in apks:
+              with zipfile.ZipFile(apk) as archive:
+                  names = set(archive.namelist())
+                  missing = [name for name in required if name not in names]
+                  if missing:
+                      raise SystemExit(f'{apk}: missing original GD resources: {missing}')
+                  print(f'{apk}: verified original level and both sprite atlases')
+          PY
 
       - name: Upload Falkana APK
         uses: actions/upload-artifact@v4

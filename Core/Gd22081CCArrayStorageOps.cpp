@@ -70,7 +70,7 @@ bool fastRemoveObjectAtIndex(Storage* s,std::uint32_t i) noexcept {
 }
 std::int32_t indexOfObject(const Storage* s,const Object* o) noexcept {
     if (!s || !o) return -1;
-    auto** a=reinterpret_cast<Object* const*>(s->objects);
+    auto* a=reinterpret_cast<Object* const*>(s->objects);
     for (std::uint32_t i=0;i<s->count;++i) if (a[i]==o) return static_cast<std::int32_t>(i);
     return -1;
 }

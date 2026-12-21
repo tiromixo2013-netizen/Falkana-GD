@@ -2,7 +2,11 @@
 
 #include "Gd22PartAnimationDescriptorLoader.h"
 
+#include <string>
+#include <vector>
+
 namespace ax {
+class Node;
 class Sprite;
 }
 
@@ -10,13 +14,19 @@ namespace falkana::engine {
 
 class Gd22PartSpriteTransform final {
 public:
-    // Ports the transform operations proven in GD 2.2081
-    // CCPartAnimSprite::transformSprite. Frame selection, part activation,
-    // z-order/tag insertion, and ownership are intentionally handled elsewhere.
-    // CCPartAnimSprite::initWithAnimDesc creates each CCSpritePart and
-    // assigns its initial tag from the usedTextures entry.
-    static void initializeTag(ax::Sprite& sprite, const Gd22UsedTexture& texture);
+    // Mirrors CCPartAnimSprite::initWithAnimDesc: set the initial tag,
+    // add the part to its owner at z=0 with that tag, then hide it.
+    static void attachInitialPart(ax::Node& owner, ax::Sprite& sprite,
+                                  const Gd22UsedTexture& texture);
+
+    // Applies the original transformSprite operations to one active part.
     static void apply(ax::Sprite& sprite, const Gd22PartFrame& frame);
+
+    // Mirrors setDisplayFrame's lifecycle order:
+    // transform listed parts first, then hide all parts not referenced.
+    static bool applyFrame(const std::vector<ax::Sprite*>& parts,
+                           const std::vector<Gd22PartFrame>& frame,
+                           std::string& error);
 };
 
 } // namespace falkana::engine

@@ -229,6 +229,15 @@ bool Gd22PartAnimationDescriptorLoader::loadFromFile(
         parsed.usedTextures.emplace_back(std::move(item));
     }
 
+    std::unordered_map<int, const Gd22UsedTexture*> usedByTag;
+    usedByTag.reserve(parsed.usedTextures.size());
+    for (const auto& item : parsed.usedTextures) {
+        if (!usedByTag.emplace(item.tag, &item).second) {
+            error = "duplicate usedTextures tag: " + std::to_string(item.tag);
+            return false;
+        }
+    }
+
     const auto& container = containerValue->asValueMap();
     parsed.frames.reserve(container.size() * 7);
     for (const auto& [frameName, partsValue] : container) {
@@ -241,6 +250,17 @@ bool Gd22PartAnimationDescriptorLoader::loadFromFile(
             Gd22PartFrame frame;
             if (!parsePartFrame(frameName, partKey, partValue, frame, error))
                 return false;
+
+            const auto textureIt = usedByTag.find(frame.tag);
+            if (textureIt == usedByTag.end()) {
+                error = "part tag has no usedTextures entry: " + frameName + "/" + partKey;
+                return false;
+            }
+            if (!frame.usesCustomTag && textureIt->second->texture != frame.texture) {
+                error = "part texture disagrees with usedTextures tag: " + frameName + "/" + partKey;
+                return false;
+            }
+
             const auto index = parsed.frames.size();
             parsed.frameIndex.emplace(frameName + "/" + partKey, index);
             parsed.frames.emplace_back(std::move(frame));

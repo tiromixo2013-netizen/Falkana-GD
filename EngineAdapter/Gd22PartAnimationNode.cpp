@@ -1,6 +1,7 @@
 #include "Gd22PartAnimationNode.h"
 
 #include "Gd22PartSpriteTransform.h"
+#include "Gd22AnimationDefinitionLoader.h"
 #include "axmol/2d/Sprite.h"
 #include "axmol/2d/SpriteFrameCache.h"
 
@@ -10,6 +11,30 @@
 #include <vector>
 
 namespace falkana::engine {
+
+Gd22PartAnimationNode* Gd22PartAnimationNode::createFromObjectDefinition(
+    std::string_view objectDefinitionsPath, std::string_view objectName,
+    std::string& error) {
+    error.clear();
+    Gd22AnimationSetDefinition definition;
+    if (!Gd22AnimationDefinitionLoader::loadFromFile(
+            objectDefinitionsPath, objectName, definition, error))
+        return nullptr;
+
+    auto* frameCache = ax::SpriteFrameCache::getInstance();
+    if (!frameCache) {
+        error = "Axmol SpriteFrameCache is unavailable";
+        return nullptr;
+    }
+    if (!frameCache->isSpriteFramesWithFileLoaded(definition.spriteSheet))
+        frameCache->addSpriteFramesWithFile(definition.spriteSheet);
+
+    auto* node = createFromDescriptor(definition.animationDescriptionFile, error);
+    if (!node)
+        return nullptr;
+    node->_animationDefinition = std::move(definition);
+    return node;
+}
 
 Gd22PartAnimationNode* Gd22PartAnimationNode::createFromDescriptor(
     std::string_view descriptorPath, std::string& error) {

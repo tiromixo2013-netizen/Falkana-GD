@@ -17,22 +17,32 @@ bool resolveOriginalNodeArray(
     const CocosNodeBindingRegistry& registry,
     std::vector<NodeType*>& destination) {
     using OriginalObject = gd22081::cocos_abi::CCObjectPrefix;
-    if (source.count > source.capacity || (source.count != 0 && source.objects == 0))
+    if (source.count > source.capacity || source.childIndex < -1)
+        return false;
+
+    // CCArray child removal can leave null tombstones until updateChildIndexes().
+    // childIndex stores the physical scan limit from before those removals;
+    // count remains the number of live entries.
+    const std::uint32_t scanCount = source.childIndex == -1
+        ? source.count : static_cast<std::uint32_t>(source.childIndex);
+    if (scanCount > source.capacity || (scanCount != 0 && source.objects == 0))
         return false;
 
     auto* objects = reinterpret_cast<OriginalObject* const*>(source.objects);
     std::vector<NodeType*> resolved;
     resolved.reserve(source.count);
     std::unordered_set<NodeType*> unique;
-    for (std::uint32_t i = 0; i < source.count; ++i) {
+    for (std::uint32_t i = 0; i < scanCount; ++i) {
         const auto* original = objects[i];
-        if (!original) return false;
+        if (!original) continue; // pending child-index compaction tombstone
         const auto binding = registry.findOriginal(original);
         if (!binding) return false;
         auto* node = static_cast<NodeType*>(registry.resolve(*binding));
         if (!node || !unique.insert(node).second) return false;
         resolved.push_back(node);
     }
+    if (resolved.size() != source.count)
+        return false;
 
     // Publish only a complete snapshot; failures leave the caller's data intact.
     destination.swap(resolved);

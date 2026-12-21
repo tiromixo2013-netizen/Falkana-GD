@@ -9,6 +9,14 @@ option(FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     "Use Axmol JobSystem for CPU-only level object coordinate preprocessing" ON)
 
 # Falkana intentionally uses Axmol as its only engine.
+# Lock the Android renderer to Vulkan. Do not let Axmol profile defaults
+# silently enable its GLES backend or select a fallback renderer.
+if(ANDROID)
+    set(AX_ENABLE_VK ON CACHE BOOL "Build Axmol Vulkan backend" FORCE)
+    set(AX_ENABLE_GL OFF CACHE BOOL "Disable Axmol GLES backend" FORCE)
+    set(AX_RENDER_API "vk" CACHE STRING "Falkana Android renderer" FORCE)
+endif()
+
 set(AX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(AX_UPDATE_BUILD_VERSION OFF CACHE BOOL "" FORCE)
 set(AX_ENABLE_EXT_LUA OFF CACHE BOOL "" FORCE)

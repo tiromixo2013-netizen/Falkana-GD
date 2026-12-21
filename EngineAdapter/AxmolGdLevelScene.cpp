@@ -1,6 +1,7 @@
 #include "AxmolGdLevelScene.h"
 
 #include "AxmolGdLevelLoader.h"
+#include "Gd22AxmolRuntime.h"
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
 #include "GdLevelSpatialIndex.h"
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -75,6 +77,15 @@ PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
 bool AxmolGdLevelScene::init() {
     if (!ax::Scene::init())
         return false;
+
+    // Install the single runtime node into the real level scene, rather than
+    // leaving Gd22AxmolRuntime behind in an unused boot-scene scaffold. The
+    // node is ready to receive verified adapters, but no fake phase callbacks
+    // are installed here.
+    _runtime = Gd22AxmolRuntime::create();
+    if (!_runtime)
+        return false;
+    addChild(_runtime, std::numeric_limits<int>::max());
 
     auto* director = ax::Director::getInstance();
     if (!director)

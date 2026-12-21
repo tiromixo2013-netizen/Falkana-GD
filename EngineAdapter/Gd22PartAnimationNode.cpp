@@ -21,6 +21,15 @@ Gd22PartAnimationNode* Gd22PartAnimationNode::createFromObjectDefinition(
             objectDefinitionsPath, objectName, definition, error))
         return nullptr;
 
+    // Do not silently treat an ordinary frame-by-frame object as a
+    // CCPartAnimSprite. The original object definition's usePA flag is the
+    // explicit discriminator for this adapter.
+    if (!definition.usePartAnimation) {
+        error = "object definition does not enable part animation (usePA): " +
+                std::string(objectName);
+        return nullptr;
+    }
+
     auto* frameCache = ax::SpriteFrameCache::getInstance();
     if (!frameCache) {
         error = "Axmol SpriteFrameCache is unavailable";

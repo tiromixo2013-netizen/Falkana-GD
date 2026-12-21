@@ -11,6 +11,7 @@ namespace falkana::engine {
 struct Gd22UsedTexture final {
     std::string key;
     std::string texture;
+    int partIndex = -1;
     int tag = 0;
     bool hasCustomId = false;
     std::string customId;

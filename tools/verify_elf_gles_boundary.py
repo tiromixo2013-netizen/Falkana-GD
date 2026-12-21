@@ -18,6 +18,11 @@ def readelf(*args: str, elf: Path) -> str:
     return result.stdout
 
 
+def is_gles_symbol(name: str) -> bool:
+    return ((name.startswith("gl") and len(name) > 2 and name[2].isupper()) or
+            (name.startswith("egl") and len(name) > 3 and name[3].isupper()))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--elf", required=True, type=Path)
@@ -37,7 +42,7 @@ def main() -> int:
         if len(fields) < 8 or fields[6] != "UND":
             continue
         name = fields[7].split("@", 1)[0]
-        if name.startswith(("gl", "egl")):
+        if is_gles_symbol(name):
             imports.add(name)
 
     relocations = readelf("-rW", elf=args.elf)
@@ -51,7 +56,7 @@ def main() -> int:
             continue
         kind, symbol = match.groups()
         symbol = symbol.split("@", 1)[0]
-        if symbol.startswith(("gl", "egl")):
+        if is_gles_symbol(symbol):
             relocation_types[kind] += 1
             relocated_symbols.add(symbol)
 

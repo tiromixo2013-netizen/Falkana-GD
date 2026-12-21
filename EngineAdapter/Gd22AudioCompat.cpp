@@ -1,8 +1,17 @@
 #include "Gd22AudioCompat.h"
 
 #include <cmath>
+#include <string>
 
 namespace falkana::engine {
+namespace {
+std::string normalizeAssetPath(std::string_view path) {
+    constexpr std::string_view prefix{"assets/"};
+    if (path.starts_with(prefix))
+        path.remove_prefix(prefix.size());
+    return std::string(path);
+}
+} // namespace
 
 Gd22AudioCompat::~Gd22AudioCompat() {
     stopAll();
@@ -28,7 +37,7 @@ Gd22AudioCompat::AudioId Gd22AudioCompat::playEffect(
         return ax::AudioEngine::INVALID_AUDIO_ID;
 
     pruneFinishedEffects();
-    const auto id = ax::AudioEngine::play2d(path, loop, volume);
+    const auto id = ax::AudioEngine::play2d(normalizeAssetPath(path), loop, volume);
     if (id == ax::AudioEngine::INVALID_AUDIO_ID)
         return id;
 
@@ -93,7 +102,7 @@ Gd22AudioCompat::AudioId Gd22AudioCompat::playMusic(
     if (path.empty() || !validVolume(volume))
         return ax::AudioEngine::INVALID_AUDIO_ID;
     stopMusic();
-    _musicId = ax::AudioEngine::play2d(path, loop, volume);
+    _musicId = ax::AudioEngine::play2d(normalizeAssetPath(path), loop, volume);
     return _musicId;
 }
 

@@ -19,6 +19,7 @@ struct Gd22UsedTexture final {
 struct Gd22PartFrame final {
     std::string frameName;
     std::string partKey;
+    int partIndex = -1;
     std::string texture;
     int tag = 0;
     bool usesCustomTag = false;

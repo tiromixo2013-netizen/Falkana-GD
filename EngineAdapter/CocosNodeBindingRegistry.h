@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -65,6 +66,15 @@ public:
         if (it == byOriginal_.end()) return false;
         byAxmol_.erase(it->second.axmol);
         byOriginal_.erase(it);
+        return true;
+    }
+
+    bool unbindAxmol(const void* axmol) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto reverse = byAxmol_.find(const_cast<void*>(axmol));
+        if (reverse == byAxmol_.end()) return false;
+        byOriginal_.erase(reverse->second);
+        byAxmol_.erase(reverse);
         return true;
     }
 

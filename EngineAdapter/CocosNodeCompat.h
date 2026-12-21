@@ -22,6 +22,10 @@ struct CocosNodeCompat final {
     static float getRotation(ax::Node& node) {
         return node.getRotation();
     }
+
+    static bool isVisible(const ax::Node& node) {
+        return node.isVisible();
+    }
 };
 
 } // namespace falkana::compat

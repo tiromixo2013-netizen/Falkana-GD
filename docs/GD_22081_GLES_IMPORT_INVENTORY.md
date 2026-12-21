@@ -11,15 +11,16 @@ workflow run `50921834686`, artifact `gd2081-native-analysis-inputs`.
 - 84 unique undefined GLES function imports.
 - All 84 imports have a matching AArch64 dynamic relocation.
 - 81 use `R_AARCH64_JUMP_SLOT` (PLT/GOT function-call slots).
-- 3 use `R_AARCH64_GLOB_DAT` (direct GOT relocations):
+- 4 use `R_AARCH64_GLOB_DAT` (direct GOT relocations), for 85 relocation entries total across 84 unique imported names:
   - `glGetShaderInfoLog`: `0x122a068`
   - `glGetProgramInfoLog`: `0x122ab78`
   - `glGetProgramiv`: `0x122ae10`
+  - `glGetShaderiv`: `0x122ec00` (this symbol also has a separate `JUMP_SLOT` relocation at `0x1229318`)
 
 This inventory is not a Vulkan implementation. A replacement must preserve exact
 GLES signatures, pointer/output semantics, GL state, object-name lifetimes,
-error behavior, and ordering. The three GLOB_DAT entries cannot be handled by a
-PLT-only hook. No import is considered migrated until its Vulkan-backed
+error behavior, and ordering. The GLOB_DAT entries cannot be handled by a
+PLT-only hook. `glGetShaderiv` is the one duplicate symbol with both relocation kinds. No import is considered migrated until its Vulkan-backed
 implementation and runtime call coverage pass.
 
 ## Exact symbol-to-relocation map
@@ -107,6 +108,7 @@ implementation and runtime call coverage pass.
 | `glClearStencil` | `R_AARCH64_JUMP_SLOT` | `0x12292e8` |
 | `glUniform2f` | `R_AARCH64_JUMP_SLOT` | `0x12292f0` |
 | `glGetShaderiv` | `R_AARCH64_JUMP_SLOT` | `0x1229318` |
+| `glGetShaderiv` | `R_AARCH64_GLOB_DAT` | `0x122ec00` |
 | `glLinkProgram` | `R_AARCH64_JUMP_SLOT` | `0x1229328` |
 | `glShaderSource` | `R_AARCH64_JUMP_SLOT` | `0x1229338` |
 | `glGenFramebuffers` | `R_AARCH64_JUMP_SLOT` | `0x1229368` |

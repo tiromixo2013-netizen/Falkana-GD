@@ -21,8 +21,12 @@ public:
                 NodeType& parent, NodeType& child, int localZOrder, int tag) {
         if (!isBound(originalParent, parent) || !isBound(originalChild, child))
             return false;
-        if (parent.getParent() == &child || child.getParent() != nullptr)
+        if (child.getParent() != nullptr)
             return false;
+        for (auto* ancestor = &parent; ancestor; ancestor = ancestor->getParent()) {
+            if (ancestor == &child)
+                return false;
+        }
         parent.addChild(&child, localZOrder, tag);
         return child.getParent() == &parent;
     }
@@ -46,7 +50,8 @@ public:
         if (cleanup && !registry_.unbindOriginal(originalChild))
             return false;
         parent.removeChild(&child, cleanup);
-        return child.getParent() == nullptr;
+        // cleanup=true may destroy child synchronously; never dereference it again.
+        return cleanup || child.getParent() == nullptr;
     }
 
 private:

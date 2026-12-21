@@ -334,3 +334,12 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - Source commit: `49d549c63da1b35475bbd101b26a3ba06377e28f9560dbe398cfc7deca058bb8`.
 - Workflow run `50922011280` is the first run with this staging/verification step. Its native compile, APK packaging, asset verification and artifact upload must all pass before an APK is called build-verified.
 - Packaging original assets does not itself make the original game playable; the live original gameplay implementation and runtime integration remain separate requirements.
+
+
+## 25. Axmol action, node, scheduler and audio bridge surface (2026-12-22)
+
+- `Gd22AxmolRuntime` is now attached to the real `AxmolGdLevelScene`, with mapped-node operations for actions, sprite frames/textures, transforms, visibility, opacity/color, scheduled callbacks, update scheduling, pause and resume.
+- The runtime owns `Gd22AudioCompat`, backed by pinned Axmol `AudioEngine`. It exposes effect/music play, stop, pause/resume, volume, pitch and pan, validates supported parameter ranges, tracks active effect IDs, and stops owned audio when the runtime is destroyed.
+- Android CMake explicitly enables `AX_ENABLE_AUDIO`; audio support is not left to an accidental upstream default.
+- Audio paths are passed through unchanged. The bridge is an Axmol AudioEngine compatibility surface, not proof of FMOD DSP/streaming/fade parity, and no original sound-event call sites are connected yet.
+- Mapped-node methods still require a valid original-identity-to-Axmol binding. They do not load or invoke the original Cocos runtime and do not transfer ownership of original pointers.

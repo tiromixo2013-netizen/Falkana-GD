@@ -31,6 +31,9 @@ bool Gd22PartSpriteTransform::applyFrame(
     // Validate the complete frame before mutating any sprite. The original
     // custom-tag/frame replacement path has not yet been ported, so reject it
     // explicitly instead of displaying a stale texture with new transforms.
+    // Also reject duplicate sprite_N indices: silently applying two records
+    // to one Sprite would make the result depend on plist/map iteration order.
+    std::vector<bool> active(parts.size(), false);
     for (const auto& description : frame) {
         if (description.partIndex < 0 ||
             static_cast<std::size_t>(description.partIndex) >= parts.size()) {
@@ -38,8 +41,14 @@ bool Gd22PartSpriteTransform::applyFrame(
                     description.frameName + "/" + description.partKey;
             return false;
         }
-        if (!parts[static_cast<std::size_t>(description.partIndex)]) {
+        const auto index = static_cast<std::size_t>(description.partIndex);
+        if (!parts[index]) {
             error = "initialized part sprite is null: " +
+                    description.frameName + "/" + description.partKey;
+            return false;
+        }
+        if (active[index]) {
+            error = "duplicate part index in one animation frame: " +
                     description.frameName + "/" + description.partKey;
             return false;
         }
@@ -48,13 +57,12 @@ bool Gd22PartSpriteTransform::applyFrame(
                     description.frameName + "/" + description.partKey;
             return false;
         }
+        active[index] = true;
     }
 
-    std::vector<bool> active(parts.size(), false);
     for (const auto& description : frame) {
         const auto index = static_cast<std::size_t>(description.partIndex);
         apply(*parts[index], description);
-        active[index] = true;
     }
 
     // Original setDisplayFrame calls hideInactive only after every

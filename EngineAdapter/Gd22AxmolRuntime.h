@@ -10,6 +10,7 @@
 #include "CocosNodeArrayCompat.h"
 #include "CocosNodeTreeCompat.h"
 #include "Gd22SimulationPipeline.h"
+#include "Gd22AudioCompat.h"
 #include "Gd22StepPlan.h"
 #include "MotionDepthProvider.h"
 
@@ -115,6 +116,9 @@ public:
     std::uint64_t frameIndex() const noexcept { return _frameIndex; }
     const core::Gd22StepPlan& lastStepPlan() const noexcept { return _lastPlan; }
     bool lastUpdateValid() const noexcept { return _lastUpdateValid; }
+
+    Gd22AudioCompat& audio() noexcept { return _audio; }
+    const Gd22AudioCompat& audio() const noexcept { return _audio; }
 
 private:
     ax::Node* resolveOriginalNode(const void* original) const;

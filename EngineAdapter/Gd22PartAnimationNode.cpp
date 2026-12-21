@@ -42,21 +42,45 @@ bool Gd22PartAnimationNode::initFromDescriptor(
         return false;
     }
 
-    _parts.reserve(_descriptor.usedTextures.size());
+    _parts.resize(_descriptor.usedTextures.size(), nullptr);
     for (const auto& usedTexture : _descriptor.usedTextures) {
+        if (usedTexture.partIndex < 0 ||
+            static_cast<std::size_t>(usedTexture.partIndex) >= _parts.size()) {
+            error = "usedTextures part index is outside initialized part storage: " + usedTexture.key;
+            return false;
+        }
+        const auto index = static_cast<std::size_t>(usedTexture.partIndex);
+        if (_parts[index]) {
+            error = "duplicate usedTextures part index: " + usedTexture.key;
+            return false;
+        }
         if (usedTexture.texture.empty()) {
             error = "empty initial sprite-frame name in usedTextures: " + usedTexture.key;
             return false;
         }
-
-        auto* sprite = ax::Sprite::createWithSpriteFrameName(usedTexture.texture);
-        if (!sprite) {
+        if (!frameCache->getSpriteFrameByName(usedTexture.texture)) {
             error = "Axmol sprite frame is not registered: " + usedTexture.texture;
             return false;
         }
+    }
 
+    // Build by the original sprite_N index, never by map iteration order.
+    // Lexicographic map order would put sprite_10 before sprite_2.
+    for (const auto& usedTexture : _descriptor.usedTextures) {
+        const auto index = static_cast<std::size_t>(usedTexture.partIndex);
+        auto* sprite = ax::Sprite::createWithSpriteFrameName(usedTexture.texture);
+        if (!sprite) {
+            error = "could not instantiate Axmol sprite frame: " + usedTexture.texture;
+            return false;
+        }
         Gd22PartSpriteTransform::attachInitialPart(*this, *sprite, usedTexture);
-        _parts.push_back(sprite);
+        _parts[index] = sprite;
+    }
+    for (std::size_t i = 0; i < _parts.size(); ++i) {
+        if (!_parts[i]) {
+            error = "usedTextures has a gap in original sprite_N indices";
+            return false;
+        }
     }
 
     for (std::size_t i = 0; i < _descriptor.frames.size(); ++i) {

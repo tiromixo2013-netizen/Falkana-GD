@@ -5,6 +5,8 @@
 #include <utility>
 
 #include "axmol/scene/Node.h"
+#include "CocosNodeArrayCompat.h"
+#include "CocosNodeTreeCompat.h"
 #include "Gd22SimulationPipeline.h"
 #include "Gd22StepPlan.h"
 #include "MotionDepthProvider.h"
@@ -50,12 +52,43 @@ public:
     }
     void resetMotionDepthHistory() noexcept { _motionDepth.reset(); }
 
+    // Original Cocos identity -> Axmol node lifecycle bridge. These calls do
+    // not reinterpret original pointers and do not transfer ownership.
+    bool bindOriginalNode(const void* original, ax::Node& node,
+                         compat::CocosNodeBindingRegistry::Ownership ownership) {
+        return _nodeTree.registerNode(original, node, ownership);
+    }
+    bool attachOriginalNode(const void* originalParent, const void* originalChild,
+                            ax::Node& parent, ax::Node& child,
+                            int localZOrder, int tag) {
+        return _nodeTree.attach(originalParent, originalChild, parent, child,
+                                localZOrder, tag);
+    }
+    bool reorderOriginalNode(const void* originalParent, const void* originalChild,
+                             ax::Node& parent, ax::Node& child, int localZOrder) {
+        return _nodeTree.reorder(originalParent, originalChild, parent, child,
+                                 localZOrder);
+    }
+    bool detachOriginalNode(const void* originalParent, const void* originalChild,
+                            ax::Node& parent, ax::Node& child, bool cleanup) {
+        return _nodeTree.detach(originalParent, originalChild, parent, child, cleanup);
+    }
+    bool synchronizeOriginalChildren(const void* originalParent, ax::Node& parent,
+        const gd22081::cocos_abi::CCArrayStorageAbi& originalChildren) {
+        return compat::synchronizeChildArrivalOrder(originalParent, parent,
+                                                      originalChildren, _nodeBindings);
+    }
+    compat::CocosNodeBindingRegistry& nodeBindings() noexcept { return _nodeBindings; }
+
     bool hasSimulationCallbacks() const noexcept;
     std::uint64_t frameIndex() const noexcept { return _frameIndex; }
     const core::Gd22StepPlan& lastStepPlan() const noexcept { return _lastPlan; }
     bool lastUpdateValid() const noexcept { return _lastUpdateValid; }
 
 private:
+    // Declared before _nodeTree so the tree always references a live registry.
+    compat::CocosNodeBindingRegistry _nodeBindings;
+    compat::CocosNodeTreeCompat<ax::Node> _nodeTree{_nodeBindings};
     core::Gd22SimulationPipeline::PhaseCallbacks _callbacks{};
     DeltaProvider _deltaProvider;
     TimewarpProvider _timewarpProvider;

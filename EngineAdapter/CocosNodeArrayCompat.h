@@ -20,7 +20,7 @@ bool resolveOriginalNodeArray(
     if (source.count > source.capacity || (source.count != 0 && source.objects == 0))
         return false;
 
-    auto** objects = reinterpret_cast<OriginalObject* const*>(source.objects);
+    auto* objects = reinterpret_cast<OriginalObject* const*>(source.objects);
     std::vector<NodeType*> resolved;
     resolved.reserve(source.count);
     std::unordered_set<NodeType*> unique;

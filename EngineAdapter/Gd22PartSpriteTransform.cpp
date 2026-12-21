@@ -11,6 +11,8 @@ void Gd22PartSpriteTransform::apply(ax::Sprite& sprite, const Gd22PartFrame& fra
     sprite.setScaleX(frame.flippedX ? -frame.scaleX : frame.scaleX);
     sprite.setScaleY(frame.flippedY ? -frame.scaleY : frame.scaleY);
     sprite.setRotation(frame.rotationDegrees);
+    // SpriteDescription::zValue is the child's local z-order (+0x54).
+    sprite.setLocalZOrder(frame.zValue);
 }
 
 } // namespace falkana::engine

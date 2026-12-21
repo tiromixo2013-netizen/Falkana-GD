@@ -28,6 +28,9 @@ android {
                 arguments = []
                 arguments.addAll(Eval.me(buildProfiles['cmakeOptions']))
                 arguments.add("-DFETCHCONTENT_SOURCE_DIR_AXMOL=${System.getProperty('AX_ROOT')}")
+                arguments.add("-DAX_ENABLE_VK=ON")
+                arguments.add("-DAX_ENABLE_GL=OFF")
+                arguments.add("-DAX_RENDER_API=vk")
                 cppFlags "-frtti -fexceptions -fsigned-char"
             }
         }

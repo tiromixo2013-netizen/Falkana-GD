@@ -45,8 +45,8 @@ def main() -> int:
     relocated_symbols: set[str] = set()
     for line in relocations.splitlines():
         match = re.match(
-            r"\\s*[0-9a-fA-F]+\\s+[0-9a-fA-F]+\\s+(R_AARCH64_[A-Z0-9_]+)"
-            r"\\s+[0-9a-fA-F]+\\s+(\\S+)", line)
+            r"\s*[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+(R_AARCH64_[A-Z0-9_]+)"
+            r"\s+[0-9a-fA-F]+\s+(\S+)", line)
         if not match:
             continue
         kind, symbol = match.groups()
@@ -56,7 +56,7 @@ def main() -> int:
             relocated_symbols.add(symbol)
 
     dynamic = readelf("-dW", elf=args.elf)
-    needed = re.findall(r"Shared library: \\[(.*?)\\]", dynamic)
+    needed = re.findall(r"Shared library: \[(.*?)\]", dynamic)
     gles_needed = [name for name in needed
                    if name in {"libGLESv1_CM.so", "libGLESv2.so", "libGLESv3.so", "libEGL.so"}]
 

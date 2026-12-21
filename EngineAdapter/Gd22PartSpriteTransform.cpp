@@ -5,6 +5,10 @@
 
 namespace falkana::engine {
 
+void Gd22PartSpriteTransform::initializeTag(ax::Sprite& sprite, const Gd22UsedTexture& texture) {
+    sprite.setTag(texture.tag);
+}
+
 void Gd22PartSpriteTransform::apply(ax::Sprite& sprite, const Gd22PartFrame& frame) {
     sprite.stopAllActions();
     sprite.setPosition(ax::Vec2(frame.positionX, frame.positionY));

@@ -316,3 +316,22 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - No custom allocator, aliasing, external-memory sharing, or lazy transient path is implemented. No on-device RAM reduction has been measured.
 - Temporal images are not currently allocated by the static level scene. If initialized at full dimensions, the two RGBA8 history images plus RGBA8 motion and depth outputs have a nominal payload of 16 bytes/pixel, excluding driver overhead.
 - Android run `47495914044` was later cancelled during native compilation; APK packaging was skipped. This is not a successful Android build.
+
+
+## 23. Re-extracted exact ARM64 GLES relocation inventory (2026-12-21)
+
+- Native extraction workflow run `50921834686` successfully downloaded the verified 2.2081 APK, rechecked its SHA-256, extracted the original ARM64 `libcocos2dcpp.so`, and produced artifact `gd2081-native-analysis-inputs`.
+- The ELF has exactly 84 unique undefined GLES function imports, each with a matching dynamic relocation:
+  - 81 `R_AARCH64_JUMP_SLOT` entries.
+  - 3 `R_AARCH64_GLOB_DAT` entries: `glGetShaderInfoLog`, `glGetProgramInfoLog`, and `glGetProgramiv`.
+- Exact symbol names and GOT offsets are recorded in `docs/GD_22081_GLES_IMPORT_INVENTORY.md`.
+- This proves a PLT-only hook would miss three imports. It does not mean 84 direct one-to-one Vulkan commands exist. The renderer replacement must preserve GL state semantics and map Cocos rendering operations to Axmol/Vulkan; a raw symbol-name substitution is insufficient.
+- No GLES redirection or Vulkan thunk implementation is claimed.
+
+## 24. Original-resource packaging gate (2026-12-21)
+
+- Android workflow now downloads the verified original APK into runner temporary storage, checks the known SHA-256, and stages the original `assets/` tree into `Content/` with `tools/prepare_original_gd_assets.py`.
+- The APK packaging job now checks that Level 1 and both original sprite-sheet/plist pairs are actually present in every generated APK before artifact upload.
+- Source commit: `49d549c63da1b35475bbd101b26a3ba06377e28f9560dbe398cfc7deca058bb8`.
+- Workflow run `50922011280` is the first run with this staging/verification step. Its native compile, APK packaging, asset verification and artifact upload must all pass before an APK is called build-verified.
+- Packaging original assets does not itself make the original game playable; the live original gameplay implementation and runtime integration remain separate requirements.

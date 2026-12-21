@@ -27,7 +27,7 @@ public:
     bool bind(const void* original, void* axmol, Ownership ownership) {
         if (!original || !axmol) return false;
         std::lock_guard<std::mutex> lock(mutex_);
-        if (byOriginal_.contains(original) || byAxmol_.contains(axmol)) return false;
+        if (byOriginal_.find(original) != byOriginal_.end() || byAxmol_.find(axmol) != byAxmol_.end()) return false;
         Handle h{original, axmol, ++generation_, ownership};
         byOriginal_.emplace(original, h);
         byAxmol_.emplace(axmol, original);

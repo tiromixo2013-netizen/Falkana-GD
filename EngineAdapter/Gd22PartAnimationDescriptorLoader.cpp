@@ -118,7 +118,7 @@ bool parseUsedTexture(const std::string& key, const ax::Value& value,
     char* indexEnd = nullptr;
     errno = 0;
     const long index = std::strtol(suffix.c_str(), &indexEnd, 10);
-    if (errno == ERANGE || indexEnd == suffix.c_str() || *indexEnd != '\\0' ||
+    if (errno == ERANGE || indexEnd == suffix.c_str() || *indexEnd != '\0' ||
         index < 0 || index > INT_MAX) {
         error = "invalid usedTextures part index: " + key;
         return false;

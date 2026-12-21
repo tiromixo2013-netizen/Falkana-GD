@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <utility>
+#include <string_view>
 
 #include "axmol/scene/Node.h"
 #include "CocosNodeArrayCompat.h"
@@ -98,6 +99,17 @@ public:
     bool setVisibleForOriginalNode(const void* original, bool visible);
     bool setOpacityForOriginalNode(const void* original, std::uint8_t opacity);
     bool setColorForOriginalNode(const void* original, const ax::Color32& color);
+    bool scheduleUpdateForOriginalNode(const void* original, int priority = 0);
+    bool unscheduleUpdateForOriginalNode(const void* original);
+    bool scheduleCallbackForOriginalNode(const void* original,
+        std::function<void(float)> callback, float interval,
+        unsigned int repeat, float delay, std::string_view key);
+    bool scheduleOnceForOriginalNode(const void* original,
+        std::function<void(float)> callback, float delay, std::string_view key);
+    bool unscheduleCallbackForOriginalNode(const void* original, std::string_view key);
+    bool unscheduleAllCallbacksForOriginalNode(const void* original);
+    bool pauseOriginalNode(const void* original);
+    bool resumeOriginalNode(const void* original);
 
     bool hasSimulationCallbacks() const noexcept;
     std::uint64_t frameIndex() const noexcept { return _frameIndex; }

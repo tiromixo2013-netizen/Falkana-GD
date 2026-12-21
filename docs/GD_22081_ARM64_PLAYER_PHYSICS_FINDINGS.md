@@ -69,3 +69,29 @@ Workflow run 47454697708 completed successfully and produced:
 - Vulkan ARM64 serial-preprocessing debug APK (SHA-256 `ae817372fdd37b0295285d394d2ba561d50bd48c6f0aa87ff0081e8adaf93604`).
 
 Both APK ZIP archives passed integrity checks and contain `lib/arm64-v8a/libFalkana.so` and compiled Axmol shaders. They do not yet contain the original Geometry Dash asset set or a complete playable game. They are engine integration test builds, not a completed game replacement. Device Vulkan startup and gameplay have not been verified.
+
+
+## Exact collision candidate gate port (2026-12-21)
+
+The full Ghidra pass in workflow `50921834686` successfully normalized
+`GJBaseGameLayer::collisionCheckObjects` at ELF VA `0x0088b734`. The
+pre-response gate is now represented by `Gd22CollisionCandidateFilter` in
+Core and covered by `gd22_collision_candidate_filter_tests`.
+
+The typed input preserves the recovered order:
+1. Skip object type 7, then skip `GameObject +0x28a` and `+0x3ba` flags.
+2. Defer types 0 and `0x15` to the separate per-frame vector path.
+3. Apply the `hasBeenActivatedByPlayer` virtual gate.
+4. For non-positive radius, test the object rect; type `0x19` uses the adjusted
+   rect returned by virtual slot `+0x528` with scale arguments 2.0/2.0.
+5. For positive radius, require the result of the original
+   `playerCircleCollision` operation; the adapter does not substitute an AABB.
+6. Apply two-way OBB overlap only when the object's OBB flag is set and the
+   original layer/radius condition permits it.
+7. Apply `canTouchObject` last.
+
+This is only the candidate gate. It does not implement the subsequent
+object-type response switch, player mode changes, trigger effects, collision
+response, or mutable layer vectors. OBB input must be built from valid finite
+original object geometry; the existing finite-coordinate OBB translation does
+not claim NaN parity.

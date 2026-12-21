@@ -45,6 +45,14 @@ bool Gd22PointerCompat::registerForOriginalNode(
         return false;
 
     auto sharedCallbacks = std::make_shared<Callbacks>(std::move(callbacks));
+    // Cocos targeted touch delegates are prioritized by scene graph but are
+    // not clipped to the target node's content rectangle. Preserve that
+    // behavior instead of Axmol's default rectangle hit test.
+    listener->onPointerHitTest = [](ax::PointerEvent*, ax::Vec3* hitPoint) {
+        if (hitPoint)
+            *hitPoint = ax::Vec3::zero;
+        return true;
+    };
     listener->onPointerDown = [sharedCallbacks, swallowTouches](ax::PointerEvent* event) {
         if (!event || !sharedCallbacks->onDown)
             return false;

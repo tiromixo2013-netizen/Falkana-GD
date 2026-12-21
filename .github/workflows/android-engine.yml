@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [falkana-core]
+    branches: [falkana-core, gd22-original-physics-adapter]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'

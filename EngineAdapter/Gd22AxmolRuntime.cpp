@@ -188,6 +188,76 @@ bool Gd22AxmolRuntime::setColorForOriginalNode(
     return node->getColor() == color;
 }
 
+bool Gd22AxmolRuntime::scheduleUpdateForOriginalNode(const void* original, int priority) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->scheduleUpdateWithPriority(priority);
+    return true;
+}
+
+bool Gd22AxmolRuntime::unscheduleUpdateForOriginalNode(const void* original) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->unscheduleUpdate();
+    return true;
+}
+
+bool Gd22AxmolRuntime::scheduleCallbackForOriginalNode(
+    const void* original, std::function<void(float)> callback, float interval,
+    unsigned int repeat, float delay, std::string_view key) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !callback || key.empty() || !std::isfinite(interval) ||
+        interval < 0.0f || !std::isfinite(delay) || delay < 0.0f)
+        return false;
+    node->schedule(callback, interval, repeat, delay, key);
+    return true;
+}
+
+bool Gd22AxmolRuntime::scheduleOnceForOriginalNode(
+    const void* original, std::function<void(float)> callback,
+    float delay, std::string_view key) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !callback || key.empty() || !std::isfinite(delay) || delay < 0.0f)
+        return false;
+    node->scheduleOnce(callback, delay, key);
+    return true;
+}
+
+bool Gd22AxmolRuntime::unscheduleCallbackForOriginalNode(
+    const void* original, std::string_view key) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || key.empty())
+        return false;
+    node->unschedule(key);
+    return true;
+}
+
+bool Gd22AxmolRuntime::unscheduleAllCallbacksForOriginalNode(const void* original) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->unscheduleAllCallbacks();
+    return true;
+}
+
+bool Gd22AxmolRuntime::pauseOriginalNode(const void* original) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->pause();
+    return true;
+}
+
+bool Gd22AxmolRuntime::resumeOriginalNode(const void* original) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->resume();
+    return true;
+}
+
 bool Gd22AxmolRuntime::hasSimulationCallbacks() const noexcept {
     // A partially populated phase table is not a valid game simulation:
     // silently skipping any phase can change RobTop's update ordering.

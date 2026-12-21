@@ -27,6 +27,7 @@ Gd22AudioCompat::AudioId Gd22AudioCompat::playEffect(
         pitch < 0.5f || pitch > 2.0f || !std::isfinite(pan) || pan < -1.0f || pan > 1.0f)
         return ax::AudioEngine::INVALID_AUDIO_ID;
 
+    pruneFinishedEffects();
     const auto id = ax::AudioEngine::play2d(path, loop, volume);
     if (id == ax::AudioEngine::INVALID_AUDIO_ID)
         return id;
@@ -99,7 +100,8 @@ Gd22AudioCompat::AudioId Gd22AudioCompat::playMusic(
 bool Gd22AudioCompat::stopMusic() {
     if (_musicId == ax::AudioEngine::INVALID_AUDIO_ID)
         return false;
-    ax::AudioEngine::stop(_musicId);
+    if (ax::AudioEngine::getState(_musicId) != ax::AudioEngine::AudioState::ERROR)
+        ax::AudioEngine::stop(_musicId);
     _musicId = ax::AudioEngine::INVALID_AUDIO_ID;
     return true;
 }

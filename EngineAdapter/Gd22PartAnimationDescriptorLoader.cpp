@@ -147,7 +147,7 @@ bool parsePartFrame(const std::string& frameName, const std::string& partKey,
     char* end = nullptr;
     errno = 0;
     const long index = std::strtol(suffix.c_str(), &end, 10);
-    if (errno == ERANGE || end == suffix.c_str() || *end != '\\0' ||
+    if (errno == ERANGE || end == suffix.c_str() || *end != '\0' ||
         index < 0 || index > INT_MAX) {
         error = "invalid part-array index: " + frameName + "/" + partKey;
         return false;

@@ -322,8 +322,7 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 
 - Native extraction workflow run `50921834686` successfully downloaded the verified 2.2081 APK, rechecked its SHA-256, extracted the original ARM64 `libcocos2dcpp.so`, and produced artifact `gd2081-native-analysis-inputs`.
 - The ELF has exactly 84 unique undefined GLES function imports, each with a matching dynamic relocation:
-  - 81 `R_AARCH64_JUMP_SLOT` entries.
-  - 3 `R_AARCH64_GLOB_DAT` entries: `glGetShaderInfoLog`, `glGetProgramInfoLog`, and `glGetProgramiv`.
+  - 81 `R_AARCH64_JUMP_SLOT` entries and 4 `R_AARCH64_GLOB_DAT` entries (85 relocation records for 84 unique imported symbols). `glGetShaderiv` has both a JUMP_SLOT and a GLOB_DAT relocation; the other three GLOB_DAT-only symbols are `glGetShaderInfoLog`, `glGetProgramInfoLog`, and `glGetProgramiv`.
 - Exact symbol names and GOT offsets are recorded in `docs/GD_22081_GLES_IMPORT_INVENTORY.md`.
 - This proves a PLT-only hook would miss three imports. It does not mean 84 direct one-to-one Vulkan commands exist. The renderer replacement must preserve GL state semantics and map Cocos rendering operations to Axmol/Vulkan; a raw symbol-name substitution is insufficient.
 - No GLES redirection or Vulkan thunk implementation is claimed.

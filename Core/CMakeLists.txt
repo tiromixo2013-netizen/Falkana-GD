@@ -3,7 +3,10 @@ project(FalkanaCore LANGUAGES CXX)
 
 find_package(ZLIB REQUIRED)
 
-add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp SimulationClock.cpp PlayerMotionKernel.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
+option(FALKANA_ENABLE_EXPERIMENTAL_PLAYER_MOTION_PROTOTYPE
+    "Build the unverified legacy motion prototype (never used by production gameplay)" OFF)
+
+add_library(falkana_core STATIC ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp SimulationClock.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
 target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -11,6 +14,19 @@ target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../Mods/API
 )
 target_compile_features(falkana_core PUBLIC cxx_std_20)
+
+# This legacy kernel uses guessed/approximate constants and is not a port of
+# PlayerObject::updateJump. Keep it out of the production gameplay library.
+# It is available only as an explicitly enabled experiment for comparison.
+if(FALKANA_ENABLE_EXPERIMENTAL_PLAYER_MOTION_PROTOTYPE)
+    add_library(falkana_player_motion_prototype STATIC PlayerMotionKernel.cpp)
+    target_include_directories(falkana_player_motion_prototype PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(falkana_player_motion_prototype PUBLIC cxx_std_20)
+
+    add_executable(player_motion_prototype_tests tests/player_motion_prototype_tests.cpp)
+    target_link_libraries(player_motion_prototype_tests PRIVATE falkana_player_motion_prototype)
+    add_test(NAME player_motion_prototype_tests COMMAND player_motion_prototype_tests)
+endif()
 
 enable_testing()
 add_executable(falkana_core_tests tests/core_tests.cpp)

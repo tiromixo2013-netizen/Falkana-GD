@@ -170,3 +170,7 @@ add_executable(gd22081_ccarray_storage_ops_tests tests/gd22081_ccarray_storage_o
 target_include_directories(gd22081_ccarray_storage_ops_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 target_link_libraries(gd22081_ccarray_storage_ops_tests PRIVATE falkana_core)
 add_test(NAME gd22081_ccarray_storage_ops_tests COMMAND gd22081_ccarray_storage_ops_tests)
+
+add_executable(cocos_node_binding_registry_tests tests/cocos_node_binding_registry_tests.cpp)
+target_include_directories(cocos_node_binding_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME cocos_node_binding_registry_tests COMMAND cocos_node_binding_registry_tests)

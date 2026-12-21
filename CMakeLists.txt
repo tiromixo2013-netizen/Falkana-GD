@@ -80,6 +80,7 @@ if(ANDROID)
         EngineAdapter/Gd22PartAnimationNode.cpp
         EngineAdapter/Gd22PartSpriteTransform.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
+        EngineAdapter/Gd22AudioCompat.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

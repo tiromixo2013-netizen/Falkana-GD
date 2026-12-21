@@ -36,7 +36,8 @@ int main() {
     assert(registry.resolve(*second) == &axmolA);
 
     assert(!registry.unbindOriginal(reinterpret_cast<void*>(0x1)));
-    assert(registry.unbindOriginal(&originalA));
+    assert(registry.unbindAxmol(&axmolA));
+    assert(!registry.findOriginal(&originalA));
     assert(registry.unbindOriginal(&originalB));
     assert(registry.size() == 0);
 }

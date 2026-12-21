@@ -77,6 +77,7 @@ if(ANDROID)
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AnimationDefinitionLoader.cpp
         EngineAdapter/Gd22PartAnimationDescriptorLoader.cpp
+        EngineAdapter/Gd22PartAnimationNode.cpp
         EngineAdapter/Gd22PartSpriteTransform.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp

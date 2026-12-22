@@ -186,3 +186,21 @@ add_test(NAME cocos_node_tree_compat_tests COMMAND cocos_node_tree_compat_tests)
 add_executable(cocos_node_array_compat_tests tests/cocos_node_array_compat_tests.cpp)
 target_include_directories(cocos_node_array_compat_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME cocos_node_array_compat_tests COMMAND cocos_node_array_compat_tests)
+
+
+# Imported GLES semantic translation slice: object names, buffers and RGBA textures.
+add_executable(gd22081_gl_object_name_registry_tests tests/gd22081_gl_object_name_registry_tests.cpp)
+target_include_directories(gd22081_gl_object_name_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gl_object_name_registry_tests COMMAND gd22081_gl_object_name_registry_tests)
+
+add_executable(gd22081_graphics_command_bridge_tests tests/gd22081_graphics_command_bridge_tests.cpp)
+target_include_directories(gd22081_graphics_command_bridge_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_graphics_command_bridge_tests COMMAND gd22081_graphics_command_bridge_tests)
+
+add_executable(gd22081_gles_buffer_translator_tests tests/gd22081_gles_buffer_translator_tests.cpp ../EngineAdapter/Gd22081GlesBufferTranslator.cpp)
+target_include_directories(gd22081_gles_buffer_translator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_buffer_translator_tests COMMAND gd22081_gles_buffer_translator_tests)
+
+add_executable(gd22081_gles_texture_translator_tests tests/gd22081_gles_texture_translator_tests.cpp ../EngineAdapter/Gd22081GlesTextureTranslator.cpp)
+target_include_directories(gd22081_gles_texture_translator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_texture_translator_tests COMMAND gd22081_gles_texture_translator_tests)

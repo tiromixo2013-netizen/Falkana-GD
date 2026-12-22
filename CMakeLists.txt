@@ -142,6 +142,7 @@ if(ANDROID)
         EngineAdapter/Gd22081GlesTextureTranslator.cpp
         EngineAdapter/Gd22081GlesVertexInputTranslator.cpp
         EngineAdapter/Gd22081GlesAbiBridge.cpp
+        EngineAdapter/Gd22081GlesElfImportBinder.cpp
         EngineAdapter/Gd22081SpirvAxslcWriter.cpp
         EngineAdapter/Gd22081EsslToSpirv.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
@@ -166,6 +167,7 @@ if(ANDROID)
         glslang-default-resource-limits
         SPIRV-Tools-static
         spirv-reflect-static
+        dl
     )
 
     # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).

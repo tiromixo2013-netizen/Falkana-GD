@@ -91,4 +91,5 @@ FALKANA_GLES_EXPORT void glGetProgramiv(unsigned int program, unsigned int pname
 FALKANA_GLES_EXPORT void glGetProgramInfoLog(unsigned int program, int bufSize, int* length, char* infoLog);
 FALKANA_GLES_EXPORT int glGetUniformLocation(unsigned int program, const char* name);
 FALKANA_GLES_EXPORT void* falkanaGetGlesProcAddress(const char* name);
+FALKANA_GLES_EXPORT int falkanaBindGlesImportsForLibrary(const char* soname, unsigned int* patchedCount);
 }

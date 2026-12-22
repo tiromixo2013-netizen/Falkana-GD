@@ -135,3 +135,21 @@ Not yet implemented:
 This document records the chosen engine-owned architecture; it does not claim
 that GLES has already been removed or that the original game is currently
 running on Vulkan.
+
+
+## GLES ABI export and relocation binding status
+
+The Android library now exports a real C ABI subset for buffer, texture, vertex-input,
+and shader-object entry points. `falkanaGetGlesProcAddress` returns addresses only
+for implemented thunks; it returns null for the rest of the 84-symbol import manifest.
+
+On AArch64, `falkanaBindGlesImportsForLibrary(soname, &patchedCount)` can patch
+already-loaded `R_AARCH64_JUMP_SLOT` and `R_AARCH64_GLOB_DAT` relocations for the
+requested shared-object SONAME to those exported thunks. This function must be called
+after that library is loaded. It does not load the original Geometry Dash library,
+and no claim is made that all 84 imports are covered.
+
+Shader source compilation uses the ESSL-to-SPIR-V compiler. Program linking still has
+no Vulkan graphics-pipeline linker callback, so `glLinkProgram` reports link failure
+rather than claiming a usable pipeline. Uniform upload, draw, framebuffer, raster-state,
+and query/readback imports remain unsupported.

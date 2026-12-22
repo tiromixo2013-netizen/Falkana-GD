@@ -13,7 +13,7 @@ REQUIRED = {
     "glGetShaderSource", "glCreateProgram", "glDeleteProgram", "glAttachShader",
     "glDetachShader", "glBindAttribLocation", "glLinkProgram", "glUseProgram",
     "glGetProgramiv", "glGetProgramInfoLog", "glGetUniformLocation",
-    "falkanaGetGlesProcAddress",
+    "falkanaGetGlesProcAddress", "falkanaBindGlesImportsForLibrary",
 }
 
 def main():

@@ -14,6 +14,10 @@ namespace falkana::gd22081::abi {
 // This is an audit identity only; it is not called directly by Falkana.
 inline constexpr std::uintptr_t OriginalGameLayerEventMethodElfVa = 0x00889614;
 inline constexpr std::size_t OriginalGameLayerEventMethodSize = 1360;
+inline constexpr std::uintptr_t OriginalGetEventKeyElfVa = 0x00864434;
+inline constexpr std::uintptr_t OriginalToggleGroupTriggeredElfVa = 0x0085d5a4;
+inline constexpr std::size_t OriginalToggleGroupTriggeredSize = 108;
+inline constexpr std::size_t OriginalGameLayerToggleGroupVtableByteOffset = 0x4d8;
 
 // Exact 32-bit arithmetic from getEventKey(int, int):
 //   result = secondary * 10000 + playerMode

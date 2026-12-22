@@ -32,6 +32,21 @@ int main() {
     assert(state.compileShader(vs) && state.shaderCompileStatus(vs));
     assert(state.compileShader(fs) && state.shaderCompileStatus(fs));
 
+    // The compiler callback may query or mutate the state without deadlocking.
+    Gd22081GlesShaderProgramState* reentrantPtr = nullptr;
+    Gd22081GlesShaderProgramState reentrant(
+        [&reentrantPtr](GlesShaderStage, std::string_view) {
+            assert(reentrantPtr != nullptr);
+            (void)reentrantPtr->currentProgram();
+            return GlesCompileResult{true, {}};
+        });
+    reentrantPtr = &reentrant;
+    const auto reentrantShader = reentrant.createShader(GlesShaderStage::Vertex);
+    const char* reentrantSource[] = {"void main(){}"};
+    assert(reentrant.shaderSource(reentrantShader, 1, reentrantSource));
+    assert(reentrant.compileShader(reentrantShader));
+    assert(reentrant.shaderCompileStatus(reentrantShader));
+
     const auto program = state.createProgram();
     assert(program == vs); // GLES shader/program names are independent namespaces
     assert(state.attachShader(program, vs));

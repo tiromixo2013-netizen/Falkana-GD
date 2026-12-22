@@ -70,12 +70,13 @@ Other substantial families include CCLayerRGBA, CCNodeRGBA, CCTextureAtlas, CCDr
 - `Gd22081CCNodeAbi.h`: original CCNode size and known field offsets.
 - `Gd22081CCArrayAbi.h` and `Gd22081CCArrayStorageOps.*`: original array layout and storage operations.
 - `CocosNodeBindingRegistry.h`, `CocosNodeTreeCompat.h`, `CocosNodeArrayCompat.h`: identity, scene-tree and child-order bridge. `CocosNodeTreeCompat` now exposes subtree invalidation for runtime-owned roots.
-- `CocosNodeReverseCompat.h`: reverse Axmol -> original identity, parent, child-by-tag and complete child-list snapshots. It validates all child bindings before publishing a result.
+- `CocosNodeReverseCompat.h`: reverse Axmol -> original identity, parent, child-by-tag/name/index and complete child-list snapshots. It validates all child bindings before publishing a result; mapped child counts exclude unbound Axmol-only children.
 - `CocosNodeCompat.h`: narrow mapped-node accessors.
 - `Gd22AxmolRuntime.*`: mapped action, sprite, transform, scheduler and lifecycle operations; includes a factory-based shadow-node creation/attachment path, safe mapped-node removal, and `synchronizeOriginalNodeState` for applying a decoded presentation snapshot.
 - `CocosNodeStateCompat.h`: decoded CCNode presentation snapshot (position, anchor, size, rotation, scale, skew, z-order, tag, color, opacity, visibility and cascade flags). It intentionally contains values supplied by verified source accessors; it does not guess original object offsets.
 - `Gd22PointerCompat.*`: Axmol pointer listener adapter.
 - `Gd22AudioCompat.*`: audio facade.
+- Runtime Sprite operations now include texture/frame changes, texture rectangles (rotated/untrimmed overload), and both flip axes with readback.
 
 These are adapter building blocks, not evidence that original Cocos call sites have already been redirected. The current runtime requires explicit registrations/callbacks; it does not automatically intercept all original Cocos calls.
 
@@ -180,14 +181,14 @@ Do not patch the Cocos method entry point globally: the same method can be calle
 ### Reverse hierarchy and state readback
 
 The reverse bridge now exposes original identities for mapped Axmol nodes,
-their mapped parents, children by tag, and a complete ordered child-identity
+their mapped parents, children by tag/name/index, mapped child counts, and a complete ordered child-identity
 snapshot. A partially mapped child list fails atomically; it never returns a
 partial array that could be mistaken for the original Cocos child list.
 `snapshotShadowNodeStateForOriginal` similarly reads a complete validated
 Axmol state snapshot for Cocos-facing getter thunks. These are callable bridge
 operations; original Cocos getters are still not automatically redirected.
 
-## 8. Runtime integration boundary — important
+## 9. Runtime integration boundary — important
 
 The current Android workflow downloads the verified Geometry Dash 2.2081 APK, but
 `tools/prepare_original_gd_assets.py` intentionally extracts only members under

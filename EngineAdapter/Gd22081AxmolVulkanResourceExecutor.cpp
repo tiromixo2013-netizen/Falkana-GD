@@ -54,8 +54,21 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             command.args[0] > std::numeric_limits<std::size_t>::max())
             return false;
         const void* initial = command.payload.empty() ? nullptr : command.payload.data();
-        return store_.createBuffer(command.object, static_cast<std::size_t>(command.args[0]),
-                                   type, usage, initial);
+        // Replacing an existing GL name releases its previous RHI buffer.
+        // Detach it from the context first so no stale pointer survives the
+        // replacement; restore the previous binding if allocation fails.
+        const bool wasArrayBound = boundArrayBuffer_ == command.object;
+        const bool wasElementBound = boundElementBuffer_ == command.object;
+        auto* previous = store_.findBuffer(command.object);
+        if (wasArrayBound) context.setVertexBuffer(nullptr);
+        if (wasElementBound) context.setIndexBuffer(nullptr);
+        const bool created = store_.createBuffer(command.object,
+            static_cast<std::size_t>(command.args[0]), type, usage, initial);
+        if (wasArrayBound)
+            context.setVertexBuffer(created ? store_.findBuffer(command.object) : previous);
+        if (wasElementBound)
+            context.setIndexBuffer(created ? store_.findBuffer(command.object) : previous);
+        return created;
     }
     case GraphicsCommandType::DeleteBuffer:
         if (boundArrayBuffer_ == command.object) {

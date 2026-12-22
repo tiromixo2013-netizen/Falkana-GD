@@ -42,13 +42,13 @@ void main() { fragColor = vec4(1.0); }
     falkana::shader::CompiledEsslShader fragment;
     std::string diagnostics;
     if (!falkana::shader::compileEsslToSpirv(
-            vertexSource, axslc::SC_STAGE_VERTEX, vertex, diagnostics))
+            vertexSource, SC_STAGE_VERTEX, vertex, diagnostics))
     {
         AXLOGE("Falkana SPIR-V vertex probe compile failed: {}", diagnostics);
         return false;
     }
     if (!falkana::shader::compileEsslToSpirv(
-            fragmentSource, axslc::SC_STAGE_FRAGMENT, fragment, diagnostics))
+            fragmentSource, SC_STAGE_FRAGMENT, fragment, diagnostics))
     {
         AXLOGE("Falkana SPIR-V fragment probe compile failed: {}", diagnostics);
         return false;

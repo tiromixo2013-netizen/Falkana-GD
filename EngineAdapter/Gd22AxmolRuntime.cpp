@@ -89,6 +89,33 @@ void Gd22AxmolRuntime::clearPhaseCallbacks() {
 }
 
 
+
+bool Gd22AxmolRuntime::removeShadowNodeForOriginal(
+    const void* original, bool cleanup) {
+    ax::Node* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    ax::Node* parent = node->getParent();
+    if (!parent)
+        return false;
+
+    if (parent == this) {
+        if (cleanup) {
+            if (!_pointerCompat.removeForSubtree(*node) ||
+                !_nodeTree.unbindSubtreeMappings(*node))
+                return false;
+        }
+        removeChild(node, cleanup);
+        return true;
+    }
+
+    const auto parentBinding = _nodeBindings.findAxmol(parent);
+    if (!parentBinding)
+        return false;
+    return detachOriginalNode(parentBinding->original, original,
+                              *parent, *node, cleanup);
+}
+
 bool Gd22AxmolRuntime::createShadowNodeForOriginal(
     const void* original, const void* originalParent,
     const std::function<ax::Node*()>& factory,

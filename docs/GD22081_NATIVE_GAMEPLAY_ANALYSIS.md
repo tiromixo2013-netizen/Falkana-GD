@@ -1,0 +1,69 @@
+# Geometry Dash 2.2081 ARM64 native gameplay analysis
+
+## Verified input recovered from the existing extraction workflow
+
+- Source artifact: `gd2081-native-analysis-inputs` (workflow run 50921834686).
+- Native library: `libcocos2dcpp.so`.
+- ELF: 64-bit, little-endian, AArch64, ET_DYN.
+- Extracted file size: 19,077,352 bytes.
+- Extracted library SHA-256: `dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7`.
+- The library has a direct `DT_NEEDED` dependency on `libGLESv2.so`; it is not a Vulkan-ready Axmol library.
+- The original Cocos implementation is compiled into this shared object. The binary is not merely a set of undefined Cocos imports that can be satisfied by linking Axmol.
+
+## Verified original function locations (ELF virtual addresses)
+
+| Original symbol | ELF VA | Size |
+|---|---:|---:|
+| `PlayerObject::spiderTestJumpInternal(bool)` | `0x00633ef4` | 3208 |
+| `PlayerObject::updateJump(float)` | `0x00634c40` | 4284 |
+| `PlayerObject::updateMove(float)` | `0x0062b290` | 5512 |
+| `PlayerObject::flipGravity(bool,bool)` | `0x0062e7d8` | 520 |
+| `PlayerObject::collidedWithObjectInternal(float,GameObject*,CCRect,bool)` | `0x0062ea78` | 6768 |
+| `PlayerObject::ringJump(RingObject*,bool)` | `0x0063bc08` | 2972 |
+| `GJBaseGameLayer::collisionCheckObjects(PlayerObject*,vector<GameObject*>*,int,float)` | `0x0088b734` | 4132 |
+| `PlayerObject::gameEventTriggered(int,int)` | `0x00623f78` | 24 |
+| `CCNode::getPosition()` | `0x00aca8c0` | 8 |
+| `CCNode::setPosition(CCPoint const&)` | `0x00aca8c8` | 32 |
+
+These addresses are from the verified 2.2081 ELF symbol table and must not be reused against another game build or ABI.
+
+## PlayerObject fields observed in decompiled original routines
+
+These are field offsets in the original RobTop object, not Axmol object offsets:
+
+- `+0x07a8`: gravity scalar read by falling predicates.
+- `+0x07e0`: reference height read by safe-flip logic.
+- `+0x0978`: Y velocity.
+- `+0x0997`: gravity-flipped flag.
+- `+0x099b`, `+0x0b40`, `+0x099c`, `+0x0549`: state flags routing `playerIsFallingBugged` through its fallback path.
+- `+0x0a69`: upside-down flag.
+- `+0x0a70`: current height used by slope/safe-flip calculations.
+- `+0x0c18`: owning `GJBaseGameLayer*` used by `gameEventTriggered` and gravity/event paths.
+
+Never reinterpret these offsets as fields of Axmol `Node` or a C++ compatibility wrapper. They are valid only for the original 2.2081 PlayerObject layout.
+
+## Confirmed behavior already represented in Falkana
+
+The current branch already has engine-independent ports/tests for:
+- `flipMod`.
+- `isSafeFlip`.
+- `playerIsFalling` and the special `playerIsFallingBugged` branches.
+- `isFlying`.
+- modified slope Y velocity.
+- Y-velocity quantization / add-to-velocity.
+- step-plan scaffolding.
+
+The existing `Gd22CollisionVTableContract.h` records 41 indirect dispatch sites in `collisionCheckObjects`, and 35 resolved sites in `checkCollisions`. The unresolved slots/receivers remain explicitly unresolved.
+
+## Decompilation confidence and remaining work
+
+- Ghidra C output succeeded for `gameEventTriggered`, `spiderTestJumpInternal`, `collidedWithObjectInternal`, and `collisionCheckObjects`.
+- The first normalized C decompilation attempt failed for `ringJump`, `updateJump`, `updateMove`, and `flipGravity` with a Ghidra type-size conflict. Their symbol ranges and ARM64 instructions are still available in the extraction artifact; do not treat a missing C listing as missing native code.
+- The large `spiderTestJumpInternal` and collision routines still call original Cocos virtual methods, use original `CCRect` / `CCPoint` / `CCArray` storage and original GameObject state. Copying their decompiler output into Falkana as-is would be invalid.
+- The next safe integration slice is to define and validate the original-object ABI boundary and the Cocos operation bridge for the exact virtual calls used by these routines, then port one complete gameplay routine at a time with original-vs-port differential tests.
+- Do not blindly patch original vtables or redirect original Cocos pointers to Axmol nodes. The receiver's concrete class, lifetime, ownership, method ABI, and return-value layout must be proven for each callsite.
+- Do not claim the original gameplay is playable until the original update/collision pipeline and its required Cocos services are connected and tested.
+
+## Source artifacts
+
+The extracted analysis inputs and Ghidra research outputs are retained in GitHub Actions artifacts from run 50921834686. This document records findings from those artifacts; it does not claim that the original gameplay binary has already been linked into `libFalkana.so`.

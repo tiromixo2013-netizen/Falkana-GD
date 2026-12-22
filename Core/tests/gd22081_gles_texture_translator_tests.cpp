@@ -133,6 +133,27 @@ int main() {
     gl.pixelStorei(0x0CF4u, 4);
     assert(gl.getError() == Gd22081GlesTextureTranslator::InvalidEnum);
 
+
+    // Generate the complete RGBA8 mip chain from the retained base level.
+    const std::array<std::uint8_t, 16> mipBase{
+        0,0,0,255, 100,100,100,255,
+        200,200,200,255, 255,255,255,255
+    };
+    gl.texImage2D(Gd22081GlesTextureTranslator::Texture2D, 0,
+        static_cast<std::int32_t>(Gd22081GlesTextureTranslator::RGBA),
+        2, 2, 0, Gd22081GlesTextureTranslator::RGBA,
+        Gd22081GlesTextureTranslator::UnsignedByte, mipBase.data());
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    assert(bridge.flush(sink));
+    gl.generateMipmap(Gd22081GlesTextureTranslator::Texture2D);
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    assert(bridge.pending() == 1);
+    assert(bridge.flush(sink));
+    assert(sink.commands.back().type == GraphicsCommandType::UploadTexture);
+    assert(sink.commands.back().args[2] == 1);
+    assert((sink.commands.back().payload ==
+        std::vector<std::uint8_t>{139,139,139,255}));
+
     const std::array<std::uint32_t, 2> duplicateDeletes{texture, texture};
     gl.deleteTextures(2, duplicateDeletes.data());
     assert(!names.contains(GlObjectNamespace::Texture, texture));

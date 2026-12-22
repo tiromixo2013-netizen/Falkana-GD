@@ -59,12 +59,14 @@ SPIRV-Cross is optional and is not on the required direct-to-SPIR-V path. Do not
 
 ## Implemented compiler and archive layers
 
-- `Gd22081EsslToSpirv.cpp/.h` compiles Vulkan-compatible ESSL (minimum `#version 310 es`) using glslang, validates the emitted module for Vulkan 1.1 using SPIRV-Tools, then enumerates descriptor bindings and stage inputs using SPIRV-Reflect.
+- `Gd22081EsslToSpirv.cpp/.h` compiles Vulkan-compatible ESSL (minimum `#version 310 es`) using glslang, validates the emitted module for Vulkan 1.1 using SPIRV-Tools, reflects its resources, and now invokes the archive writer so the result includes a complete AXSLC byte buffer.
+- The reflection adapter currently maps vertex inputs, uniform blocks and members, combined/sampled images, storage images, and storage buffers. It maps common Geometry Dash attribute names (`a_position`, `a_color`, `a_texCoord`) to Axmol semantics.
+- Deliberate current limits: descriptor set 0 only; supported SCType values are 32-bit float/int scalar-vectors, 16-bit float scalar-vectors, and float mat3/mat4; runtime/specialization-sized arrays, separate sampler descriptors, unsupported descriptor classes, oversized names, and unrepresentable types fail closed instead of producing guessed metadata.
 - `Gd22081SpirvAxslcWriter.cpp/.h` serializes one SPIR-V stage into the pinned Axmol ABI 4 AXSLC archive, with packed-structure size assertions and checked sizes/counts.
 - The Android CMake target fetches pinned Khronos sources: glslang 16.6.0, SPIRV-Tools v2026.5, SPIRV-Headers commit `fb1379425b16e58dcbdda7be0f8604a7f5cdce78`, and SPIRV-Reflect commit `add6af02277f4dbe88319e90612cdc1721bf9815`.
 - The current Android CI completed native compilation, APK packaging, original-resource verification, Vulkan-only ELF/APK boundary verification, and artifact upload successfully.
 
-This is not yet a complete Axmol-ready reflection conversion: the inventory is not yet mapped into Axmol's `SCType`, UBO member records, texture/sampler conventions, and vertex semantics. The legacy Geometry Dash ESSL 100 shaders are explicitly rejected until the GLES 2.0 source compatibility rewrite is implemented.
+The reflection adapter now emits Axmol's `SCType`, UBO member records, texture/storage resource records, and common vertex semantics for the supported subset. It has not yet been proven against Axmol's runtime `Program` parser and Vulkan pipeline. The legacy Geometry Dash ESSL 100 shaders are explicitly rejected until the GLES 2.0 source compatibility rewrite is implemented.
 
 ## Required implementation gates
 
@@ -72,7 +74,7 @@ This is not yet a complete Axmol-ready reflection conversion: the inventory is n
 - Preserve defines, precision qualifiers, and source strings supplied through the original GLES ABI.
 - Compile vertex and fragment stages separately and surface the compiler log through the GLES shader/program status APIs.
 - Validate SPIR-V and reject malformed, unsupported, or mismatched stage modules.
-- Reflect and serialize all resources Axmol consumes, including uniform-block member offsets and sampler registrations.
+- Expand reflection support for the actual original shader inventory, including nonzero descriptor sets, separate sampler conventions, additional SCType/resource forms, and any original shader semantics not covered by the current subset.
 - Build an archive with checked offsets, lengths, alignment, and total size.
 - Unit-test archive parsing and reflection against Axmol's own `Program` parser.
 - Android Vulkan smoke test: create a Program from a known GLSL ES pair, verify `Program::isValid()`, create a graphics pipeline, and render a known output.

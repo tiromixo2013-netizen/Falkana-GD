@@ -3,6 +3,7 @@
 #include "Gd22081AxmolVulkanResourceExecutor.h"
 #include "Gd22081GlesBufferTranslator.h"
 #include "Gd22081GlesTextureTranslator.h"
+#include "Gd22081GlesShaderProgramState.h"
 #include "Gd22081GlesVertexInputTranslator.h"
 #include "Gd22081GlObjectNameRegistry.h"
 #include "Gd22081GraphicsBridgeRenderHook.h"
@@ -29,6 +30,7 @@ public:
     falkana::gd22081::Gd22081GlesBufferTranslator& buffers() noexcept { return buffers_; }
     falkana::gd22081::Gd22081GlesTextureTranslator& textures() noexcept { return textures_; }
     falkana::gd22081::Gd22081GlesVertexInputTranslator& vertexInput() noexcept { return vertexInput_; }
+    falkana::gd22081::Gd22081GlesShaderProgramState& shaderPrograms() noexcept { return shaderPrograms_; }
 
 private:
     Gd22081GlesAbiBridge();
@@ -38,6 +40,7 @@ private:
     falkana::gd22081::Gd22081GlesBufferTranslator buffers_;
     falkana::gd22081::Gd22081GlesTextureTranslator textures_;
     falkana::gd22081::Gd22081GlesVertexInputTranslator vertexInput_;
+    falkana::gd22081::Gd22081GlesShaderProgramState shaderPrograms_;
     Gd22081VulkanResourceStore resources_;
     Gd22081AxmolVulkanResourceExecutor executor_;
     std::atomic<std::uint32_t> error_{0};
@@ -69,5 +72,23 @@ FALKANA_GLES_EXPORT void glDisableVertexAttribArray(unsigned int index);
 FALKANA_GLES_EXPORT unsigned int glGetError(void);
 FALKANA_GLES_EXPORT void glGetIntegerv(unsigned int pname, int* data);
 FALKANA_GLES_EXPORT const unsigned char* glGetString(unsigned int name);
+
+FALKANA_GLES_EXPORT unsigned int glCreateShader(unsigned int type);
+FALKANA_GLES_EXPORT void glDeleteShader(unsigned int shader);
+FALKANA_GLES_EXPORT void glShaderSource(unsigned int shader, int count, const char* const* strings, const int* lengths);
+FALKANA_GLES_EXPORT void glCompileShader(unsigned int shader);
+FALKANA_GLES_EXPORT void glGetShaderiv(unsigned int shader, unsigned int pname, int* params);
+FALKANA_GLES_EXPORT void glGetShaderInfoLog(unsigned int shader, int bufSize, int* length, char* infoLog);
+FALKANA_GLES_EXPORT void glGetShaderSource(unsigned int shader, int bufSize, int* length, char* source);
+FALKANA_GLES_EXPORT unsigned int glCreateProgram(void);
+FALKANA_GLES_EXPORT void glDeleteProgram(unsigned int program);
+FALKANA_GLES_EXPORT void glAttachShader(unsigned int program, unsigned int shader);
+FALKANA_GLES_EXPORT void glDetachShader(unsigned int program, unsigned int shader);
+FALKANA_GLES_EXPORT void glBindAttribLocation(unsigned int program, unsigned int index, const char* name);
+FALKANA_GLES_EXPORT void glLinkProgram(unsigned int program);
+FALKANA_GLES_EXPORT void glUseProgram(unsigned int program);
+FALKANA_GLES_EXPORT void glGetProgramiv(unsigned int program, unsigned int pname, int* params);
+FALKANA_GLES_EXPORT void glGetProgramInfoLog(unsigned int program, int bufSize, int* length, char* infoLog);
+FALKANA_GLES_EXPORT int glGetUniformLocation(unsigned int program, const char* name);
 FALKANA_GLES_EXPORT void* falkanaGetGlesProcAddress(const char* name);
 }

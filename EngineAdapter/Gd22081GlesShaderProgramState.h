@@ -85,6 +85,26 @@ public:
         return it != shaders_.end() && it->second.compiled;
     }
 
+    bool shaderDeleteStatus(Name shader) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = shaders_.find(shader);
+        return it != shaders_.end() && it->second.deletePending;
+    }
+
+    bool shaderStage(Name shader, GlesShaderStage& out) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = shaders_.find(shader);
+        if (it == shaders_.end()) return false;
+        out = it->second.stage;
+        return true;
+    }
+
+    std::string shaderSourceText(Name shader) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = shaders_.find(shader);
+        return it == shaders_.end() ? std::string{} : it->second.source;
+    }
+
     std::string shaderInfoLog(Name shader) const {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto it = shaders_.find(shader);
@@ -195,6 +215,21 @@ public:
         return p != programs_.end() && p->second.linked;
     }
 
+    bool programDeleteStatus(Name program) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto p = programs_.find(program);
+        return p != programs_.end() && p->second.deletePending;
+    }
+
+    std::vector<Name> attachedShaders(Name program) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::vector<Name> result;
+        const auto p = programs_.find(program);
+        if (p == programs_.end()) return result;
+        result.assign(p->second.attached.begin(), p->second.attached.end());
+        return result;
+    }
+
     std::string programInfoLog(Name program) const {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto p = programs_.find(program);
@@ -234,7 +269,13 @@ public:
             const auto p = programs_.find(program);
             if (p == programs_.end() || !p->second.linked) return false;
         }
+        const Name previous = currentProgram_;
         currentProgram_ = program;
+        if (previous != 0 && previous != program) {
+            const auto old = programs_.find(previous);
+            if (old != programs_.end() && old->second.deletePending)
+                destroyProgram(previous);
+        }
         return true;
     }
 
@@ -247,13 +288,11 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         auto p = programs_.find(program);
         if (p == programs_.end()) return false;
-        for (Name shader : p->second.attached) {
-            auto s = shaders_.find(shader);
-            if (s != shaders_.end() && s->second.deletePending && !isAttachedExcept(shader, program))
-                shaders_.erase(s);
+        if (currentProgram_ == program) {
+            p->second.deletePending = true;
+            return true;
         }
-        programs_.erase(p);
-        if (currentProgram_ == program) currentProgram_ = 0;
+        destroyProgram(program);
         return true;
     }
 
@@ -274,7 +313,20 @@ private:
         std::int32_t nextUniformLocation{0};
         std::string log;
         bool linked{false};
+        bool deletePending{false};
     };
+
+    void destroyProgram(Name program) {
+        auto p = programs_.find(program);
+        if (p == programs_.end()) return;
+        const auto attached = p->second.attached;
+        programs_.erase(p);
+        for (Name shader : attached) {
+            auto s = shaders_.find(shader);
+            if (s != shaders_.end() && s->second.deletePending && !isAttached(shader))
+                shaders_.erase(s);
+        }
+    }
 
     Name allocateName() {
         if (nextName_ == 0) return 0;

@@ -219,3 +219,8 @@ add_test(NAME gd22081_gles_buffer_translator_tests COMMAND gd22081_gles_buffer_t
 add_executable(gd22081_gles_texture_translator_tests tests/gd22081_gles_texture_translator_tests.cpp ../EngineAdapter/Gd22081GlesTextureTranslator.cpp)
 target_include_directories(gd22081_gles_texture_translator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_gles_texture_translator_tests COMMAND gd22081_gles_texture_translator_tests)
+
+# GLES shader/program object semantics (compiler callback remains supplied by the SPIR-V bridge).
+add_executable(gd22081_gles_shader_program_state_tests tests/gd22081_gles_shader_program_state_tests.cpp)
+target_include_directories(gd22081_gles_shader_program_state_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_shader_program_state_tests COMMAND gd22081_gles_shader_program_state_tests)

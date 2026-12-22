@@ -24,6 +24,9 @@ int main() {
     const char* vsrc[] = {"attribute vec4 a_", "position; void main(){}"};
     const std::int32_t lengths[] = {19, -1};
     assert(state.shaderSource(vs, 2, vsrc, lengths));
+    assert(state.shaderSourceText(vs) == "attribute vec4 a_position; void main(){}");
+    GlesShaderStage reportedStage = GlesShaderStage::Compute;
+    assert(state.shaderStage(vs, reportedStage) && reportedStage == GlesShaderStage::Vertex);
     const char* fsrc[] = {"void main(){}"};
     assert(state.shaderSource(fs, 1, fsrc));
     assert(state.compileShader(vs) && state.shaderCompileStatus(vs));
@@ -32,6 +35,8 @@ int main() {
     const auto program = state.createProgram();
     assert(state.attachShader(program, vs));
     assert(state.attachShader(program, fs));
+    const auto attached = state.attachedShaders(program);
+    assert(attached.size() == 2);
     assert(state.bindAttributeLocation(program, 0, "a_position"));
     assert(state.linkProgram(program) && state.programLinkStatus(program));
     assert(state.setActiveUniforms(program, {"u_color"}));
@@ -52,8 +57,13 @@ int main() {
     assert(!state.useProgram(badProgram));
 
     assert(state.deleteShader(vs)); // deferred while attached
-    assert(state.deleteProgram(program));
+    assert(state.shaderDeleteStatus(vs));
+    assert(state.deleteProgram(program)); // current program deletion is deferred
+    assert(state.programDeleteStatus(program));
+    assert(state.currentProgram() == program);
+    assert(state.useProgram(0)); // actual destruction occurs after unbinding
     assert(state.currentProgram() == 0);
+    assert(!state.programDeleteStatus(program));
     assert(state.deleteShader(fs));
     assert(state.deleteProgram(badProgram));
     return 0;

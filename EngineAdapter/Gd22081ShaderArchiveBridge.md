@@ -1,6 +1,6 @@
 # GLSL ES to Axmol Vulkan shader archive bridge
 
-Status: the Android target now builds successfully with the ESSL-to-SPIR-V compiler and AXSLC archive writer linked into Falkana. CI produced an ARM64 debug APK, verified the original Geometry Dash resources are present, and passed the Vulkan-only ELF/APK boundary checks. This verifies compilation and packaging only; it does not yet verify that an Axmol Program accepts the generated reflection or that Geometry Dash renders through Vulkan.
+Status: the ESSL-to-SPIR-V compiler and AXSLC archive writer are linked into the Android target. The latest Android CI for commit `effbdc4` is still running; no APK result is claimed for the current branch head. The runtime Axmol Program probe and original-game rendering are not yet verified.
 
 Pinned Axmol revision: `e0e8181770ff914e54ae33be61dab2595430303c`.
 
@@ -83,3 +83,15 @@ The reflection adapter now emits Axmol's `SCType`, UBO member records, texture/s
 ## Explicit non-claims
 
 This document does not claim legacy Geometry Dash shaders are converted, original GLES shader calls are redirected, or the original game renders through Vulkan. The existing `axslcc` HLSL build path remains for Falkana's own HLSL shaders; it is not a GLSL ES runtime translator.
+
+
+## Legacy ESSL source rewrite (current scope)
+
+A conservative source rewrite now attempts to adapt ESSL 100/300 to the Vulkan GLSL ES 3.10 input expected by glslang:
+- rewrites the version directive to `#version 310 es`;
+- maps vertex `attribute` to `in`;
+- maps `varying` to `out` in vertex shaders and `in` in fragment shaders;
+- maps `texture2D` / `textureCube` to `texture`;
+- maps fragment `gl_FragColor` to an explicit location-0 output.
+
+This is only a compatibility baseline, not full ESSL 100/300 support. In particular, `gl_FragData` is rejected, and legacy extension behavior, precision/precision-loss cases, attribute binding semantics, cross-stage varying matching, built-in differences, and complete program link semantics still require implementation and tests. Do not treat the rewriter as proof that arbitrary original Geometry Dash shaders compile.

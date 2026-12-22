@@ -15,6 +15,23 @@ public:
     std::vector<GraphicsCommandType> seen;
 };
 
+class EnqueueWhileFailingSink final : public VulkanCommandSink {
+public:
+    explicit EnqueueWhileFailingSink(GraphicsCommandBridge& bridge) : bridge_(bridge) {}
+    bool executeVulkan(const GraphicsCommand& command) override {
+        seen.push_back(command.type);
+        if (!failed_) {
+            failed_ = true;
+            assert(bridge_.submit(makeCommand(GraphicsCommandType::Clear)));
+            return false;
+        }
+        return true;
+    }
+    GraphicsCommandBridge& bridge_;
+    bool failed_{false};
+    std::vector<GraphicsCommandType> seen;
+};
+
 class FailOnceVulkanSink final : public VulkanCommandSink {
 public:
     bool executeVulkan(const GraphicsCommand& command) override {
@@ -80,6 +97,22 @@ static void testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses() {
     assert(vulkan.seen[3] == GraphicsCommandType::DrawArrays);
 }
 
+static void testFailedTailStaysAheadOfCommandsSubmittedDuringFlush() {
+    GraphicsCommandBridge bridge;
+    EnqueueWhileFailingSink sink(bridge);
+    assert(bridge.submit(makeCommand(GraphicsCommandType::CreateBuffer)));
+    assert(bridge.submit(makeCommand(GraphicsCommandType::DrawArrays)));
+
+    assert(!bridge.flush(sink));
+    assert(bridge.pending() == 3);
+    assert(bridge.flush(sink));
+    assert(sink.seen.size() == 4);
+    assert(sink.seen[0] == GraphicsCommandType::CreateBuffer);
+    assert(sink.seen[1] == GraphicsCommandType::CreateBuffer);
+    assert(sink.seen[2] == GraphicsCommandType::DrawArrays);
+    assert(sink.seen[3] == GraphicsCommandType::Clear);
+}
+
 static void testAtomicBatchSubmissionPreservesFifoOrder() {
     GraphicsCommandBridge bridge;
     RecordingVulkanSink vulkan;
@@ -98,4 +131,5 @@ int main() {
     testFifoHandoff();
     testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses();
     testAtomicBatchSubmissionPreservesFifoOrder();
+    testFailedTailStaysAheadOfCommandsSubmittedDuringFlush();
 }

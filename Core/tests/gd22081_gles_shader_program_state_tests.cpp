@@ -1,6 +1,7 @@
 #include "Gd22081GlesShaderProgramState.h"
 
 #include <cassert>
+#include <stdexcept>
 #include <string>
 
 using namespace falkana::gd22081;
@@ -47,6 +48,16 @@ int main() {
     assert(reentrant.compileShader(reentrantShader));
     assert(reentrant.shaderCompileStatus(reentrantShader));
 
+    Gd22081GlesShaderProgramState throwingCompiler(
+        [](GlesShaderStage, std::string_view) -> GlesCompileResult {
+            throw std::runtime_error("synthetic compiler exception");
+        });
+    const auto throwingShader = throwingCompiler.createShader(GlesShaderStage::Vertex);
+    assert(throwingCompiler.shaderSource(throwingShader, 1, reentrantSource));
+    assert(throwingCompiler.compileShader(throwingShader));
+    assert(!throwingCompiler.shaderCompileStatus(throwingShader));
+    assert(throwingCompiler.shaderInfoLog(throwingShader).find("synthetic compiler exception") != std::string::npos);
+
     const auto program = state.createProgram();
     assert(program == vs); // GLES shader/program names are independent namespaces
     assert(state.attachShader(program, vs));
@@ -56,6 +67,26 @@ int main() {
     assert(attached.size() == 2);
     assert(state.bindAttributeLocation(program, 0, "a_position"));
     assert(state.linkProgram(program) && state.programLinkStatus(program));
+
+    // The linker callback is also invoked outside the object-state lock.
+    Gd22081GlesShaderProgramState* linkerStatePtr = nullptr;
+    Gd22081GlesShaderProgramState reentrantLinker(
+        [](GlesShaderStage, std::string_view) { return GlesCompileResult{true, {}}; },
+        [&linkerStatePtr](std::string_view vertex, std::string_view fragment,
+                          const std::map<std::string, std::uint32_t>&) {
+            assert(linkerStatePtr != nullptr);
+            (void)linkerStatePtr->programInfoLog(1);
+            return GlesCompileResult{!vertex.empty() && !fragment.empty(), {}};
+        });
+    linkerStatePtr = &reentrantLinker;
+    const auto rvs = reentrantLinker.createShader(GlesShaderStage::Vertex);
+    const auto rfs = reentrantLinker.createShader(GlesShaderStage::Fragment);
+    assert(reentrantLinker.shaderSource(rvs, 1, reentrantSource));
+    assert(reentrantLinker.shaderSource(rfs, 1, reentrantSource));
+    assert(reentrantLinker.compileShader(rvs) && reentrantLinker.compileShader(rfs));
+    const auto rp = reentrantLinker.createProgram();
+    assert(reentrantLinker.attachShader(rp, rvs) && reentrantLinker.attachShader(rp, rfs));
+    assert(reentrantLinker.linkProgram(rp) && reentrantLinker.programLinkStatus(rp));
 
     // GLES permits changing attachments after a successful link; the current
     // executable remains linked until the application explicitly relinks.

@@ -9,6 +9,8 @@
 #include <spirv_reflect.h>
 
 #include <algorithm>
+#include <cstring>
+#include <limits>
 #include <cctype>
 #include <climits>
 #include <mutex>
@@ -98,6 +100,275 @@ std::string stageName(EShLanguage stage)
     default: return "unknown";
     }
 }
+
+bool copyAxslcName(char (&destination)[axslc::SC_NAME_LEN], const char* source, std::string& error)
+{
+    if (!source || !*source)
+    {
+        error = "SPIR-V reflection contains an unnamed resource.";
+        return false;
+    }
+    const size_t length = std::strlen(source);
+    if (length >= sizeof(destination))
+    {
+        error = "Reflected name exceeds Axmol's 31-character AXSLC name limit: " + std::string(source);
+        return false;
+    }
+    std::memcpy(destination, source, length + 1);
+    return true;
+}
+
+bool mapScalarType(const SpvReflectNumericTraits& numeric,
+                   const SpvReflectTypeDescription* type,
+                   uint16_t& result,
+                   std::string& error)
+{
+    if (!type)
+    {
+        error = "SPIR-V reflection omitted a resource type description.";
+        return false;
+    }
+
+    const bool isFloat = (type->type_flags & SPV_REFLECT_TYPE_FLAG_FLOAT) != 0;
+    const bool isInt = (type->type_flags & SPV_REFLECT_TYPE_FLAG_INT) != 0;
+    const uint32_t width = numeric.scalar.width;
+    const uint32_t columns = numeric.matrix.column_count;
+    const uint32_t rows = numeric.matrix.row_count;
+    const uint32_t components = std::max(1u, numeric.vector.component_count);
+
+    if (isFloat && columns > 1)
+    {
+        if (width == 32 && columns == 4 && rows == 4) result = axslc::SC_TYPE_MAT4;
+        else if (width == 32 && columns == 3 && rows == 3) result = axslc::SC_TYPE_MAT3;
+        else
+        {
+            error = "Axmol reflection cannot represent this matrix type.";
+            return false;
+        }
+        return true;
+    }
+
+    if (components < 1 || components > 4)
+    {
+        error = "Axmol reflection cannot represent a scalar/vector wider than vec4.";
+        return false;
+    }
+
+    if (isFloat && width == 32)
+        result = static_cast<uint16_t>(axslc::SC_TYPE_FLOAT4 - (components - 1));
+    else if (isFloat && width == 16)
+        result = static_cast<uint16_t>(axslc::SC_TYPE_HALF4 - (components - 1));
+    else if (isInt && width == 32 && numeric.scalar.signedness)
+        result = static_cast<uint16_t>(axslc::SC_TYPE_INT4 - (components - 1));
+    else
+    {
+        error = "Axmol SCType has no lossless representation for this reflected scalar type.";
+        return false;
+    }
+    return true;
+}
+
+bool reflectedArraySize(const SpvReflectArrayTraits& array, uint16_t& count, std::string& error)
+{
+    uint64_t total = 1;
+    for (uint32_t i = 0; i < array.dims_count; ++i)
+    {
+        if (array.dims[i] == 0)
+        {
+            error = "Runtime-sized or specialization-sized arrays are not supported by this AXSLC reflection path.";
+            return false;
+        }
+        total *= array.dims[i];
+        if (total > UINT16_MAX)
+        {
+            error = "Reflected array count exceeds Axmol's 16-bit AXSLC field.";
+            return false;
+        }
+    }
+    count = static_cast<uint16_t>(total);
+    return true;
+}
+
+bool buildAxslcReflection(const SpvReflectShaderModule& module,
+                          uint32_t stageFourCC,
+                          StageReflection& reflection,
+                          std::string& error)
+{
+    reflection = {};
+    std::memcpy(reflection.header.name, "FalkanaSPIRV", sizeof("FalkanaSPIRV"));
+    if (stageFourCC == axslc::SC_STAGE_COMPUTE && module.entry_point_count)
+    {
+        const auto& local = module.entry_points[0].local_size;
+        reflection.header.compute_local_size[0] = static_cast<uint16_t>(local.x);
+        reflection.header.compute_local_size[1] = static_cast<uint16_t>(local.y);
+        reflection.header.compute_local_size[2] = static_cast<uint16_t>(local.z);
+    }
+
+    uint32_t inputCount = 0;
+    auto result = spvReflectEnumerateInputVariables(&module, &inputCount, nullptr);
+    if (result != SPV_REFLECT_RESULT_SUCCESS)
+    {
+        error = "SPIRV-Reflect failed to count stage inputs.";
+        return false;
+    }
+    std::vector<SpvReflectInterfaceVariable*> inputs(inputCount);
+    if (inputCount && spvReflectEnumerateInputVariables(&module, &inputCount, inputs.data()) != SPV_REFLECT_RESULT_SUCCESS)
+    {
+        error = "SPIRV-Reflect failed to enumerate stage inputs.";
+        return false;
+    }
+    for (const auto* input : inputs)
+    {
+        if (input->decoration_flags & SPV_REFLECT_DECORATION_BUILT_IN)
+            continue;
+        if (input->location > static_cast<uint32_t>(INT32_MAX))
+        {
+            error = "Vertex input location exceeds Axmol's signed location field.";
+            return false;
+        }
+        axslc::sc_refl_input item{};
+        if (!copyAxslcName(item.name, input->name, error))
+            return false;
+
+        const char* semantic = input->name;
+        if (std::strcmp(input->name, "a_position") == 0 || std::strcmp(input->name, "position") == 0)
+            semantic = "POSITION";
+        else if (std::strcmp(input->name, "a_color") == 0 || std::strcmp(input->name, "color") == 0)
+            semantic = "COLOR";
+        else if (std::strcmp(input->name, "a_texCoord") == 0 || std::strcmp(input->name, "a_texCoord0") == 0 ||
+                 std::strcmp(input->name, "texCoord") == 0)
+            semantic = "TEXCOORD";
+        const size_t semanticLength = std::strlen(semantic);
+        if (semanticLength >= sizeof(item.semantic))
+        {
+            error = "Vertex semantic exceeds Axmol's AXSLC name limit.";
+            return false;
+        }
+        std::memcpy(item.semantic, semantic, semanticLength + 1);
+        item.location = static_cast<int32_t>(input->location);
+        item.semantic_index = 0;
+        if (!mapScalarType(input->type_description ? input->type_description->traits.numeric : input->numeric,
+                           input->type_description, item.var_type, error))
+            return false;
+        reflection.inputs.push_back(item);
+    }
+
+    uint32_t descriptorCount = 0;
+    result = spvReflectEnumerateDescriptorBindings(&module, &descriptorCount, nullptr);
+    if (result != SPV_REFLECT_RESULT_SUCCESS)
+    {
+        error = "SPIRV-Reflect failed to count descriptor bindings.";
+        return false;
+    }
+    std::vector<SpvReflectDescriptorBinding*> bindings(descriptorCount);
+    if (descriptorCount &&
+        spvReflectEnumerateDescriptorBindings(&module, &descriptorCount, bindings.data()) != SPV_REFLECT_RESULT_SUCCESS)
+    {
+        error = "SPIRV-Reflect failed to enumerate descriptor bindings.";
+        return false;
+    }
+
+    for (const auto* binding : bindings)
+    {
+        if (binding->set != 0)
+        {
+            error = "This bridge revision supports descriptor set 0 only; refusing to emit ambiguous Axmol binding metadata.";
+            return false;
+        }
+        if (binding->binding > static_cast<uint32_t>(INT32_MAX) || binding->count > UINT16_MAX)
+        {
+            error = "Descriptor binding or array count exceeds Axmol's AXSLC field limits.";
+            return false;
+        }
+
+        if (binding->descriptor_type == SPV_REFLECT_DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+        {
+            UniformBlockReflection block{};
+            if (!copyAxslcName(block.block.name, binding->name, error))
+                return false;
+            block.block.binding = static_cast<int32_t>(binding->binding);
+            block.block.size_bytes = binding->block.size;
+            block.block.array_size = 1;
+            if (binding->block.member_count > UINT16_MAX)
+            {
+                error = "Uniform block has more members than Axmol's AXSLC format can represent.";
+                return false;
+            }
+            block.block.num_members = static_cast<uint16_t>(binding->block.member_count);
+            block.members.reserve(binding->block.member_count);
+            for (uint32_t i = 0; i < binding->block.member_count; ++i)
+            {
+                const auto& source = binding->block.members[i];
+                axslc::sc_refl_ub_member member{};
+                if (!copyAxslcName(member.name, source.name, error))
+                    return false;
+                if (source.offset > static_cast<uint32_t>(INT32_MAX))
+                {
+                    error = "Uniform member byte offset exceeds Axmol's signed field.";
+                    return false;
+                }
+                member.offset = static_cast<int32_t>(source.offset);
+                member.size_bytes = source.padded_size ? source.padded_size : source.size;
+                if (!reflectedArraySize(source.array, member.array_size, error))
+                    return false;
+                if (!mapScalarType(source.numeric, source.type_description, member.var_type, error))
+                    return false;
+                block.members.push_back(member);
+            }
+            reflection.uniformBlocks.push_back(std::move(block));
+        }
+        else if (binding->descriptor_type == SPV_REFLECT_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER ||
+                 binding->descriptor_type == SPV_REFLECT_DESCRIPTOR_TYPE_SAMPLED_IMAGE)
+        {
+            axslc::sc_refl_texture texture{};
+            if (!copyAxslcName(texture.name, binding->name, error))
+                return false;
+            texture.binding = static_cast<int32_t>(binding->binding);
+            texture.descriptor_set = static_cast<uint16_t>(binding->set);
+            texture.image_dim = static_cast<uint8_t>(binding->image.dim);
+            texture.multisample = binding->image.ms != 0;
+            texture.arrayed = binding->image.arrayed != 0;
+            texture.count = static_cast<uint16_t>(binding->count);
+            texture.sampler_ref = axslc::kInvalidTextureSamplerRef;
+            reflection.textures.push_back(texture);
+        }
+        else if (binding->descriptor_type == SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_IMAGE)
+        {
+            axslc::sc_refl_texture image{};
+            if (!copyAxslcName(image.name, binding->name, error))
+                return false;
+            image.binding = static_cast<int32_t>(binding->binding);
+            image.descriptor_set = static_cast<uint16_t>(binding->set);
+            image.image_dim = static_cast<uint8_t>(binding->image.dim);
+            image.multisample = binding->image.ms != 0;
+            image.arrayed = binding->image.arrayed != 0;
+            image.count = static_cast<uint16_t>(binding->count);
+            image.sampler_ref = axslc::kInvalidTextureSamplerRef;
+            reflection.storageImages.push_back(image);
+        }
+        else if (binding->descriptor_type == SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+        {
+            axslc::sc_refl_buffer buffer{};
+            if (!copyAxslcName(buffer.name, binding->name, error))
+                return false;
+            buffer.binding = static_cast<int32_t>(binding->binding);
+            buffer.size_bytes = binding->block.size;
+            buffer.array_stride = binding->block.type_description
+                                      ? binding->block.type_description->traits.array.stride : 0;
+            buffer.descriptor_set = static_cast<uint16_t>(binding->set);
+            buffer.access = axslc::SC_BUFFER_ACCESS_READ_WRITE;
+            reflection.storageBuffers.push_back(buffer);
+        }
+        else
+        {
+            error = "Unsupported SPIR-V descriptor type for Axmol AXSLC reflection (type " +
+                    std::to_string(static_cast<uint32_t>(binding->descriptor_type)) + ").";
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 bool compileEsslToSpirv(std::string_view source,
@@ -248,6 +519,13 @@ bool compileEsslToSpirv(std::string_view source,
                 });
             }
         }
+    }
+
+    if (!buildAxslcReflection(reflectModule, stageFourCC, output.axslcReflection, diagnostics))
+    {
+        spvReflectDestroyShaderModule(&reflectModule);
+        output = {};
+        return false;
     }
 
     spvReflectDestroyShaderModule(&reflectModule);

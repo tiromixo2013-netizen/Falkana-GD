@@ -30,6 +30,10 @@ int main() {
     using namespace falkana::gd22081::abi;
     static_assert(OriginalGameLayerEventMethodElfVa == 0x00889614);
     static_assert(OriginalGameLayerEventMethodSize == 1360);
+    static_assert(makeOriginalGameEventKey(3, 2) == 30002);
+    static_assert(makeOriginalGameEventKey(0, 1) == 1);
+    static_assert(makeOriginalGameEventKey(-1, 0) ==
+                  std::bit_cast<std::int32_t>(0xffffd8f0u));
     std::array<std::byte, 0x0c20> object{};
     const std::uintptr_t layer = 0x123456789abcdef0ULL;
     const std::uint32_t mode = 3;

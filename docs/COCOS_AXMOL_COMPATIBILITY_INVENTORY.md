@@ -69,9 +69,10 @@ Other substantial families include CCLayerRGBA, CCNodeRGBA, CCTextureAtlas, CCDr
 - `Gd22081CocosObjectAbi.h`: original CCObject prefix and refcount/destructor contract.
 - `Gd22081CCNodeAbi.h`: original CCNode size and known field offsets.
 - `Gd22081CCArrayAbi.h` and `Gd22081CCArrayStorageOps.*`: original array layout and storage operations.
-- `CocosNodeBindingRegistry.h`, `CocosNodeTreeCompat.h`, `CocosNodeArrayCompat.h`: identity, scene-tree and child-order bridge.
+- `CocosNodeBindingRegistry.h`, `CocosNodeTreeCompat.h`, `CocosNodeArrayCompat.h`: identity, scene-tree and child-order bridge. `CocosNodeTreeCompat` now exposes subtree invalidation for runtime-owned roots.
 - `CocosNodeCompat.h`: narrow mapped-node accessors.
-- `Gd22AxmolRuntime.*`: mapped action, sprite, transform, scheduler and lifecycle operations.
+- `Gd22AxmolRuntime.*`: mapped action, sprite, transform, scheduler and lifecycle operations; includes a factory-based shadow-node creation/attachment path, safe mapped-node removal, and `synchronizeOriginalNodeState` for applying a decoded presentation snapshot.
+- `CocosNodeStateCompat.h`: decoded CCNode presentation snapshot (position, anchor, size, rotation, scale, skew, z-order, tag, color, opacity, visibility and cascade flags). It intentionally contains values supplied by verified source accessors; it does not guess original object offsets.
 - `Gd22PointerCompat.*`: Axmol pointer listener adapter.
 - `Gd22AudioCompat.*`: audio facade.
 
@@ -159,7 +160,7 @@ These vtable sizes differ materially from Axmol classes. The original vtable mus
 
 ## 8. What can be connected now vs. what still needs binary call-site evidence
 
-**Already implemented as callable adapter operations:** mapped node transforms/visibility; tree attach/reorder/detach; original CCArray child-order synchronization; sprite-frame and texture updates; action start/stop; scheduler callback registration; pointer-listener registration; audio facade.
+**Already implemented as callable adapter operations:** factory-based shadow-node creation and root/child attachment; mapped subtree removal with pointer-listener cleanup and generation-safe binding invalidation; decoded node-state synchronization; mapped node transforms/visibility; tree attach/reorder/detach; original CCArray child-order synchronization; sprite-frame and texture updates; action start/stop; scheduler callback registration; pointer-listener registration; audio facade.
 
 **Not yet connected to the original game's internal call paths:** the above adapters are invoked through Falkana's explicit runtime API. The original Cocos method bodies and game call sites have not been globally redirected. Their presence in the ELF symbol table does not make them route automatically into Axmol.
 

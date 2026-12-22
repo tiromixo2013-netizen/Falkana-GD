@@ -56,24 +56,43 @@ public:
         it->second.source = std::move(joined);
         it->second.compiled = false;
         it->second.log.clear();
+        ++it->second.revision;
         return true;
     }
 
     bool compileShader(Name shader) {
+        GlesShaderStage stage{};
+        std::string source;
+        std::uint64_t revision = 0;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto it = shaders_.find(shader);
+            if (it == shaders_.end() || it->second.deletePending) return false;
+            if (it->second.source.empty()) {
+                it->second.compiled = false;
+                it->second.log = "Shader source is empty.";
+                ++it->second.revision;
+                return true;
+            }
+            if (!compiler_) {
+                it->second.compiled = false;
+                it->second.log = "No GLES-to-SPIR-V compiler callback is installed.";
+                ++it->second.revision;
+                return true;
+            }
+            stage = it->second.stage;
+            source = it->second.source;
+            revision = it->second.revision;
+        }
+
+        // Compiler callbacks can be expensive and may call back into this
+        // state object. Never invoke external code while holding mutex_.
+        const auto result = compiler_(stage, source);
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = shaders_.find(shader);
-        if (it == shaders_.end() || it->second.deletePending) return false;
-        if (it->second.source.empty()) {
-            it->second.compiled = false;
-            it->second.log = "Shader source is empty.";
-            return true;
-        }
-        if (!compiler_) {
-            it->second.compiled = false;
-            it->second.log = "No GLES-to-SPIR-V compiler callback is installed.";
-            return true;
-        }
-        const auto result = compiler_(it->second.stage, it->second.source);
+        if (it == shaders_.end() || it->second.deletePending ||
+            it->second.revision != revision)
+            return true; // A newer source/delete operation superseded this result.
         it->second.compiled = result.success;
         it->second.log = result.log;
         return true;
@@ -139,6 +158,7 @@ public:
         if (p == programs_.end() || s == shaders_.end() || s->second.deletePending)
             return false;
         if (!p->second.attached.insert(shader).second) return false;
+        ++p->second.revision;
         return true;
     }
 
@@ -148,6 +168,7 @@ public:
         if (p == programs_.end() || !p->second.attached.erase(shader))
             return false;
         auto s = shaders_.find(shader);
+        ++p->second.revision;
         if (s != shaders_.end() && s->second.deletePending && !isAttached(shader))
             shaders_.erase(s);
         return true;
@@ -159,55 +180,84 @@ public:
         auto p = programs_.find(program);
         if (p == programs_.end()) return false;
         p->second.attributeBindings[std::move(name)] = index;
+        ++p->second.revision;
         return true;
     }
 
     bool linkProgram(Name program) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        auto p = programs_.find(program);
-        if (p == programs_.end()) return false;
-        auto& state = p->second;
-        state.linked = false;
-        state.log.clear();
-        state.uniformLocations.clear();
-        state.activeUniforms.clear();
-        state.nextUniformLocation = 0;
+        std::string vertexSource;
+        std::string fragmentSource;
+        std::map<std::string, std::uint32_t> attributeBindings;
+        std::vector<std::pair<Name, std::uint64_t>> shaderRevisions;
+        std::uint64_t programRevision = 0;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto p = programs_.find(program);
+            if (p == programs_.end()) return false;
+            auto& state = p->second;
+            state.linked = false;
+            state.log.clear();
+            state.uniformLocations.clear();
+            state.activeUniforms.clear();
+            state.nextUniformLocation = 0;
+            programRevision = state.revision;
+            attributeBindings = state.attributeBindings;
 
-        const Shader* vertex = nullptr;
-        const Shader* fragment = nullptr;
-        const Shader* compute = nullptr;
-        for (Name id : state.attached) {
-            const auto s = shaders_.find(id);
-            if (s == shaders_.end() || !s->second.compiled) {
-                state.log = "All attached shaders must exist and compile successfully.";
+            bool hasVertex = false;
+            bool hasFragment = false;
+            bool hasCompute = false;
+            for (Name id : state.attached) {
+                const auto shader = shaders_.find(id);
+                if (shader == shaders_.end() || !shader->second.compiled) {
+                    state.log = "All attached shaders must exist and compile successfully.";
+                    return true;
+                }
+                shaderRevisions.emplace_back(id, shader->second.revision);
+                switch (shader->second.stage) {
+                case GlesShaderStage::Vertex:
+                    if (hasVertex) { state.log = "Multiple vertex shaders attached."; return true; }
+                    hasVertex = true;
+                    vertexSource = shader->second.source;
+                    break;
+                case GlesShaderStage::Fragment:
+                    if (hasFragment) { state.log = "Multiple fragment shaders attached."; return true; }
+                    hasFragment = true;
+                    fragmentSource = shader->second.source;
+                    break;
+                case GlesShaderStage::Compute:
+                    hasCompute = true;
+                    break;
+                }
+            }
+            if (hasCompute || !hasVertex || !hasFragment) {
+                state.log = hasCompute
+                    ? "Compute programs are not supported by the GLES 2.0 graphics linker."
+                    : "Program must contain one vertex and one fragment shader.";
                 return true;
             }
-            switch (s->second.stage) {
-            case GlesShaderStage::Vertex:
-                if (vertex) { state.log = "Multiple vertex shaders attached."; return true; }
-                vertex = &s->second; break;
-            case GlesShaderStage::Fragment:
-                if (fragment) { state.log = "Multiple fragment shaders attached."; return true; }
-                fragment = &s->second; break;
-            case GlesShaderStage::Compute:
-                if (compute) { state.log = "Multiple compute shaders attached."; return true; }
-                compute = &s->second; break;
+            if (!linker_) {
+                state.log = "No GLES program linker callback is installed.";
+                return true;
             }
         }
-        if (compute ? (vertex || fragment) : (!vertex || !fragment)) {
-            state.log = "Program must contain one compute shader, or one vertex and one fragment shader.";
-            return true;
+
+        // Linking performs compilation/reflection and must not hold the
+        // shared object-state mutex. Inputs are immutable snapshots.
+        const auto result = linker_(vertexSource, fragmentSource, attributeBindings);
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto p = programs_.find(program);
+        if (p == programs_.end() || p->second.revision != programRevision)
+            return true; // Attachments or bindings changed while linking.
+        for (const auto& [shaderName, revision] : shaderRevisions) {
+            const auto shader = shaders_.find(shaderName);
+            if (shader == shaders_.end() || !shader->second.compiled ||
+                shader->second.revision != revision) {
+                p->second.log = "Shader state changed while the program was linking; retry link.";
+                return true;
+            }
         }
-        if (!linker_) {
-            state.log = "No GLES program linker callback is installed.";
-            return true;
-        }
-        const auto result = linker_(vertex ? vertex->source : std::string_view{},
-                                    fragment ? fragment->source : std::string_view{},
-                                    state.attributeBindings);
-        state.log = result.log;
-        if (!result.success) return true;
-        state.linked = true;
+        p->second.log = result.log;
+        p->second.linked = result.success;
         return true;
     }
 
@@ -306,6 +356,7 @@ private:
         std::string log;
         bool compiled{false};
         bool deletePending{false};
+        std::uint64_t revision{0};
     };
     struct Program {
         std::unordered_set<Name> attached;
@@ -316,6 +367,7 @@ private:
         std::string log;
         bool linked{false};
         bool deletePending{false};
+        std::uint64_t revision{0};
     };
 
     void destroyProgram(Name program) {

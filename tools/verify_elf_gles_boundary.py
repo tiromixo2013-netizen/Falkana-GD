@@ -75,12 +75,18 @@ def main() -> int:
 
     missing_relocations = sorted(imports - relocated_symbols)
     extra_relocations = sorted(relocated_symbols - imports)
-    if missing_relocations:
-        print("Imports without relocations:", ", ".join(missing_relocations), file=sys.stderr)
-        return 2
-    if extra_relocations:
-        print("Relocations without undefined imports:", ", ".join(extra_relocations), file=sys.stderr)
-        return 2
+    # In Vulkan-only mode the library deliberately exports GLES ABI
+    # thunks for the compatibility boundary. Their internal AArch64
+    # GLOB_DAT relocations are references to definitions in this same ELF,
+    # not imports from libGLES/libEGL. Only undefined dynamic imports and
+    # DT_NEEDED dependencies violate the Vulkan-only boundary.
+    if not args.require_no_gles:
+        if missing_relocations:
+            print("Imports without relocations:", ", ".join(missing_relocations), file=sys.stderr)
+            return 2
+        if extra_relocations:
+            print("Relocations without undefined imports:", ", ".join(extra_relocations), file=sys.stderr)
+            return 2
     if args.expect_gles_count is not None and len(imports) != args.expect_gles_count:
         print(f"Expected {args.expect_gles_count} imports, found {len(imports)}", file=sys.stderr)
         return 3

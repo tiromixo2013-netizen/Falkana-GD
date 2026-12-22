@@ -33,6 +33,7 @@ struct CompiledEsslShader
     std::vector<ReflectedDescriptor> descriptors;
     std::vector<ReflectedInput> inputs;
     StageReflection axslcReflection;
+    std::vector<uint8_t> axslcArchive;
 };
 
 // Vulkan 1.1 path: accepts Vulkan-compatible GLSL ES (minimum #version 310 es).

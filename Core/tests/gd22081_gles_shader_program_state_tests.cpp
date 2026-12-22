@@ -33,7 +33,9 @@ int main() {
     assert(state.compileShader(fs) && state.shaderCompileStatus(fs));
 
     const auto program = state.createProgram();
+    assert(program == vs); // GLES shader/program names are independent namespaces
     assert(state.attachShader(program, vs));
+    assert(!state.attachShader(program, vs)); // duplicate attachment is invalid
     assert(state.attachShader(program, fs));
     const auto attached = state.attachedShaders(program);
     assert(attached.size() == 2);
@@ -44,7 +46,8 @@ int main() {
     assert(state.getUniformLocation(program, "u_color") == 0);
     assert(state.getUniformLocation(program, "u_color") == 0);
     assert(state.useProgram(program) && state.currentProgram() == program);
-    assert(!state.bindAttributeLocation(program, 1, "a_other"));
+    assert(state.bindAttributeLocation(program, 1, "a_other"));
+    assert(state.linkProgram(program) && state.programLinkStatus(program)); // binding applies on next link
 
     const auto failed = state.createShader(GlesShaderStage::Vertex);
     const char* bad[] = {"bad shader"};
@@ -66,5 +69,18 @@ int main() {
     assert(!state.programDeleteStatus(program));
     assert(state.deleteShader(fs));
     assert(state.deleteProgram(badProgram));
+
+    // A compiler without a linker must never report a linked GLES program.
+    Gd22081GlesShaderProgramState noLinker(
+        [](GlesShaderStage, std::string_view) { return GlesCompileResult{true, {}}; });
+    const auto nvs = noLinker.createShader(GlesShaderStage::Vertex);
+    const auto nfs = noLinker.createShader(GlesShaderStage::Fragment);
+    const char* source[] = {"void main(){}"};
+    assert(noLinker.shaderSource(nvs, 1, source) && noLinker.compileShader(nvs));
+    assert(noLinker.shaderSource(nfs, 1, source) && noLinker.compileShader(nfs));
+    const auto np = noLinker.createProgram();
+    assert(noLinker.attachShader(np, nvs) && noLinker.attachShader(np, nfs));
+    assert(noLinker.linkProgram(np) && !noLinker.programLinkStatus(np));
+    assert(noLinker.programInfoLog(np).find("No GLES program linker") != std::string::npos);
     return 0;
 }

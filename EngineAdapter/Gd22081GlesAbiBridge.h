@@ -77,6 +77,7 @@ FALKANA_GLES_EXPORT void glActiveTexture(unsigned int texture);
 FALKANA_GLES_EXPORT void glBindTexture(unsigned int target, unsigned int texture);
 FALKANA_GLES_EXPORT void glTexParameteri(unsigned int target, unsigned int pname, int param);
 FALKANA_GLES_EXPORT void glPixelStorei(unsigned int pname, int param);
+FALKANA_GLES_EXPORT void glGenerateMipmap(unsigned int target);
 FALKANA_GLES_EXPORT void glTexImage2D(unsigned int target, int level, int internalFormat, int width, int height, int border, unsigned int format, unsigned int type, const void* pixels);
 FALKANA_GLES_EXPORT void glVertexAttribPointer(unsigned int index, int size, unsigned int type, unsigned char normalized, int stride, const void* pointer);
 FALKANA_GLES_EXPORT void glEnableVertexAttribArray(unsigned int index);

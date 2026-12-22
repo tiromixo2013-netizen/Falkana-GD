@@ -2,7 +2,6 @@
 
 #include "Gd22081PlayerObjectFieldOffsets.h"
 
-#include <bit>
 #include <cstdint>
 #include <cstring>
 
@@ -23,11 +22,10 @@ inline constexpr std::size_t OriginalGameLayerToggleGroupVtableByteOffset = 0x4d
 //   result = secondary * 10000 + playerMode
 // Return the bit pattern so overflow matches ARM64 W-register arithmetic
 // without invoking signed-overflow undefined behavior in C++.
-constexpr std::int32_t makeOriginalGameEventKey(std::int32_t secondary,
-                                                 std::int32_t playerMode) noexcept {
-    const auto bits = static_cast<std::uint32_t>(secondary) * 10000u +
-                      static_cast<std::uint32_t>(playerMode);
-    return std::bit_cast<std::int32_t>(bits);
+constexpr std::uint32_t makeOriginalGameEventKeyBits(std::int32_t secondary,
+                                                       std::int32_t playerMode) noexcept {
+    return static_cast<std::uint32_t>(secondary) * 10000u +
+           static_cast<std::uint32_t>(playerMode);
 }
 
 

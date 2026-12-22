@@ -34,10 +34,9 @@ int main() {
     static_assert(OriginalToggleGroupTriggeredElfVa == 0x0085d5a4);
     static_assert(OriginalToggleGroupTriggeredSize == 108);
     static_assert(OriginalGameLayerToggleGroupVtableByteOffset == 0x4d8);
-    static_assert(makeOriginalGameEventKey(3, 2) == 30002);
-    static_assert(makeOriginalGameEventKey(0, 1) == 1);
-    static_assert(makeOriginalGameEventKey(-1, 0) ==
-                  std::bit_cast<std::int32_t>(0xffffd8f0u));
+    static_assert(makeOriginalGameEventKeyBits(3, 2) == 30002u);
+    static_assert(makeOriginalGameEventKeyBits(0, 1) == 1u);
+    static_assert(makeOriginalGameEventKeyBits(-1, 0) == 0xffffd8f0u);
     std::array<std::byte, 0x0c20> object{};
     const std::uintptr_t layer = 0x123456789abcdef0ULL;
     const std::uint32_t mode = 3;

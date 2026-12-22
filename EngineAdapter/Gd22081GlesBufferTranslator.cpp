@@ -140,17 +140,22 @@ bool Gd22081GlesBufferTranslator::submitBufferAllocation(
         std::memcpy(create.payload.data(), data, size);
     }
 
-    if (!bridge_.submit(std::move(create))) {
-        setError(OutOfMemory);
-        return false;
-    }
-
     GraphicsCommand bind{};
     bind.type = target == ArrayBuffer
         ? GraphicsCommandType::BindArrayBuffer
         : GraphicsCommandType::BindElementBuffer;
     bind.object = name;
-    if (!bridge_.submit(std::move(bind))) {
+
+    std::vector<GraphicsCommand> batch;
+    try {
+        batch.reserve(2);
+        batch.emplace_back(std::move(create));
+        batch.emplace_back(std::move(bind));
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return false;
+    }
+    if (!bridge_.submitBatch(std::move(batch))) {
         setError(OutOfMemory);
         return false;
     }

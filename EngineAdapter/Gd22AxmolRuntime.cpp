@@ -317,6 +317,40 @@ bool Gd22AxmolRuntime::setIgnoreAnchorPointForPosition(
     return true;
 }
 
+
+bool Gd22AxmolRuntime::synchronizeOriginalNodeState(
+    const void* original, const compat::CocosNodeState& state) {
+    auto* node = resolveOriginalNode(original);
+    if (!node ||
+        !std::isfinite(state.position.x) || !std::isfinite(state.position.y) ||
+        !std::isfinite(state.anchorPoint.x) || !std::isfinite(state.anchorPoint.y) ||
+        !std::isfinite(state.contentSize.x) || !std::isfinite(state.contentSize.y) ||
+        state.contentSize.x < 0.0f || state.contentSize.y < 0.0f ||
+        !std::isfinite(state.rotation) ||
+        !std::isfinite(state.scaleX) || !std::isfinite(state.scaleY) ||
+        !std::isfinite(state.skewX) || !std::isfinite(state.skewY))
+        return false;
+
+    // Validate the complete snapshot before mutating the shadow node. This
+    // keeps malformed source data from leaving a half-updated Axmol object.
+    node->setPosition(state.position);
+    node->setAnchorPoint(state.anchorPoint);
+    node->setContentSize(state.contentSize);
+    node->setRotation(state.rotation);
+    node->setScale(state.scaleX, state.scaleY);
+    node->setSkewX(state.skewX);
+    node->setSkewY(state.skewY);
+    node->setLocalZOrder(state.localZOrder);
+    node->setTag(state.tag);
+    node->setColor(state.color);
+    node->setOpacity(state.opacity);
+    node->setVisible(state.visible);
+    node->setCascadeColorEnabled(state.cascadeColor);
+    node->setCascadeOpacityEnabled(state.cascadeOpacity);
+    node->setIgnoreAnchorPointForPosition(state.ignoreAnchorPointForPosition);
+    return true;
+}
+
 bool Gd22AxmolRuntime::setVisibleForOriginalNode(const void* original, bool visible) {
     auto* node = resolveOriginalNode(original);
     if (!node)

@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(FalkanaCore LANGUAGES CXX)
 
+# Register all add_test() targets when Core is configured as the CI top-level project.
+enable_testing()
+
 find_package(ZLIB REQUIRED)
 
 option(FALKANA_ENABLE_EXPERIMENTAL_PLAYER_MOTION_PROTOTYPE

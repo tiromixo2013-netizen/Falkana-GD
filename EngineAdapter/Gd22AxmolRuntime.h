@@ -124,6 +124,19 @@ public:
     const void* originalChildForShadowNodeByTag(const ax::Node& parent, int tag) const {
         return compat::originalChildForAxmolNodeByTag(parent, tag, _nodeBindings);
     }
+
+    const void* originalChildForShadowNodeByName(
+        const ax::Node& parent, std::string_view name) const {
+        return compat::originalChildForAxmolNodeByName(parent, name, _nodeBindings);
+    }
+    const void* originalChildForShadowNodeAtIndex(
+        const ax::Node& parent, std::size_t index) const {
+        return compat::originalChildForAxmolNodeAtIndex(parent, index, _nodeBindings);
+    }
+    std::size_t mappedShadowChildCount(const ax::Node& parent) const {
+        return compat::mappedAxmolChildCount(parent, _nodeBindings);
+    }
+
     bool copyOriginalChildrenForShadowNode(
         const ax::Node& parent, std::vector<const void*>& destination) const {
         return compat::copyOriginalChildIdentitiesForAxmolNode(parent, _nodeBindings,

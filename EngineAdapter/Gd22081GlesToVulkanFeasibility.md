@@ -63,7 +63,7 @@ GLES library.
 | Group | Imports | Feasibility | Falkana implementation |
 |---|---:|---|---|
 | Buffers | 5 | High | Native VkBuffer allocations, staging/device-local memory, object-name table, binding and sub-data semantics |
-| Textures | 9 | High, format-dependent | VkImage/VkImageView/sampler resources, upload staging, format mapping and mip generation |
+| Textures | 9 | Partial, format-dependent | RGBA8 2D allocation/upload, full mip-chain storage, per-level uploads, GLES min/mag filters and S/T wrap mapped to Axmol samplers; other formats, cube maps and mip generation remain incomplete |
 | Shader/program | 14 | Medium-high | Capture GLSL ES, translate/compile to SPIR-V, reflect interfaces, preserve compile/link/status/log semantics |
 | Vertex input | 4 | High | Track enabled attributes, pointer/stride/type/normalization and buffer offsets; build Vulkan vertex input state |
 | Draw | 2 | High | Encode Vulkan draw calls while preserving primitive topology, index type, offsets and order |
@@ -126,7 +126,7 @@ Already present:
 
 Not yet implemented:
 - Complete 84-entry Falkana command-intake implementation.
-- Full state/resource model and Vulkan-native command encoder.
+- Full state/resource model and Vulkan-native command encoder; buffer and texture operations are implemented only for the currently documented subsets.
 - GLSL ES-to-SPIR-V compilation and program reflection.
 - Verified original-binary call redirection / dynamic dependency rewrite.
 - Original Geometry Dash library loading through Falkana and target-device

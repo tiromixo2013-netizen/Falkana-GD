@@ -8,6 +8,7 @@
 
 #include "axmol/scene/Node.h"
 #include "CocosNodeArrayCompat.h"
+#include "CocosNodeStateCompat.h"
 #include "Gd22CCNodeGetPositionBridge.h"
 #include "CocosNodeTreeCompat.h"
 #include "Gd22SimulationPipeline.h"
@@ -135,6 +136,11 @@ public:
     bool setCascadeOpacityEnabledForOriginalNode(const void* original, bool enabled);
     bool setOpacityModifyRGBForOriginalNode(const void* original, bool enabled);
     bool setIgnoreAnchorPointForPosition(const void* original, bool ignore);
+    // Apply one fully decoded original CCNode snapshot to its Axmol shadow.
+    // The caller must supply values from verified original accessors; this
+    // adapter deliberately does not inspect undocumented Cocos memory.
+    bool synchronizeOriginalNodeState(const void* original,
+                                      const compat::CocosNodeState& state);
     bool setVisibleForOriginalNode(const void* original, bool visible);
     bool setOpacityForOriginalNode(const void* original, std::uint8_t opacity);
     bool setColorForOriginalNode(const void* original, const ax::Color32& color);

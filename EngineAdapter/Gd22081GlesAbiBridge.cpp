@@ -130,6 +130,7 @@ constexpr unsigned int GL_SHADER_SOURCE_LENGTH_VALUE = 0x8B88;
 constexpr unsigned int GL_VIEWPORT_VALUE = 0x0BA2;
 constexpr unsigned int GL_SCISSOR_BOX_VALUE = 0x0C10;
 constexpr unsigned int GL_SCISSOR_TEST_VALUE = 0x0C11;
+constexpr unsigned int GL_UNPACK_ALIGNMENT_VALUE = 0x0CF5;
 const unsigned char kVendor[] = "Falkana";
 const unsigned char kRenderer[] = "Axmol Vulkan 1.1";
 const unsigned char kVersion[] = "OpenGL ES 2.0 compatibility ABI (Vulkan translation)";
@@ -186,6 +187,9 @@ void glBindTexture(unsigned int target, unsigned int texture) { guarded([&] { Br
 void glTexParameteri(unsigned int target, unsigned int pname, int param) {
     guarded([&] { Bridge::instance().textures().texParameteri(target, pname, param); });
 }
+void glPixelStorei(unsigned int pname, int param) {
+    guarded([&] { Bridge::instance().textures().pixelStorei(pname, param); });
+}
 void glTexImage2D(unsigned int target, int level, int internalFormat, int width, int height,
                   int border, unsigned int format, unsigned int type, const void* pixels) {
     guarded([&] { Bridge::instance().textures().texImage2D(target, level, internalFormat, width, height,
@@ -214,6 +218,7 @@ void glGetIntegerv(unsigned int pname, int* data) {
     case GL_ACTIVE_TEXTURE_VALUE: *data = static_cast<int>(0x84C0u + b.textures().activeTextureUnit()); break;
     case GL_MAX_VERTEX_ATTRIBS_VALUE: *data = static_cast<int>(b.vertexInput().maxAttributes()); break;
     case GL_MAX_TEXTURE_IMAGE_UNITS_VALUE: *data = static_cast<int>(falkana::gd22081::Gd22081GlesTextureTranslator::MinimumTextureUnits); break;
+    case GL_UNPACK_ALIGNMENT_VALUE: *data = b.textures().unpackAlignment(); break;
     case GL_VIEWPORT_VALUE: b.getViewport(data); break;
     case GL_SCISSOR_BOX_VALUE: b.getScissorBox(data); break;
     default: b.setError(0x0500); break;
@@ -370,6 +375,7 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glActiveTexture);
     FALKANA_GLES_PROC(glBindTexture);
     FALKANA_GLES_PROC(glTexParameteri);
+    FALKANA_GLES_PROC(glPixelStorei);
     FALKANA_GLES_PROC(glTexImage2D);
     FALKANA_GLES_PROC(glVertexAttribPointer);
     FALKANA_GLES_PROC(glEnableVertexAttribArray);

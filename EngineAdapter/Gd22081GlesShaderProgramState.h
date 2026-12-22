@@ -136,7 +136,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         auto p = programs_.find(program);
         auto s = shaders_.find(shader);
-        if (p == programs_.end() || s == shaders_.end() || s->second.deletePending || p->second.linked)
+        if (p == programs_.end() || s == shaders_.end() || s->second.deletePending)
             return false;
         if (!p->second.attached.insert(shader).second) return false;
         return true;
@@ -145,7 +145,7 @@ public:
     bool detachShader(Name program, Name shader) {
         std::lock_guard<std::mutex> lock(mutex_);
         auto p = programs_.find(program);
-        if (p == programs_.end() || p->second.linked || !p->second.attached.erase(shader))
+        if (p == programs_.end() || !p->second.attached.erase(shader))
             return false;
         auto s = shaders_.find(shader);
         if (s != shaders_.end() && s->second.deletePending && !isAttached(shader))

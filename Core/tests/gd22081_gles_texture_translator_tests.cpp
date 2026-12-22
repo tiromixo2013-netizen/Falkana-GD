@@ -101,6 +101,38 @@ int main() {
         2, 2, 0, Gd22081GlesTextureTranslator::RGBA, 0x1401u, rgba.data());
     assert(gl.getError() == Gd22081GlesTextureTranslator::InvalidEnum);
 
+
+    // GLES2 unpack alignment and RGB row padding are converted to tightly
+    // packed RGBA8 before the Vulkan upload command is queued.
+    gl.pixelStorei(Gd22081GlesTextureTranslator::UnpackAlignment, 4);
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    const std::array<std::uint8_t, 8> paddedRgb{10, 20, 30, 0xEE, 40, 50, 60, 0xDD};
+    gl.texImage2D(Gd22081GlesTextureTranslator::Texture2D, 0,
+        static_cast<std::int32_t>(Gd22081GlesTextureTranslator::RGB),
+        1, 2, 0, Gd22081GlesTextureTranslator::RGB,
+        Gd22081GlesTextureTranslator::UnsignedByte, paddedRgb.data());
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    assert(bridge.flush(sink));
+    const auto& paddedUpload = sink.commands.back();
+    assert(paddedUpload.type == GraphicsCommandType::UploadTexture);
+    assert((paddedUpload.payload == std::vector<std::uint8_t>{10,20,30,255,40,50,60,255}));
+
+    gl.pixelStorei(Gd22081GlesTextureTranslator::UnpackAlignment, 1);
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    const std::array<std::uint8_t, 6> tightlyPackedRgb{1, 2, 3, 4, 5, 6};
+    gl.texImage2D(Gd22081GlesTextureTranslator::Texture2D, 0,
+        static_cast<std::int32_t>(Gd22081GlesTextureTranslator::RGB),
+        1, 2, 0, Gd22081GlesTextureTranslator::RGB,
+        Gd22081GlesTextureTranslator::UnsignedByte, tightlyPackedRgb.data());
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    assert(bridge.flush(sink));
+    assert((sink.commands.back().payload ==
+        std::vector<std::uint8_t>{1,2,3,255,4,5,6,255}));
+    gl.pixelStorei(Gd22081GlesTextureTranslator::UnpackAlignment, 3);
+    assert(gl.getError() == Gd22081GlesTextureTranslator::InvalidValue);
+    gl.pixelStorei(0x0CF4u, 4);
+    assert(gl.getError() == Gd22081GlesTextureTranslator::InvalidEnum);
+
     const std::array<std::uint32_t, 2> duplicateDeletes{texture, texture};
     gl.deleteTextures(2, duplicateDeletes.data());
     assert(!names.contains(GlObjectNamespace::Texture, texture));

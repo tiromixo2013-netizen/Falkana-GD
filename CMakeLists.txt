@@ -72,7 +72,7 @@ if(ANDROID)
     FetchContent_Declare(
         spirv_headers
         GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Headers.git
-        GIT_TAG ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e
+        GIT_TAG fb1379425b16e58dcbdda7be0f8604a7f5cdce78
         GIT_SHALLOW FALSE
     )
     FetchContent_MakeAvailable(spirv_headers)

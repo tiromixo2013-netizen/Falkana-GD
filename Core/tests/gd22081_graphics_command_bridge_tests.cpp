@@ -15,6 +15,8 @@ public:
     std::vector<GraphicsCommandType> seen;
 };
 
+static GraphicsCommand makeCommand(GraphicsCommandType type);
+
 class EnqueueWhileFailingSink final : public VulkanCommandSink {
 public:
     explicit EnqueueWhileFailingSink(GraphicsCommandBridge& bridge) : bridge_(bridge) {}

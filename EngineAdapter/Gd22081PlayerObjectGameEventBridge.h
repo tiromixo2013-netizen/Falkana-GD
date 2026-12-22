@@ -7,6 +7,14 @@
 
 namespace falkana::gd22081::abi {
 
+// Verified original Geometry Dash 2.2081 ELF metadata:
+// GJBaseGameLayer::gameEventTriggered(GJGameEvent, int, int)
+// ELF virtual address 0x00889614, symbol size 1360 bytes.
+// This is an audit identity only; it is not called directly by Falkana.
+inline constexpr std::uintptr_t OriginalGameLayerEventMethodElfVa = 0x00889614;
+inline constexpr std::size_t OriginalGameLayerEventMethodSize = 1360;
+
+
 // Exact, bounded port of PlayerObject::gameEventTriggered(int, int) from
 // Geometry Dash 2.2081 ARM64:
 //   layer = *(GJBaseGameLayer**)(this + 0xc18)

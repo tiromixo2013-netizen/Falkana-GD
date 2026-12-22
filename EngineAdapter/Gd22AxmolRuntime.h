@@ -8,6 +8,7 @@
 
 #include "axmol/scene/Node.h"
 #include "CocosNodeArrayCompat.h"
+#include "Gd22CCNodeGetPositionBridge.h"
 #include "CocosNodeTreeCompat.h"
 #include "Gd22SimulationPipeline.h"
 #include "Gd22AudioCompat.h"
@@ -99,6 +100,11 @@ public:
                                                       originalChildren, _nodeBindings);
     }
     compat::CocosNodeBindingRegistry& nodeBindings() noexcept { return _nodeBindings; }
+
+    // ABI bridge for original CCNode::getPosition() reference-return calls.
+    // Unmapped objects use the supplied original-function trampoline.
+    const compat::CocosPointAbi* bridgeOriginalGetPosition(
+        const void* original, compat::OriginalGetPosition originalFallback) const;
 
     // Dispatch Cocos-style action/frame operations through the mapped Axmol
     // object. The original pointer is identity-only; no Cocos pointer is cast.

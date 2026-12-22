@@ -1,23 +1,33 @@
 #include "CocosNodeReverseCompat.h"
 
 #include <cassert>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 struct FakeNode {
     FakeNode* parent{};
     std::vector<FakeNode*> children;
     int tag{};
+    std::string name{};
 
     FakeNode* getParent() const { return parent; }
     const std::vector<FakeNode*>& getChildren() const { return children; }
+    FakeNode* getChildByName(std::string_view value) const {
+        for (auto* child : children)
+            if (child && child->name == value) return child;
+        return nullptr;
+    }
     FakeNode* getChildByTag(int value) const {
         for (auto* child : children)
             if (child && child->tag == value) return child;
         return nullptr;
     }
-    void addChild(FakeNode* child, int childTag) {
+    void addChild(FakeNode* child, int childTag, std::string childName = {}) {
         child->parent = this;
         child->tag = childTag;
+        child->name = std::move(childName);
         children.push_back(child);
     }
 };
@@ -31,8 +41,8 @@ int main() {
     assert(registry.bind(&originalParent, &parent, Registry::Ownership::Borrowed));
     assert(registry.bind(&originalA, &a, Registry::Ownership::AdapterOwned));
     assert(registry.bind(&originalB, &b, Registry::Ownership::AdapterOwned));
-    parent.addChild(&a, 11);
-    parent.addChild(&b, 22);
+    parent.addChild(&a, 11, "player");
+    parent.addChild(&b, 22, "spider");
 
     assert(falkana::compat::originalIdentityForAxmolNode(parent, registry) == &originalParent);
     assert(falkana::compat::originalIdentityForAxmolNode(a, registry) == &originalA);
@@ -45,6 +55,11 @@ int main() {
 
     assert(falkana::compat::originalChildForAxmolNodeByTag(parent, 22, registry) == &originalB);
     assert(falkana::compat::originalChildForAxmolNodeByTag(parent, 99, registry) == nullptr);
+    assert(falkana::compat::originalChildForAxmolNodeByName(parent, "spider", registry) == &originalB);
+    assert(falkana::compat::originalChildForAxmolNodeByName(parent, "missing", registry) == nullptr);
+    assert(falkana::compat::originalChildForAxmolNodeAtIndex(parent, 0, registry) == &originalA);
+    assert(falkana::compat::originalChildForAxmolNodeAtIndex(parent, 2, registry) == nullptr);
+    assert(falkana::compat::mappedAxmolChildCount(parent, registry) == 2);
 
     std::vector<const void*> children{reinterpret_cast<const void*>(0x1)};
     assert(falkana::compat::copyOriginalChildIdentitiesForAxmolNode(parent, registry, children));

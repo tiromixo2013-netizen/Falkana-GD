@@ -114,3 +114,61 @@ Do not claim full Cocos compatibility until:
 - original gameplay logic continues to execute, rather than being replaced by a simulation scaffold;
 - the final ARM64 ELF contains no GLES/EGL dependency or import;
 - a real device run demonstrates playable original levels, touch, audio, camera zoom and exit behavior.
+
+
+## 7. Exact ARM64 method anchors recovered from the original 2.2081 ELF
+
+The following are original ELF virtual addresses and symbol sizes from `elf-symbols.txt`. They are **method entry points**, not call-site addresses and not permission to patch the code blindly.
+
+### CCNode core methods
+
+| Original method | ELF VA | Size | Adapter target |
+|---|---:|---:|---|
+| `CCNode::getPosition()` | `0x00aca8c0` | 8 | mapped Axmol node position, value copy |
+| `CCNode::setPosition(CCPoint const&)` | `0x00aca8c8` | 32 | explicit CCPoint -> ax::Vec2 conversion |
+| `CCNode::getRotation()` | `0x00aca7e0` | 8 | mapped Axmol node rotation |
+| `CCNode::setVisible(bool)` | `0x00aca91c` | 8 | mapped Axmol visibility |
+| `CCNode::addChild(CCNode*)` | `0x00aca9e0` | 36 | identity-checked tree attach; original child pointer never passed to Axmol |
+| `CCNode::addChild(CCNode*, int)` | `0x00aca9c0` | 32 | same, preserving local Z |
+| `CCNode::addChild(CCNode*, int, int)` | `0x00acca7c` | 208 | same, preserving local Z and tag |
+| `CCNode::reorderChild(CCNode*, int)` | `0x00acab1c` | 96 | identity-checked Axmol reorder |
+| `CCNode::removeChild(CCNode*)` | `0x00acaa74` | 32 | detach with verified cleanup policy |
+| `CCNode::removeChild(CCNode*, bool)` | `0x00acc9ec` | 20 | detach + subtree invalidation before cleanup |
+| `CCNode::removeChildByTag(int, bool)` | `0x00acaab4` | 72 | resolve original child by tag, then mapped detach |
+| `CCNode::getPosition(float*, float*)` | `0x00aca8e8` | 20 | copy mapped x/y to validated output pointers |
+
+### CCSprite core methods
+
+| Original method | ELF VA | Size | Adapter target |
+|---|---:|---:|---|
+| `CCSprite::setTextureRect(CCRect const&, bool, CCSize const&)` | `0x00b14db4` | 708 | Axmol Sprite texture-rect adapter; preserve rotated/trimmed frame semantics |
+| `CCSprite::setTextureRect(CCRect const&)` | `0x00b148a0` | 36 | same, default flags only after behavior parity confirmed |
+| `CCSprite::setTextureCoords(CCRect const&)` | `0x00b15080` | 516 | do not map directly until UV orientation/atlas behavior is verified |
+| `CCSprite::setDisplayFrame(CCSpriteFrame*)` | `0x00b15284` | 128 | mapped SpriteFrame lookup; no original frame pointer passed to Axmol |
+| `CCSprite::setDisplayFrameWithAnimationName(char const*, int)` | `0x00b15304` | 84 | Axmol animation/frame cache adapter |
+| `CCSprite::setTexture(CCTexture2D*)` | `0x00b154a4` | 336 | mapped texture resource lookup; original texture pointer remains identity-only |
+
+### Verified vtable anchors
+
+- Original `cocos2d::CCNode` vtable symbol: `0x01200120`, size 896 bytes; address point `0x01200130`; 110 function slots after the two-word Itanium ABI header.
+- Original `cocos2d::CCSprite` vtable symbol: `0x01218510`, size 1416 bytes.
+- Original `cocos2d::CCNodeRGBA` vtable symbol: `0x012004a0`, size 1136 bytes.
+- Original `cocos2d::CCSpriteBatchNode` vtable symbol: `0x01218ae0`, size 976 bytes.
+
+These vtable sizes differ materially from Axmol classes. The original vtable must not be replaced with an Axmol vtable. A slot bridge requires decoding each slot's original target and receiver ABI, then routing only verified slots.
+
+## 8. What can be connected now vs. what still needs binary call-site evidence
+
+**Already implemented as callable adapter operations:** mapped node transforms/visibility; tree attach/reorder/detach; original CCArray child-order synchronization; sprite-frame and texture updates; action start/stop; scheduler callback registration; pointer-listener registration; audio facade.
+
+**Not yet connected to the original game's internal call paths:** the above adapters are invoked through Falkana's explicit runtime API. The original Cocos method bodies and game call sites have not been globally redirected. Their presence in the ELF symbol table does not make them route automatically into Axmol.
+
+The next safe redirection unit is a small, verified call-site set for one gameplay-reachable operation (for example a known PlayerObject transform read), with:
+1. exact caller instruction VA and instruction bytes from the original ELF;
+2. proof of the receiver's concrete original type and lifetime at that point;
+3. exact argument/return ABI and any output-pointer behavior;
+4. a dedicated thunk that resolves the original identity to its Axmol shadow object;
+5. an original-behavior fallback for unmapped objects;
+6. a binary-level test that confirms only the intended branch/call is redirected.
+
+Do not patch the Cocos method entry point globally: the same method can be called by menus, editor objects, gameplay objects and engine internals with different lifecycle expectations. Do not patch a virtual slot until its full slot target and all concrete overrides are decoded.

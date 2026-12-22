@@ -74,6 +74,59 @@ void Gd22081GlesTextureTranslator::bindTexture(std::uint32_t target, Name textur
 
 }
 
+
+void Gd22081GlesTextureTranslator::texParameteri(
+    std::uint32_t target, std::uint32_t pname, std::int32_t param) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (target != Texture2D) { setError(InvalidEnum); return; }
+    if (texture2D_ == 0) { setError(InvalidOperation); return; }
+    auto found = textures_.find(texture2D_);
+    if (found == textures_.end()) { setError(InvalidOperation); return; }
+    auto next = found->second;
+    switch (pname) {
+    case TextureMinFilter:
+        switch (param) {
+        case Nearest: next.minFilter = 0; next.mipFilter = 3; break;
+        case Linear: next.minFilter = 1; next.mipFilter = 3; break;
+        case NearestMipmapNearest: next.minFilter = 0; next.mipFilter = 0; break;
+        case LinearMipmapNearest: next.minFilter = 1; next.mipFilter = 0; break;
+        case NearestMipmapLinear: next.minFilter = 0; next.mipFilter = 1; break;
+        case LinearMipmapLinear: next.minFilter = 1; next.mipFilter = 1; break;
+        default: setError(InvalidEnum); return;
+        }
+        break;
+    case TextureMagFilter:
+        if (param == Nearest) next.magFilter = 0;
+        else if (param == Linear) next.magFilter = 1;
+        else { setError(InvalidEnum); return; }
+        break;
+    case TextureWrapS:
+    case TextureWrapT: {
+        std::uint64_t mode = 0;
+        if (param == Repeat) mode = 0;
+        else if (param == MirroredRepeat) mode = 1;
+        else if (param == ClampToEdge) mode = 2;
+        else { setError(InvalidEnum); return; }
+        if (pname == TextureWrapS) next.wrapS = mode;
+        else next.wrapT = mode;
+        break;
+    }
+    default: setError(InvalidEnum); return;
+    }
+    if (found->second.allocated) {
+        GraphicsCommand command{};
+        command.type = GraphicsCommandType::SetTextureParameter;
+        command.object = texture2D_;
+        command.args[0] = next.minFilter;
+        command.args[1] = next.magFilter;
+        command.args[2] = next.mipFilter;
+        command.args[3] = next.wrapS;
+        command.args[4] = next.wrapT;
+        if (!bridge_.submit(std::move(command))) { setError(OutOfMemory); return; }
+    }
+    found->second = next;
+}
+
 void Gd22081GlesTextureTranslator::texImage2D(
     std::uint32_t target, std::int32_t level, std::int32_t internalFormat,
     std::int32_t width, std::int32_t height, std::int32_t border,
@@ -116,8 +169,23 @@ void Gd22081GlesTextureTranslator::texImage2D(
     create.args[7] = FalkanaTexture2D;
     std::vector<GraphicsCommand> batch;
     try {
-        batch.reserve(pixels ? 2u : 1u);
+        batch.reserve(pixels ? 3u : 2u);
         batch.emplace_back(std::move(create));
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return;
+    }
+
+    GraphicsCommand sampler{};
+    sampler.type = GraphicsCommandType::SetTextureParameter;
+    sampler.object = texture2D_;
+    sampler.args[0] = state.minFilter;
+    sampler.args[1] = state.magFilter;
+    sampler.args[2] = state.mipFilter;
+    sampler.args[3] = state.wrapS;
+    sampler.args[4] = state.wrapT;
+    try {
+        batch.emplace_back(std::move(sampler));
     } catch (const std::bad_alloc&) {
         setError(OutOfMemory);
         return;

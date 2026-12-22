@@ -67,3 +67,10 @@ The existing `Gd22CollisionVTableContract.h` records 41 indirect dispatch sites 
 ## Source artifacts
 
 The extracted analysis inputs and Ghidra research outputs are retained in GitHub Actions artifacts from run 50921834686. This document records findings from those artifacts; it does not claim that the original gameplay binary has already been linked into `libFalkana.so`.
+
+
+## Added bounded ABI reader
+
+`EngineAdapter/Gd22081PlayerObjectSnapshotReader.h` now reads the confirmed physics scalar fields into a typed snapshot using bounded `memcpy` reads. It fails closed for null/truncated byte ranges and does not reinterpret an Axmol object as a RobTop object. The caller remains responsible for proving original-object identity and lifetime before supplying the byte span.
+
+A dedicated test covers decoded values, all six state flags, null input, truncated input, and preservation of the output on failure. The test is registered in `Core/CMakeLists.txt`.

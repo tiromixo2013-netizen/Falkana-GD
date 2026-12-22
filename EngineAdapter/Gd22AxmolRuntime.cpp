@@ -173,6 +173,150 @@ bool Gd22AxmolRuntime::setScaleXYForOriginalNode(
     return node->getScaleX() == scaleX && node->getScaleY() == scaleY;
 }
 
+
+bool Gd22AxmolRuntime::setAnchorPointForOriginalNode(
+    const void* original, const ax::Vec2& anchor) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(anchor.x) || !std::isfinite(anchor.y))
+        return false;
+    node->setAnchorPoint(anchor);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setContentSizeForOriginalNode(
+    const void* original, const ax::Vec2& size) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(size.x) || !std::isfinite(size.y) ||
+        size.x < 0.0f || size.y < 0.0f)
+        return false;
+    node->setContentSize(size);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setPosition3DForOriginalNode(
+    const void* original, const ax::Vec3& position) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(position.x) || !std::isfinite(position.y) ||
+        !std::isfinite(position.z))
+        return false;
+    node->setPosition3D(position);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setPositionXForOriginalNode(const void* original, float x) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(x))
+        return false;
+    node->setPositionX(x);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setPositionYForOriginalNode(const void* original, float y) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(y))
+        return false;
+    node->setPositionY(y);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setPositionZForOriginalNode(const void* original, float z) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(z))
+        return false;
+    node->setPositionZ(z);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setRotationSkewForOriginalNode(
+    const void* original, float x, float y) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(x) || !std::isfinite(y))
+        return false;
+    node->setRotationSkewX(x);
+    node->setRotationSkewY(y);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setSkewForOriginalNode(
+    const void* original, float x, float y) {
+    auto* node = resolveOriginalNode(original);
+    if (!node || !std::isfinite(x) || !std::isfinite(y))
+        return false;
+    node->setSkewX(x);
+    node->setSkewY(y);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setLocalZOrderForOriginalNode(const void* original, int zOrder) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setLocalZOrder(zOrder);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setTagForOriginalNode(const void* original, int tag) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setTag(tag);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setNameForOriginalNode(
+    const void* original, std::string_view name) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setName(name);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setCameraMaskForOriginalNode(
+    const void* original, unsigned short mask, bool applyChildren) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setCameraMask(mask, applyChildren);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setCascadeColorEnabledForOriginalNode(
+    const void* original, bool enabled) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setCascadeColorEnabled(enabled);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setCascadeOpacityEnabledForOriginalNode(
+    const void* original, bool enabled) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setCascadeOpacityEnabled(enabled);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setOpacityModifyRGBForOriginalNode(
+    const void* original, bool enabled) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setOpacityModifyRGB(enabled);
+    return true;
+}
+
+bool Gd22AxmolRuntime::setIgnoreAnchorPointForPosition(
+    const void* original, bool ignore) {
+    auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+    node->setIgnoreAnchorPointForPosition(ignore);
+    return true;
+}
+
 bool Gd22AxmolRuntime::setVisibleForOriginalNode(const void* original, bool visible) {
     auto* node = resolveOriginalNode(original);
     if (!node)

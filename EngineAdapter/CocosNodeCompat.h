@@ -6,27 +6,17 @@ namespace falkana::compat {
 
 // Narrow Cocos2d-x -> Axmol boundary for verified CCNode calls.
 //
-// These adapters intentionally perform a fresh query on every invocation.
-// Do not cache the returned transform across original call sites: the 2.2081
-// PlayerObject::updateJump body reads CCNode::getPosition() at two distinct
-// branches (0x634db8 and 0x635410), and PlayerObject::update reads
-// CCNode::getRotation() at 0x63f9f0 and 0x63fa38.
+// These narrow accessors are for already-resolved Axmol shadow nodes only.
+// They do not hook or replace original Cocos methods. The original ELF
+// confirms CCNode::getPosition() is reference-returning; see
+// Gd22CCNodeGetPositionBridge.h for its AArch64-compatible thunk and
+// Gd22081CallsiteManifest.h for verified PlayerObject::updateJump call sites.
 //
-// The nested receiver at PlayerObject::update callsite 0x63f7d0 is traced
-// through initialization, but its concrete subclass is not yet proven.
-// PlayerObject +0x880 is GJSpiderSprite. GJSpiderSprite::init(int) calls
-// GJRobotSprite::init(int, string); that routine obtains an object from the
-// animation-manager array ([this +0x280] -> [+0x278], objectAtIndex) and
-// stores it at GJRobotSprite +0x2d0 (store at 0x8e3a70). The same routine
-// invokes CCNode virtual operations on that object. PlayerObject::update
-// loads [GJSpiderSprite +0x2d0] at 0x63f7c0 and dispatches CCNode::getPosition
-// at 0x63f7d0. This proves a node-compatible receiver and its initialization
-// path, but not its exact Cocos subclass. Map it to an Axmol Node only after
-// the animation-array element's concrete type and ownership are established;
-// never pass the original Cocos pointer or vtable into Axmol.
-//
-// Cocos CCPoint and Axmol Vec2 are both two-component values. Returning with
-// auto copies the Axmol value even if the engine accessor returns a reference.
+// Correction from instruction-level inspection: PlayerObject::update call
+// sites 0x63f9f0 and 0x63fa38 are virtual calls on PlayerObject and a related
+// object, not proven CCNode::getRotation calls. Do not use them as rotation
+// hook targets. The nested getPosition receiver at 0x63f7d0 is node-compatible
+// but its concrete subclass and ownership remain unresolved.
 struct CocosNodeCompat final {
     static auto getPosition(ax::Node& node) {
         return node.getPosition();

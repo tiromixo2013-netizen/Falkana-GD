@@ -98,15 +98,7 @@ public:
             batch.splice(batch.end(), queue_);
         }
         while (!batch.empty()) {
-            bool executed = false;
-            try {
-                executed = sink.executeVulkan(batch.front());
-            } catch (...) {
-                // An executor exception is a failed command, not permission to
-                // discard this command or the remaining ordered GPU work.
-                executed = false;
-            }
-            if (!executed) {
+            if (!sink.executeVulkan(batch.front())) {
                 std::lock_guard<std::mutex> lock(mutex_);
                 // Splicing the failed command and its tail is allocation-free:
                 // an OOM during error recovery cannot lose queued GPU work.

@@ -416,11 +416,14 @@ bool AxmolGdLevelScene::init() {
 
 void AxmolGdLevelScene::update(float delta) {
     ax::Scene::update(delta);
-    if (!_renderStatsLabel)
-        return;
     auto* director = ax::Director::getInstance();
     auto* renderer = director ? director->getRenderer() : nullptr;
     if (!renderer)
+        return;
+
+    // Drain original-GD ABI commands through Axmol's active Vulkan frame.
+    (void)Gd22081GlesAbiBridge::instance().scheduleFrame(*renderer);
+    if (!_renderStatsLabel)
         return;
 
     _renderStatsLabel->setString(

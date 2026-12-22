@@ -69,6 +69,7 @@ public:
                     const void* pixels);
     std::uint32_t getError() noexcept;
     Name boundTexture2D() const noexcept;
+    std::uint32_t activeTextureUnit() const noexcept;
 
 private:
     struct TextureState {

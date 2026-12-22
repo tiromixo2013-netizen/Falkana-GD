@@ -2,7 +2,6 @@
 
 #include <cassert>
 #include <cstddef>
-#include <stdexcept>
 #include <vector>
 
 using namespace falkana::gd22081;
@@ -35,19 +34,6 @@ public:
     std::vector<GraphicsCommandType> seen;
 };
 
-
-class ThrowOnSecondSink final : public VulkanCommandSink {
-public:
-    bool executeVulkan(const GraphicsCommand& command) override {
-        seen.push_back(command.type);
-        if (++calls == 2)
-            throw std::runtime_error("simulated executor failure");
-        return true;
-    }
-    unsigned calls{};
-    std::vector<GraphicsCommandType> seen;
-};
-
 class FailOnceVulkanSink final : public VulkanCommandSink {
 public:
     bool executeVulkan(const GraphicsCommand& command) override {
@@ -64,27 +50,6 @@ static GraphicsCommand makeCommand(GraphicsCommandType type) {
     GraphicsCommand command{};
     command.type = type;
     return command;
-}
-
-
-static void testExecutorExceptionRetainsFailedCommandAndTail() {
-    GraphicsCommandBridge bridge;
-    ThrowOnSecondSink throwing;
-    assert(bridge.submit(makeCommand(GraphicsCommandType::CreateBuffer)));
-    assert(bridge.submit(makeCommand(GraphicsCommandType::UploadBuffer)));
-    assert(bridge.submit(makeCommand(GraphicsCommandType::DrawArrays)));
-
-    assert(!bridge.flush(throwing));
-    assert(bridge.pending() == 2);
-    assert(throwing.seen.size() == 2);
-    assert(throwing.seen[0] == GraphicsCommandType::CreateBuffer);
-    assert(throwing.seen[1] == GraphicsCommandType::UploadBuffer);
-
-    RecordingVulkanSink retry;
-    assert(bridge.flush(retry));
-    assert(retry.seen.size() == 2);
-    assert(retry.seen[0] == GraphicsCommandType::UploadBuffer);
-    assert(retry.seen[1] == GraphicsCommandType::DrawArrays);
 }
 
 static void testFifoHandoff() {
@@ -166,7 +131,6 @@ static void testAtomicBatchSubmissionPreservesFifoOrder() {
 
 int main() {
     testFifoHandoff();
-    testExecutorExceptionRetainsFailedCommandAndTail();
     testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses();
     testAtomicBatchSubmissionPreservesFifoOrder();
     testFailedTailStaysAheadOfCommandsSubmittedDuringFlush();

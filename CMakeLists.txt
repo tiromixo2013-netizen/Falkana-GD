@@ -141,6 +141,7 @@ if(ANDROID)
         EngineAdapter/Gd22081GlesBufferTranslator.cpp
         EngineAdapter/Gd22081GlesTextureTranslator.cpp
         EngineAdapter/Gd22081GlesVertexInputTranslator.cpp
+        EngineAdapter/Gd22081GlesAbiBridge.cpp
         EngineAdapter/Gd22081SpirvAxslcWriter.cpp
         EngineAdapter/Gd22081EsslToSpirv.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp

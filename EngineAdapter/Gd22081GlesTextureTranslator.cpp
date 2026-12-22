@@ -291,6 +291,11 @@ std::uint32_t Gd22081GlesTextureTranslator::getError() noexcept {
     return result;
 }
 
+std::uint32_t Gd22081GlesTextureTranslator::activeTextureUnit() const noexcept {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return activeTextureUnit_;
+}
+
 Gd22081GlesTextureTranslator::Name
 Gd22081GlesTextureTranslator::boundTexture2D() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);

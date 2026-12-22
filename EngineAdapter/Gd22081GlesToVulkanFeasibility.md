@@ -63,7 +63,7 @@ GLES library.
 | Group | Imports | Feasibility | Falkana implementation |
 |---|---:|---|---|
 | Buffers | 5 | High | Native VkBuffer allocations, staging/device-local memory, object-name table, binding and sub-data semantics |
-| Textures | 9 | Partial, format-dependent | RGBA8 2D allocation/upload, full mip-chain storage, per-level uploads, GLES min/mag filters and S/T wrap mapped to Axmol samplers, plus active-unit/per-unit TEXTURE_2D binding state; binding is not yet connected to shader descriptors, and other formats, cube maps and mip generation remain incomplete |
+| Textures | 9 | Partial, format-dependent | RGBA8 2D allocation/upload, full mip-chain storage, per-level uploads, GLES min/mag filters and S/T wrap mapped to Axmol samplers; other formats, cube maps and mip generation remain incomplete |
 | Shader/program | 14 | Medium-high | Capture GLSL ES, translate/compile to SPIR-V, reflect interfaces, preserve compile/link/status/log semantics |
 | Vertex input | 4 | High | Track enabled attributes, pointer/stride/type/normalization and buffer offsets; build Vulkan vertex input state |
 | Draw | 2 | High | Encode Vulkan draw calls while preserving primitive topology, index type, offsets and order |

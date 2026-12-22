@@ -1,0 +1,86 @@
+#include "Gd22081GraphicsCommandBridge.h"
+
+#include <cassert>
+#include <cstddef>
+#include <vector>
+
+using namespace falkana::gd22081;
+
+class RecordingVulkanSink final : public VulkanCommandSink {
+public:
+    bool executeVulkan(const GraphicsCommand& command) override {
+        seen.push_back(command.type);
+        return true;
+    }
+    std::vector<GraphicsCommandType> seen;
+};
+
+class FailOnceVulkanSink final : public VulkanCommandSink {
+public:
+    bool executeVulkan(const GraphicsCommand& command) override {
+        seen.push_back(command.type);
+        ++calls;
+        if (calls == 2) return false;
+        return true;
+    }
+    unsigned calls{};
+    std::vector<GraphicsCommandType> seen;
+};
+
+static GraphicsCommand makeCommand(GraphicsCommandType type) {
+    GraphicsCommand command{};
+    command.type = type;
+    return command;
+}
+
+static void testFifoHandoff() {
+    GraphicsCommandBridge bridge;
+    RecordingVulkanSink vulkan;
+
+    auto create = makeCommand(GraphicsCommandType::CreateBuffer);
+    create.object = 7;
+    auto upload = makeCommand(GraphicsCommandType::UploadBuffer);
+    upload.object = 7;
+    upload.payload.resize(16, std::byte{0x2a});
+    auto draw = makeCommand(GraphicsCommandType::DrawArrays);
+    draw.count = 6;
+
+    assert(bridge.submit(std::move(create)));
+    assert(bridge.submit(std::move(upload)));
+    assert(bridge.submit(std::move(draw)));
+    assert(bridge.pending() == 3);
+    assert(bridge.flush(vulkan));
+    assert(bridge.pending() == 0);
+    assert(vulkan.seen.size() == 3);
+    assert(vulkan.seen[0] == GraphicsCommandType::CreateBuffer);
+    assert(vulkan.seen[1] == GraphicsCommandType::UploadBuffer);
+    assert(vulkan.seen[2] == GraphicsCommandType::DrawArrays);
+}
+
+static void testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses() {
+    GraphicsCommandBridge bridge;
+    FailOnceVulkanSink vulkan;
+
+    assert(bridge.submit(makeCommand(GraphicsCommandType::CreateBuffer)));
+    assert(bridge.submit(makeCommand(GraphicsCommandType::UploadBuffer)));
+    assert(bridge.submit(makeCommand(GraphicsCommandType::DrawArrays)));
+
+    // The first command succeeds and the second fails. Only the failed command
+    // and its tail must be retained; already executed work must not be replayed.
+    assert(!bridge.flush(vulkan));
+    assert(bridge.pending() == 2);
+    assert(vulkan.seen.size() == 2);
+    assert(vulkan.seen[0] == GraphicsCommandType::CreateBuffer);
+    assert(vulkan.seen[1] == GraphicsCommandType::UploadBuffer);
+
+    assert(bridge.flush(vulkan));
+    assert(bridge.pending() == 0);
+    assert(vulkan.seen.size() == 4);
+    assert(vulkan.seen[2] == GraphicsCommandType::UploadBuffer);
+    assert(vulkan.seen[3] == GraphicsCommandType::DrawArrays);
+}
+
+int main() {
+    testFifoHandoff();
+    testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses();
+}

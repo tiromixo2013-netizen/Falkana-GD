@@ -16,6 +16,7 @@ on:
       - 'Core/**'
       - 'EngineAdapter/**'
       - 'Mods/API/**'
+      - 'tools/**'
       - 'proj.android/**'
       - '.github/workflows/**'
   pull_request:

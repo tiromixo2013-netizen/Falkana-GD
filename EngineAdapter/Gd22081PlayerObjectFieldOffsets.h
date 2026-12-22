@@ -9,6 +9,7 @@ namespace falkana::gd22081::abi {
 // These describe the ORIGINAL RobTop PlayerObject memory layout only.
 // They are not Axmol Node offsets and must never be applied to shadow nodes.
 enum class PlayerObjectField : std::size_t {
+    PlayerMode = 0x0384, // passed as the fourth argument to GJBaseGameLayer::gameEventTriggered
     Gravity = 0x07a8,
     ReferenceHeight = 0x07e0,
     YVelocity = 0x0978,
@@ -26,6 +27,7 @@ constexpr std::size_t offsetOf(PlayerObjectField field) noexcept {
     return static_cast<std::size_t>(field);
 }
 
+static_assert(offsetOf(PlayerObjectField::PlayerMode) == 0x0384);
 static_assert(offsetOf(PlayerObjectField::Gravity) == 0x07a8);
 static_assert(offsetOf(PlayerObjectField::ReferenceHeight) == 0x07e0);
 static_assert(offsetOf(PlayerObjectField::YVelocity) == 0x0978);

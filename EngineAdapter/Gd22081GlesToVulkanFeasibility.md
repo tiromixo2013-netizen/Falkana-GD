@@ -65,7 +65,7 @@ GLES library.
 | Buffers | 5 | High | Native VkBuffer allocations, staging/device-local memory, object-name table, binding and sub-data semantics |
 | Textures | 9 | Partial, format-dependent | RGBA8 2D allocation/upload, full mip-chain storage, per-level uploads, GLES min/mag filters and S/T wrap mapped to Axmol samplers; other formats, cube maps and mip generation remain incomplete |
 | Shader/program | 14 | Medium-high | Capture GLSL ES, translate/compile to SPIR-V, reflect interfaces, preserve compile/link/status/log semantics |
-| Vertex input | 4 | High | VBO-backed pointer/type/stride/normalization and enable/disable calls are validated and queued; Vulkan vertex-layout/pipeline binding is not yet encoded |
+| Vertex input | 4 | High | Track enabled attributes, pointer/stride/type/normalization and buffer offsets; build Vulkan vertex input state |
 | Draw | 2 | High | Encode Vulkan draw calls while preserving primitive topology, index type, offsets and order |
 | Framebuffers | 10 | Medium-high | Map FBO/RBO attachments to Vulkan images, views, framebuffers and render-pass compatibility |
 | Raster state | 16 | Medium | Track state and resolve Vulkan pipeline variants/dynamic state for viewport, scissor, blend, depth, stencil and clear |
@@ -122,12 +122,11 @@ Already present:
 - Exact 84-symbol import manifest and NDK prototype audit header.
 - Original ELF dependency contract and no-system-GLES policy.
 - Axmol Vulkan binding capture and ordered RHI callback queue.
-- VBO-backed GLES vertex attribute declaration and enable/disable state translation, with validation and tests; these commands are not yet accepted by the Vulkan executor.
 - Android build forces Axmol Vulkan on and GL renderer off.
 
 Not yet implemented:
 - Complete 84-entry Falkana command-intake implementation.
-- Full state/resource model and Vulkan-native command encoder; buffer and texture operations are implemented only for the currently documented subsets, and vertex-input commands are currently recorded but not encoded.
+- Full state/resource model and Vulkan-native command encoder; buffer and texture operations are implemented only for the currently documented subsets.
 - GLSL ES-to-SPIR-V compilation and program reflection.
 - Verified original-binary call redirection / dynamic dependency rewrite.
 - Original Geometry Dash library loading through Falkana and target-device

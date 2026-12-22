@@ -193,7 +193,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
 
     default:
         // Do not report success for shader, pipeline, framebuffer, draw,
-        // raster-state or query operations until their complete semantics
+        // vertex-input, raster-state or query operations until their complete semantics
         // are implemented. The bridge will retain this command and its tail.
         return false;
     }

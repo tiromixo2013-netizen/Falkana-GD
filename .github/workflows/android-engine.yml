@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice]
+    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice, touch-audio-compat]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'
@@ -161,6 +161,35 @@ jobs:
                   if missing:
                       raise SystemExit(f'{apk}: missing original GD resources: {missing}')
                   print(f'{apk}: verified original level and both sprite atlases')
+          PY
+
+      - name: Verify Vulkan-only ELF and APK native boundary
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, subprocess, tempfile, zipfile
+          apks = glob.glob('proj.android/app/build/outputs/apk/**/*.apk', recursive=True)
+          if not apks:
+              raise SystemExit('No APKs found for native boundary audit')
+          forbidden = ('libcocos2dcpp.so', 'libGLESv2.so', 'libGLESv3.so',
+                       'libGLESv1_CM.so', 'libEGL.so')
+          for apk in apks:
+              with zipfile.ZipFile(apk) as archive:
+                  names = archive.namelist()
+                  bad = [name for name in names if name.rsplit('/', 1)[-1] in forbidden]
+                  if bad:
+                      raise SystemExit(f'{apk}: forbidden legacy/GLES libraries packaged: {bad}')
+                  native = 'lib/arm64-v8a/libFalkana.so'
+                  if native not in names:
+                      raise SystemExit(f'{apk}: missing {native}')
+                  with tempfile.NamedTemporaryFile(suffix='.so') as elf:
+                      elf.write(archive.read(native))
+                      elf.flush()
+                      subprocess.run(
+                          ['python3', 'tools/verify_elf_gles_boundary.py',
+                           '--elf', elf.name, '--require-no-gles'],
+                          check=True)
+              print(f'{apk}: Vulkan-only native ELF boundary verified')
           PY
 
       - name: Upload Falkana APK

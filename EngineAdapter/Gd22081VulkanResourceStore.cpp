@@ -2,6 +2,8 @@
 
 #include "axmol/rhi/GraphicsCore.h"
 
+#include <new>
+
 namespace falkana::engine {
 
 Gd22081VulkanResourceStore::~Gd22081VulkanResourceStore() {
@@ -28,17 +30,44 @@ bool Gd22081VulkanResourceStore::createBuffer(
         return false;
 
     ax::rhi::Buffer* previous = nullptr;
+    bool allocationFailed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        auto it = buffers_.find(name);
-        if (it != buffers_.end()) {
-            previous = it->second;
-            it->second = created;
-        } else {
-            buffers_.emplace(name, created);
+        auto bufferIt = buffers_.find(name);
+        auto typeIt = bufferTypes_.find(name);
+        auto usageIt = bufferUsages_.find(name);
+        bool insertedType = false;
+        bool insertedUsage = false;
+        try {
+            // Allocate every missing map node before replacing any live object.
+            // If a later insertion fails, roll back the earlier metadata nodes.
+            if (typeIt == bufferTypes_.end()) {
+                bufferTypes_.emplace(name, type);
+                insertedType = true;
+            }
+            if (usageIt == bufferUsages_.end()) {
+                bufferUsages_.emplace(name, usage);
+                insertedUsage = true;
+            }
+            if (bufferIt == buffers_.end()) {
+                buffers_.emplace(name, created);
+            } else {
+                previous = bufferIt->second;
+                bufferIt->second = created;
+            }
+            bufferTypes_.find(name)->second = type;
+            bufferUsages_.find(name)->second = usage;
+        } catch (const std::bad_alloc&) {
+            if (insertedType)
+                bufferTypes_.erase(name);
+            if (insertedUsage)
+                bufferUsages_.erase(name);
+            allocationFailed = true;
         }
-        bufferTypes_[name] = type;
-        bufferUsages_[name] = usage;
+    }
+    if (allocationFailed) {
+        created->release();
+        return false;
     }
     if (previous)
         previous->release();
@@ -116,15 +145,24 @@ bool Gd22081VulkanResourceStore::createTexture(
     created->updateSamplerDesc(desc.samplerDesc);
 
     ax::rhi::Texture* previous = nullptr;
+    bool allocationFailed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = textures_.find(name);
-        if (it != textures_.end()) {
-            previous = it->second;
-            it->second = created;
-        } else {
-            textures_.emplace(name, created);
+        try {
+            if (it != textures_.end()) {
+                previous = it->second;
+                it->second = created;
+            } else {
+                textures_.emplace(name, created);
+            }
+        } catch (const std::bad_alloc&) {
+            allocationFailed = true;
         }
+    }
+    if (allocationFailed) {
+        created->release();
+        return false;
     }
     if (previous)
         previous->release();

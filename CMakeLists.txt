@@ -138,6 +138,9 @@ if(ANDROID)
         EngineAdapter/Gd22PointerCompat.cpp
         EngineAdapter/Gd22081VulkanResourceStore.cpp
         EngineAdapter/Gd22081AxmolVulkanResourceExecutor.cpp
+        EngineAdapter/Gd22081GlesBufferTranslator.cpp
+        EngineAdapter/Gd22081GlesTextureTranslator.cpp
+        EngineAdapter/Gd22081GlesVertexInputTranslator.cpp
         EngineAdapter/Gd22081SpirvAxslcWriter.cpp
         EngineAdapter/Gd22081EsslToSpirv.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp

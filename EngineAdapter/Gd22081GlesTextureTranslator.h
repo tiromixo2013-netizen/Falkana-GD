@@ -3,6 +3,7 @@
 #include "Gd22081GlObjectNameRegistry.h"
 #include "Gd22081GraphicsCommandBridge.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -18,6 +19,9 @@ public:
     using Name = std::uint32_t;
 
     static constexpr std::uint32_t Texture2D = 0x0DE1;
+    static constexpr std::uint32_t Texture0 = 0x84C0;
+    static constexpr std::uint32_t MinimumTextureUnits = 8;
+    static constexpr std::uint32_t MaximumTextureUnits = 32;
     static constexpr std::uint32_t RGBA = 0x1908;
     static constexpr std::uint32_t UnsignedByte = 0x1401;
     static constexpr std::uint32_t TextureMinFilter = 0x2801;
@@ -46,11 +50,16 @@ public:
     static constexpr std::uint64_t FalkanaTexture2D = 0xF003u;
 
     Gd22081GlesTextureTranslator(GraphicsCommandBridge& bridge,
-                                 GlObjectNameRegistry& names)
-        : bridge_(bridge), names_(names) {}
+                                 GlObjectNameRegistry& names,
+                                 std::uint32_t maxTextureUnits = MinimumTextureUnits)
+        : bridge_(bridge), names_(names),
+          maxTextureUnits_(maxTextureUnits < MinimumTextureUnits
+              ? MinimumTextureUnits : (maxTextureUnits > MaximumTextureUnits
+                  ? MaximumTextureUnits : maxTextureUnits)) {}
 
     void genTextures(std::int32_t count, Name* output);
     void deleteTextures(std::int32_t count, const Name* textures);
+    void activeTexture(std::uint32_t texture);
     void bindTexture(std::uint32_t target, Name texture);
     void texParameteri(std::uint32_t target, std::uint32_t pname, std::int32_t param);
     void texImage2D(std::uint32_t target, std::int32_t level,
@@ -81,7 +90,9 @@ private:
     GlObjectNameRegistry& names_;
     mutable std::mutex mutex_;
     std::unordered_map<Name, TextureState> textures_;
-    Name texture2D_{0};
+    const std::uint32_t maxTextureUnits_;
+    std::array<Name, MaximumTextureUnits> texture2DBindings_{};
+    std::uint32_t activeTextureUnit_{0};
     std::uint32_t error_{NoError};
 };
 

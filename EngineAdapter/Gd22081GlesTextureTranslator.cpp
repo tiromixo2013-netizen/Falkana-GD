@@ -68,9 +68,19 @@ void Gd22081GlesTextureTranslator::deleteTextures(
     for (Name name : unique) {
         textures_.erase(name);
         names_.erase(GlObjectNamespace::Texture, name);
-        if (texture2D_ == name)
-            texture2D_ = 0;
+        for (auto& binding : texture2DBindings_)
+            if (binding == name)
+                binding = 0;
     }
+}
+
+void Gd22081GlesTextureTranslator::activeTexture(std::uint32_t texture) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (texture < Texture0 || texture - Texture0 >= maxTextureUnits_) {
+        setError(InvalidEnum);
+        return;
+    }
+    activeTextureUnit_ = texture - Texture0;
 }
 
 void Gd22081GlesTextureTranslator::bindTexture(std::uint32_t target, Name texture) {
@@ -91,7 +101,7 @@ void Gd22081GlesTextureTranslator::bindTexture(std::uint32_t target, Name textur
             return;
         }
     }
-    texture2D_ = texture;
+    texture2DBindings_[activeTextureUnit_] = texture;
 
 }
 
@@ -100,8 +110,8 @@ void Gd22081GlesTextureTranslator::texParameteri(
     std::uint32_t target, std::uint32_t pname, std::int32_t param) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (target != Texture2D) { setError(InvalidEnum); return; }
-    if (texture2D_ == 0) { setError(InvalidOperation); return; }
-    auto found = textures_.find(texture2D_);
+    if (texture2DBindings_[activeTextureUnit_] == 0) { setError(InvalidOperation); return; }
+    auto found = textures_.find(texture2DBindings_[activeTextureUnit_]);
     if (found == textures_.end()) { setError(InvalidOperation); return; }
     auto next = found->second;
     switch (pname) {
@@ -137,7 +147,7 @@ void Gd22081GlesTextureTranslator::texParameteri(
     if (found->second.allocated) {
         GraphicsCommand command{};
         command.type = GraphicsCommandType::SetTextureParameter;
-        command.object = texture2D_;
+        command.object = texture2DBindings_[activeTextureUnit_];
         command.args[0] = next.minFilter;
         command.args[1] = next.magFilter;
         command.args[2] = next.mipFilter;
@@ -164,7 +174,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
         setError(InvalidValue);
         return;
     }
-    if (texture2D_ == 0) {
+    if (texture2DBindings_[activeTextureUnit_] == 0) {
         setError(InvalidOperation);
         return;
     }
@@ -175,10 +185,10 @@ void Gd22081GlesTextureTranslator::texImage2D(
         return;
     }
 
-    auto stateIt = textures_.find(texture2D_);
+    auto stateIt = textures_.find(texture2DBindings_[activeTextureUnit_]);
     if (stateIt == textures_.end()) {
         try {
-            stateIt = textures_.try_emplace(texture2D_).first;
+            stateIt = textures_.try_emplace(texture2DBindings_[activeTextureUnit_]).first;
         } catch (const std::bad_alloc&) {
             setError(OutOfMemory);
             return;
@@ -219,7 +229,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
         if (allocateBase) {
             GraphicsCommand create{};
             create.type = GraphicsCommandType::CreateTexture;
-            create.object = texture2D_;
+            create.object = texture2DBindings_[activeTextureUnit_];
             create.target = Texture2D;
             create.args[0] = w;
             create.args[1] = h;
@@ -233,7 +243,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
 
             GraphicsCommand sampler{};
             sampler.type = GraphicsCommandType::SetTextureParameter;
-            sampler.object = texture2D_;
+            sampler.object = texture2DBindings_[activeTextureUnit_];
             sampler.args[0] = state.minFilter;
             sampler.args[1] = state.magFilter;
             sampler.args[2] = state.mipFilter;
@@ -244,7 +254,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
         if (pixels) {
             GraphicsCommand upload{};
             upload.type = GraphicsCommandType::UploadTexture;
-            upload.object = texture2D_;
+            upload.object = texture2DBindings_[activeTextureUnit_];
             upload.args[0] = w;
             upload.args[1] = h;
             upload.args[2] = static_cast<std::uint64_t>(level);
@@ -284,7 +294,7 @@ std::uint32_t Gd22081GlesTextureTranslator::getError() noexcept {
 Gd22081GlesTextureTranslator::Name
 Gd22081GlesTextureTranslator::boundTexture2D() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
-    return texture2D_;
+    return texture2DBindings_[activeTextureUnit_];
 }
 
 } // namespace falkana::gd22081

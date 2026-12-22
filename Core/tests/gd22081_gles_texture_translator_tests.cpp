@@ -113,5 +113,26 @@ int main() {
         2, 2, 0, Gd22081GlesTextureTranslator::RGBA,
         Gd22081GlesTextureTranslator::UnsignedByte, rgba.data());
     assert(gl.getError() == Gd22081GlesTextureTranslator::InvalidOperation);
+
+    // Active texture selection and per-unit bindings are independent.
+    GraphicsCommandBridge unitBridge;
+    GlObjectNameRegistry unitNames;
+    Gd22081GlesTextureTranslator units(unitBridge, unitNames);
+    std::array<std::uint32_t, 2> unitTextures{};
+    units.genTextures(2, unitTextures.data());
+    units.bindTexture(Gd22081GlesTextureTranslator::Texture2D, unitTextures[0]);
+    assert(units.boundTexture2D() == unitTextures[0]);
+    units.activeTexture(Gd22081GlesTextureTranslator::Texture0 + 1);
+    units.bindTexture(Gd22081GlesTextureTranslator::Texture2D, unitTextures[1]);
+    assert(units.boundTexture2D() == unitTextures[1]);
+    units.activeTexture(Gd22081GlesTextureTranslator::Texture0);
+    assert(units.boundTexture2D() == unitTextures[0]);
+    units.deleteTextures(1, &unitTextures[0]);
+    assert(units.boundTexture2D() == 0);
+    units.activeTexture(Gd22081GlesTextureTranslator::Texture0 + 1);
+    assert(units.boundTexture2D() == unitTextures[1]);
+    units.activeTexture(Gd22081GlesTextureTranslator::Texture0 +
+                        Gd22081GlesTextureTranslator::MinimumTextureUnits);
+    assert(units.getError() == Gd22081GlesTextureTranslator::InvalidEnum);
     return 0;
 }

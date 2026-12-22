@@ -16,7 +16,7 @@
 #include "Gd22StepPlan.h"
 #include "MotionDepthProvider.h"
 
-namespace ax { class Action; class Sprite; class SpriteFrame; class Texture2D; struct Color32; struct Vec2; }
+namespace ax { class Action; class Sprite; class SpriteFrame; class Texture2D; struct Color32; struct Vec2; struct Vec3; }
 
 namespace falkana::engine {
 
@@ -118,6 +118,23 @@ public:
     bool setRotationForOriginalNode(const void* original, float degrees);
     bool setScaleForOriginalNode(const void* original, float scale);
     bool setScaleXYForOriginalNode(const void* original, float scaleX, float scaleY);
+    bool setAnchorPointForOriginalNode(const void* original, const ax::Vec2& anchor);
+    bool setContentSizeForOriginalNode(const void* original, const ax::Vec2& size);
+    bool setPosition3DForOriginalNode(const void* original, const ax::Vec3& position);
+    bool setPositionXForOriginalNode(const void* original, float x);
+    bool setPositionYForOriginalNode(const void* original, float y);
+    bool setPositionZForOriginalNode(const void* original, float z);
+    bool setRotationSkewForOriginalNode(const void* original, float x, float y);
+    bool setSkewForOriginalNode(const void* original, float x, float y);
+    bool setLocalZOrderForOriginalNode(const void* original, int zOrder);
+    bool setTagForOriginalNode(const void* original, int tag);
+    bool setNameForOriginalNode(const void* original, std::string_view name);
+    bool setCameraMaskForOriginalNode(const void* original, unsigned short mask,
+                                      bool applyChildren = true);
+    bool setCascadeColorEnabledForOriginalNode(const void* original, bool enabled);
+    bool setCascadeOpacityEnabledForOriginalNode(const void* original, bool enabled);
+    bool setOpacityModifyRGBForOriginalNode(const void* original, bool enabled);
+    bool setIgnoreAnchorPointForPosition(const void* original, bool ignore);
     bool setVisibleForOriginalNode(const void* original, bool visible);
     bool setOpacityForOriginalNode(const void* original, std::uint8_t opacity);
     bool setColorForOriginalNode(const void* original, const ax::Color32& color);

@@ -143,6 +143,14 @@ public:
     std::size_t originalNodeRunningActionCount(const void* original) const;
     bool setSpriteFrameForOriginalNode(const void* original, ax::SpriteFrame* frame);
     bool setSpriteTextureForOriginalNode(const void* original, ax::Texture2D* texture);
+    bool setSpriteTextureRectForOriginalNode(const void* original, const ax::Rect& rect);
+    bool setSpriteTextureRectForOriginalNode(const void* original, const ax::Rect& rect,
+                                             bool rotated, const ax::Vec2& untrimmedSize);
+    bool setSpriteFlipXForOriginalNode(const void* original, bool flipped);
+    bool setSpriteFlipYForOriginalNode(const void* original, bool flipped);
+    bool spriteFlipXForOriginalNode(const void* original, bool& flipped) const;
+    bool spriteFlipYForOriginalNode(const void* original, bool& flipped) const;
+    bool spriteTextureRectForOriginalNode(const void* original, ax::Rect& rect) const;
     bool setPositionForOriginalNode(const void* original, const ax::Vec2& position);
     bool setRotationForOriginalNode(const void* original, float degrees);
     bool setScaleForOriginalNode(const void* original, float scale);

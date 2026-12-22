@@ -190,6 +190,9 @@ void glTexParameteri(unsigned int target, unsigned int pname, int param) {
 void glPixelStorei(unsigned int pname, int param) {
     guarded([&] { Bridge::instance().textures().pixelStorei(pname, param); });
 }
+void glGenerateMipmap(unsigned int target) {
+    guarded([&] { Bridge::instance().textures().generateMipmap(target); });
+}
 void glTexImage2D(unsigned int target, int level, int internalFormat, int width, int height,
                   int border, unsigned int format, unsigned int type, const void* pixels) {
     guarded([&] { Bridge::instance().textures().texImage2D(target, level, internalFormat, width, height,
@@ -376,6 +379,7 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glBindTexture);
     FALKANA_GLES_PROC(glTexParameteri);
     FALKANA_GLES_PROC(glPixelStorei);
+    FALKANA_GLES_PROC(glGenerateMipmap);
     FALKANA_GLES_PROC(glTexImage2D);
     FALKANA_GLES_PROC(glVertexAttribPointer);
     FALKANA_GLES_PROC(glEnableVertexAttribArray);

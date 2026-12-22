@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
+#include <list>
 #include <mutex>
 #include <new>
 #include <utility>
@@ -92,18 +92,20 @@ public:
     }
 
     bool flush(VulkanCommandSink& sink) {
-        std::deque<GraphicsCommand> batch;
+        std::list<GraphicsCommand> batch;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            batch.swap(queue_);
+            batch.splice(batch.end(), queue_);
         }
-        for (std::size_t i = 0; i < batch.size(); ++i) {
-            if (!sink.executeVulkan(batch[i])) {
+        while (!batch.empty()) {
+            if (!sink.executeVulkan(batch.front())) {
                 std::lock_guard<std::mutex> lock(mutex_);
-                for (std::size_t pending = batch.size(); pending > i; --pending)
-                    queue_.emplace_front(std::move(batch[pending - 1]));
+                // Splicing the failed command and its tail is allocation-free:
+                // an OOM during error recovery cannot lose queued GPU work.
+                queue_.splice(queue_.begin(), batch, batch.begin(), batch.end());
                 return false;
             }
+            batch.pop_front();
         }
         return true;
     }
@@ -115,7 +117,7 @@ public:
 
 private:
     mutable std::mutex mutex_;
-    std::deque<GraphicsCommand> queue_;
+    std::list<GraphicsCommand> queue_;
 };
 
 } // namespace falkana::gd22081

@@ -1,5 +1,6 @@
 #include "Gd22081GlesTextureTranslator.h"
 
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <new>
@@ -195,10 +196,9 @@ void Gd22081GlesTextureTranslator::texImage2D(
             ++fullMipLevels;
         }
     } else {
-        if (!state.allocated || static_cast<std::uint32_t>(level) >= state.levels) {
-            // The base allocation reserves the full mip chain. A level can be
-            // defined only when it falls inside that image's mip dimensions.
-            if (!state.allocated) { setError(InvalidOperation); return; }
+        if (!state.allocated) {
+            setError(InvalidOperation);
+            return;
         }
         if (static_cast<std::uint32_t>(level) >= state.allocatedMipLevels) {
             setError(InvalidValue);

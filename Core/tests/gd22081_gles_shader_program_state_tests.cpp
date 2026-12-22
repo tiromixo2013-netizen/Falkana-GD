@@ -41,6 +41,19 @@ int main() {
     assert(attached.size() == 2);
     assert(state.bindAttributeLocation(program, 0, "a_position"));
     assert(state.linkProgram(program) && state.programLinkStatus(program));
+
+    // GLES permits changing attachments after a successful link; the current
+    // executable remains linked until the application explicitly relinks.
+    const auto extra = state.createShader(GlesShaderStage::Vertex);
+    const char* extraSource[] = {"void main(){ gl_Position = vec4(0.0); }"};
+    assert(state.shaderSource(extra, 1, extraSource));
+    assert(state.compileShader(extra) && state.shaderCompileStatus(extra));
+    assert(state.attachShader(program, extra));
+    assert(state.programLinkStatus(program));
+    assert(state.detachShader(program, extra));
+    assert(state.programLinkStatus(program));
+    assert(state.deleteShader(extra));
+
     assert(state.setActiveUniforms(program, {"u_color"}));
     assert(state.getUniformLocation(program, "u_missing") == -1);
     assert(state.getUniformLocation(program, "u_color") == 0);

@@ -1,0 +1,49 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace falkana::gd22081::abi {
+
+// Byte offsets observed in Geometry Dash 2.2081 ARM64 libcocos2dcpp.so.
+// These describe the ORIGINAL RobTop PlayerObject memory layout only.
+// They are not Axmol Node offsets and must never be applied to shadow nodes.
+enum class PlayerObjectField : std::size_t {
+    Gravity = 0x07a8,
+    ReferenceHeight = 0x07e0,
+    YVelocity = 0x0978,
+    GravityFlipped = 0x0997,
+    FallingFlag99b = 0x099b,
+    FallingFlag99c = 0x099c,
+    FallingFlag549 = 0x0549,
+    FallingFlagB40 = 0x0b40,
+    UpsideDown = 0x0a69,
+    CurrentHeight = 0x0a70,
+    GameLayer = 0x0c18,
+};
+
+constexpr std::size_t offsetOf(PlayerObjectField field) noexcept {
+    return static_cast<std::size_t>(field);
+}
+
+static_assert(offsetOf(PlayerObjectField::Gravity) == 0x07a8);
+static_assert(offsetOf(PlayerObjectField::ReferenceHeight) == 0x07e0);
+static_assert(offsetOf(PlayerObjectField::YVelocity) == 0x0978);
+static_assert(offsetOf(PlayerObjectField::GravityFlipped) == 0x0997);
+static_assert(offsetOf(PlayerObjectField::UpsideDown) == 0x0a69);
+static_assert(offsetOf(PlayerObjectField::CurrentHeight) == 0x0a70);
+static_assert(offsetOf(PlayerObjectField::GameLayer) == 0x0c18);
+
+// Accessors deliberately require an explicit byte span supplied by a validated
+// original-object adapter. This prevents accidental reads from an Axmol object.
+struct OriginalObjectBytes final {
+    const std::byte* data{nullptr};
+    std::size_t size{0};
+
+    bool contains(PlayerObjectField field, std::size_t width) const noexcept {
+        const auto offset = offsetOf(field);
+        return data != nullptr && offset <= size && width <= size - offset;
+    }
+};
+
+} // namespace falkana::gd22081::abi

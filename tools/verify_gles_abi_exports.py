@@ -6,7 +6,7 @@ import sys
 REQUIRED = {
     "glGenBuffers", "glDeleteBuffers", "glBindBuffer", "glBufferData",
     "glBufferSubData", "glGenTextures", "glDeleteTextures", "glActiveTexture",
-    "glBindTexture", "glTexParameteri", "glTexImage2D", "glPixelStorei", "glVertexAttribPointer",
+    "glBindTexture", "glTexParameteri", "glTexImage2D", "glPixelStorei", "glGenerateMipmap", "glVertexAttribPointer",
     "glEnableVertexAttribArray", "glDisableVertexAttribArray", "glGetError",
     "glGetIntegerv", "glGetString", "glCreateShader", "glDeleteShader",
     "glShaderSource", "glCompileShader", "glGetShaderiv", "glGetShaderInfoLog",

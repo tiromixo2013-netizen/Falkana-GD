@@ -88,4 +88,8 @@ The ARM64 body of `PlayerObject::gameEventTriggered(int,int)` is a small, fully 
 
 The original target method is independently identified in the ELF symbol table as `GJBaseGameLayer::gameEventTriggered(GJGameEvent, int, int)`, ELF VA `0x00889614`, size `1360` bytes. The bridge records this address/size as audit metadata and does not invoke it directly.
 
+Further ARM64 inspection recovered `getEventKey(int,int)` at ELF VA `0x00864434`: it computes the 32-bit key `secondary * 10000 + playerMode`. The event method indexes its event maps with `(event, key)`, iterates the matching `EventTriggerInstance` vector, invokes a virtual callback through the game-layer vtable at byte offset `0x4d8`, and, when the third argument is nonzero, recursively dispatches the same event/secondary pair with mode zero. The key arithmetic is now ported as `makeOriginalGameEventKey` with defined 32-bit wrap semantics and compile-time tests.
+
+The virtual callback at vtable byte offset `0x4d8` is still not mapped to a verified Axmol-side operation. The event maps and instance ownership must be reconstructed before this routine can be considered live.
+
 This is a completed routine-level port, not yet a live gameplay hook: the callback still needs a compatible implementation for the original `GJBaseGameLayer` receiver and method behavior. It must not be wired to an Axmol node or guessed vtable slot.

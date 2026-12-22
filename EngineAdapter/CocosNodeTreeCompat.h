@@ -43,6 +43,12 @@ public:
         return child.getParent() == &parent && child.getLocalZOrder() == localZOrder;
     }
 
+    // Invalidate every mapped original identity in a subtree before an
+    // externally-owned scene root is destroyed by its Axmol parent.
+    bool unbindSubtreeMappings(NodeType& root) {
+        return unbindSubtree(root);
+    }
+
     bool detach(const void* originalParent, const void* originalChild,
                 NodeType& parent, NodeType& child, bool cleanup) {
         if (!isBound(originalParent, parent) || !isBound(originalChild, child) ||

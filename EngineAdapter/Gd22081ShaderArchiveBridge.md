@@ -1,6 +1,6 @@
 # GLSL ES to Axmol Vulkan shader archive bridge
 
-Status: format investigation complete; runtime converter and end-to-end shader tests are not implemented yet.
+Status: AXSLC archive writer implemented and added to the Android target; compiler invocation, SPIR-V reflection extraction/mapping, original GLES ABI routing, and end-to-end shader tests remain unimplemented.
 
 Pinned Axmol revision: `e0e8181770ff914e54ae33be61dab2595430303c`.
 
@@ -57,7 +57,7 @@ Important runtime semantics:
 
 SPIRV-Cross is optional and is not on the required direct-to-SPIR-V path. Do not convert SPIR-V to HLSL unless a demonstrated compatibility issue requires it.
 
-## Required implementation gates
+## Implemented serialization layer\n\n`Gd22081SpirvAxslcWriter.h/.cpp` now serializes a single Vulkan SPIR-V stage archive using the pinned Axmol structures. It writes the ABI 4 header, one SPIR-V target entry (profile 100), stage/code chunks, and reflection arrays in Axmol's parser order. It validates stage type, SPIR-V byte length, count limits, and uniform-block member counts. The writer is included in the Android `Falkana` target. This code has not yet been compiled in CI or exercised by Axmol's parser; treat it as implementation pending build verification.\n\n## Required implementation gates
 
 - Validate GLSL ES version/profile and stage before compilation.
 - Preserve defines, precision qualifiers, and source strings supplied through the original GLES ABI.

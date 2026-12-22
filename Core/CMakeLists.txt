@@ -204,6 +204,11 @@ add_test(NAME cocos_node_array_compat_tests COMMAND cocos_node_array_compat_test
 
 
 # Imported GLES semantic translation slice: object names, buffers and RGBA textures.
+# Manifest lookup/uniqueness contract for the exact imported GLES surface.
+add_executable(gd22081_gles_import_manifest_tests tests/gd22081_gles_import_manifest_tests.cpp)
+target_include_directories(gd22081_gles_import_manifest_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_import_manifest_tests COMMAND gd22081_gles_import_manifest_tests)
+
 add_executable(gd22081_gl_object_name_registry_tests tests/gd22081_gl_object_name_registry_tests.cpp)
 target_include_directories(gd22081_gl_object_name_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_gl_object_name_registry_tests COMMAND gd22081_gl_object_name_registry_tests)

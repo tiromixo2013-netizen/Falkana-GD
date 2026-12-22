@@ -150,6 +150,7 @@ public:
         state.linked = false;
         state.log.clear();
         state.uniformLocations.clear();
+        state.activeUniforms.clear();
         state.nextUniformLocation = 0;
 
         const Shader* vertex = nullptr;
@@ -200,11 +201,26 @@ public:
         return p == programs_.end() ? "Invalid program name." : p->second.log;
     }
 
+    // Populate only uniforms reported active by the linked SPIR-V reflection.
+    // Unknown GLES uniform names correctly resolve to -1.
+    bool setActiveUniforms(Name program, const std::vector<std::string>& names) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto p = programs_.find(program);
+        if (p == programs_.end() || !p->second.linked) return false;
+        p->second.activeUniforms.clear();
+        for (const auto& name : names)
+            if (!name.empty()) p->second.activeUniforms.insert(name);
+        p->second.uniformLocations.clear();
+        p->second.nextUniformLocation = 0;
+        return true;
+    }
+
     std::int32_t getUniformLocation(Name program, std::string name) {
         if (name.empty()) return -1;
         std::lock_guard<std::mutex> lock(mutex_);
         auto p = programs_.find(program);
-        if (p == programs_.end() || !p->second.linked) return -1;
+        if (p == programs_.end() || !p->second.linked ||
+            !p->second.activeUniforms.count(name)) return -1;
         auto found = p->second.uniformLocations.find(name);
         if (found != p->second.uniformLocations.end()) return found->second;
         const auto location = p->second.nextUniformLocation++;
@@ -254,6 +270,7 @@ private:
         std::unordered_set<Name> attached;
         std::map<std::string, std::uint32_t> attributeBindings;
         std::unordered_map<std::string, std::int32_t> uniformLocations;
+        std::unordered_set<std::string> activeUniforms;
         std::int32_t nextUniformLocation{0};
         std::string log;
         bool linked{false};

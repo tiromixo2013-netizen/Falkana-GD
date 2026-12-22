@@ -296,6 +296,22 @@ void Gd22081GlesTextureTranslator::texImage2D(
         }
     }
     (void)sourceBytes;
+    std::vector<std::vector<std::uint8_t>> nextMipPixels;
+    try {
+        nextMipPixels = allocateBase
+            ? std::vector<std::vector<std::uint8_t>>(fullMipLevels)
+            : stateIt->second.mipPixels;
+        if (static_cast<std::size_t>(level) >= nextMipPixels.size())
+            nextMipPixels.resize(static_cast<std::size_t>(level) + 1u);
+        if (pixels)
+            nextMipPixels[static_cast<std::size_t>(level)] = rgbaPixels;
+        else
+            nextMipPixels[static_cast<std::size_t>(level)].clear();
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return;
+    }
+
     std::vector<GraphicsCommand> batch;
     try {
         batch.reserve(allocateBase ? (pixels ? 3u : 2u) : (pixels ? 1u : 0u));
@@ -333,7 +349,8 @@ void Gd22081GlesTextureTranslator::texImage2D(
             upload.args[2] = static_cast<std::uint64_t>(level);
             upload.args[3] = 0;
             upload.args[4] = 0;
-            upload.payload = std::move(rgbaPixels);
+            upload.payload.resize(byteCount);
+            std::memcpy(upload.payload.data(), rgbaPixels.data(), byteCount);
             batch.emplace_back(std::move(upload));
         }
     } catch (const std::bad_alloc&) {
@@ -345,6 +362,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
         setError(OutOfMemory);
         return;
     }
+    state.mipPixels = std::move(nextMipPixels);
     if (allocateBase) {
         state.width = static_cast<std::uint32_t>(w);
         state.height = static_cast<std::uint32_t>(h);
@@ -354,6 +372,80 @@ void Gd22081GlesTextureTranslator::texImage2D(
     } else {
         state.levels = std::max(state.levels, static_cast<std::uint32_t>(level) + 1u);
     }
+}
+
+
+void Gd22081GlesTextureTranslator::generateMipmap(std::uint32_t target) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (target != Texture2D) { setError(InvalidEnum); return; }
+    const Name name = texture2DBindings_[activeTextureUnit_];
+    if (name == 0) { setError(InvalidOperation); return; }
+    auto found = textures_.find(name);
+    if (found == textures_.end() || !found->second.allocated ||
+        found->second.mipPixels.empty() || found->second.mipPixels[0].empty()) {
+        setError(InvalidOperation);
+        return;
+    }
+    auto& state = found->second;
+    if (state.allocatedMipLevels <= 1u) return;
+    std::vector<std::vector<std::uint8_t>> generated;
+    std::vector<GraphicsCommand> batch;
+    try {
+        generated = state.mipPixels;
+        generated.resize(state.allocatedMipLevels);
+        batch.reserve(state.allocatedMipLevels - 1u);
+        std::uint32_t srcWidth = state.width;
+        std::uint32_t srcHeight = state.height;
+        for (std::uint32_t level = 1; level < state.allocatedMipLevels; ++level) {
+            const std::uint32_t dstWidth = std::max(1u, srcWidth / 2u);
+            const std::uint32_t dstHeight = std::max(1u, srcHeight / 2u);
+            const auto& src = generated[level - 1u];
+            if (src.empty()) { setError(InvalidOperation); return; }
+            std::vector<std::uint8_t> dst(static_cast<std::size_t>(dstWidth) * dstHeight * 4u);
+            for (std::uint32_t y = 0; y < dstHeight; ++y) {
+                for (std::uint32_t x = 0; x < dstWidth; ++x) {
+                    const std::uint32_t x0 = x * 2u, y0 = y * 2u;
+                    const std::uint32_t x1 = std::min(x0 + 1u, srcWidth - 1u);
+                    const std::uint32_t y1 = std::min(y0 + 1u, srcHeight - 1u);
+                    const std::size_t offsets[4] = {
+                        (static_cast<std::size_t>(y0) * srcWidth + x0) * 4u,
+                        (static_cast<std::size_t>(y0) * srcWidth + x1) * 4u,
+                        (static_cast<std::size_t>(y1) * srcWidth + x0) * 4u,
+                        (static_cast<std::size_t>(y1) * srcWidth + x1) * 4u
+                    };
+                    auto* pixel = dst.data() + (static_cast<std::size_t>(y) * dstWidth + x) * 4u;
+                    for (std::size_t channel = 0; channel < 4u; ++channel) {
+                        const unsigned sum = src[offsets[0] + channel] + src[offsets[1] + channel] +
+                            src[offsets[2] + channel] + src[offsets[3] + channel];
+                        pixel[channel] = static_cast<std::uint8_t>((sum + 2u) / 4u);
+                    }
+                }
+            }
+            GraphicsCommand upload{};
+            upload.type = GraphicsCommandType::UploadTexture;
+            upload.object = name;
+            upload.args[0] = dstWidth;
+            upload.args[1] = dstHeight;
+            upload.args[2] = level;
+            upload.args[3] = 0;
+            upload.args[4] = 0;
+            upload.payload.resize(dst.size());
+            std::memcpy(upload.payload.data(), dst.data(), dst.size());
+            batch.emplace_back(std::move(upload));
+            generated[level] = std::move(dst);
+            srcWidth = dstWidth;
+            srcHeight = dstHeight;
+        }
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return;
+    }
+    if (!bridge_.submitBatch(std::move(batch))) {
+        setError(OutOfMemory);
+        return;
+    }
+    state.mipPixels = std::move(generated);
+    state.levels = state.allocatedMipLevels;
 }
 
 std::uint32_t Gd22081GlesTextureTranslator::getError() noexcept {

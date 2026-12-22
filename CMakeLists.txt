@@ -65,6 +65,59 @@ endif()
 
 add_subdirectory(Core)
 
+if(ANDROID)
+    # Reproducible Khronos shader toolchain. These are build-time dependencies
+    # of the Vulkan-only Android renderer; no GLES runtime library is linked.
+    set(SPIRV_HEADERS_SKIP_EXAMPLES ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        spirv_headers
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Headers.git
+        GIT_TAG ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(spirv_headers)
+    set(SPIRV-Headers_SOURCE_DIR "${spirv_headers_SOURCE_DIR}")
+
+    set(SPIRV_SKIP_TESTS ON CACHE BOOL "" FORCE)
+    set(SKIP_SPIRV_TOOLS_INSTALL ON CACHE BOOL "" FORCE)
+    set(SPIRV_TOOLS_BUILD_STATIC ON CACHE BOOL "" FORCE)
+    set(SPIRV_WERROR OFF CACHE BOOL "" FORCE)
+    set(SPIRV_BUILD_FUZZER OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        spirv_tools
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Tools.git
+        GIT_TAG v2026.5
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(spirv_tools)
+
+    set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
+    set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+    set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+    set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        glslang
+        GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+        GIT_TAG 16.6.0
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(glslang)
+
+    set(SPIRV_REFLECT_EXECUTABLE OFF CACHE BOOL "" FORCE)
+    set(SPIRV_REFLECT_STATIC_LIB ON CACHE BOOL "" FORCE)
+    set(SPIRV_REFLECT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(SPIRV_REFLECT_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        spirv_reflect
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Reflect.git
+        GIT_TAG add6af02277f4dbe88319e90612cdc1721bf9815
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(spirv_reflect)
+endif()
+
 # The first Android app milestone is a native Axmol boot scene. Gradle packaging
 # and the Java Activity are added as a separate integration layer.
 if(ANDROID)
@@ -86,6 +139,7 @@ if(ANDROID)
         EngineAdapter/Gd22081VulkanResourceStore.cpp
         EngineAdapter/Gd22081AxmolVulkanResourceExecutor.cpp
         EngineAdapter/Gd22081SpirvAxslcWriter.cpp
+        EngineAdapter/Gd22081EsslToSpirv.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp
@@ -101,7 +155,14 @@ if(ANDROID)
     target_compile_definitions(Falkana PRIVATE
         FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING=$<BOOL:${FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING}>
     )
-    target_link_libraries(Falkana PRIVATE axmol)
+    target_link_libraries(Falkana PRIVATE
+        axmol
+        glslang
+        SPIRV
+        glslang-default-resource-limits
+        SPIRV-Tools-static
+        spirv-reflect-static
+    )
 
     # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).
     # With Axmol embedded through FetchContent, _AX_ROOT can resolve relative to a

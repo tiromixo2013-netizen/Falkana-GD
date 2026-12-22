@@ -8,12 +8,12 @@
 #include <cstdint>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 namespace falkana::gd22081 {
 
-// GLES 2 TEXTURE_2D translation. This first slice intentionally supports the
-// portable RGBA/UNSIGNED_BYTE storage path only; unsupported formats fail
-// with the GLES error rather than being silently reinterpreted.
+// GLES 2 TEXTURE_2D translation. Supported unsigned-byte formats are converted
+// to RGBA8; unsupported formats fail with the GLES error rather than being reinterpreted.
 class Gd22081GlesTextureTranslator final {
 public:
     using Name = std::uint32_t;

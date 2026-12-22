@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Gd22081SpirvAxslcWriter.h"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -30,6 +32,7 @@ struct CompiledEsslShader
     std::vector<uint32_t> spirv;
     std::vector<ReflectedDescriptor> descriptors;
     std::vector<ReflectedInput> inputs;
+    StageReflection axslcReflection;
 };
 
 // Vulkan 1.1 path: accepts Vulkan-compatible GLSL ES (minimum #version 310 es).

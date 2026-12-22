@@ -85,6 +85,7 @@ if(ANDROID)
         EngineAdapter/Gd22PointerCompat.cpp
         EngineAdapter/Gd22081VulkanResourceStore.cpp
         EngineAdapter/Gd22081AxmolVulkanResourceExecutor.cpp
+        EngineAdapter/Gd22081SpirvAxslcWriter.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

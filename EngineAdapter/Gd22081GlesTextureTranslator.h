@@ -66,6 +66,7 @@ private:
         std::uint32_t width{0};
         std::uint32_t height{0};
         std::uint32_t levels{0};
+        std::uint32_t allocatedMipLevels{0};
         bool allocated{false};
         std::uint64_t minFilter{0};
         std::uint64_t magFilter{1};

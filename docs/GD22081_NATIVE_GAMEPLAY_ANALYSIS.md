@@ -90,6 +90,8 @@ The original target method is independently identified in the ELF symbol table a
 
 Further ARM64 inspection recovered `getEventKey(int,int)` at ELF VA `0x00864434`: it computes the 32-bit key `secondary * 10000 + playerMode`. The event method indexes its event maps with `(event, key)`, iterates the matching `EventTriggerInstance` vector, invokes a virtual callback through the game-layer vtable at byte offset `0x4d8`, and, when the third argument is nonzero, recursively dispatches the same event/secondary pair with mode zero. The key arithmetic is now ported as `makeOriginalGameEventKey` with defined 32-bit wrap semantics and compile-time tests.
 
-The virtual callback at vtable byte offset `0x4d8` is still not mapped to a verified Axmol-side operation. The event maps and instance ownership must be reconstructed before this routine can be considered live.
+The base-class target at vtable byte offset `0x4d8` is now identified from the relocated `GJBaseGameLayer` vtable: `GJBaseGameLayer::toggleGroupTriggered(int, bool, vector<int> const&, int, int)`, ELF VA `0x0085d5a4`, size `108` bytes. Its base implementation calls `toggleGroup(int,bool)` (ELF VA `0x0085d490`, size `276` bytes) and conditionally redispatches through the same virtual slot when its boolean argument is true. This identifies the base target but does not resolve subclass overrides or the original GameObject group/effect-manager ownership model.
+
+The event maps and `EventTriggerInstance` ownership still must be reconstructed before this routine can be considered live.
 
 This is a completed routine-level port, not yet a live gameplay hook: the callback still needs a compatible implementation for the original `GJBaseGameLayer` receiver and method behavior. It must not be wired to an Axmol node or guessed vtable slot.

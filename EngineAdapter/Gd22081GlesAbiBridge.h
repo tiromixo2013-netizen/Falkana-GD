@@ -69,4 +69,5 @@ FALKANA_GLES_EXPORT void glDisableVertexAttribArray(unsigned int index);
 FALKANA_GLES_EXPORT unsigned int glGetError(void);
 FALKANA_GLES_EXPORT void glGetIntegerv(unsigned int pname, int* data);
 FALKANA_GLES_EXPORT const unsigned char* glGetString(unsigned int name);
+FALKANA_GLES_EXPORT void* falkanaGetGlesProcAddress(const char* name);
 }

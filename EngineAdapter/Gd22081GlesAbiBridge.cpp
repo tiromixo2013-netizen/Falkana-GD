@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <cstring>
 
 namespace falkana::engine {
 
@@ -40,6 +41,7 @@ using Bridge = falkana::engine::Gd22081GlesAbiBridge;
 constexpr unsigned int GL_ARRAY_BUFFER_BINDING_VALUE = 0x8894;
 constexpr unsigned int GL_ELEMENT_ARRAY_BUFFER_BINDING_VALUE = 0x8895;
 constexpr unsigned int GL_TEXTURE_BINDING_2D_VALUE = 0x8069;
+constexpr unsigned int GL_ACTIVE_TEXTURE_VALUE = 0x84E0;
 constexpr unsigned int GL_MAX_VERTEX_ATTRIBS_VALUE = 0x8869;
 constexpr unsigned int GL_MAX_TEXTURE_IMAGE_UNITS_VALUE = 0x8872;
 constexpr unsigned int GL_VENDOR_VALUE = 0x1F00;
@@ -50,6 +52,10 @@ const unsigned char kVendor[] = "Falkana";
 const unsigned char kRenderer[] = "Axmol Vulkan 1.1";
 const unsigned char kVersion[] = "OpenGL ES 2.0 compatibility ABI (Vulkan translation)";
 const unsigned char kExtensions[] = "";
+
+template <typename Fn> void guarded(Fn&& fn) noexcept {
+    try { fn(); } catch (...) { Bridge::instance().setError(0x0505); }
+}
 
 bool validOutput(int count, const void* output) {
     if (count < 0 || (count > 0 && !output)) {
@@ -63,49 +69,47 @@ bool validOutput(int count, const void* output) {
 extern "C" {
 
 void glGenBuffers(int count, unsigned int* buffers) {
-    if (validOutput(count, buffers)) Bridge::instance().buffers().genBuffers(count, buffers);
+    guarded([&] { if (validOutput(count, buffers)) Bridge::instance().buffers().genBuffers(count, buffers); });
 }
 void glDeleteBuffers(int count, const unsigned int* buffers) {
-    if (validOutput(count, buffers)) Bridge::instance().buffers().deleteBuffers(count, buffers);
+    guarded([&] { if (validOutput(count, buffers)) Bridge::instance().buffers().deleteBuffers(count, buffers); });
 }
 void glBindBuffer(unsigned int target, unsigned int buffer) {
-    Bridge::instance().buffers().bindBuffer(target, buffer);
+    guarded([&] { Bridge::instance().buffers().bindBuffer(target, buffer); });
 }
 void glBufferData(unsigned int target, std::intptr_t size, const void* data, unsigned int usage) {
-    Bridge::instance().buffers().bufferData(target, size, data, usage);
+    guarded([&] { Bridge::instance().buffers().bufferData(target, size, data, usage); });
 }
 void glBufferSubData(unsigned int target, std::intptr_t offset, std::intptr_t size, const void* data) {
-    Bridge::instance().buffers().bufferSubData(target, offset, size, data);
+    guarded([&] { Bridge::instance().buffers().bufferSubData(target, offset, size, data); });
 }
 void glGenTextures(int count, unsigned int* textures) {
-    if (validOutput(count, textures)) Bridge::instance().textures().genTextures(count, textures);
+    guarded([&] { if (validOutput(count, textures)) Bridge::instance().textures().genTextures(count, textures); });
 }
 void glDeleteTextures(int count, const unsigned int* textures) {
-    if (validOutput(count, textures)) Bridge::instance().textures().deleteTextures(count, textures);
+    guarded([&] { if (validOutput(count, textures)) Bridge::instance().textures().deleteTextures(count, textures); });
 }
-void glActiveTexture(unsigned int texture) { Bridge::instance().textures().activeTexture(texture); }
-void glBindTexture(unsigned int target, unsigned int texture) { Bridge::instance().textures().bindTexture(target, texture); }
+void glActiveTexture(unsigned int texture) { guarded([&] { Bridge::instance().textures().activeTexture(texture); }); }
+void glBindTexture(unsigned int target, unsigned int texture) { guarded([&] { Bridge::instance().textures().bindTexture(target, texture); }); }
 void glTexParameteri(unsigned int target, unsigned int pname, int param) {
-    Bridge::instance().textures().texParameteri(target, pname, param);
+    guarded([&] { Bridge::instance().textures().texParameteri(target, pname, param); });
 }
 void glTexImage2D(unsigned int target, int level, int internalFormat, int width, int height,
                   int border, unsigned int format, unsigned int type, const void* pixels) {
-    Bridge::instance().textures().texImage2D(target, level, internalFormat, width, height,
-                                              border, format, type, pixels);
+    guarded([&] { Bridge::instance().textures().texImage2D(target, level, internalFormat, width, height,
+                                              border, format, type, pixels); });
 }
 void glVertexAttribPointer(unsigned int index, int size, unsigned int type,
                            unsigned char normalized, int stride, const void* pointer) {
-    auto& b = Bridge::instance();
-    const auto offset = reinterpret_cast<std::uintptr_t>(pointer);
-    if (offset > std::numeric_limits<std::size_t>::max()) {
-        b.setError(0x0501);
-        return;
-    }
-    b.vertexInput().vertexAttribPointer(index, size, type, normalized != 0, stride,
-        b.buffers().boundArrayBuffer(), static_cast<std::size_t>(offset));
+    guarded([&] {
+        auto& b = Bridge::instance();
+        const auto offset = reinterpret_cast<std::uintptr_t>(pointer);
+        b.vertexInput().vertexAttribPointer(index, size, type, normalized != 0, stride,
+            b.buffers().boundArrayBuffer(), static_cast<std::size_t>(offset));
+    });
 }
-void glEnableVertexAttribArray(unsigned int index) { Bridge::instance().vertexInput().enableVertexAttribArray(index); }
-void glDisableVertexAttribArray(unsigned int index) { Bridge::instance().vertexInput().disableVertexAttribArray(index); }
+void glEnableVertexAttribArray(unsigned int index) { guarded([&] { Bridge::instance().vertexInput().enableVertexAttribArray(index); }); }
+void glDisableVertexAttribArray(unsigned int index) { guarded([&] { Bridge::instance().vertexInput().disableVertexAttribArray(index); }); }
 unsigned int glGetError(void) { return Bridge::instance().getError(); }
 
 void glGetIntegerv(unsigned int pname, int* data) {
@@ -115,6 +119,7 @@ void glGetIntegerv(unsigned int pname, int* data) {
     case GL_ARRAY_BUFFER_BINDING_VALUE: *data = static_cast<int>(b.buffers().boundArrayBuffer()); break;
     case GL_ELEMENT_ARRAY_BUFFER_BINDING_VALUE: *data = static_cast<int>(b.buffers().boundElementBuffer()); break;
     case GL_TEXTURE_BINDING_2D_VALUE: *data = static_cast<int>(b.textures().boundTexture2D()); break;
+    case GL_ACTIVE_TEXTURE_VALUE: *data = static_cast<int>(0x84C0u + b.textures().activeTextureUnit()); break;
     case GL_MAX_VERTEX_ATTRIBS_VALUE: *data = static_cast<int>(b.vertexInput().maxAttributes()); break;
     case GL_MAX_TEXTURE_IMAGE_UNITS_VALUE: *data = static_cast<int>(falkana::gd22081::Gd22081GlesTextureTranslator::MinimumTextureUnits); break;
     default: b.setError(0x0500); break;
@@ -130,4 +135,28 @@ const unsigned char* glGetString(unsigned int name) {
     }
 }
 
+
+void* falkanaGetGlesProcAddress(const char* name) {
+    if (!name) return nullptr;
+#define FALKANA_GLES_PROC(symbol) if (std::strcmp(name, #symbol) == 0) return reinterpret_cast<void*>(&symbol)
+    FALKANA_GLES_PROC(glGenBuffers);
+    FALKANA_GLES_PROC(glDeleteBuffers);
+    FALKANA_GLES_PROC(glBindBuffer);
+    FALKANA_GLES_PROC(glBufferData);
+    FALKANA_GLES_PROC(glBufferSubData);
+    FALKANA_GLES_PROC(glGenTextures);
+    FALKANA_GLES_PROC(glDeleteTextures);
+    FALKANA_GLES_PROC(glActiveTexture);
+    FALKANA_GLES_PROC(glBindTexture);
+    FALKANA_GLES_PROC(glTexParameteri);
+    FALKANA_GLES_PROC(glTexImage2D);
+    FALKANA_GLES_PROC(glVertexAttribPointer);
+    FALKANA_GLES_PROC(glEnableVertexAttribArray);
+    FALKANA_GLES_PROC(glDisableVertexAttribArray);
+    FALKANA_GLES_PROC(glGetError);
+    FALKANA_GLES_PROC(glGetIntegerv);
+    FALKANA_GLES_PROC(glGetString);
+#undef FALKANA_GLES_PROC
+    return nullptr;
+}
 } // extern "C"

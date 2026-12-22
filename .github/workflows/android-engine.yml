@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice, touch-audio-compat]
+    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice, touch-audio-compat, shader-spirv-axs-bridge]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'
@@ -191,6 +191,14 @@ jobs:
                           check=True)
               print(f'{apk}: Vulkan-only native ELF boundary verified')
           PY
+
+      - name: Verify exported GLES ABI thunks
+        run: |
+          set -euo pipefail
+          ELF="build/android-vk/Falkana/libFalkana.so"
+          if [ ! -f "$ELF" ]; then ELF="$(find build/android-vk -name libFalkana.so -type f | head -n 1)"; fi
+          test -n "$ELF"
+          python3 tools/verify_gles_abi_exports.py --elf "$ELF"
 
       - name: Upload Falkana APK
         uses: actions/upload-artifact@v4

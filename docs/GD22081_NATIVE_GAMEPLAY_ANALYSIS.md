@@ -86,4 +86,6 @@ The ARM64 body of `PlayerObject::gameEventTriggered(int,int)` is a small, fully 
 
 `EngineAdapter/Gd22081PlayerObjectGameEventBridge.h` now implements this exact bounded forwarding decision and exposes a callback boundary for the original game-layer operation. Its tests cover the forwarded values, null-layer no-op, missing callback, and truncated object bytes.
 
-This is a completed routine-level port, not yet a live gameplay hook: the callback still needs a verified implementation for the original `GJBaseGameLayer` receiver and method ABI. It must not be wired to an Axmol node or guessed vtable slot.
+The original target method is independently identified in the ELF symbol table as `GJBaseGameLayer::gameEventTriggered(GJGameEvent, int, int)`, ELF VA `0x00889614`, size `1360` bytes. The bridge records this address/size as audit metadata and does not invoke it directly.
+
+This is a completed routine-level port, not yet a live gameplay hook: the callback still needs a compatible implementation for the original `GJBaseGameLayer` receiver and method behavior. It must not be wired to an Axmol node or guessed vtable slot.

@@ -17,6 +17,16 @@ public:
     std::vector<GraphicsCommand> commands;
 };
 
+static bool payloadEquals(const std::vector<std::byte>& actual,
+                          std::initializer_list<std::uint8_t> expected) {
+    if (actual.size() != expected.size()) return false;
+    std::size_t i = 0;
+    for (const auto value : expected) {
+        if (std::to_integer<std::uint8_t>(actual[i++]) != value) return false;
+    }
+    return true;
+}
+
 int main() {
     GraphicsCommandBridge bridge;
     GlObjectNameRegistry names;
@@ -115,7 +125,7 @@ int main() {
     assert(bridge.flush(sink));
     const auto& paddedUpload = sink.commands.back();
     assert(paddedUpload.type == GraphicsCommandType::UploadTexture);
-    assert((paddedUpload.payload == std::vector<std::uint8_t>{10,20,30,255,40,50,60,255}));
+    assert(payloadEquals(paddedUpload.payload, {10,20,30,255,40,50,60,255}));
 
     gl.pixelStorei(Gd22081GlesTextureTranslator::UnpackAlignment, 1);
     assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
@@ -126,8 +136,7 @@ int main() {
         Gd22081GlesTextureTranslator::UnsignedByte, tightlyPackedRgb.data());
     assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
     assert(bridge.flush(sink));
-    assert((sink.commands.back().payload ==
-        std::vector<std::uint8_t>{1,2,3,255,4,5,6,255}));
+    assert(payloadEquals(sink.commands.back().payload, {1,2,3,255,4,5,6,255}));
     gl.pixelStorei(Gd22081GlesTextureTranslator::UnpackAlignment, 3);
     assert(gl.getError() == Gd22081GlesTextureTranslator::InvalidValue);
     gl.pixelStorei(0x0CF4u, 4);
@@ -151,8 +160,7 @@ int main() {
     assert(bridge.flush(sink));
     assert(sink.commands.back().type == GraphicsCommandType::UploadTexture);
     assert(sink.commands.back().args[2] == 1);
-    assert((sink.commands.back().payload ==
-        std::vector<std::uint8_t>{139,139,139,255}));
+    assert(payloadEquals(sink.commands.back().payload, {139,139,139,255}));
 
     const std::array<std::uint32_t, 2> duplicateDeletes{texture, texture};
     gl.deleteTextures(2, duplicateDeletes.data());

@@ -2,6 +2,7 @@
 
 #include "CocosNodeBindingRegistry.h"
 
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
@@ -40,6 +41,44 @@ const void* originalChildForAxmolNodeByTag(
     if (!child || child->getParent() != &parent)
         return nullptr;
     return originalIdentityForAxmolNode(*child, registry);
+}
+
+
+template <class NodeType>
+const void* originalChildForAxmolNodeByName(
+    const NodeType& parent, std::string_view name,
+    const CocosNodeBindingRegistry& registry) {
+    auto* child = parent.getChildByName(name);
+    if (!child || child->getParent() != &parent)
+        return nullptr;
+    return originalIdentityForAxmolNode(*child, registry);
+}
+
+template <class NodeType>
+const void* originalChildForAxmolNodeAtIndex(
+    const NodeType& parent, std::size_t index,
+    const CocosNodeBindingRegistry& registry) {
+    const auto& children = parent.getChildren();
+    if (index >= static_cast<std::size_t>(children.size()))
+        return nullptr;
+    auto* child = children.at(static_cast<decltype(children.size())>(index));
+    if (!child || child->getParent() != &parent)
+        return nullptr;
+    return originalIdentityForAxmolNode(*child, registry);
+}
+
+template <class NodeType>
+std::size_t mappedAxmolChildCount(
+    const NodeType& parent, const CocosNodeBindingRegistry& registry) {
+    const auto& children = parent.getChildren();
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < static_cast<std::size_t>(children.size()); ++i) {
+        auto* child = children.at(static_cast<decltype(children.size())>(i));
+        if (child && child->getParent() == &parent &&
+            originalIdentityForAxmolNode(*child, registry))
+            ++count;
+    }
+    return count;
 }
 
 template <class NodeType>

@@ -54,17 +54,6 @@ void Gd22081GlesVertexInputTranslator::vertexAttribPointer(
         return;
     }
 
-    auto stateIt = attributes_.end();
-    bool inserted = false;
-    try {
-        auto result = attributes_.try_emplace(index);
-        stateIt = result.first;
-        inserted = result.second;
-    } catch (const std::bad_alloc&) {
-        setError(OutOfMemory);
-        return;
-    }
-
     GraphicsCommand command{};
     command.type = GraphicsCommandType::SetVertexAttribute;
     command.object = arrayBuffer;
@@ -75,13 +64,11 @@ void Gd22081GlesVertexInputTranslator::vertexAttribPointer(
     command.args[1] = static_cast<std::uint32_t>(stride);
     command.args[2] = byteOffset;
     if (!bridge_.submit(std::move(command))) {
-        if (inserted)
-            attributes_.erase(stateIt);
         setError(OutOfMemory);
         return;
     }
 
-    auto& state = stateIt->second;
+    auto& state = attributes_[index];
     state.buffer = arrayBuffer;
     state.size = static_cast<std::uint32_t>(size);
     state.type = type;
@@ -97,26 +84,20 @@ void Gd22081GlesVertexInputTranslator::enableVertexAttribArray(std::uint32_t ind
         setError(InvalidValue);
         return;
     }
-    decltype(attributes_)::iterator stateIt;
-    bool inserted = false;
-    try {
-        auto result = attributes_.try_emplace(index);
-        stateIt = result.first;
-        inserted = result.second;
-    } catch (const std::bad_alloc&) {
-        setError(OutOfMemory);
-        return;
-    }
     GraphicsCommand command{};
     command.type = GraphicsCommandType::EnableVertexAttribute;
     command.first = index;
     if (!bridge_.submit(std::move(command))) {
-        if (inserted)
-            attributes_.erase(stateIt);
         setError(OutOfMemory);
         return;
     }
-    stateIt->second.enabled = true;
+    try {
+        attributes_[index].enabled = true;
+    } catch (const std::bad_alloc&) {
+        // The command is already queued; preserve a consistent state by
+        // reporting OOM and leave the command pending for diagnostics/recovery.
+        setError(OutOfMemory);
+    }
 }
 
 void Gd22081GlesVertexInputTranslator::disableVertexAttribArray(std::uint32_t index) {
@@ -125,26 +106,18 @@ void Gd22081GlesVertexInputTranslator::disableVertexAttribArray(std::uint32_t in
         setError(InvalidValue);
         return;
     }
-    decltype(attributes_)::iterator stateIt;
-    bool inserted = false;
-    try {
-        auto result = attributes_.try_emplace(index);
-        stateIt = result.first;
-        inserted = result.second;
-    } catch (const std::bad_alloc&) {
-        setError(OutOfMemory);
-        return;
-    }
     GraphicsCommand command{};
     command.type = GraphicsCommandType::DisableVertexAttribute;
     command.first = index;
     if (!bridge_.submit(std::move(command))) {
-        if (inserted)
-            attributes_.erase(stateIt);
         setError(OutOfMemory);
         return;
     }
-    stateIt->second.enabled = false;
+    try {
+        attributes_[index].enabled = false;
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+    }
 }
 
 std::uint32_t Gd22081GlesVertexInputTranslator::getError() noexcept {

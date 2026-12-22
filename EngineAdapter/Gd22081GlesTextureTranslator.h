@@ -20,6 +20,19 @@ public:
     static constexpr std::uint32_t Texture2D = 0x0DE1;
     static constexpr std::uint32_t RGBA = 0x1908;
     static constexpr std::uint32_t UnsignedByte = 0x1401;
+    static constexpr std::uint32_t TextureMinFilter = 0x2801;
+    static constexpr std::uint32_t TextureMagFilter = 0x2800;
+    static constexpr std::uint32_t TextureWrapS = 0x2802;
+    static constexpr std::uint32_t TextureWrapT = 0x2803;
+    static constexpr std::int32_t Nearest = 0x2600;
+    static constexpr std::int32_t Linear = 0x2601;
+    static constexpr std::int32_t NearestMipmapNearest = 0x2700;
+    static constexpr std::int32_t LinearMipmapNearest = 0x2701;
+    static constexpr std::int32_t NearestMipmapLinear = 0x2702;
+    static constexpr std::int32_t LinearMipmapLinear = 0x2703;
+    static constexpr std::int32_t Repeat = 0x2901;
+    static constexpr std::int32_t ClampToEdge = 0x812F;
+    static constexpr std::int32_t MirroredRepeat = 0x8370;
     static constexpr std::uint32_t NoError = 0;
     static constexpr std::uint32_t InvalidEnum = 0x0500;
     static constexpr std::uint32_t InvalidValue = 0x0501;
@@ -39,6 +52,7 @@ public:
     void genTextures(std::int32_t count, Name* output);
     void deleteTextures(std::int32_t count, const Name* textures);
     void bindTexture(std::uint32_t target, Name texture);
+    void texParameteri(std::uint32_t target, std::uint32_t pname, std::int32_t param);
     void texImage2D(std::uint32_t target, std::int32_t level,
                     std::int32_t internalFormat, std::int32_t width,
                     std::int32_t height, std::int32_t border,
@@ -53,6 +67,11 @@ private:
         std::uint32_t height{0};
         std::uint32_t levels{0};
         bool allocated{false};
+        std::uint64_t minFilter{0};
+        std::uint64_t magFilter{1};
+        std::uint64_t mipFilter{1};
+        std::uint64_t wrapS{0};
+        std::uint64_t wrapT{0};
     };
 
     void setError(std::uint32_t error) noexcept;

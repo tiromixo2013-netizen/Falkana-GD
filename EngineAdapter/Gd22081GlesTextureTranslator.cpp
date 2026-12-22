@@ -114,7 +114,11 @@ void Gd22081GlesTextureTranslator::texImage2D(
     create.args[5] = FalkanaRgba8;
     create.args[6] = FalkanaReadOnly;
     create.args[7] = FalkanaTexture2D;
-    if (!bridge_.submit(std::move(create))) {
+    std::vector<GraphicsCommand> batch;
+    try {
+        batch.reserve(pixels ? 2u : 1u);
+        batch.emplace_back(std::move(create));
+    } catch (const std::bad_alloc&) {
         setError(OutOfMemory);
         return;
     }
@@ -135,10 +139,16 @@ void Gd22081GlesTextureTranslator::texImage2D(
             return;
         }
         std::memcpy(upload.payload.data(), pixels, byteCount);
-        if (!bridge_.submit(std::move(upload))) {
+        try {
+            batch.emplace_back(std::move(upload));
+        } catch (const std::bad_alloc&) {
             setError(OutOfMemory);
             return;
         }
+    }
+    if (!bridge_.submitBatch(std::move(batch))) {
+        setError(OutOfMemory);
+        return;
     }
     state.width = static_cast<std::uint32_t>(w);
     state.height = static_cast<std::uint32_t>(h);

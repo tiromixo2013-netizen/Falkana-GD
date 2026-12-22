@@ -113,7 +113,7 @@ bool rewriteLegacyEssl(std::string_view source, EShLanguage stage, std::string& 
     {
         const auto end = rewritten.find('\n');
         rewritten.insert(end == std::string::npos ? rewritten.size() : end + 1,
-                         "layout(location = 0) out vec4 falkanaFragColor;\\n");
+                         "layout(location = 0) out vec4 falkanaFragColor;\n");
     }
     return true;
 }

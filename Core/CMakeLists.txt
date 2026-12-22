@@ -162,6 +162,10 @@ target_include_directories(gd22081_autorelease_pool_tests PRIVATE ${CMAKE_CURREN
 target_link_libraries(gd22081_autorelease_pool_tests PRIVATE falkana_core)
 add_test(NAME gd22081_autorelease_pool_tests COMMAND gd22081_autorelease_pool_tests)
 
+add_executable(gd22081_player_object_snapshot_reader_tests tests/gd22081_player_object_snapshot_reader_tests.cpp)
+target_include_directories(gd22081_player_object_snapshot_reader_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_player_object_snapshot_reader_tests COMMAND gd22081_player_object_snapshot_reader_tests)
+
 add_executable(gd22081_ccnode_abi_tests tests/gd22081_ccnode_abi_tests.cpp)
 target_include_directories(gd22081_ccnode_abi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_ccnode_abi_tests COMMAND gd22081_ccnode_abi_tests)

@@ -62,6 +62,13 @@ public:
 
     // Original Cocos identity -> Axmol node lifecycle bridge. These calls do
     // not reinterpret original pointers and do not transfer ownership.
+    // Create and attach an Axmol shadow for one original Cocos node.
+    // factory must return an Axmol node with the normal Axmol create()/autorelease
+    // contract. The original pointer is used only as an identity key.
+    bool createShadowNodeForOriginal(
+        const void* original, const void* originalParent,
+        const std::function<ax::Node*()>& factory,
+        int localZOrder = 0, int tag = 0);
     bool bindOriginalNode(const void* original, ax::Node& node,
                          compat::CocosNodeBindingRegistry::Ownership ownership) {
         return _nodeTree.registerNode(original, node, ownership);

@@ -415,6 +415,43 @@ bool Gd22AxmolRuntime::synchronizeOriginalNodeState(
     return true;
 }
 
+bool Gd22AxmolRuntime::snapshotShadowNodeStateForOriginal(
+    const void* original, compat::CocosNodeState& destination) const {
+    const auto* node = resolveOriginalNode(original);
+    if (!node)
+        return false;
+
+    compat::CocosNodeState snapshot;
+    snapshot.position = node->getPosition();
+    snapshot.anchorPoint = node->getAnchorPoint();
+    snapshot.contentSize = node->getContentSize();
+    snapshot.color = node->getColor();
+    snapshot.rotation = node->getRotation();
+    snapshot.scaleX = node->getScaleX();
+    snapshot.scaleY = node->getScaleY();
+    snapshot.skewX = node->getSkewX();
+    snapshot.skewY = node->getSkewY();
+    snapshot.localZOrder = node->getLocalZOrder();
+    snapshot.tag = node->getTag();
+    snapshot.opacity = node->getOpacity();
+    snapshot.visible = node->isVisible();
+    snapshot.cascadeColor = node->isCascadeColorEnabled();
+    snapshot.cascadeOpacity = node->isCascadeOpacityEnabled();
+    snapshot.ignoreAnchorPointForPosition = node->isIgnoreAnchorPointForPosition();
+
+    // Publish only after a complete snapshot has been assembled and checked.
+    if (!std::isfinite(snapshot.position.x) || !std::isfinite(snapshot.position.y) ||
+        !std::isfinite(snapshot.anchorPoint.x) || !std::isfinite(snapshot.anchorPoint.y) ||
+        !std::isfinite(snapshot.contentSize.x) || !std::isfinite(snapshot.contentSize.y) ||
+        snapshot.contentSize.x < 0.0f || snapshot.contentSize.y < 0.0f ||
+        !std::isfinite(snapshot.rotation) || !std::isfinite(snapshot.scaleX) ||
+        !std::isfinite(snapshot.scaleY) || !std::isfinite(snapshot.skewX) ||
+        !std::isfinite(snapshot.skewY))
+        return false;
+    destination = snapshot;
+    return true;
+}
+
 bool Gd22AxmolRuntime::setVisibleForOriginalNode(const void* original, bool visible) {
     auto* node = resolveOriginalNode(original);
     if (!node)

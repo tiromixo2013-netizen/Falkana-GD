@@ -4,6 +4,7 @@
 #include <limits>
 #include <new>
 #include <vector>
+#include <unordered_set>
 
 namespace falkana::gd22081 {
 
@@ -37,20 +38,33 @@ void Gd22081GlesTextureTranslator::deleteTextures(
         setError(InvalidValue);
         return;
     }
-    for (std::int32_t i = 0; i < count; ++i) {
-        const Name name = textures[i];
-        if (name == 0)
-            continue;
-        const auto state = textures_.find(name);
-        if (state != textures_.end() && state->second.allocated) {
-            GraphicsCommand command{};
-            command.type = GraphicsCommandType::DeleteTexture;
-            command.object = name;
-            if (!bridge_.submit(std::move(command))) {
-                setError(OutOfMemory);
-                return;
+    std::vector<GraphicsCommand> batch;
+    std::unordered_set<Name> unique;
+    try {
+        batch.reserve(static_cast<std::size_t>(count));
+        unique.reserve(static_cast<std::size_t>(count));
+        for (std::int32_t i = 0; i < count; ++i) {
+            const Name name = textures[i];
+            if (name == 0 || !unique.insert(name).second)
+                continue;
+            const auto state = textures_.find(name);
+            if (state != textures_.end() && state->second.allocated) {
+                GraphicsCommand command{};
+                command.type = GraphicsCommandType::DeleteTexture;
+                command.object = name;
+                batch.emplace_back(std::move(command));
             }
         }
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return;
+    }
+    // Do not partially delete names if queue allocation fails.
+    if (!bridge_.submitBatch(std::move(batch))) {
+        setError(OutOfMemory);
+        return;
+    }
+    for (Name name : unique) {
         textures_.erase(name);
         names_.erase(GlObjectNamespace::Texture, name);
         if (texture2D_ == name)
@@ -68,8 +82,14 @@ void Gd22081GlesTextureTranslator::bindTexture(std::uint32_t target, Name textur
         setError(InvalidOperation);
         return;
     }
-    if (texture != 0)
-        textures_.try_emplace(texture);
+    if (texture != 0) {
+        try {
+            textures_.try_emplace(texture);
+        } catch (const std::bad_alloc&) {
+            setError(OutOfMemory);
+            return;
+        }
+    }
     texture2D_ = texture;
 
 }
@@ -154,7 +174,16 @@ void Gd22081GlesTextureTranslator::texImage2D(
         return;
     }
     const std::size_t byteCount = w * h * 4u;
-    auto& state = textures_[texture2D_];
+    auto stateIt = textures_.find(texture2D_);
+    if (stateIt == textures_.end()) {
+        try {
+            stateIt = textures_.try_emplace(texture2D_).first;
+        } catch (const std::bad_alloc&) {
+            setError(OutOfMemory);
+            return;
+        }
+    }
+    auto& state = stateIt->second;
     GraphicsCommand create{};
     create.type = GraphicsCommandType::CreateTexture;
     create.object = texture2D_;

@@ -34,6 +34,8 @@ int main() {
     assert(state.attachShader(program, fs));
     assert(state.bindAttributeLocation(program, 0, "a_position"));
     assert(state.linkProgram(program) && state.programLinkStatus(program));
+    assert(state.setActiveUniforms(program, {"u_color"}));
+    assert(state.getUniformLocation(program, "u_missing") == -1);
     assert(state.getUniformLocation(program, "u_color") == 0);
     assert(state.getUniformLocation(program, "u_color") == 0);
     assert(state.useProgram(program) && state.currentProgram() == program);

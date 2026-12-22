@@ -1,5 +1,7 @@
 #include "AxmolGdLevelScene.h"
 
+#include "Gd22081GlesAbiBridge.h"
+
 #include "AxmolGdLevelLoader.h"
 #include "Gd22AxmolRuntime.h"
 #include "GdObjectSpriteCatalog.h"

@@ -59,6 +59,65 @@ EShLanguage toGlslangStage(uint32_t stageFourCC)
     }
 }
 
+bool rewriteLegacyEssl(std::string_view source, EShLanguage stage, std::string& rewritten, std::string& diagnostics)
+{
+    const auto versionPos = source.find("#version");
+    if (versionPos == std::string_view::npos)
+    {
+        diagnostics = "Legacy ESSL source must declare #version 100 or #version 300 es.";
+        return false;
+    }
+    const auto lineEnd = source.find('\n', versionPos);
+    const auto versionLine = source.substr(versionPos, lineEnd == std::string_view::npos ? source.size() - versionPos : lineEnd - versionPos);
+    const bool legacy100 = versionLine.find("100") != std::string_view::npos;
+    const bool legacy300 = versionLine.find("300") != std::string_view::npos;
+    if (!legacy100 && !legacy300)
+    {
+        diagnostics = "Only ESSL 100/300 legacy source is handled by this compatibility rewrite.";
+        return false;
+    }
+
+    rewritten.assign(source);
+    const auto versionEnd = lineEnd == std::string_view::npos ? rewritten.size() : lineEnd;
+    rewritten.replace(versionPos, versionEnd - versionPos, "#version 310 es");
+
+    // Token-aware replacements: comments and quoted strings are copied unchanged.
+    std::string body;
+    body.reserve(rewritten.size() + 96);
+    bool lineComment = false, blockComment = false;
+    for (size_t i = 0; i < rewritten.size();)
+    {
+        if (lineComment) { char ch = rewritten[i++]; body += ch; if (ch == '\n') lineComment = false; continue; }
+        if (blockComment) { if (i + 1 < rewritten.size() && rewritten[i] == '*' && rewritten[i + 1] == '/') { body += "*/"; i += 2; blockComment = false; } else body += rewritten[i++]; continue; }
+        if (i + 1 < rewritten.size() && rewritten[i] == '/' && rewritten[i + 1] == '/') { body += "//"; i += 2; lineComment = true; continue; }
+        if (i + 1 < rewritten.size() && rewritten[i] == '/' && rewritten[i + 1] == '*') { body += "/*"; i += 2; blockComment = true; continue; }
+        if (rewritten[i] == '"' || rewritten[i] == '\'') { const char quote = rewritten[i]; body += rewritten[i++]; while (i < rewritten.size()) { char ch = rewritten[i++]; body += ch; if (ch == '\\' && i < rewritten.size()) body += rewritten[i++]; else if (ch == quote) break; } continue; }
+        const unsigned char ch = static_cast<unsigned char>(rewritten[i]);
+        if (std::isalpha(ch) || ch == '_')
+        {
+            const size_t begin = i++;
+            while (i < rewritten.size()) { const unsigned char next = static_cast<unsigned char>(rewritten[i]); if (!std::isalnum(next) && next != '_') break; ++i; }
+            const std::string_view token(rewritten.data() + begin, i - begin);
+            if (token == "attribute" && stage == EShLangVertex) body += "in";
+            else if (token == "varying") body += stage == EShLangVertex ? "out" : "in";
+            else if (token == "texture2D" || token == "textureCube") body += "texture";
+            else if (token == "gl_FragColor" && stage == EShLangFragment) body += "falkanaFragColor";
+            else if (token == "gl_FragData") { diagnostics = "gl_FragData requires multiple explicit Vulkan fragment outputs and is not supported by this rewrite."; return false; }
+            else body.append(token);
+            continue;
+        }
+        body += rewritten[i++];
+    }
+    rewritten.swap(body);
+    if (stage == EShLangFragment && rewritten.find("falkanaFragColor") != std::string::npos)
+    {
+        const auto end = rewritten.find('\n');
+        rewritten.insert(end == std::string::npos ? rewritten.size() : end + 1,
+                         "layout(location = 0) out vec4 falkanaFragColor;\\n");
+    }
+    return true;
+}
+
 bool isVulkanEssl310OrNewer(std::string_view source, std::string& diagnostics)
 {
     const auto versionPos = source.find("#version");
@@ -390,7 +449,15 @@ bool compileEsslToSpirv(std::string_view source,
         diagnostics = "Shader source is empty.";
         return false;
     }
-    if (!isVulkanEssl310OrNewer(source, diagnostics) || !ensureGlslang(diagnostics))
+    std::string rewrittenSource;
+    if (!isVulkanEssl310OrNewer(source, diagnostics))
+    {
+        diagnostics.clear();
+        if (!rewriteLegacyEssl(source, stage, rewrittenSource, diagnostics))
+            return false;
+        source = rewrittenSource;
+    }
+    if (!ensureGlslang(diagnostics))
         return false;
 
     if (source.size() > static_cast<size_t>(INT_MAX))

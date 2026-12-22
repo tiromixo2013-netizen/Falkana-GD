@@ -101,7 +101,7 @@ std::string stageName(EShLanguage stage)
     }
 }
 
-bool copyAxslcName(char (&destination)[axslc::SC_NAME_LEN], const char* source, std::string& error)
+bool copyAxslcName(char (&destination)[SC_NAME_LEN], const char* source, std::string& error)
 {
     if (!source || !*source)
     {
@@ -196,7 +196,7 @@ bool buildAxslcReflection(const SpvReflectShaderModule& module,
 {
     reflection = {};
     std::memcpy(reflection.header.name, "FalkanaSPIRV", sizeof("FalkanaSPIRV"));
-    if (stageFourCC == axslc::SC_STAGE_COMPUTE && module.entry_point_count)
+    if (stageFourCC == SC_STAGE_COMPUTE && module.entry_point_count)
     {
         const auto& local = module.entry_points[0].local_size;
         reflection.header.compute_local_size[0] = static_cast<uint16_t>(local.x);

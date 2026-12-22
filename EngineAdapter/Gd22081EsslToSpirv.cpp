@@ -536,6 +536,13 @@ bool compileEsslToSpirv(std::string_view source,
         return false;
     }
 
+    if (!buildSpirvAxslcArchive(stageFourCC, output.spirv, output.axslcReflection,
+                                output.axslcArchive, diagnostics))
+    {
+        output = {};
+        return false;
+    }
+
     return true;
 }
 }  // namespace falkana::shader

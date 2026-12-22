@@ -160,6 +160,19 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
     case GraphicsCommandType::DeleteTexture:
         return store_.deleteTexture(command.object);
 
+    case GraphicsCommandType::SetTextureParameter: {
+        if (command.args[0] > 1 || command.args[1] > 1 ||
+            command.args[2] > 3 || command.args[3] > 2 || command.args[4] > 2)
+            return false;
+        ax::rhi::SamplerDesc sampler{};
+        sampler.minFilter = static_cast<ax::rhi::SamplerFilter>(command.args[0]);
+        sampler.magFilter = static_cast<ax::rhi::SamplerFilter>(command.args[1]);
+        sampler.mipFilter = static_cast<ax::rhi::SamplerFilter>(command.args[2]);
+        sampler.sAddressMode = static_cast<ax::rhi::SamplerAddressMode>(command.args[3]);
+        sampler.tAddressMode = static_cast<ax::rhi::SamplerAddressMode>(command.args[4]);
+        return store_.updateTextureSampler(command.object, sampler);
+    }
+
     case GraphicsCommandType::UploadTexture: {
         if (command.payload.empty() ||
             command.args[0] > static_cast<std::uint64_t>(std::numeric_limits<int>::max()) ||

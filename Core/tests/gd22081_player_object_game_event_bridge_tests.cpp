@@ -30,6 +30,10 @@ int main() {
     using namespace falkana::gd22081::abi;
     static_assert(OriginalGameLayerEventMethodElfVa == 0x00889614);
     static_assert(OriginalGameLayerEventMethodSize == 1360);
+    static_assert(OriginalGetEventKeyElfVa == 0x00864434);
+    static_assert(OriginalToggleGroupTriggeredElfVa == 0x0085d5a4);
+    static_assert(OriginalToggleGroupTriggeredSize == 108);
+    static_assert(OriginalGameLayerToggleGroupVtableByteOffset == 0x4d8);
     static_assert(makeOriginalGameEventKey(3, 2) == 30002);
     static_assert(makeOriginalGameEventKey(0, 1) == 1);
     static_assert(makeOriginalGameEventKey(-1, 0) ==

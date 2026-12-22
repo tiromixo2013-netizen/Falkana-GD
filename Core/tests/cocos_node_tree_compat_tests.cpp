@@ -71,4 +71,28 @@ int main() {
     assert(!registry.findOriginal(&originalGrandchild));
     assert(registry.resolve(*stale) == nullptr);
     assert(!tree.attach(&originalParent, &originalChild, parent, child, 0, 0));
+
+    // Explicit subtree invalidation is used when a runtime-owned root is
+    // destroyed by its Axmol parent. It must invalidate every identity while
+    // leaving the still-live fake tree untouched until the owner removes it.
+    int originalRoot{}, originalNested{}, originalLeaf{};
+    FakeNode root, nested, leaf;
+    assert(tree.registerNode(&originalRoot, root, Registry::Ownership::AdapterOwned));
+    assert(tree.registerNode(&originalNested, nested, Registry::Ownership::AdapterOwned));
+    assert(tree.registerNode(&originalLeaf, leaf, Registry::Ownership::AdapterOwned));
+    assert(tree.attach(&originalRoot, &originalNested, root, nested, 0, 1));
+    assert(tree.attach(&originalNested, &originalLeaf, nested, leaf, 0, 2));
+    const auto staleRoot = registry.findOriginal(&originalRoot);
+    const auto staleNested = registry.findOriginal(&originalNested);
+    const auto staleLeaf = registry.findOriginal(&originalLeaf);
+    assert(staleRoot && staleNested && staleLeaf);
+    assert(tree.unbindSubtreeMappings(root));
+    assert(!registry.findOriginal(&originalRoot));
+    assert(!registry.findOriginal(&originalNested));
+    assert(!registry.findOriginal(&originalLeaf));
+    assert(registry.resolve(*staleRoot) == nullptr);
+    assert(registry.resolve(*staleNested) == nullptr);
+    assert(registry.resolve(*staleLeaf) == nullptr);
+    assert(nested.getParent() == &root);
+    assert(leaf.getParent() == &nested);
 }

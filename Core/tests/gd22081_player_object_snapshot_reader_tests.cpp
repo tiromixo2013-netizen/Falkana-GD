@@ -1,0 +1,61 @@
+#include "Gd22081PlayerObjectSnapshotReader.h"
+
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+int main() {
+    using namespace falkana::gd22081::abi;
+
+    std::array<std::byte, 0x0c20> storage{};
+    const auto putDouble = [&storage](PlayerObjectField field, double value) {
+        std::memcpy(storage.data() + offsetOf(field), &value, sizeof(value));
+    };
+    const auto putFlag = [&storage](PlayerObjectField field, std::uint8_t value) {
+        std::memcpy(storage.data() + offsetOf(field), &value, sizeof(value));
+    };
+
+    putDouble(PlayerObjectField::Gravity, 0.8);
+    putDouble(PlayerObjectField::ReferenceHeight, 128.0);
+    putDouble(PlayerObjectField::YVelocity, -3.25);
+    putDouble(PlayerObjectField::CurrentHeight, 127.5);
+    putFlag(PlayerObjectField::GravityFlipped, 1);
+    putFlag(PlayerObjectField::UpsideDown, 1);
+    putFlag(PlayerObjectField::FallingFlag99b, 0);
+    putFlag(PlayerObjectField::FallingFlagB40, 1);
+    putFlag(PlayerObjectField::FallingFlag99c, 0);
+    putFlag(PlayerObjectField::FallingFlag549, 1);
+
+    PlayerObjectPhysicsSnapshot snapshot{};
+    assert(PlayerObjectSnapshotReader::readPhysics(
+        OriginalObjectBytes{storage.data(), storage.size()}, snapshot));
+
+    assert(snapshot.gravity == 0.8);
+    assert(snapshot.referenceHeight == 128.0);
+    assert(snapshot.yVelocity == -3.25);
+    assert(snapshot.currentHeight == 127.5);
+    assert(snapshot.gravityFlipped);
+    assert(snapshot.upsideDown);
+    assert(!snapshot.fallingFlag99b);
+    assert(snapshot.fallingFlagB40);
+    assert(!snapshot.fallingFlag99c);
+    assert(snapshot.fallingFlag549);
+
+    // A truncated original object must fail closed and preserve caller output.
+    PlayerObjectPhysicsSnapshot unchanged{};
+    unchanged.gravity = 123.0;
+    assert(!PlayerObjectSnapshotReader::readPhysics(
+        OriginalObjectBytes{storage.data(), offsetOf(PlayerObjectField::CurrentHeight)},
+        unchanged));
+    assert(unchanged.gravity == 123.0);
+
+    // Null and zero-length ranges are rejected.
+    assert(!PlayerObjectSnapshotReader::readPhysics(
+        OriginalObjectBytes{nullptr, storage.size()}, unchanged));
+    assert(!PlayerObjectSnapshotReader::readPhysics(
+        OriginalObjectBytes{storage.data(), 0}, unchanged));
+
+    return 0;
+}

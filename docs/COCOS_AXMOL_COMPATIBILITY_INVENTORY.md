@@ -69,11 +69,14 @@ Other substantial families include CCLayerRGBA, CCNodeRGBA, CCTextureAtlas, CCDr
 - `Gd22081CocosObjectAbi.h`: original CCObject prefix and refcount/destructor contract.
 - `Gd22081CCNodeAbi.h`: original CCNode size and known field offsets.
 - `Gd22081CCArrayAbi.h` and `Gd22081CCArrayStorageOps.*`: original array layout and storage operations.
-- `CocosNodeBindingRegistry.h`, `CocosNodeTreeCompat.h`, `CocosNodeArrayCompat.h`: identity, scene-tree and child-order bridge.
+- `CocosNodeBindingRegistry.h`, `CocosNodeTreeCompat.h`, `CocosNodeArrayCompat.h`: identity, scene-tree and child-order bridge. `CocosNodeTreeCompat` now exposes subtree invalidation for runtime-owned roots.
+- `CocosNodeReverseCompat.h`: reverse Axmol -> original identity, parent, child-by-tag/name/index and complete child-list snapshots. It validates all child bindings before publishing a result; mapped child counts exclude unbound Axmol-only children.
 - `CocosNodeCompat.h`: narrow mapped-node accessors.
-- `Gd22AxmolRuntime.*`: mapped action, sprite, transform, scheduler and lifecycle operations.
+- `Gd22AxmolRuntime.*`: mapped action, sprite, transform, scheduler and lifecycle operations; includes a factory-based shadow-node creation/attachment path, safe mapped-node removal, and `synchronizeOriginalNodeState` for applying a decoded presentation snapshot.
+- `CocosNodeStateCompat.h`: decoded CCNode presentation snapshot (position, anchor, size, rotation, scale, skew, z-order, tag, color, opacity, visibility and cascade flags). It intentionally contains values supplied by verified source accessors; it does not guess original object offsets.
 - `Gd22PointerCompat.*`: Axmol pointer listener adapter.
 - `Gd22AudioCompat.*`: audio facade.
+- Runtime Sprite operations now include texture/frame changes, texture rectangles (rotated/untrimmed overload), and both flip axes with readback.
 
 These are adapter building blocks, not evidence that original Cocos call sites have already been redirected. The current runtime requires explicit registrations/callbacks; it does not automatically intercept all original Cocos calls.
 
@@ -159,7 +162,7 @@ These vtable sizes differ materially from Axmol classes. The original vtable mus
 
 ## 8. What can be connected now vs. what still needs binary call-site evidence
 
-**Already implemented as callable adapter operations:** mapped node transforms/visibility; tree attach/reorder/detach; original CCArray child-order synchronization; sprite-frame and texture updates; action start/stop; scheduler callback registration; pointer-listener registration; audio facade.
+**Already implemented as callable adapter operations:** factory-based shadow-node creation and root/child attachment; mapped subtree removal with pointer-listener cleanup and generation-safe binding invalidation; decoded node-state synchronization; mapped node transforms/visibility and full shadow-state readback; forward/reverse tree identity queries, attach/reorder/detach; original CCArray child-order synchronization; sprite-frame and texture updates; action start/stop; scheduler callback registration; pointer-listener registration; audio facade.
 
 **Not yet connected to the original game's internal call paths:** the above adapters are invoked through Falkana's explicit runtime API. The original Cocos method bodies and game call sites have not been globally redirected. Their presence in the ELF symbol table does not make them route automatically into Axmol.
 
@@ -172,3 +175,50 @@ The next safe redirection unit is a small, verified call-site set for one gamepl
 6. a binary-level test that confirms only the intended branch/call is redirected.
 
 Do not patch the Cocos method entry point globally: the same method can be called by menus, editor objects, gameplay objects and engine internals with different lifecycle expectations. Do not patch a virtual slot until its full slot target and all concrete overrides are decoded.
+
+
+
+### Reverse hierarchy and state readback
+
+The reverse bridge now exposes original identities for mapped Axmol nodes,
+their mapped parents, children by tag/name/index, mapped child counts, and a complete ordered child-identity
+snapshot. A partially mapped child list fails atomically; it never returns a
+partial array that could be mistaken for the original Cocos child list.
+`snapshotShadowNodeStateForOriginal` similarly reads a complete validated
+Axmol state snapshot for Cocos-facing getter thunks. These are callable bridge
+operations; original Cocos getters are still not automatically redirected.
+
+## 9. Runtime integration boundary — important
+
+The current Android workflow downloads the verified Geometry Dash 2.2081 APK, but
+`tools/prepare_original_gd_assets.py` intentionally extracts only members under
+`assets/`. It does **not** extract, load, link, or package
+`lib/arm64-v8a/libcocos2dcpp.so`. The resulting Falkana APK is therefore an
+Axmol application with original level/atlas assets, not yet a host for the
+original native gameplay library.
+
+Consequences:
+
+- The current `Gd22AxmolRuntime` adapter APIs are callable integration points;
+  no original RobTop/Cocos method calls are automatically redirected to them.
+- `Gd22081CallsiteManifest.h` records verified instruction fingerprints and
+  receiver evidence only. It is not an installed hook or patcher.
+- The `getPosition` bridge is an ABI-compatible dispatch helper, but there is
+  no live original-ELF trampoline or call-site patch installed in the app.
+- The original PlayerObject/GameObject/BaseGameLayer logic is not compiled into
+  `libFalkana.so`; gameplay callback slots remain intentionally unbound.
+- Shipping the original `libcocos2dcpp.so` as-is is not an acceptable shortcut:
+  its inspected ELF has GLES dependencies, while Falkana's final Android target
+  is required to remain Vulkan-only.
+
+Before claiming original-game compatibility, the project must choose and
+complete a real integration route: (a) port the required original gameplay
+implementation into source while preserving verified behavior, or (b) build a
+controlled binary-compatibility host that loads/isolates the original code and
+redirects every reachable GLES/Cocos boundary to the Vulkan/Axmol adapters.
+The second route must prove that no GLES/EGL dependency is loaded or invoked.
+The current repository state has not completed either route.
+
+This boundary is separate from the Axmol adapter work and must remain visible in
+status reports; successful Core tests or an Axmol APK build do not prove the
+original game is playable.

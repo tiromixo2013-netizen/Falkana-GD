@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(FalkanaCore LANGUAGES CXX)
 
+# Register all add_test() targets when Core is configured as the CI top-level project.
+enable_testing()
+
 find_package(ZLIB REQUIRED)
 
 option(FALKANA_ENABLE_EXPERIMENTAL_PLAYER_MOTION_PROTOTYPE
@@ -162,6 +165,14 @@ target_include_directories(gd22081_autorelease_pool_tests PRIVATE ${CMAKE_CURREN
 target_link_libraries(gd22081_autorelease_pool_tests PRIVATE falkana_core)
 add_test(NAME gd22081_autorelease_pool_tests COMMAND gd22081_autorelease_pool_tests)
 
+add_executable(gd22081_player_object_game_event_bridge_tests tests/gd22081_player_object_game_event_bridge_tests.cpp)
+target_include_directories(gd22081_player_object_game_event_bridge_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_player_object_game_event_bridge_tests COMMAND gd22081_player_object_game_event_bridge_tests)
+
+add_executable(gd22081_player_object_snapshot_reader_tests tests/gd22081_player_object_snapshot_reader_tests.cpp)
+target_include_directories(gd22081_player_object_snapshot_reader_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_player_object_snapshot_reader_tests COMMAND gd22081_player_object_snapshot_reader_tests)
+
 add_executable(gd22081_ccnode_abi_tests tests/gd22081_ccnode_abi_tests.cpp)
 target_include_directories(gd22081_ccnode_abi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_ccnode_abi_tests COMMAND gd22081_ccnode_abi_tests)
@@ -175,6 +186,10 @@ target_include_directories(gd22081_ccarray_storage_ops_tests PRIVATE ${CMAKE_CUR
 target_link_libraries(gd22081_ccarray_storage_ops_tests PRIVATE falkana_core)
 add_test(NAME gd22081_ccarray_storage_ops_tests COMMAND gd22081_ccarray_storage_ops_tests)
 
+add_executable(cocos_node_reverse_compat_tests tests/cocos_node_reverse_compat_tests.cpp)
+target_include_directories(cocos_node_reverse_compat_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME cocos_node_reverse_compat_tests COMMAND cocos_node_reverse_compat_tests)
+
 add_executable(cocos_node_binding_registry_tests tests/cocos_node_binding_registry_tests.cpp)
 target_include_directories(cocos_node_binding_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME cocos_node_binding_registry_tests COMMAND cocos_node_binding_registry_tests)
@@ -186,3 +201,21 @@ add_test(NAME cocos_node_tree_compat_tests COMMAND cocos_node_tree_compat_tests)
 add_executable(cocos_node_array_compat_tests tests/cocos_node_array_compat_tests.cpp)
 target_include_directories(cocos_node_array_compat_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME cocos_node_array_compat_tests COMMAND cocos_node_array_compat_tests)
+
+
+# Imported GLES semantic translation slice: object names, buffers and RGBA textures.
+add_executable(gd22081_gl_object_name_registry_tests tests/gd22081_gl_object_name_registry_tests.cpp)
+target_include_directories(gd22081_gl_object_name_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gl_object_name_registry_tests COMMAND gd22081_gl_object_name_registry_tests)
+
+add_executable(gd22081_graphics_command_bridge_tests tests/gd22081_graphics_command_bridge_tests.cpp)
+target_include_directories(gd22081_graphics_command_bridge_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_graphics_command_bridge_tests COMMAND gd22081_graphics_command_bridge_tests)
+
+add_executable(gd22081_gles_buffer_translator_tests tests/gd22081_gles_buffer_translator_tests.cpp ../EngineAdapter/Gd22081GlesBufferTranslator.cpp)
+target_include_directories(gd22081_gles_buffer_translator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_buffer_translator_tests COMMAND gd22081_gles_buffer_translator_tests)
+
+add_executable(gd22081_gles_texture_translator_tests tests/gd22081_gles_texture_translator_tests.cpp ../EngineAdapter/Gd22081GlesTextureTranslator.cpp)
+target_include_directories(gd22081_gles_texture_translator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_texture_translator_tests COMMAND gd22081_gles_texture_translator_tests)

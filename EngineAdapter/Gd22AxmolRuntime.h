@@ -5,9 +5,12 @@
 #include <functional>
 #include <utility>
 #include <string_view>
+#include <vector>
 
 #include "axmol/scene/Node.h"
 #include "CocosNodeArrayCompat.h"
+#include "CocosNodeStateCompat.h"
+#include "CocosNodeReverseCompat.h"
 #include "Gd22CCNodeGetPositionBridge.h"
 #include "CocosNodeTreeCompat.h"
 #include "Gd22SimulationPipeline.h"
@@ -16,7 +19,7 @@
 #include "Gd22StepPlan.h"
 #include "MotionDepthProvider.h"
 
-namespace ax { class Action; class Sprite; class SpriteFrame; class Texture2D; struct Color32; struct Vec2; }
+namespace ax { class Action; class Sprite; class SpriteFrame; class Texture2D; struct Color32; struct Vec2; struct Vec3; }
 
 namespace falkana::engine {
 
@@ -61,6 +64,13 @@ public:
 
     // Original Cocos identity -> Axmol node lifecycle bridge. These calls do
     // not reinterpret original pointers and do not transfer ownership.
+    // Create and attach an Axmol shadow for one original Cocos node.
+    // factory must return an Axmol node with the normal Axmol create()/autorelease
+    // contract. The original pointer is used only as an identity key.
+    bool createShadowNodeForOriginal(
+        const void* original, const void* originalParent,
+        const std::function<ax::Node*()>& factory,
+        int localZOrder = 0, int tag = 0);
     bool bindOriginalNode(const void* original, ax::Node& node,
                          compat::CocosNodeBindingRegistry::Ownership ownership) {
         return _nodeTree.registerNode(original, node, ownership);
@@ -71,6 +81,7 @@ public:
         return _nodeTree.attach(originalParent, originalChild, parent, child,
                                 localZOrder, tag);
     }
+    bool removeShadowNodeForOriginal(const void* original, bool cleanup = true);
     bool reorderOriginalNode(const void* originalParent, const void* originalChild,
                              ax::Node& parent, ax::Node& child, int localZOrder) {
         return _nodeTree.reorder(originalParent, originalChild, parent, child,
@@ -101,6 +112,37 @@ public:
     }
     compat::CocosNodeBindingRegistry& nodeBindings() noexcept { return _nodeBindings; }
 
+    // Reverse hierarchy queries for Cocos-facing call adapters. Returned
+    // identities are valid only while their generation-checked bindings live.
+    const void* originalIdentityForShadowNode(const ax::Node& node) const {
+        return compat::originalIdentityForAxmolNode(node, _nodeBindings);
+    }
+    bool originalParentForShadowNode(const ax::Node& node,
+                                     const void*& originalParent) const {
+        return compat::originalParentForAxmolNode(node, _nodeBindings, originalParent);
+    }
+    const void* originalChildForShadowNodeByTag(const ax::Node& parent, int tag) const {
+        return compat::originalChildForAxmolNodeByTag(parent, tag, _nodeBindings);
+    }
+
+    const void* originalChildForShadowNodeByName(
+        const ax::Node& parent, std::string_view name) const {
+        return compat::originalChildForAxmolNodeByName(parent, name, _nodeBindings);
+    }
+    const void* originalChildForShadowNodeAtIndex(
+        const ax::Node& parent, std::size_t index) const {
+        return compat::originalChildForAxmolNodeAtIndex(parent, index, _nodeBindings);
+    }
+    std::size_t mappedShadowChildCount(const ax::Node& parent) const {
+        return compat::mappedAxmolChildCount(parent, _nodeBindings);
+    }
+
+    bool copyOriginalChildrenForShadowNode(
+        const ax::Node& parent, std::vector<const void*>& destination) const {
+        return compat::copyOriginalChildIdentitiesForAxmolNode(parent, _nodeBindings,
+                                                                destination);
+    }
+
     // ABI bridge for original CCNode::getPosition() reference-return calls.
     // Unmapped objects use the supplied original-function trampoline.
     const compat::CocosPointAbi* bridgeOriginalGetPosition(
@@ -114,10 +156,44 @@ public:
     std::size_t originalNodeRunningActionCount(const void* original) const;
     bool setSpriteFrameForOriginalNode(const void* original, ax::SpriteFrame* frame);
     bool setSpriteTextureForOriginalNode(const void* original, ax::Texture2D* texture);
+    bool setSpriteTextureRectForOriginalNode(const void* original, const ax::Rect& rect);
+    bool setSpriteTextureRectForOriginalNode(const void* original, const ax::Rect& rect,
+                                             bool rotated, const ax::Vec2& untrimmedSize);
+    bool setSpriteFlipXForOriginalNode(const void* original, bool flipped);
+    bool setSpriteFlipYForOriginalNode(const void* original, bool flipped);
+    bool spriteFlipXForOriginalNode(const void* original, bool& flipped) const;
+    bool spriteFlipYForOriginalNode(const void* original, bool& flipped) const;
+    bool spriteTextureRectForOriginalNode(const void* original, ax::Rect& rect) const;
     bool setPositionForOriginalNode(const void* original, const ax::Vec2& position);
     bool setRotationForOriginalNode(const void* original, float degrees);
     bool setScaleForOriginalNode(const void* original, float scale);
     bool setScaleXYForOriginalNode(const void* original, float scaleX, float scaleY);
+    bool setAnchorPointForOriginalNode(const void* original, const ax::Vec2& anchor);
+    bool setContentSizeForOriginalNode(const void* original, const ax::Vec2& size);
+    bool setPosition3DForOriginalNode(const void* original, const ax::Vec3& position);
+    bool setPositionXForOriginalNode(const void* original, float x);
+    bool setPositionYForOriginalNode(const void* original, float y);
+    bool setPositionZForOriginalNode(const void* original, float z);
+    bool setRotationSkewForOriginalNode(const void* original, float x, float y);
+    bool setSkewForOriginalNode(const void* original, float x, float y);
+    bool setLocalZOrderForOriginalNode(const void* original, int zOrder);
+    bool setTagForOriginalNode(const void* original, int tag);
+    bool setNameForOriginalNode(const void* original, std::string_view name);
+    bool setCameraMaskForOriginalNode(const void* original, unsigned short mask,
+                                      bool applyChildren = true);
+    bool setCascadeColorEnabledForOriginalNode(const void* original, bool enabled);
+    bool setCascadeOpacityEnabledForOriginalNode(const void* original, bool enabled);
+    bool setOpacityModifyRGBForOriginalNode(const void* original, bool enabled);
+    bool setIgnoreAnchorPointForPosition(const void* original, bool ignore);
+    // Apply one fully decoded original CCNode snapshot to its Axmol shadow.
+    // The caller must supply values from verified original accessors; this
+    // adapter deliberately does not inspect undocumented Cocos memory.
+    bool synchronizeOriginalNodeState(const void* original,
+                                      const compat::CocosNodeState& state);
+    // Read back a complete Axmol shadow snapshot into a Cocos-neutral value
+    // structure. This is useful for verified Cocos getter thunks and tests.
+    bool snapshotShadowNodeStateForOriginal(
+        const void* original, compat::CocosNodeState& destination) const;
     bool setVisibleForOriginalNode(const void* original, bool visible);
     bool setOpacityForOriginalNode(const void* original, std::uint8_t opacity);
     bool setColorForOriginalNode(const void* original, const ax::Color32& color);

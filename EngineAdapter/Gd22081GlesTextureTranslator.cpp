@@ -158,14 +158,41 @@ void Gd22081GlesTextureTranslator::texParameteri(
     found->second = next;
 }
 
+void Gd22081GlesTextureTranslator::pixelStorei(
+    std::uint32_t pname, std::int32_t param) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (pname != UnpackAlignment) {
+        setError(InvalidEnum);
+        return;
+    }
+    if (param != 1 && param != 2 && param != 4 && param != 8) {
+        setError(InvalidValue);
+        return;
+    }
+    unpackAlignment_ = static_cast<std::uint32_t>(param);
+}
+
+std::int32_t Gd22081GlesTextureTranslator::unpackAlignment() const noexcept {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return static_cast<std::int32_t>(unpackAlignment_);
+}
+
 void Gd22081GlesTextureTranslator::texImage2D(
     std::uint32_t target, std::int32_t level, std::int32_t internalFormat,
     std::int32_t width, std::int32_t height, std::int32_t border,
     std::uint32_t format, std::uint32_t type, const void* pixels) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (target != Texture2D || format != RGBA || type != UnsignedByte ||
-        internalFormat != static_cast<std::int32_t>(RGBA)) {
+    if (target != Texture2D || type != UnsignedByte) {
         setError(InvalidEnum);
+        return;
+    }
+    if (format != Alpha && format != Luminance && format != LuminanceAlpha &&
+        format != RGB && format != RGBA) {
+        setError(InvalidEnum);
+        return;
+    }
+    if (internalFormat != static_cast<std::int32_t>(format)) {
+        setError(InvalidValue);
         return;
     }
     if (level < 0 || width <= 0 || height <= 0 || border != 0 ||
@@ -184,6 +211,26 @@ void Gd22081GlesTextureTranslator::texImage2D(
         setError(InvalidValue);
         return;
     }
+    const std::size_t components = format == Alpha || format == Luminance ? 1u
+        : format == LuminanceAlpha ? 2u : format == RGB ? 3u : 4u;
+    if (w > std::numeric_limits<std::size_t>::max() / components) {
+        setError(InvalidValue);
+        return;
+    }
+    const std::size_t sourceRowBytes = w * components;
+    const std::size_t alignment = unpackAlignment_;
+    if (sourceRowBytes > std::numeric_limits<std::size_t>::max() - (alignment - 1u)) {
+        setError(InvalidValue);
+        return;
+    }
+    const std::size_t sourceStride =
+        ((sourceRowBytes + alignment - 1u) / alignment) * alignment;
+    if (h > 1u && sourceStride > std::numeric_limits<std::size_t>::max() / (h - 1u)) {
+        setError(InvalidValue);
+        return;
+    }
+    const std::size_t sourceBytes = h == 0 ? 0 : sourceStride * (h - 1u) + sourceRowBytes;
+    const std::size_t byteCount = w * h * 4u;
 
     auto stateIt = textures_.find(texture2DBindings_[activeTextureUnit_]);
     if (stateIt == textures_.end()) {
@@ -222,7 +269,33 @@ void Gd22081GlesTextureTranslator::texImage2D(
         }
     }
 
-    const std::size_t byteCount = w * h * 4u;
+    std::vector<std::uint8_t> rgbaPixels;
+    if (pixels) {
+        try {
+            rgbaPixels.resize(byteCount);
+        } catch (const std::bad_alloc&) {
+            setError(OutOfMemory);
+            return;
+        }
+        const auto* source = static_cast<const std::uint8_t*>(pixels);
+        for (std::size_t row = 0; row < h; ++row) {
+            const auto* src = source + row * sourceStride;
+            auto* dst = rgbaPixels.data() + row * w * 4u;
+            for (std::size_t col = 0; col < w; ++col) {
+                const auto* p = src + col * components;
+                auto* q = dst + col * 4u;
+                switch (format) {
+                case Alpha: q[0] = q[1] = q[2] = 0; q[3] = p[0]; break;
+                case Luminance: q[0] = q[1] = q[2] = p[0]; q[3] = 255; break;
+                case LuminanceAlpha: q[0] = q[1] = q[2] = p[0]; q[3] = p[1]; break;
+                case RGB: q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; q[3] = 255; break;
+                case RGBA: q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; q[3] = p[3]; break;
+                default: break;
+                }
+            }
+        }
+    }
+    (void)sourceBytes;
     std::vector<GraphicsCommand> batch;
     try {
         batch.reserve(allocateBase ? (pixels ? 3u : 2u) : (pixels ? 1u : 0u));
@@ -260,8 +333,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
             upload.args[2] = static_cast<std::uint64_t>(level);
             upload.args[3] = 0;
             upload.args[4] = 0;
-            upload.payload.resize(byteCount);
-            std::memcpy(upload.payload.data(), pixels, byteCount);
+            upload.payload = std::move(rgbaPixels);
             batch.emplace_back(std::move(upload));
         }
     } catch (const std::bad_alloc&) {

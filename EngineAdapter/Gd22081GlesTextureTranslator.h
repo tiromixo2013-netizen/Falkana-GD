@@ -22,7 +22,12 @@ public:
     static constexpr std::uint32_t Texture0 = 0x84C0;
     static constexpr std::uint32_t MinimumTextureUnits = 8;
     static constexpr std::uint32_t MaximumTextureUnits = 32;
+    static constexpr std::uint32_t Alpha = 0x1906;
+    static constexpr std::uint32_t Luminance = 0x1909;
+    static constexpr std::uint32_t LuminanceAlpha = 0x190A;
+    static constexpr std::uint32_t RGB = 0x1907;
     static constexpr std::uint32_t RGBA = 0x1908;
+    static constexpr std::uint32_t UnpackAlignment = 0x0CF5;
     static constexpr std::uint32_t UnsignedByte = 0x1401;
     static constexpr std::uint32_t TextureMinFilter = 0x2801;
     static constexpr std::uint32_t TextureMagFilter = 0x2800;
@@ -62,6 +67,8 @@ public:
     void activeTexture(std::uint32_t texture);
     void bindTexture(std::uint32_t target, Name texture);
     void texParameteri(std::uint32_t target, std::uint32_t pname, std::int32_t param);
+    void pixelStorei(std::uint32_t pname, std::int32_t param);
+    std::int32_t unpackAlignment() const noexcept;
     void texImage2D(std::uint32_t target, std::int32_t level,
                     std::int32_t internalFormat, std::int32_t width,
                     std::int32_t height, std::int32_t border,
@@ -94,6 +101,7 @@ private:
     const std::uint32_t maxTextureUnits_;
     std::array<Name, MaximumTextureUnits> texture2DBindings_{};
     std::uint32_t activeTextureUnit_{0};
+    std::uint32_t unpackAlignment_{4};
     std::uint32_t error_{NoError};
 };
 

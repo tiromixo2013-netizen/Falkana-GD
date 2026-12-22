@@ -435,6 +435,12 @@ bool compileEsslToSpirv(std::string_view source,
                         CompiledEsslShader& output,
                         std::string& diagnostics)
 {
+    // glslang's process-wide initialization and parser state are not safe for
+    // concurrent entry from the engine's worker threads. Serialize the full
+    // compile/reflect/archive transaction until the upstream toolchain offers
+    // an isolated per-thread process context.
+    static std::mutex glslangCompileMutex;
+    std::lock_guard<std::mutex> compileLock(glslangCompileMutex);
     output = {};
     diagnostics.clear();
 

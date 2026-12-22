@@ -173,3 +173,39 @@ The next safe redirection unit is a small, verified call-site set for one gamepl
 6. a binary-level test that confirms only the intended branch/call is redirected.
 
 Do not patch the Cocos method entry point globally: the same method can be called by menus, editor objects, gameplay objects and engine internals with different lifecycle expectations. Do not patch a virtual slot until its full slot target and all concrete overrides are decoded.
+
+
+## 8. Runtime integration boundary — important
+
+The current Android workflow downloads the verified Geometry Dash 2.2081 APK, but
+`tools/prepare_original_gd_assets.py` intentionally extracts only members under
+`assets/`. It does **not** extract, load, link, or package
+`lib/arm64-v8a/libcocos2dcpp.so`. The resulting Falkana APK is therefore an
+Axmol application with original level/atlas assets, not yet a host for the
+original native gameplay library.
+
+Consequences:
+
+- The current `Gd22AxmolRuntime` adapter APIs are callable integration points;
+  no original RobTop/Cocos method calls are automatically redirected to them.
+- `Gd22081CallsiteManifest.h` records verified instruction fingerprints and
+  receiver evidence only. It is not an installed hook or patcher.
+- The `getPosition` bridge is an ABI-compatible dispatch helper, but there is
+  no live original-ELF trampoline or call-site patch installed in the app.
+- The original PlayerObject/GameObject/BaseGameLayer logic is not compiled into
+  `libFalkana.so`; gameplay callback slots remain intentionally unbound.
+- Shipping the original `libcocos2dcpp.so` as-is is not an acceptable shortcut:
+  its inspected ELF has GLES dependencies, while Falkana's final Android target
+  is required to remain Vulkan-only.
+
+Before claiming original-game compatibility, the project must choose and
+complete a real integration route: (a) port the required original gameplay
+implementation into source while preserving verified behavior, or (b) build a
+controlled binary-compatibility host that loads/isolates the original code and
+redirects every reachable GLES/Cocos boundary to the Vulkan/Axmol adapters.
+The second route must prove that no GLES/EGL dependency is loaded or invoked.
+The current repository state has not completed either route.
+
+This boundary is separate from the Axmol adapter work and must remain visible in
+status reports; successful Core tests or an Axmol APK build do not prove the
+original game is playable.

@@ -28,6 +28,8 @@ void captureEvent(void* context, std::uintptr_t layer, std::int32_t event,
 
 int main() {
     using namespace falkana::gd22081::abi;
+    static_assert(OriginalGameLayerEventMethodElfVa == 0x00889614);
+    static_assert(OriginalGameLayerEventMethodSize == 1360);
     std::array<std::byte, 0x0c20> object{};
     const std::uintptr_t layer = 0x123456789abcdef0ULL;
     const std::uint32_t mode = 3;

@@ -3,6 +3,7 @@
 // GLES shader/program object semantics for the Geometry Dash 2.2081 import
 // bridge. This is API state, not a Vulkan compiler or pipeline implementation.
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -89,7 +90,14 @@ public:
 
         // Compiler callbacks can be expensive and may call back into this
         // state object. Never invoke external code while holding mutex_.
-        const auto result = compiler_(stage, source);
+        GlesCompileResult result{};
+        try {
+            result = compiler_(stage, source);
+        } catch (const std::exception& error) {
+            result = {false, std::string("Shader compiler callback threw: ") + error.what()};
+        } catch (...) {
+            result = {false, "Shader compiler callback threw an unknown exception."};
+        }
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = shaders_.find(shader);
         if (it == shaders_.end() || it->second.deletePending ||
@@ -142,8 +150,12 @@ public:
             (void)id;
             if (program.attached.count(shader)) { attached = true; break; }
         }
-        if (attached) it->second.deletePending = true;
-        else shaders_.erase(it);
+        if (attached) {
+            it->second.deletePending = true;
+            ++it->second.revision;
+        } else {
+            shaders_.erase(it);
+        }
         return true;
     }
 
@@ -247,15 +259,22 @@ public:
 
         // Linking performs compilation/reflection and must not hold the
         // shared object-state mutex. Inputs are immutable snapshots.
-        const auto result = linker_(vertexSource, fragmentSource, attributeBindings);
+        GlesCompileResult result{};
+        try {
+            result = linker_(vertexSource, fragmentSource, attributeBindings);
+        } catch (const std::exception& error) {
+            result = {false, std::string("Program linker callback threw: ") + error.what()};
+        } catch (...) {
+            result = {false, "Program linker callback threw an unknown exception."};
+        }
         std::lock_guard<std::mutex> lock(mutex_);
         auto p = programs_.find(program);
         if (p == programs_.end() || p->second.revision != programRevision)
             return true; // Attachments or bindings changed while linking.
         for (const auto& [shaderName, revision] : shaderRevisions) {
             const auto shader = shaders_.find(shaderName);
-            if (shader == shaders_.end() || !shader->second.compiled ||
-                shader->second.revision != revision) {
+            if (shader == shaders_.end() || shader->second.deletePending ||
+                !shader->second.compiled || shader->second.revision != revision) {
                 p->second.log = "Shader state changed while the program was linking; retry link.";
                 return true;
             }

@@ -63,6 +63,17 @@ void Gd22AxmolRuntime::update(float renderDelta) {
     }
 }
 
+const compat::CocosPointAbi* Gd22AxmolRuntime::bridgeOriginalGetPosition(
+    const void* original, compat::OriginalGetPosition originalFallback) const {
+    return compat::dispatchCocosGetPosition(
+        this, original,
+        +[](const void* context, const void* receiver) -> ax::Node* {
+            const auto* runtime = static_cast<const Gd22AxmolRuntime*>(context);
+            return runtime ? runtime->resolveOriginalNode(receiver) : nullptr;
+        },
+        originalFallback);
+}
+
 void Gd22AxmolRuntime::setPhaseCallback(
     core::Gd22Phase phase,
     core::Gd22SimulationPipeline::Callback callback) {

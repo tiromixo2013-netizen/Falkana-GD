@@ -88,6 +88,43 @@ void Gd22AxmolRuntime::clearPhaseCallbacks() {
         callback = {};
 }
 
+
+bool Gd22AxmolRuntime::createShadowNodeForOriginal(
+    const void* original, const void* originalParent,
+    const std::function<ax::Node*()>& factory,
+    int localZOrder, int tag) {
+    if (!original || !factory || _nodeBindings.findOriginal(original))
+        return false;
+
+    // The factory is responsible for selecting Node/Sprite/particle/etc.
+    // according to the decoded original Cocos runtime class and asset mapping.
+    ax::Node* shadow = factory();
+    if (!shadow || shadow->getParent())
+        return false;
+
+    if (!bindOriginalNode(original, *shadow,
+            compat::CocosNodeBindingRegistry::Ownership::AdapterOwned))
+        return false;
+
+    bool attached = false;
+    if (originalParent) {
+        ax::Node* parent = resolveOriginalNode(originalParent);
+        attached = parent && attachOriginalNode(
+            originalParent, original, *parent, *shadow, localZOrder, tag);
+    } else {
+        // A null original parent denotes a scene/root node owned by this
+        // runtime. addChild retains the factory's autoreleased node.
+        addChild(shadow, localZOrder, tag);
+        attached = shadow->getParent() == this;
+    }
+
+    if (!attached) {
+        _nodeBindings.unbindOriginal(original);
+        return false;
+    }
+    return true;
+}
+
 ax::Node* Gd22AxmolRuntime::resolveOriginalNode(const void* original) const {
     const auto handle = _nodeBindings.findOriginal(original);
     if (!handle)

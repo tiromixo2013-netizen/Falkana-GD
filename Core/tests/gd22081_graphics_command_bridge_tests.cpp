@@ -80,7 +80,22 @@ static void testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses() {
     assert(vulkan.seen[3] == GraphicsCommandType::DrawArrays);
 }
 
+static void testAtomicBatchSubmissionPreservesFifoOrder() {
+    GraphicsCommandBridge bridge;
+    RecordingVulkanSink vulkan;
+    std::vector<GraphicsCommand> batch;
+    batch.push_back(makeCommand(GraphicsCommandType::CreateTexture));
+    batch.push_back(makeCommand(GraphicsCommandType::UploadTexture));
+    assert(bridge.submitBatch(std::move(batch)));
+    assert(bridge.pending() == 2);
+    assert(bridge.flush(vulkan));
+    assert(vulkan.seen.size() == 2);
+    assert(vulkan.seen[0] == GraphicsCommandType::CreateTexture);
+    assert(vulkan.seen[1] == GraphicsCommandType::UploadTexture);
+}
+
 int main() {
     testFifoHandoff();
     testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses();
+    testAtomicBatchSubmissionPreservesFifoOrder();
 }

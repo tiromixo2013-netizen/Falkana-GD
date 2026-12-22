@@ -10,8 +10,8 @@ namespace falkana::shader
 {
 struct UniformBlockReflection
 {
-    axslc::sc_refl_uniformbuffer block{};
-    std::vector<axslc::sc_refl_uniformbuffer_member> members;
+    axslc::sc_refl_ub block{};
+    std::vector<axslc::sc_refl_ub_member> members;
 };
 
 struct StageReflection

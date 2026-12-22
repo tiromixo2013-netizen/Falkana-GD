@@ -31,6 +31,14 @@ int main() {
     assert(gl.boundTexture2D() == texture);
     assert(bridge.pending() == 0); // Binding is consumed by later draw-state translation.
 
+    // Sampler state can be configured before storage allocation and is emitted
+    // after CreateTexture so the Vulkan RHI resource already exists.
+    gl.texParameteri(Gd22081GlesTextureTranslator::Texture2D,
+        Gd22081GlesTextureTranslator::TextureMinFilter,
+        Gd22081GlesTextureTranslator::LinearMipmapLinear);
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    assert(bridge.pending() == 0);
+
     const std::array<std::uint8_t, 16> rgba{
         255, 0, 0, 255, 0, 255, 0, 255,
         0, 0, 255, 255, 255, 255, 255, 255
@@ -40,27 +48,40 @@ int main() {
         2, 2, 0, Gd22081GlesTextureTranslator::RGBA,
         Gd22081GlesTextureTranslator::UnsignedByte, rgba.data());
     assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
-    assert(bridge.pending() == 2);
+    assert(bridge.pending() == 3);
 
     TextureCaptureSink sink;
     assert(bridge.flush(sink));
-    assert(sink.commands.size() == 2);
+    assert(sink.commands.size() == 3);
     assert(sink.commands[0].type == GraphicsCommandType::CreateTexture);
     assert(sink.commands[0].object == texture);
     assert(sink.commands[0].args[0] == 2);
     assert(sink.commands[0].args[1] == 2);
     assert(sink.commands[0].args[5] == Gd22081GlesTextureTranslator::FalkanaRgba8);
-    assert(sink.commands[1].type == GraphicsCommandType::UploadTexture);
-    assert(sink.commands[1].payload.size() == rgba.size());
+    assert(sink.commands[1].type == GraphicsCommandType::SetTextureParameter);
+    assert(sink.commands[1].args[0] == 1); // MIN_LINEAR
+    assert(sink.commands[1].args[2] == 1); // MIP_LINEAR
+    assert(sink.commands[2].type == GraphicsCommandType::UploadTexture);
+    assert(sink.commands[2].payload.size() == rgba.size());
+
+    gl.texParameteri(Gd22081GlesTextureTranslator::Texture2D,
+        Gd22081GlesTextureTranslator::TextureWrapT,
+        Gd22081GlesTextureTranslator::ClampToEdge);
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    assert(bridge.pending() == 1);
+    assert(bridge.flush(sink));
+    assert(sink.commands.back().type == GraphicsCommandType::SetTextureParameter);
+    assert(sink.commands.back().args[4] == 2); // CLAMP_TO_EDGE
 
     gl.texImage2D(Gd22081GlesTextureTranslator::Texture2D, 0,
         static_cast<std::int32_t>(Gd22081GlesTextureTranslator::RGBA),
         2, 2, 0, Gd22081GlesTextureTranslator::RGBA,
         Gd22081GlesTextureTranslator::UnsignedByte, nullptr);
     assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
-    assert(bridge.pending() == 1); // Null pixel data allocates storage only.
+    assert(bridge.pending() == 2); // Null pixel data allocates storage plus sampler state.
     assert(bridge.flush(sink));
-    assert(sink.commands.back().type == GraphicsCommandType::CreateTexture);
+    assert(sink.commands[sink.commands.size() - 2].type == GraphicsCommandType::CreateTexture);
+    assert(sink.commands.back().type == GraphicsCommandType::SetTextureParameter);
     assert(sink.commands.back().payload.empty());
 
     gl.texImage2D(Gd22081GlesTextureTranslator::Texture2D, 0,

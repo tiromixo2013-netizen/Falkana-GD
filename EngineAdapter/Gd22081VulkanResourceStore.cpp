@@ -165,6 +165,16 @@ bool Gd22081VulkanResourceStore::updateCompressedTexture(
     return true;
 }
 
+bool Gd22081VulkanResourceStore::updateTextureSampler(
+    std::uint32_t name, const ax::rhi::SamplerDesc& desc) {
+    if (name == 0) return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = textures_.find(name);
+    if (it == textures_.end()) return false;
+    it->second->updateSamplerDesc(desc);
+    return true;
+}
+
 bool Gd22081VulkanResourceStore::deleteTexture(std::uint32_t name) {
     if (name == 0)
         return true;

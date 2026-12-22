@@ -46,11 +46,11 @@ EShLanguage toGlslangStage(uint32_t stageFourCC)
 {
     switch (stageFourCC)
     {
-    case axslc::SC_STAGE_VERTEX:
+    case SC_STAGE_VERTEX:
         return EShLangVertex;
-    case axslc::SC_STAGE_FRAGMENT:
+    case SC_STAGE_FRAGMENT:
         return EShLangFragment;
-    case axslc::SC_STAGE_COMPUTE:
+    case SC_STAGE_COMPUTE:
         return EShLangCompute;
     default:
         return EShLangCount;
@@ -132,9 +132,9 @@ bool compileEsslToSpirv(std::string_view source,
 
     glslang::TShader shader(stage);
     shader.setStringsWithLengths(&sourceText, &sourceLength, 1);
-    shader.setEnvInput(EShSourceGlsl, stage, EShClientVulkan, 100);
-    shader.setEnvClient(EShClientVulkan, EShTargetVulkan_1_1);
-    shader.setEnvTarget(EShTargetSpv, EShTargetSpv_1_3);
+    shader.setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientVulkan, 100);
+    shader.setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
+    shader.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
     shader.setAutoMapBindings(true);
     shader.setAutoMapLocations(true);
 
@@ -241,7 +241,9 @@ bool compileEsslToSpirv(std::string_view source,
                     continue;
                 output.inputs.push_back(ReflectedInput{
                     input->name ? input->name : "",
-                    input->location,
+                    input->location <= static_cast<uint32_t>(INT32_MAX)
+                        ? static_cast<int32_t>(input->location)
+                        : -1,
                     static_cast<uint32_t>(input->format),
                 });
             }

@@ -64,6 +64,18 @@ int main() {
     assert(sink.commands[2].type == GraphicsCommandType::UploadTexture);
     assert(sink.commands[2].payload.size() == rgba.size());
 
+    const std::array<std::uint8_t, 4> mipPixel{32, 64, 128, 255};
+    gl.texImage2D(Gd22081GlesTextureTranslator::Texture2D, 1,
+        static_cast<std::int32_t>(Gd22081GlesTextureTranslator::RGBA),
+        1, 1, 0, Gd22081GlesTextureTranslator::RGBA,
+        Gd22081GlesTextureTranslator::UnsignedByte, mipPixel.data());
+    assert(gl.getError() == Gd22081GlesTextureTranslator::NoError);
+    assert(bridge.pending() == 1);
+    assert(bridge.flush(sink));
+    assert(sink.commands.back().type == GraphicsCommandType::UploadTexture);
+    assert(sink.commands.back().args[2] == 1);
+    assert(sink.commands.back().payload.size() == mipPixel.size());
+
     gl.texParameteri(Gd22081GlesTextureTranslator::Texture2D,
         Gd22081GlesTextureTranslator::TextureWrapT,
         Gd22081GlesTextureTranslator::ClampToEdge);

@@ -65,7 +65,7 @@ GLES library.
 | Buffers | 5 | High | Native VkBuffer allocations, staging/device-local memory, object-name table, binding and sub-data semantics |
 | Textures | 9 | Partial, format-dependent | RGBA8 2D allocation/upload, full mip-chain storage, per-level uploads, GLES min/mag filters and S/T wrap mapped to Axmol samplers; other formats, cube maps and mip generation remain incomplete |
 | Shader/program | 14 | Medium-high | Capture GLSL ES, translate/compile to SPIR-V, reflect interfaces, preserve compile/link/status/log semantics |
-| Vertex input | 4 | High | Track enabled attributes, pointer/stride/type/normalization and buffer offsets; build Vulkan vertex input state |
+| Vertex input | 4 | High | CPU-side VAO attribute state is tracked; Vulkan vertex-input encoding is still pending pipeline/draw integration |
 | Draw | 2 | High | Encode Vulkan draw calls while preserving primitive topology, index type, offsets and order |
 | Framebuffers | 10 | Medium-high | Map FBO/RBO attachments to Vulkan images, views, framebuffers and render-pass compatibility |
 | Raster state | 16 | Medium | Track state and resolve Vulkan pipeline variants/dynamic state for viewport, scissor, blend, depth, stencil and clear |
@@ -126,8 +126,8 @@ Already present:
 
 Not yet implemented:
 - Complete 84-entry Falkana command-intake implementation.
-- Full state/resource model and Vulkan-native command encoder; buffer and texture operations are implemented only for the currently documented subsets.
-- GLSL ES-to-SPIR-V compilation and program reflection.
+- Full state/resource model and Vulkan-native command encoder; buffer and texture operations are implemented only for the currently documented subsets. Viewport/scissor are encoded; blend/depth/stencil/clear remain unsupported.
+- Program reflection/link-to-Vulkan-pipeline integration. ESSL-to-SPIR-V compilation is wired to shader compile entry points, but a successful program link is not yet available.
 - Verified original-binary call redirection / dynamic dependency rewrite.
 - Original Geometry Dash library loading through Falkana and target-device
   runtime parity.
@@ -155,4 +155,4 @@ rather than claiming a usable pipeline. Uniform upload, draw, framebuffer, raste
 and query/readback imports remain unsupported.
 
 
-The ABI thunk set also now supports `glViewport`, `glScissor`, and the `GL_SCISSOR_TEST` subset of `glEnable`/`glDisable`/`glIsEnabled`. These commands are encoded by the Axmol Vulkan executor using `GraphicsContext::setViewport` and `setScissorRect`. Other capability toggles, blend/depth/stencil state and clear operations are still unsupported.
+The ABI thunk set now supports `glViewport`, `glScissor`, and the `GL_SCISSOR_TEST` subset of `glEnable`/`glDisable`/`glIsEnabled`. These commands are encoded by the Axmol Vulkan executor using `GraphicsContext::setViewport` and `setScissorRect`. Other capability toggles, blend/depth/stencil state and clear operations are still unsupported.

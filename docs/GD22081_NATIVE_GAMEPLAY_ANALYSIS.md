@@ -74,3 +74,16 @@ The extracted analysis inputs and Ghidra research outputs are retained in GitHub
 `EngineAdapter/Gd22081PlayerObjectSnapshotReader.h` now reads the confirmed physics scalar fields into a typed snapshot using bounded `memcpy` reads. It fails closed for null/truncated byte ranges and does not reinterpret an Axmol object as a RobTop object. The caller remains responsible for proving original-object identity and lifetime before supplying the byte span.
 
 A dedicated test covers decoded values, all six state flags, null input, truncated input, and preservation of the output on failure. The test is registered in `Core/CMakeLists.txt`.
+
+## Exact PlayerObject game-event forwarding port
+
+The ARM64 body of `PlayerObject::gameEventTriggered(int,int)` is a small, fully recovered forwarding routine:
+
+- Reads `GJBaseGameLayer*` from original PlayerObject offset `0x0c18`.
+- Returns without forwarding when that pointer is null.
+- Reads the 32-bit player-mode argument from offset `0x0384`.
+- Forwards the two event arguments and player mode to `GJBaseGameLayer::gameEventTriggered`.
+
+`EngineAdapter/Gd22081PlayerObjectGameEventBridge.h` now implements this exact bounded forwarding decision and exposes a callback boundary for the original game-layer operation. Its tests cover the forwarded values, null-layer no-op, missing callback, and truncated object bytes.
+
+This is a completed routine-level port, not yet a live gameplay hook: the callback still needs a verified implementation for the original `GJBaseGameLayer` receiver and method ABI. It must not be wired to an Axmol node or guessed vtable slot.

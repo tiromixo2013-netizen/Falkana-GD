@@ -35,7 +35,7 @@ public:
 
     Name createShader(GlesShaderStage stage) {
         std::lock_guard<std::mutex> lock(mutex_);
-        const Name id = allocateName();
+        const Name id = allocateName(nextShaderName_);
         if (id) shaders_.emplace(id, Shader{stage});
         return id;
     }
@@ -127,7 +127,7 @@ public:
 
     Name createProgram() {
         std::lock_guard<std::mutex> lock(mutex_);
-        const Name id = allocateName();
+        const Name id = allocateName(nextProgramName_);
         if (id) programs_.emplace(id, Program{});
         return id;
     }
@@ -138,7 +138,7 @@ public:
         auto s = shaders_.find(shader);
         if (p == programs_.end() || s == shaders_.end() || s->second.deletePending || p->second.linked)
             return false;
-        p->second.attached.insert(shader);
+        if (!p->second.attached.insert(shader).second) return false;
         return true;
     }
 
@@ -157,7 +157,7 @@ public:
         if (name.empty()) return false;
         std::lock_guard<std::mutex> lock(mutex_);
         auto p = programs_.find(program);
-        if (p == programs_.end() || p->second.linked) return false;
+        if (p == programs_.end()) return false;
         p->second.attributeBindings[std::move(name)] = index;
         return true;
     }
@@ -198,13 +198,15 @@ public:
             state.log = "Program must contain one compute shader, or one vertex and one fragment shader.";
             return true;
         }
-        if (linker_) {
-            const auto result = linker_(vertex ? vertex->source : std::string_view{},
-                                        fragment ? fragment->source : std::string_view{},
-                                        state.attributeBindings);
-            state.log = result.log;
-            if (!result.success) return true;
+        if (!linker_) {
+            state.log = "No GLES program linker callback is installed.";
+            return true;
         }
+        const auto result = linker_(vertex ? vertex->source : std::string_view{},
+                                    fragment ? fragment->source : std::string_view{},
+                                    state.attributeBindings);
+        state.log = result.log;
+        if (!result.success) return true;
         state.linked = true;
         return true;
     }
@@ -328,9 +330,9 @@ private:
         }
     }
 
-    Name allocateName() {
-        if (nextName_ == 0) return 0;
-        return nextName_++;
+    static Name allocateName(Name& nextName) {
+        if (nextName == 0) return 0;
+        return nextName++;
     }
     bool isAttached(Name shader) const {
         for (const auto& [id, program] : programs_) {
@@ -339,14 +341,9 @@ private:
         }
         return false;
     }
-    bool isAttachedExcept(Name shader, Name exceptProgram) const {
-        for (const auto& [id, program] : programs_)
-            if (id != exceptProgram && program.attached.count(shader)) return true;
-        return false;
-    }
-
     mutable std::mutex mutex_;
-    Name nextName_{1};
+    Name nextShaderName_{1};
+    Name nextProgramName_{1};
     Name currentProgram_{0};
     std::unordered_map<Name, Shader> shaders_;
     std::unordered_map<Name, Program> programs_;

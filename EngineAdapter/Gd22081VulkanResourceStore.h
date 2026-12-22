@@ -36,6 +36,7 @@ public:
     bool updateCompressedTexture(std::uint32_t name, const void* data,
                                  int width, int height, std::size_t dataSize,
                                  int level = 0, int layer = 0);
+    bool updateTextureSampler(std::uint32_t name, const ax::rhi::SamplerDesc& desc);
     bool deleteTexture(std::uint32_t name);
     ax::rhi::Texture* findTexture(std::uint32_t name) const;
 

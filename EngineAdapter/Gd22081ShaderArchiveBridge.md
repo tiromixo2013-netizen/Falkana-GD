@@ -1,6 +1,6 @@
 # GLSL ES to Axmol Vulkan shader archive bridge
 
-Status: AXSLC archive writer implemented and added to the Android target; compiler invocation, SPIR-V reflection extraction/mapping, original GLES ABI routing, and end-to-end shader tests remain unimplemented.
+Status: the AXSLC archive writer and a glslang → SPIR-V validation → SPIRV-Reflect inventory path have been added to the Android target. Full Axmol reflection mapping, legacy ESSL 100 rewrite, original GLES ABI routing, and end-to-end build/render verification remain incomplete.
 
 Pinned Axmol revision: `e0e8181770ff914e54ae33be61dab2595430303c`.
 
@@ -57,7 +57,7 @@ Important runtime semantics:
 
 SPIRV-Cross is optional and is not on the required direct-to-SPIR-V path. Do not convert SPIR-V to HLSL unless a demonstrated compatibility issue requires it.
 
-## Implemented serialization layer\n\n`Gd22081SpirvAxslcWriter.h/.cpp` now serializes a single Vulkan SPIR-V stage archive using the pinned Axmol structures. It writes the ABI 4 header, one SPIR-V target entry (profile 100), stage/code chunks, and reflection arrays in Axmol's parser order. It validates stage type, SPIR-V byte length, count limits, and uniform-block member counts. The writer is included in the Android `Falkana` target. This code has not yet been compiled in CI or exercised by Axmol's parser; treat it as implementation pending build verification.\n\n## Required implementation gates
+## Implemented compiler and archive layers\n\n- `Gd22081EsslToSpirv.cpp/.h` compiles Vulkan-compatible ESSL (minimum `#version 310 es`) using glslang, validates the emitted module for Vulkan 1.1 using SPIRV-Tools, then enumerates descriptor bindings and stage inputs using SPIRV-Reflect.\n- `Gd22081SpirvAxslcWriter.cpp/.h` serializes one SPIR-V stage into the pinned Axmol ABI 4 AXSLC archive, with packed-structure size assertions and checked sizes/counts.\n- The Android CMake target fetches pinned Khronos sources: glslang 16.6.0, SPIRV-Tools v2026.5, SPIRV-Headers commit `ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e`, and SPIRV-Reflect commit `add6af02277f4dbe88319e90612cdc1721bf9815`.\n\nThis is not yet a complete Axmol-ready reflection conversion: the inventory is not yet mapped into Axmol's `SCType`, UBO member records, texture/sampler conventions, and vertex semantics. The legacy Geometry Dash ESSL 100 shaders are explicitly rejected until the GLES 2.0 source compatibility rewrite is implemented. CI has not produced a run for this draft PR, so these additions remain unbuilt and unverified.\n\n## Required implementation gates
 
 - Validate GLSL ES version/profile and stage before compilation.
 - Preserve defines, precision qualifiers, and source strings supplied through the original GLES ABI.
@@ -71,4 +71,4 @@ SPIRV-Cross is optional and is not on the required direct-to-SPIR-V path. Do not
 
 ## Explicit non-claims
 
-This document does not claim the converter is implemented, original Geometry Dash shader calls are redirected, or the original game renders through Vulkan. The existing `axslcc` HLSL build path remains for Falkana's own HLSL shaders; it is not a GLSL ES runtime translator.
+This document does not claim legacy Geometry Dash shaders are converted, original GLES shader calls are redirected, or the original game renders through Vulkan. The existing `axslcc` HLSL build path remains for Falkana's own HLSL shaders; it is not a GLSL ES runtime translator.

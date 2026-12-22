@@ -8,6 +8,16 @@
 
 namespace falkana::shader
 {
+static_assert(sizeof(axslc::sc_chunk) == 8);
+static_assert(sizeof(axslc::sc_target_entry) == 12);
+static_assert(sizeof(axslc::sc_chunk_refl) == 66);
+static_assert(sizeof(axslc::sc_refl_input) == 72);
+static_assert(sizeof(axslc::sc_refl_ub) == 44);
+static_assert(sizeof(axslc::sc_refl_ub_member) == 44);
+static_assert(sizeof(axslc::sc_refl_texture) == 44);
+static_assert(sizeof(axslc::sc_refl_sampler) == 44);
+static_assert(sizeof(axslc::sc_refl_buffer) == 48);
+
 namespace
 {
 template <typename T>
@@ -43,11 +53,6 @@ bool patchU32(std::vector<uint8_t>& out, size_t offset, uint32_t value)
 bool fitsU32(size_t value)
 {
     return value <= std::numeric_limits<uint32_t>::max();
-}
-
-bool fitsI32(size_t value)
-{
-    return value <= static_cast<size_t>(std::numeric_limits<int32_t>::max());
 }
 
 template <typename T>

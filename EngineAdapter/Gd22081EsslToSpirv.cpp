@@ -1,5 +1,7 @@
 #include "Gd22081EsslToSpirv.h"
 
+#include <axmol/rhi/axslc-spec.h>
+
 #include <SPIRV/GlslangToSpv.h>
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
@@ -44,11 +46,11 @@ EShLanguage toGlslangStage(uint32_t stageFourCC)
 {
     switch (stageFourCC)
     {
-    case 0x54524556U: // VERT
+    case axslc::SC_STAGE_VERTEX:
         return EShLangVertex;
-    case 0x47415246U: // FRAG
+    case axslc::SC_STAGE_FRAGMENT:
         return EShLangFragment;
-    case 0x504D4F43U: // COMP
+    case axslc::SC_STAGE_COMPUTE:
         return EShLangCompute;
     default:
         return EShLangCount;

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <climits>
 #include <mutex>
 #include <sstream>
 #include <utility>
@@ -119,13 +120,13 @@ bool compileEsslToSpirv(std::string_view source,
     if (!isVulkanEssl310OrNewer(source, diagnostics) || !ensureGlslang(diagnostics))
         return false;
 
-    const char* sourceText = source.data();
-    const int sourceLength = static_cast<int>(source.size());
     if (source.size() > static_cast<size_t>(INT_MAX))
     {
         diagnostics = "Shader source exceeds glslang's input length limit.";
         return false;
     }
+    const char* sourceText = source.data();
+    const int sourceLength = static_cast<int>(source.size());
 
     glslang::TShader shader(stage);
     shader.setStringsWithLengths(&sourceText, &sourceLength, 1);

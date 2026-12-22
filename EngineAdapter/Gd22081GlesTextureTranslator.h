@@ -68,6 +68,7 @@ public:
     void bindTexture(std::uint32_t target, Name texture);
     void texParameteri(std::uint32_t target, std::uint32_t pname, std::int32_t param);
     void pixelStorei(std::uint32_t pname, std::int32_t param);
+    void generateMipmap(std::uint32_t target);
     std::int32_t unpackAlignment() const noexcept;
     void texImage2D(std::uint32_t target, std::int32_t level,
                     std::int32_t internalFormat, std::int32_t width,
@@ -84,6 +85,7 @@ private:
         std::uint32_t height{0};
         std::uint32_t levels{0};
         std::uint32_t allocatedMipLevels{0};
+        std::vector<std::vector<std::uint8_t>> mipPixels;
         bool allocated{false};
         std::uint64_t minFilter{0};
         std::uint64_t magFilter{1};

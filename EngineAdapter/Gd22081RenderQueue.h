@@ -40,9 +40,16 @@ public:
     // Schedule at the caller's global-Z position. Axmol flushes earlier
     // commands before invoking this callback, preserving render-queue order.
     void schedule(ax::Renderer& renderer, float globalZOrder = 0.0f) {
-        renderer.addRhiCallbackCommand(
-            [this](ax::rhi::GraphicsContext& context, ax::rhi::RenderTarget* target) {
-                drain(context, target);
+        // Axmol's pinned Renderer exposes addCallbackCommand(), not the
+        // non-existent addRhiCallbackCommand() API. Resolve the active RHI
+        // objects inside the callback so this work stays ordered in Axmol's
+        // render queue and uses its current render target.
+        renderer.addCallbackCommand(
+            [this, &renderer]() {
+                auto* context = renderer.getContext();
+                if (!context)
+                    return;
+                drain(*context, renderer.getRenderTarget());
             },
             globalZOrder);
     }

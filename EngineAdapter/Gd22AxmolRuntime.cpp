@@ -203,6 +203,75 @@ bool Gd22AxmolRuntime::setSpriteTextureForOriginalNode(
     return sprite->getTexture() == texture;
 }
 
+bool Gd22AxmolRuntime::setSpriteTextureRectForOriginalNode(
+    const void* original, const ax::Rect& rect) {
+    auto* sprite = dynamic_cast<ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite || !std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
+        !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
+        rect.size.width < 0.0f || rect.size.height < 0.0f)
+        return false;
+    sprite->setTextureRect(rect);
+    const auto& actual = sprite->getTextureRect();
+    return actual.origin.x == rect.origin.x && actual.origin.y == rect.origin.y &&
+           actual.size.width == rect.size.width && actual.size.height == rect.size.height;
+}
+
+bool Gd22AxmolRuntime::setSpriteTextureRectForOriginalNode(
+    const void* original, const ax::Rect& rect, bool rotated,
+    const ax::Vec2& untrimmedSize) {
+    auto* sprite = dynamic_cast<ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite || !std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
+        !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
+        !std::isfinite(untrimmedSize.x) || !std::isfinite(untrimmedSize.y) ||
+        rect.size.width < 0.0f || rect.size.height < 0.0f ||
+        untrimmedSize.x < 0.0f || untrimmedSize.y < 0.0f)
+        return false;
+    sprite->setTextureRect(rect, rotated, untrimmedSize);
+    const auto& actual = sprite->getTextureRect();
+    return actual.origin.x == rect.origin.x && actual.origin.y == rect.origin.y &&
+           actual.size.width == rect.size.width && actual.size.height == rect.size.height;
+}
+
+bool Gd22AxmolRuntime::setSpriteFlipXForOriginalNode(
+    const void* original, bool flipped) {
+    auto* sprite = dynamic_cast<ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite) return false;
+    sprite->setFlippedX(flipped);
+    return sprite->isFlippedX() == flipped;
+}
+
+bool Gd22AxmolRuntime::setSpriteFlipYForOriginalNode(
+    const void* original, bool flipped) {
+    auto* sprite = dynamic_cast<ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite) return false;
+    sprite->setFlippedY(flipped);
+    return sprite->isFlippedY() == flipped;
+}
+
+bool Gd22AxmolRuntime::spriteFlipXForOriginalNode(
+    const void* original, bool& flipped) const {
+    const auto* sprite = dynamic_cast<const ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite) return false;
+    flipped = sprite->isFlippedX();
+    return true;
+}
+
+bool Gd22AxmolRuntime::spriteFlipYForOriginalNode(
+    const void* original, bool& flipped) const {
+    const auto* sprite = dynamic_cast<const ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite) return false;
+    flipped = sprite->isFlippedY();
+    return true;
+}
+
+bool Gd22AxmolRuntime::spriteTextureRectForOriginalNode(
+    const void* original, ax::Rect& rect) const {
+    const auto* sprite = dynamic_cast<const ax::Sprite*>(resolveOriginalNode(original));
+    if (!sprite) return false;
+    rect = sprite->getTextureRect();
+    return true;
+}
+
 bool Gd22AxmolRuntime::setPositionForOriginalNode(
     const void* original, const ax::Vec2& position) {
     auto* node = resolveOriginalNode(original);

@@ -157,7 +157,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
         setError(InvalidEnum);
         return;
     }
-    if (level != 0 || width <= 0 || height <= 0 || border != 0 ||
+    if (level < 0 || width <= 0 || height <= 0 || border != 0 ||
         width > std::numeric_limits<std::uint16_t>::max() ||
         height > std::numeric_limits<std::uint16_t>::max()) {
         setError(InvalidValue);
@@ -173,7 +173,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
         setError(InvalidValue);
         return;
     }
-    const std::size_t byteCount = w * h * 4u;
+
     auto stateIt = textures_.find(texture2D_);
     if (stateIt == textures_.end()) {
         try {
@@ -184,73 +184,94 @@ void Gd22081GlesTextureTranslator::texImage2D(
         }
     }
     auto& state = stateIt->second;
-    GraphicsCommand create{};
-    create.type = GraphicsCommandType::CreateTexture;
-    create.object = texture2D_;
-    create.target = Texture2D;
-    create.args[0] = w;
-    create.args[1] = h;
-    create.args[2] = 1;
-    create.args[3] = 1;
-    create.args[4] = 1;
-    create.args[5] = FalkanaRgba8;
-    create.args[6] = FalkanaReadOnly;
-    create.args[7] = FalkanaTexture2D;
+    const bool allocateBase = level == 0;
+    std::uint32_t fullMipLevels = 1;
+    if (allocateBase) {
+        auto mipWidth = static_cast<std::uint32_t>(w);
+        auto mipHeight = static_cast<std::uint32_t>(h);
+        while (mipWidth > 1 || mipHeight > 1) {
+            mipWidth = std::max(1u, mipWidth / 2u);
+            mipHeight = std::max(1u, mipHeight / 2u);
+            ++fullMipLevels;
+        }
+    } else {
+        if (!state.allocated || static_cast<std::uint32_t>(level) >= state.levels) {
+            // The base allocation reserves the full mip chain. A level can be
+            // defined only when it falls inside that image's mip dimensions.
+            if (!state.allocated) { setError(InvalidOperation); return; }
+        }
+        if (static_cast<std::uint32_t>(level) >= state.allocatedMipLevels) {
+            setError(InvalidValue);
+            return;
+        }
+        const auto expectedWidth = std::max(1u, state.width >> level);
+        const auto expectedHeight = std::max(1u, state.height >> level);
+        if (w != expectedWidth || h != expectedHeight) {
+            setError(InvalidValue);
+            return;
+        }
+    }
+
+    const std::size_t byteCount = w * h * 4u;
     std::vector<GraphicsCommand> batch;
     try {
-        batch.reserve(pixels ? 3u : 2u);
-        batch.emplace_back(std::move(create));
-    } catch (const std::bad_alloc&) {
-        setError(OutOfMemory);
-        return;
-    }
+        batch.reserve(allocateBase ? (pixels ? 3u : 2u) : (pixels ? 1u : 0u));
+        if (allocateBase) {
+            GraphicsCommand create{};
+            create.type = GraphicsCommandType::CreateTexture;
+            create.object = texture2D_;
+            create.target = Texture2D;
+            create.args[0] = w;
+            create.args[1] = h;
+            create.args[2] = 1;
+            create.args[3] = fullMipLevels;
+            create.args[4] = 1;
+            create.args[5] = FalkanaRgba8;
+            create.args[6] = FalkanaReadOnly;
+            create.args[7] = FalkanaTexture2D;
+            batch.emplace_back(std::move(create));
 
-    GraphicsCommand sampler{};
-    sampler.type = GraphicsCommandType::SetTextureParameter;
-    sampler.object = texture2D_;
-    sampler.args[0] = state.minFilter;
-    sampler.args[1] = state.magFilter;
-    sampler.args[2] = state.mipFilter;
-    sampler.args[3] = state.wrapS;
-    sampler.args[4] = state.wrapT;
-    try {
-        batch.emplace_back(std::move(sampler));
-    } catch (const std::bad_alloc&) {
-        setError(OutOfMemory);
-        return;
-    }
-
-    if (pixels) {
-        GraphicsCommand upload{};
-        upload.type = GraphicsCommandType::UploadTexture;
-        upload.object = texture2D_;
-        upload.args[0] = w;
-        upload.args[1] = h;
-        upload.args[2] = static_cast<std::uint64_t>(level);
-        upload.args[3] = 0;
-        upload.args[4] = 0;
-        try {
+            GraphicsCommand sampler{};
+            sampler.type = GraphicsCommandType::SetTextureParameter;
+            sampler.object = texture2D_;
+            sampler.args[0] = state.minFilter;
+            sampler.args[1] = state.magFilter;
+            sampler.args[2] = state.mipFilter;
+            sampler.args[3] = state.wrapS;
+            sampler.args[4] = state.wrapT;
+            batch.emplace_back(std::move(sampler));
+        }
+        if (pixels) {
+            GraphicsCommand upload{};
+            upload.type = GraphicsCommandType::UploadTexture;
+            upload.object = texture2D_;
+            upload.args[0] = w;
+            upload.args[1] = h;
+            upload.args[2] = static_cast<std::uint64_t>(level);
+            upload.args[3] = 0;
+            upload.args[4] = 0;
             upload.payload.resize(byteCount);
-        } catch (const std::bad_alloc&) {
-            setError(OutOfMemory);
-            return;
-        }
-        std::memcpy(upload.payload.data(), pixels, byteCount);
-        try {
+            std::memcpy(upload.payload.data(), pixels, byteCount);
             batch.emplace_back(std::move(upload));
-        } catch (const std::bad_alloc&) {
-            setError(OutOfMemory);
-            return;
         }
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return;
     }
+
     if (!bridge_.submitBatch(std::move(batch))) {
         setError(OutOfMemory);
         return;
     }
-    state.width = static_cast<std::uint32_t>(w);
-    state.height = static_cast<std::uint32_t>(h);
-    state.levels = static_cast<std::uint32_t>(level) + 1u;
-    state.allocated = true;
+    if (allocateBase) {
+        state.width = static_cast<std::uint32_t>(w);
+        state.height = static_cast<std::uint32_t>(h);
+        state.allocatedMipLevels = fullMipLevels;
+        state.levels = 1;
+        state.allocated = true;
+    } else {
+        state.levels = std::max(state.levels, static_cast<std::uint32_t>(level) + 1u);
+    }
 }
 
 std::uint32_t Gd22081GlesTextureTranslator::getError() noexcept {

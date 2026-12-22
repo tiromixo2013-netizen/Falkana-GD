@@ -89,7 +89,8 @@ int main() {
         2, 2, 0, Gd22081GlesTextureTranslator::RGBA, 0x1401u, rgba.data());
     assert(gl.getError() == Gd22081GlesTextureTranslator::InvalidEnum);
 
-    gl.deleteTextures(1, &texture);
+    const std::array<std::uint32_t, 2> duplicateDeletes{texture, texture};
+    gl.deleteTextures(2, duplicateDeletes.data());
     assert(!names.contains(GlObjectNamespace::Texture, texture));
     assert(bridge.pending() == 1);
     assert(bridge.flush(sink));

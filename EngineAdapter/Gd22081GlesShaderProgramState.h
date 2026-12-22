@@ -80,6 +80,8 @@ public:
                 ++it->second.revision;
                 return true;
             }
+            it->second.compiled = false;
+            ++it->second.revision;
             stage = it->second.stage;
             source = it->second.source;
             revision = it->second.revision;
@@ -95,6 +97,7 @@ public:
             return true; // A newer source/delete operation superseded this result.
         it->second.compiled = result.success;
         it->second.log = result.log;
+        ++it->second.revision;
         return true;
     }
 
@@ -195,6 +198,7 @@ public:
             auto p = programs_.find(program);
             if (p == programs_.end()) return false;
             auto& state = p->second;
+            ++state.revision; // Supersede any older in-flight link operation.
             state.linked = false;
             state.log.clear();
             state.uniformLocations.clear();

@@ -2,6 +2,7 @@
 
 #include "Gd22081PlayerObjectFieldOffsets.h"
 
+#include <bit>
 #include <cstdint>
 #include <cstring>
 
@@ -13,6 +14,17 @@ namespace falkana::gd22081::abi {
 // This is an audit identity only; it is not called directly by Falkana.
 inline constexpr std::uintptr_t OriginalGameLayerEventMethodElfVa = 0x00889614;
 inline constexpr std::size_t OriginalGameLayerEventMethodSize = 1360;
+
+// Exact 32-bit arithmetic from getEventKey(int, int):
+//   result = secondary * 10000 + playerMode
+// Return the bit pattern so overflow matches ARM64 W-register arithmetic
+// without invoking signed-overflow undefined behavior in C++.
+constexpr std::int32_t makeOriginalGameEventKey(std::int32_t secondary,
+                                                 std::int32_t playerMode) noexcept {
+    const auto bits = static_cast<std::uint32_t>(secondary) * 10000u +
+                      static_cast<std::uint32_t>(playerMode);
+    return std::bit_cast<std::int32_t>(bits);
+}
 
 
 // Exact, bounded port of PlayerObject::gameEventTriggered(int, int) from

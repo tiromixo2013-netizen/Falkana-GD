@@ -83,8 +83,10 @@ public:
             }
             return true;
         } catch (const std::bad_alloc&) {
-            while (appended-- > 0)
+            while (appended > 0) {
+                --appended;
                 queue_.pop_back();
+            }
             return false;
         }
     }

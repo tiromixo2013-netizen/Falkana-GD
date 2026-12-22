@@ -153,3 +153,6 @@ Shader source compilation uses the ESSL-to-SPIR-V compiler. Program linking stil
 no Vulkan graphics-pipeline linker callback, so `glLinkProgram` reports link failure
 rather than claiming a usable pipeline. Uniform upload, draw, framebuffer, raster-state,
 and query/readback imports remain unsupported.
+
+
+The ABI thunk set also now supports `glViewport`, `glScissor`, and the `GL_SCISSOR_TEST` subset of `glEnable`/`glDisable`/`glIsEnabled`. These commands are encoded by the Axmol Vulkan executor using `GraphicsContext::setViewport` and `setScissorRect`. Other capability toggles, blend/depth/stencil state and clear operations are still unsupported.

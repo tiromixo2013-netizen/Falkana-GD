@@ -6,9 +6,9 @@
 namespace falkana::engine {
 
 // First concrete bridge executor. It owns only resource lifecycle and RHI
-// buffer binding. Shader/pipeline, framebuffer, raster-state, draw and
+// buffer binding. Shader/pipeline, framebuffer, blend/depth/stencil state, draw and
 // synchronous query commands remain deliberately unsupported until their
-// full GLES semantics are translated.
+// full GLES semantics are translated. Viewport and scissor are supported.
 class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
 public:
     explicit Gd22081AxmolVulkanResourceExecutor(Gd22081VulkanResourceStore& store)

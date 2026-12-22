@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <limits>
 
 namespace falkana::engine {
 
@@ -48,6 +49,61 @@ std::uint32_t Gd22081GlesAbiBridge::getError() noexcept {
     return vertexInput_.getError();
 }
 
+void Gd22081GlesAbiBridge::viewport(int x, int y, int width, int height) {
+    if (width < 0 || height < 0) { setError(0x0501); return; }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::SetViewport;
+    command.args[0] = static_cast<std::uint64_t>(static_cast<std::int64_t>(x));
+    command.args[1] = static_cast<std::uint64_t>(static_cast<std::int64_t>(y));
+    command.args[2] = static_cast<std::uint64_t>(width);
+    command.args[3] = static_cast<std::uint64_t>(height);
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    viewport_[0] = x; viewport_[1] = y; viewport_[2] = width; viewport_[3] = height;
+}
+
+void Gd22081GlesAbiBridge::scissor(int x, int y, int width, int height) {
+    if (width < 0 || height < 0) { setError(0x0501); return; }
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::SetScissor;
+    command.args[0] = static_cast<std::uint64_t>(static_cast<std::int64_t>(x));
+    command.args[1] = static_cast<std::uint64_t>(static_cast<std::int64_t>(y));
+    command.args[2] = static_cast<std::uint64_t>(width);
+    command.args[3] = static_cast<std::uint64_t>(height);
+    command.args[4] = scissorEnabled_ ? 1u : 0u;
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    scissor_[0] = x; scissor_[1] = y; scissor_[2] = width; scissor_[3] = height;
+}
+
+void Gd22081GlesAbiBridge::setScissorEnabled(bool enabled) {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::SetScissor;
+    command.args[0] = static_cast<std::uint64_t>(static_cast<std::int64_t>(scissor_[0]));
+    command.args[1] = static_cast<std::uint64_t>(static_cast<std::int64_t>(scissor_[1]));
+    command.args[2] = static_cast<std::uint64_t>(scissor_[2]);
+    command.args[3] = static_cast<std::uint64_t>(scissor_[3]);
+    command.args[4] = enabled ? 1u : 0u;
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    scissorEnabled_ = enabled;
+}
+
+bool Gd22081GlesAbiBridge::scissorEnabled() const noexcept {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    return scissorEnabled_;
+}
+void Gd22081GlesAbiBridge::getViewport(int* values) const noexcept {
+    if (!values) return;
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    std::copy(viewport_, viewport_ + 4, values);
+}
+void Gd22081GlesAbiBridge::getScissorBox(int* values) const noexcept {
+    if (!values) return;
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    std::copy(scissor_, scissor_ + 4, values);
+}
+
 } // namespace falkana::engine
 
 namespace {
@@ -71,6 +127,9 @@ constexpr unsigned int GL_LINK_STATUS_VALUE = 0x8B82;
 constexpr unsigned int GL_INFO_LOG_LENGTH_VALUE = 0x8B84;
 constexpr unsigned int GL_ATTACHED_SHADERS_VALUE = 0x8B85;
 constexpr unsigned int GL_SHADER_SOURCE_LENGTH_VALUE = 0x8B88;
+constexpr unsigned int GL_VIEWPORT_VALUE = 0x0BA2;
+constexpr unsigned int GL_SCISSOR_BOX_VALUE = 0x0C10;
+constexpr unsigned int GL_SCISSOR_TEST_VALUE = 0x0C11;
 const unsigned char kVendor[] = "Falkana";
 const unsigned char kRenderer[] = "Axmol Vulkan 1.1";
 const unsigned char kVersion[] = "OpenGL ES 2.0 compatibility ABI (Vulkan translation)";
@@ -155,6 +214,8 @@ void glGetIntegerv(unsigned int pname, int* data) {
     case GL_ACTIVE_TEXTURE_VALUE: *data = static_cast<int>(0x84C0u + b.textures().activeTextureUnit()); break;
     case GL_MAX_VERTEX_ATTRIBS_VALUE: *data = static_cast<int>(b.vertexInput().maxAttributes()); break;
     case GL_MAX_TEXTURE_IMAGE_UNITS_VALUE: *data = static_cast<int>(falkana::gd22081::Gd22081GlesTextureTranslator::MinimumTextureUnits); break;
+    case GL_VIEWPORT_VALUE: b.getViewport(data); break;
+    case GL_SCISSOR_BOX_VALUE: b.getScissorBox(data); break;
     default: b.setError(0x0500); break;
     }
 }
@@ -254,9 +315,34 @@ int glGetUniformLocation(unsigned int program, const char* name) {
     });
 }
 
+
+void glViewport(int x, int y, int width, int height) {
+    guarded([&] { Bridge::instance().viewport(x, y, width, height); });
+}
+void glScissor(int x, int y, int width, int height) {
+    guarded([&] { Bridge::instance().scissor(x, y, width, height); });
+}
+void glEnable(unsigned int capability) {
+    if (capability != GL_SCISSOR_TEST_VALUE) { Bridge::instance().setError(0x0500); return; }
+    guarded([&] { Bridge::instance().setScissorEnabled(true); });
+}
+void glDisable(unsigned int capability) {
+    if (capability != GL_SCISSOR_TEST_VALUE) { Bridge::instance().setError(0x0500); return; }
+    guarded([&] { Bridge::instance().setScissorEnabled(false); });
+}
+unsigned char glIsEnabled(unsigned int capability) {
+    if (capability != GL_SCISSOR_TEST_VALUE) { Bridge::instance().setError(0x0500); return 0; }
+    return Bridge::instance().scissorEnabled() ? 1 : 0;
+}
+
 void* falkanaGetGlesProcAddress(const char* name) {
     if (!name) return nullptr;
 #define FALKANA_GLES_PROC(symbol) if (std::strcmp(name, #symbol) == 0) return reinterpret_cast<void*>(&symbol)
+    FALKANA_GLES_PROC(glViewport);
+    FALKANA_GLES_PROC(glScissor);
+    FALKANA_GLES_PROC(glEnable);
+    FALKANA_GLES_PROC(glDisable);
+    FALKANA_GLES_PROC(glIsEnabled);
     FALKANA_GLES_PROC(glCreateShader);
     FALKANA_GLES_PROC(glDeleteShader);
     FALKANA_GLES_PROC(glShaderSource);

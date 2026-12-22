@@ -14,6 +14,7 @@ REQUIRED = {
     "glDetachShader", "glBindAttribLocation", "glLinkProgram", "glUseProgram",
     "glGetProgramiv", "glGetProgramInfoLog", "glGetUniformLocation",
     "falkanaGetGlesProcAddress", "falkanaBindGlesImportsForLibrary",
+    "glViewport", "glScissor", "glEnable", "glDisable", "glIsEnabled",
 }
 
 def main():
@@ -31,7 +32,7 @@ def main():
     if missing:
         print("Missing exported GLES ABI symbols: " + ", ".join(missing), file=sys.stderr)
         return 1
-    print(f"Verified {len(REQUIRED)-1} exported GLES ABI thunks and the proc-address resolver.")
+    print(f"Verified {len(REQUIRED)-2} exported GLES ABI thunks and the proc-address resolver.")
     return 0
 
 if __name__ == "__main__":

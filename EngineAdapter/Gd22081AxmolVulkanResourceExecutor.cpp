@@ -173,6 +173,24 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         return store_.updateTextureSampler(command.object, sampler);
     }
 
+    case GraphicsCommandType::SetViewport:
+        if (command.args[2] > std::numeric_limits<unsigned int>::max() ||
+            command.args[3] > std::numeric_limits<unsigned int>::max()) return false;
+        context.setViewport(static_cast<int>(static_cast<std::int64_t>(command.args[0])),
+                            static_cast<int>(static_cast<std::int64_t>(command.args[1])),
+                            static_cast<unsigned int>(command.args[2]),
+                            static_cast<unsigned int>(command.args[3]));
+        return true;
+
+    case GraphicsCommandType::SetScissor:
+        if (command.args[2] > std::numeric_limits<unsigned int>::max() ||
+            command.args[3] > std::numeric_limits<unsigned int>::max() || command.args[4] > 1) return false;
+        context.setScissorRect(command.args[4] != 0,
+            static_cast<float>(static_cast<std::int64_t>(command.args[0])),
+            static_cast<float>(static_cast<std::int64_t>(command.args[1])),
+            static_cast<float>(command.args[2]), static_cast<float>(command.args[3]));
+        return true;
+
     case GraphicsCommandType::UploadTexture: {
         if (command.payload.empty() ||
             command.args[0] > static_cast<std::uint64_t>(std::numeric_limits<int>::max()) ||
@@ -193,7 +211,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
 
     default:
         // Do not report success for shader, pipeline, framebuffer, draw,
-        // vertex-input, raster-state or query operations until their complete semantics
+        // vertex-input, unsupported raster-state or query operations until their complete semantics
         // are implemented. The bridge will retain this command and its tail.
         return false;
     }

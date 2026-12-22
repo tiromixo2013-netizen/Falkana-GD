@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <mutex>
 
 namespace falkana::engine {
 
@@ -26,6 +27,12 @@ public:
     bool scheduleFrame(ax::Renderer& renderer);
     std::uint32_t getError() noexcept;
     void setError(std::uint32_t error) noexcept;
+    void viewport(int x, int y, int width, int height);
+    void scissor(int x, int y, int width, int height);
+    void setScissorEnabled(bool enabled);
+    bool scissorEnabled() const noexcept;
+    void getViewport(int* values) const noexcept;
+    void getScissorBox(int* values) const noexcept;
 
     falkana::gd22081::Gd22081GlesBufferTranslator& buffers() noexcept { return buffers_; }
     falkana::gd22081::Gd22081GlesTextureTranslator& textures() noexcept { return textures_; }
@@ -44,6 +51,10 @@ private:
     Gd22081VulkanResourceStore resources_;
     Gd22081AxmolVulkanResourceExecutor executor_;
     std::atomic<std::uint32_t> error_{0};
+    mutable std::mutex rasterMutex_;
+    int viewport_[4]{0, 0, 0, 0};
+    int scissor_[4]{0, 0, 0, 0};
+    bool scissorEnabled_{false};
 };
 
 } // namespace falkana::engine
@@ -90,6 +101,11 @@ FALKANA_GLES_EXPORT void glUseProgram(unsigned int program);
 FALKANA_GLES_EXPORT void glGetProgramiv(unsigned int program, unsigned int pname, int* params);
 FALKANA_GLES_EXPORT void glGetProgramInfoLog(unsigned int program, int bufSize, int* length, char* infoLog);
 FALKANA_GLES_EXPORT int glGetUniformLocation(unsigned int program, const char* name);
+FALKANA_GLES_EXPORT void glViewport(int x, int y, int width, int height);
+FALKANA_GLES_EXPORT void glScissor(int x, int y, int width, int height);
+FALKANA_GLES_EXPORT void glEnable(unsigned int capability);
+FALKANA_GLES_EXPORT void glDisable(unsigned int capability);
+FALKANA_GLES_EXPORT unsigned char glIsEnabled(unsigned int capability);
 FALKANA_GLES_EXPORT void* falkanaGetGlesProcAddress(const char* name);
 FALKANA_GLES_EXPORT int falkanaBindGlesImportsForLibrary(const char* soname, unsigned int* patchedCount);
 }

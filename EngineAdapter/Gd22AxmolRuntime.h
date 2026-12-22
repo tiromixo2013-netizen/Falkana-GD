@@ -79,6 +79,7 @@ public:
         return _nodeTree.attach(originalParent, originalChild, parent, child,
                                 localZOrder, tag);
     }
+    bool removeShadowNodeForOriginal(const void* original, bool cleanup = true);
     bool reorderOriginalNode(const void* originalParent, const void* originalChild,
                              ax::Node& parent, ax::Node& child, int localZOrder) {
         return _nodeTree.reorder(originalParent, originalChild, parent, child,

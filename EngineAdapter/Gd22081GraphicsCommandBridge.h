@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <new>
 #include <utility>
 #include <vector>
 
@@ -59,8 +60,33 @@ class GraphicsCommandBridge final {
 public:
     bool submit(GraphicsCommand command) {
         std::lock_guard<std::mutex> lock(mutex_);
-        queue_.emplace_back(std::move(command));
-        return true;
+        try {
+            queue_.emplace_back(std::move(command));
+            return true;
+        } catch (const std::bad_alloc&) {
+            return false;
+        }
+    }
+
+    // Atomically append a related command sequence. If queue growth fails,
+    // remove every command appended by this call so callers never leave a
+    // half-submitted resource operation behind.
+    bool submitBatch(std::vector<GraphicsCommand>&& commands) {
+        if (commands.empty())
+            return true;
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::size_t appended = 0;
+        try {
+            for (auto& command : commands) {
+                queue_.emplace_back(std::move(command));
+                ++appended;
+            }
+            return true;
+        } catch (const std::bad_alloc&) {
+            while (appended-- > 0)
+                queue_.pop_back();
+            return false;
+        }
     }
 
     bool flush(VulkanCommandSink& sink) {

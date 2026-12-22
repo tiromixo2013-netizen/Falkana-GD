@@ -1,6 +1,7 @@
 #include "Gd22081SpirvAxslcWriter.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstring>
 #include <limits>
 #include <type_traits>
@@ -22,9 +23,9 @@ bool appendPod(std::vector<uint8_t>& out, const T& value)
 
 bool appendBytes(std::vector<uint8_t>& out, const void* data, size_t size)
 {
-    if (size && !data)
-        return false;
-    if (size > out.max_size() - out.size())
+    if (size == 0)
+        return true;
+    if (!data || size > out.max_size() - out.size())
         return false;
     const auto* first = static_cast<const uint8_t*>(data);
     out.insert(out.end(), first, first + size);

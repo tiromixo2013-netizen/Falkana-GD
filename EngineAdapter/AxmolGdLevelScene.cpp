@@ -421,6 +421,19 @@ void AxmolGdLevelScene::update(float delta) {
     if (!renderer)
         return;
 
+    // If the original game shared object is loaded by the Android host,
+    // redirect its supported GLES PLT/GOT imports to Falkana's ABI thunks.
+    // Retry until the loader has actually brought that SONAME into the process.
+    static bool originalGlesImportsBound = false;
+    if (!originalGlesImportsBound) {
+        unsigned int patchedImports = 0;
+        if (falkanaBindGlesImportsForLibrary("libcocos2dcpp.so", &patchedImports)) {
+            originalGlesImportsBound = true;
+            AXLOGI("Falkana redirected {} original GD GLES imports to Vulkan ABI thunks.",
+                   patchedImports);
+        }
+    }
+
     // Drain original-GD ABI commands through Axmol's active Vulkan frame.
     (void)Gd22081GlesAbiBridge::instance().scheduleFrame(*renderer);
     if (!_renderStatsLabel)

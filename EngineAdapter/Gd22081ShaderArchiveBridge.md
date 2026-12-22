@@ -23,7 +23,7 @@ The pinned `axslc-spec.h` defines a packed archive:
 3. `sc_chunk`: ABI major/minor/patch and target count
 4. one or more `sc_target_entry` records
 5. target stage offset(s), each pointing at `SC_CHUNK_STAG`
-6. stage chunk: `STAG` fourcc, stage chunk size, stage fourcc (`VERT` or `FRAG`)
+6. stage chunk: `STAG` fourcc, stage chunk size, stage fourcc (`VERT`, `FRAG`, or `COMP`)
 7. `CODE` fourcc, 32-bit byte length, SPIR-V payload
 8. `REFL` fourcc, 32-bit reflection payload size, reflection header and arrays
 
@@ -35,7 +35,7 @@ Use ABI major `4` (`SC_ABI_MAJOR`). The target entry for this Vulkan backend mus
 
 1. `sc_chunk_refl` header
 2. `sc_refl_input[num_inputs]`
-3. `sc_refl_uniformbuffer[num_uniform_buffers]`, immediately followed by each block's `sc_refl_uniformbuffer_member[num_members]`
+3. `sc_refl_ub[num_uniform_buffers]`, immediately followed by each block's `sc_refl_ub_member[num_members]`
 4. `sc_refl_texture[num_textures]`
 5. `sc_refl_sampler[num_samplers]`
 6. `sc_refl_texture[num_storage_images]`
@@ -57,7 +57,15 @@ Important runtime semantics:
 
 SPIRV-Cross is optional and is not on the required direct-to-SPIR-V path. Do not convert SPIR-V to HLSL unless a demonstrated compatibility issue requires it.
 
-## Implemented compiler and archive layers\n\n- `Gd22081EsslToSpirv.cpp/.h` compiles Vulkan-compatible ESSL (minimum `#version 310 es`) using glslang, validates the emitted module for Vulkan 1.1 using SPIRV-Tools, then enumerates descriptor bindings and stage inputs using SPIRV-Reflect.\n- `Gd22081SpirvAxslcWriter.cpp/.h` serializes one SPIR-V stage into the pinned Axmol ABI 4 AXSLC archive, with packed-structure size assertions and checked sizes/counts.\n- The Android CMake target fetches pinned Khronos sources: glslang 16.6.0, SPIRV-Tools v2026.5, SPIRV-Headers commit `fb1379425b16e58dcbdda7be0f8604a7f5cdce78`, and SPIRV-Reflect commit `add6af02277f4dbe88319e90612cdc1721bf9815`.\n\nThis is not yet a complete Axmol-ready reflection conversion: the inventory is not yet mapped into Axmol's `SCType`, UBO member records, texture/sampler conventions, and vertex semantics. The legacy Geometry Dash ESSL 100 shaders are explicitly rejected until the GLES 2.0 source compatibility rewrite is implemented. CI has not produced a run for this draft PR, so these additions remain unbuilt and unverified.\n\n## Required implementation gates
+## Implemented compiler and archive layers
+
+- `Gd22081EsslToSpirv.cpp/.h` compiles Vulkan-compatible ESSL (minimum `#version 310 es`) using glslang, validates the emitted module for Vulkan 1.1 using SPIRV-Tools, then enumerates descriptor bindings and stage inputs using SPIRV-Reflect.
+- `Gd22081SpirvAxslcWriter.cpp/.h` serializes one SPIR-V stage into the pinned Axmol ABI 4 AXSLC archive, with packed-structure size assertions and checked sizes/counts.
+- The Android CMake target fetches pinned Khronos sources: glslang 16.6.0, SPIRV-Tools v2026.5, SPIRV-Headers commit `fb1379425b16e58dcbdda7be0f8604a7f5cdce78`, and SPIRV-Reflect commit `add6af02277f4dbe88319e90612cdc1721bf9815`.
+
+This is not yet a complete Axmol-ready reflection conversion: the inventory is not yet mapped into Axmol's `SCType`, UBO member records, texture/sampler conventions, and vertex semantics. The legacy Geometry Dash ESSL 100 shaders are explicitly rejected until the GLES 2.0 source compatibility rewrite is implemented. CI has not produced a run for this draft PR, so these additions remain unbuilt and unverified.
+
+## Required implementation gates
 
 - Validate GLSL ES version/profile and stage before compilation.
 - Preserve defines, precision qualifiers, and source strings supplied through the original GLES ABI.

@@ -1,6 +1,6 @@
 # GLSL ES to Axmol Vulkan shader archive bridge
 
-Status: the AXSLC archive writer and a glslang → SPIR-V validation → SPIRV-Reflect inventory path have been added to the Android target. Full Axmol reflection mapping, legacy ESSL 100 rewrite, original GLES ABI routing, and end-to-end build/render verification remain incomplete.
+Status: the Android target now builds successfully with the ESSL-to-SPIR-V compiler and AXSLC archive writer linked into Falkana. CI produced an ARM64 debug APK, verified the original Geometry Dash resources are present, and passed the Vulkan-only ELF/APK boundary checks. This verifies compilation and packaging only; it does not yet verify that an Axmol Program accepts the generated reflection or that Geometry Dash renders through Vulkan.
 
 Pinned Axmol revision: `e0e8181770ff914e54ae33be61dab2595430303c`.
 
@@ -62,8 +62,9 @@ SPIRV-Cross is optional and is not on the required direct-to-SPIR-V path. Do not
 - `Gd22081EsslToSpirv.cpp/.h` compiles Vulkan-compatible ESSL (minimum `#version 310 es`) using glslang, validates the emitted module for Vulkan 1.1 using SPIRV-Tools, then enumerates descriptor bindings and stage inputs using SPIRV-Reflect.
 - `Gd22081SpirvAxslcWriter.cpp/.h` serializes one SPIR-V stage into the pinned Axmol ABI 4 AXSLC archive, with packed-structure size assertions and checked sizes/counts.
 - The Android CMake target fetches pinned Khronos sources: glslang 16.6.0, SPIRV-Tools v2026.5, SPIRV-Headers commit `fb1379425b16e58dcbdda7be0f8604a7f5cdce78`, and SPIRV-Reflect commit `add6af02277f4dbe88319e90612cdc1721bf9815`.
+- The current Android CI completed native compilation, APK packaging, original-resource verification, Vulkan-only ELF/APK boundary verification, and artifact upload successfully.
 
-This is not yet a complete Axmol-ready reflection conversion: the inventory is not yet mapped into Axmol's `SCType`, UBO member records, texture/sampler conventions, and vertex semantics. The legacy Geometry Dash ESSL 100 shaders are explicitly rejected until the GLES 2.0 source compatibility rewrite is implemented. CI has not produced a run for this draft PR, so these additions remain unbuilt and unverified.
+This is not yet a complete Axmol-ready reflection conversion: the inventory is not yet mapped into Axmol's `SCType`, UBO member records, texture/sampler conventions, and vertex semantics. The legacy Geometry Dash ESSL 100 shaders are explicitly rejected until the GLES 2.0 source compatibility rewrite is implemented.
 
 ## Required implementation gates
 

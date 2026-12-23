@@ -13,8 +13,19 @@ bool Gd22CollisionPhaseAdapter::bind(
 
     inputProvider_ = std::move(inputProvider);
     outputConsumer_ = std::move(outputConsumer);
-    callbacks[static_cast<std::size_t>(core::Gd22Phase::CommandsAndCollisionReset)] =
-        [this](const core::Gd22PhaseContext&) { resetStep(); };
+    const auto resetPhase = static_cast<std::size_t>(
+        core::Gd22Phase::CommandsAndCollisionReset);
+    auto previousResetWork = std::move(callbacks[resetPhase]);
+    callbacks[resetPhase] =
+        [this, previousResetWork = std::move(previousResetWork)](
+            const core::Gd22PhaseContext& context) {
+            // Preserve the existing BaseGameLayer command-processing work.
+            // The recovered 2.2081 order processes commands before resetting
+            // per-step collision/ring bookkeeping.
+            if (previousResetWork)
+                previousResetWork(context);
+            resetStep();
+        };
     callbacks[static_cast<std::size_t>(core::Gd22Phase::CollisionChecksAndSpecialUpdates)] =
         [this](const core::Gd22PhaseContext& context) { processCollisions(context); };
     return true;

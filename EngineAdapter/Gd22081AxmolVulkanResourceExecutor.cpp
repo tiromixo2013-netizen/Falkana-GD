@@ -176,6 +176,21 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         return store_.updateTextureSampler(command.object, sampler);
     }
 
+    case GraphicsCommandType::UseProgram: {
+        if (command.object == 0) {
+            activeProgramState_.reset();
+            return true;
+        }
+        auto artifact = programs_.linkedProgramArtifact(command.object);
+        if (!artifact) return false;
+        auto* state = static_cast<ax::ProgramState*>(artifact.get());
+        if (!state || !state->getProgram() || !state->getProgram()->isValid())
+            return false;
+        activeProgramState_ = std::shared_ptr<ax::ProgramState>(
+            std::move(artifact), state);
+        return true;
+    }
+
     case GraphicsCommandType::SetViewport:
         if (command.args[2] > std::numeric_limits<unsigned int>::max() ||
             command.args[3] > std::numeric_limits<unsigned int>::max()) return false;

@@ -37,20 +37,56 @@ void Gd22CollisionPhaseAdapter::processCollisions(
     }
 
     Gd22CollisionFrameOutput next;
-    next.candidateResults.reserve(input.candidates.size());
-    for (std::size_t i = 0; i < input.candidates.size(); ++i) {
-        const auto result = Gd22CollisionCandidateFilter::evaluate(input.candidates[i]);
-        next.candidateResults.push_back(result);
-        switch (result.status) {
-        case Gd22CollisionCandidateStatus::Accepted:
-            next.acceptedCandidateIndices.push_back(i);
-            break;
-        case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
-            next.deferredCandidateIndices.push_back(i);
-            break;
-        case Gd22CollisionCandidateStatus::Rejected:
-        case Gd22CollisionCandidateStatus::IncompleteGeometry:
-            break;
+    std::vector<std::size_t> objectIndices;
+    if (input.spatialIndex) {
+        if (!input.candidateAtObjectIndex ||
+            !input.spatialIndex->queryCollisionCandidates(
+                input.playerBounds, input.sweepDeltaX, input.broadPhasePadding,
+                input.maxObjectReach, objectIndices)) {
+            providerFailed_ = true;
+            return;
+        }
+        next.candidateResults.reserve(objectIndices.size());
+        next.evaluatedObjectIndices.reserve(objectIndices.size());
+        for (const std::size_t objectIndex : objectIndices) {
+            Gd22CollisionCandidateInput candidate;
+            if (!input.candidateAtObjectIndex(objectIndex, candidate)) {
+                providerFailed_ = true;
+                return;
+            }
+            const auto result = Gd22CollisionCandidateFilter::evaluate(candidate);
+            next.candidateResults.push_back(result);
+            next.evaluatedObjectIndices.push_back(objectIndex);
+            switch (result.status) {
+            case Gd22CollisionCandidateStatus::Accepted:
+                next.acceptedCandidateIndices.push_back(objectIndex);
+                break;
+            case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
+                next.deferredCandidateIndices.push_back(objectIndex);
+                break;
+            case Gd22CollisionCandidateStatus::Rejected:
+            case Gd22CollisionCandidateStatus::IncompleteGeometry:
+                break;
+            }
+        }
+    } else {
+        next.candidateResults.reserve(input.candidates.size());
+        next.evaluatedObjectIndices.reserve(input.candidates.size());
+        for (std::size_t i = 0; i < input.candidates.size(); ++i) {
+            const auto result = Gd22CollisionCandidateFilter::evaluate(input.candidates[i]);
+            next.candidateResults.push_back(result);
+            next.evaluatedObjectIndices.push_back(i);
+            switch (result.status) {
+            case Gd22CollisionCandidateStatus::Accepted:
+                next.acceptedCandidateIndices.push_back(i);
+                break;
+            case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
+                next.deferredCandidateIndices.push_back(i);
+                break;
+            case Gd22CollisionCandidateStatus::Rejected:
+            case Gd22CollisionCandidateStatus::IncompleteGeometry:
+                break;
+            }
         }
     }
 

@@ -303,7 +303,7 @@ void Gd22081GlesAbiBridge::deleteFramebuffers(int count, const unsigned int* val
         command.object = name;
         if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
         names_.erase(falkana::gd22081::GlObjectNamespace::Framebuffer, name);
-        framebufferHasAttachment_.erase(name);
+        framebufferAttachmentMask_.erase(name);
         if (boundFramebuffer_ == name) boundFramebuffer_ = 0;
     }
 }
@@ -342,7 +342,9 @@ void Gd22081GlesAbiBridge::framebufferTexture2D(
     command.args[0] = texture;
     command.args[1] = static_cast<std::uint32_t>(level);
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
-    framebufferHasAttachment_[boundFramebuffer_] = texture != 0;
+    auto& mask = framebufferAttachmentMask_[boundFramebuffer_];
+    const std::uint8_t bit = attachment == 0x8CE0 ? 1u : 2u;
+    if (texture) mask |= bit; else mask &= static_cast<std::uint8_t>(~bit);
 }
 void Gd22081GlesAbiBridge::genRenderbuffers(int count, unsigned int* output) {
     if (count < 0 || (count > 0 && !output)) { setError(0x0501); return; }
@@ -414,14 +416,16 @@ void Gd22081GlesAbiBridge::framebufferRenderbuffer(
     command.target = attachment;
     command.args[0] = renderbuffer;
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
-    framebufferHasAttachment_[boundFramebuffer_] =
-        renderbuffer != 0 && renderbufferHasStorage_[renderbuffer];
+    auto& mask = framebufferAttachmentMask_[boundFramebuffer_];
+    const std::uint8_t bit = attachment == 0x8CE0 ? 1u : 2u;
+    if (renderbuffer && renderbufferHasStorage_[renderbuffer]) mask |= bit;
+    else mask &= static_cast<std::uint8_t>(~bit);
 }
 unsigned int Gd22081GlesAbiBridge::checkFramebufferStatus(unsigned int target) {
     if (target != 0x8D40) { setError(0x0500); return 0; }
     if (!boundFramebuffer_) return 0x8CD5;
-    const auto it = framebufferHasAttachment_.find(boundFramebuffer_);
-    return it != framebufferHasAttachment_.end() && it->second ? 0x8CD5 : 0x8CD7;
+    const auto it = framebufferAttachmentMask_.find(boundFramebuffer_);
+    return it != framebufferAttachmentMask_.end() && it->second != 0 ? 0x8CD5 : 0x8CD7;
 }
 
 void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,

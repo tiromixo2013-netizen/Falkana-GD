@@ -77,6 +77,7 @@ public:
                     const void* pixels);
     std::uint32_t getError() noexcept;
     Name boundTexture2D() const noexcept;
+    bool textureStorage(Name name, std::uint32_t& width, std::uint32_t& height) const noexcept;
     Name boundTexture2D(std::uint32_t unit) const noexcept;
     std::uint32_t activeTextureUnit() const noexcept;
     std::uint32_t maxTextureUnits() const noexcept { return maxTextureUnits_; }

@@ -3,6 +3,12 @@
 int main() {
     using namespace falkana::gameplay;
     Gd22SlopePreCollisionInput in{};
+    in.sameSlopeCollisionId = true;
+    auto sameSlope = Gd22SlopePreCollision::evaluate(in);
+    if (!sameSlope.allowSlopeResponse || sameSlope.sideCollided ||
+        sameSlope.requestBaseCollision || sameSlope.selectAsPotentialSlope) return 6;
+
+    in.sameSlopeCollisionId = false;
     in.slopeBounds = {10, 0, 20, 20};
     in.playerBounds = {8, 4, 4, 8};
     in.playerPosition = {9, 8};

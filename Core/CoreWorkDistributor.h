@@ -126,42 +126,46 @@ public:
         const std::size_t remainder = count % chunks;
         std::vector<std::future<void>> pending;
         pending.reserve(chunks - 1);
-
+        std::vector<std::pair<std::size_t, std::size_t>> ranges;
+        ranges.reserve(chunks);
         std::size_t begin = 0;
         for (std::size_t chunk = 0; chunk < chunks; ++chunk) {
             const std::size_t length = base + (chunk < remainder ? 1 : 0);
-            const std::size_t end = begin + length;
-            if (chunk != 0) {
-                pending.emplace_back(executor.submit(
-                    [sharedFunction, begin, end] {
-                        const bool previous = insideParallelWork_;
-                        insideParallelWork_ = true;
-                        try {
-                            for (std::size_t i = begin; i < end; ++i)
-                                (*sharedFunction)(i);
-                        } catch (...) {
-                            insideParallelWork_ = previous;
-                            throw;
-                        }
-                        insideParallelWork_ = previous;
-                    }));
-            } else {
-                const bool previous = insideParallelWork_;
-                insideParallelWork_ = true;
-                try {
-                    for (std::size_t i = begin; i < end; ++i)
-                        (*sharedFunction)(i);
-                } catch (...) {
-                    insideParallelWork_ = previous;
-                    for (auto& future : pending) {
-                        try { future.get(); } catch (...) {}
-                    }
-                    throw;
-                }
-                insideParallelWork_ = previous;
-            }
-            begin = end;
+            ranges.emplace_back(begin, begin + length);
+            begin += length;
         }
+
+        // Queue worker ranges before the caller starts its own range.
+        for (std::size_t chunk = 1; chunk < chunks; ++chunk) {
+            const auto [rangeBegin, rangeEnd] = ranges[chunk];
+            pending.emplace_back(executor.submit(
+                [sharedFunction, rangeBegin, rangeEnd] {
+                    const bool previous = insideParallelWork_;
+                    insideParallelWork_ = true;
+                    try {
+                        for (std::size_t i = rangeBegin; i < rangeEnd; ++i)
+                            (*sharedFunction)(i);
+                    } catch (...) {
+                        insideParallelWork_ = previous;
+                        throw;
+                    }
+                    insideParallelWork_ = previous;
+                }));
+        }
+
+        const bool previous = insideParallelWork_;
+        insideParallelWork_ = true;
+        try {
+            for (std::size_t i = ranges[0].first; i < ranges[0].second; ++i)
+                (*sharedFunction)(i);
+        } catch (...) {
+            insideParallelWork_ = previous;
+            for (auto& future : pending) {
+                try { future.get(); } catch (...) {}
+            }
+            throw;
+        }
+        insideParallelWork_ = previous;
 
         std::exception_ptr failure;
         for (auto& future : pending) {

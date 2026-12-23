@@ -27,6 +27,9 @@ int main() {
     putFlag(PlayerObjectField::FallingFlagB40, 1);
     putFlag(PlayerObjectField::FallingFlag99c, 0);
     putFlag(PlayerObjectField::FallingFlag549, 1);
+    putFlag(PlayerObjectField::IsShip, 0);
+    putFlag(PlayerObjectField::IsBird, 1);
+    putFlag(PlayerObjectField::IsSwing, 0);
 
     PlayerObjectPhysicsSnapshot snapshot{};
     assert(PlayerObjectSnapshotReader::readPhysics(
@@ -42,6 +45,28 @@ int main() {
     assert(snapshot.fallingFlagB40);
     assert(!snapshot.fallingFlag99c);
     assert(snapshot.fallingFlag549);
+
+    PlayerObjectFlyingSnapshot flying{};
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.ship);
+    assert(flying.bird);
+    assert(!flying.swing);
+    assert(!flying.flag99c);
+    assert(flying.isFlying());
+
+    // Each original mode flag is independently represented; all false means
+    // the exact binary predicate is false.
+    putFlag(PlayerObjectField::IsBird, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.isFlying());
+
+    // Truncated reads preserve the caller's existing snapshot.
+    flying.swing = true;
+    assert(!PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), offsetOf(PlayerObjectField::IsSwing)}, flying));
+    assert(flying.swing);
 
     // A truncated original object must fail closed and preserve caller output.
     PlayerObjectPhysicsSnapshot unchanged{};

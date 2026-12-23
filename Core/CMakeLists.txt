@@ -256,6 +256,13 @@ target_include_directories(gd22081_player_object_collision_bridge_tests
 add_test(NAME gd22081_player_object_collision_bridge_tests
     COMMAND gd22081_player_object_collision_bridge_tests)
 
+add_executable(gd22081_spawn_trigger_queue_array_view_tests
+    tests/gd22081_spawn_trigger_queue_array_view_tests.cpp)
+target_include_directories(gd22081_spawn_trigger_queue_array_view_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_spawn_trigger_queue_array_view_tests
+    COMMAND gd22081_spawn_trigger_queue_array_view_tests)
+
 add_executable(gd22081_spawn_trigger_action_abi_tests tests/gd22081_spawn_trigger_action_abi_tests.cpp)
 target_include_directories(gd22081_spawn_trigger_action_abi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 target_link_libraries(gd22081_spawn_trigger_action_abi_tests PRIVATE falkana_core)

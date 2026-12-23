@@ -98,6 +98,8 @@ bool TemporalHistoryBuffer::endWrite() {
     _lastFrameId = _activeFrameId;
     _hasFrameId = true;
     _historyValid = true;
+    _previousValid = _writeHasPrevious;
+    _writeHasPrevious = false;
     return true;
 }
 

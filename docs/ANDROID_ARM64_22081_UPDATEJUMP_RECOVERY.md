@@ -64,3 +64,26 @@ The native function contains distinct paths for flight and non-flight modes, wit
 ## Current conclusion
 
 The Android ARM64 artifact now supplies an exact instruction-level starting point for `updateJump`, but the function is not yet reconstructed as portable C++. The next safe implementation slice is to resolve the remaining helper targets and field semantics, then port and test one fully bounded branch at a time against the native trace.
+
+## Additional call-target recovery (corrected VA mapping)
+
+The Ghidra listing uses an image base offset of +\`0x00100000\` relative to the ELF virtual addresses. Applying that mapping and checking the archived dynamic symbol table resolves additional calls:
+
+| Disassembly target (Ghidra VA) | ELF VA | Resolved routine |
+|---|---|---|
+| \`0x00720b38\` | \`0x00620b38\` | no exact exported symbol found; retain unresolved |
+| \`0x00720f68\` | \`0x00620f68\` | no exact exported symbol found; retain unresolved |
+| \`0x00722cdc\` | \`0x00622cdc\` | \`PlayerObject::incrementJumps()\` |
+| \`0x007252d0\` | \`0x006252d0\` | \`PlayerObject::playerIsFalling(float)\` |
+| \`0x0072537c\` | \`0x0062537c\` | \`PlayerObject::playerIsMovingUp()\` |
+| \`0x00726598\` | \`0x00626598\` | \`PlayerObject::playBurstEffect()\` |
+| \`0x00726638\` | \`0x00626638\` | \`PlayerObject::isInNormalMode()\` |
+| \`0x00726688\` | \`0x00626688\` | \`PlayerObject::animatePlatformerJump(float)\` |
+| \`0x00734b88\` | \`0x00634b88\` | \`PlayerObject::spiderTestJump(bool)\` |
+| \`0x00671608\` | \`0x00571608\` | \`CCAnimatedSprite::tweenToAnimation(std::string, float)\` |
+| \`0x006ec690\` | \`0x005ec690\` | \`GameManager::setGameVariable(char const*, bool)\` |
+| \`0x006ef480\` | \`0x005ef480\` | \`GameManager::sharedState()\` |
+
+Targets \`0x005d9150\`, \`0x005d97a0\`, \`0x00e153b8\`, and \`0x00e18ba4\` remain unresolved from the available exported symbol table. The first two appear to be local/template or compiler-generated code; the latter two are in the bundled crypto/library address range. Do not interpret any of these as PlayerObject methods without additional evidence.
+
+This recovery expands the dependency graph but does not make the function portable yet: the remaining unknown calls, exact member semantics, and runtime side effects still need resolution.

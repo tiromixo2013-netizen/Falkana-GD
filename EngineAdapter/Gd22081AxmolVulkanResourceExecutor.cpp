@@ -198,6 +198,8 @@ Gd22081AxmolVulkanResourceExecutor::~Gd22081AxmolVulkanResourceExecutor() {
     for (auto& [name, state] : framebuffers_)
         if (state.target) state.target->release();
     framebuffers_.clear();
+    for (auto* target : retiredRenderTargets_) if (target) target->release();
+    retiredRenderTargets_.clear();
     for (auto& [name, texture] : renderbuffers_)
         if (texture) texture->release();
     renderbuffers_.clear();
@@ -208,7 +210,7 @@ bool Gd22081AxmolVulkanResourceExecutor::rebuildFramebuffer(std::uint32_t name) 
     if (it == framebuffers_.end()) return false;
     auto& state = it->second;
     if (state.target) {
-        state.target->release();
+        retiredRenderTargets_.push_back(state.target);
         state.target = nullptr;
     }
     if (!state.color && !state.depthStencil) return true;
@@ -235,7 +237,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
     case GraphicsCommandType::DeleteFramebuffer: {
         const auto it = framebuffers_.find(command.object);
         if (it != framebuffers_.end()) {
-            if (it->second.target) it->second.target->release();
+            if (it->second.target) retiredRenderTargets_.push_back(it->second.target);
             framebuffers_.erase(it);
         }
         if (boundFramebuffer_ == command.object) boundFramebuffer_ = 0;

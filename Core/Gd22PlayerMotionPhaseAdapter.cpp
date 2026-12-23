@@ -47,14 +47,14 @@ void Gd22PlayerMotionPhaseAdapter::update(
     if (!mutableBytes.contains(PlayerObjectField::YVelocity, sizeof(double)))
         return;
 
-    double currentVelocity = 0.0;
-    std::memcpy(&currentVelocity,
-        mutableBytes.data + offsetOf(PlayerObjectField::YVelocity),
-        sizeof(currentVelocity));
-    if (!std::isfinite(currentVelocity))
+    const OriginalObjectBytes readOnly{mutableBytes.data, mutableBytes.size};
+    Gd22PlayerMotionFrameOutput next;
+    // Validate every snapshot field before touching the original PlayerObject.
+    if (!PlayerObjectSnapshotReader::readPhysics(readOnly, next.physics) ||
+        !PlayerObjectSnapshotReader::readFlying(readOnly, next.modes))
         return;
 
-    double nextVelocity = currentVelocity;
+    double nextVelocity = next.physics.yVelocity;
     switch (pending_.velocityCommand) {
     case PlayerVelocityCommandKind::None:
         break;
@@ -63,28 +63,25 @@ void Gd22PlayerMotionPhaseAdapter::update(
         break;
     case PlayerVelocityCommandKind::Add:
         nextVelocity = Gd22VerifiedPhysics::addToYVelocity(
-            currentVelocity, pending_.velocityValue);
+            next.physics.yVelocity, pending_.velocityValue);
         break;
     }
 
     if (!std::isfinite(nextVelocity))
         return;
-    if (pending_.velocityCommand != PlayerVelocityCommandKind::None) {
-        std::memcpy(mutableBytes.data + offsetOf(PlayerObjectField::YVelocity),
-                    &nextVelocity, sizeof(nextVelocity));
-    }
 
-    const OriginalObjectBytes readOnly{mutableBytes.data, mutableBytes.size};
-    Gd22PlayerMotionFrameOutput next;
-    if (!PlayerObjectSnapshotReader::readPhysics(readOnly, next.physics) ||
-        !PlayerObjectSnapshotReader::readFlying(readOnly, next.modes))
-        return;
-
+    next.physics.yVelocity = nextVelocity;
     next.movingUp = next.physics.playerIsMovingUp();
     next.groundJumpRoute = Gd22GroundJumpEligibility::evaluate(
         pending_.jumpEligibility);
     if (!outputConsumer_(context, next))
         return;
+
+    // Commit only after all ABI reads and the downstream consumer succeeded.
+    if (pending_.velocityCommand != PlayerVelocityCommandKind::None) {
+        std::memcpy(mutableBytes.data + offsetOf(PlayerObjectField::YVelocity),
+                    &nextVelocity, sizeof(nextVelocity));
+    }
     output_ = next;
     pendingValid_ = false;
 }

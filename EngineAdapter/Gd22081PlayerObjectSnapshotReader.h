@@ -17,6 +17,8 @@ struct PlayerObjectFlyingSnapshot final {
     bool swing{false};
     bool flag99c{false};
     bool groundStickBlocked{false};
+    bool modeFlag993{false};
+    bool modeFlag996{false};
 
     // Exact PlayerObject::isFlying() predicate from the 2.2081 ARM64 body:
     // ship || bird || swing || byte[0x99c].
@@ -26,6 +28,20 @@ struct PlayerObjectFlyingSnapshot final {
     // 0x95e; every other mode returns true.
     bool canStickToGround() const noexcept {
         return (ship || swing) ? !groundStickBlocked : true;
+    }
+
+    // Exact PlayerObject::getActiveMode(): 5=flying, 16=mode 0x993,
+    // otherwise 33 when 0x996 is set, or 6 when it is clear.
+    int activeMode() const noexcept {
+        if (isFlying()) return 5;
+        if (modeFlag993) return 16;
+        return modeFlag996 ? 33 : 6;
+    }
+
+    // Exact PlayerObject::isInBasicMode(): flying is never basic; otherwise
+    // mode 0x993 or the absence of mode 0x996 qualifies.
+    bool isInBasicMode() const noexcept {
+        return !isFlying() && (modeFlag993 || !modeFlag996);
     }
 };
 
@@ -62,7 +78,9 @@ public:
             !readFlag(bytes, PlayerObjectField::IsBird, candidate.bird) ||
             !readFlag(bytes, PlayerObjectField::IsSwing, candidate.swing) ||
             !readFlag(bytes, PlayerObjectField::FallingFlag99c, candidate.flag99c) ||
-            !readFlag(bytes, PlayerObjectField::GroundStickBlocked, candidate.groundStickBlocked)) {
+            !readFlag(bytes, PlayerObjectField::GroundStickBlocked, candidate.groundStickBlocked) ||
+            !readFlag(bytes, PlayerObjectField::ModeFlag993, candidate.modeFlag993) ||
+            !readFlag(bytes, PlayerObjectField::ModeFlag996, candidate.modeFlag996)) {
             return false;
         }
         output = candidate;

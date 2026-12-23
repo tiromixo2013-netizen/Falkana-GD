@@ -218,7 +218,11 @@ bool Gd22081AxmolVulkanResourceExecutor::rebuildFramebuffer(std::uint32_t name) 
     if (state.color && state.depthStencil &&
         (state.color->getWidth() != state.depthStencil->getWidth() ||
          state.color->getHeight() != state.depthStencil->getHeight()))
-        return false;
+        return true; // Keep the FBO incomplete; the GLES front-end rejects draws.
+    if (state.color && state.color->getPixelFormat() == ax::rhi::PixelFormat::D24S8)
+        return true;
+    if (state.depthStencil && state.depthStencil->getPixelFormat() != ax::rhi::PixelFormat::D24S8)
+        return true;
     auto* device = ax::GraphicsCore::device();
     if (!device || !ax::GraphicsCore::isVulkan()) return false;
     state.target = device->createRenderTarget(state.color, state.depthStencil);

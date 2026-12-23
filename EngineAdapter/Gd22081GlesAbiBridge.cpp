@@ -284,6 +284,146 @@ void Gd22081GlesAbiBridge::setScissorEnabled(bool enabled) {
 }
 
 
+void Gd22081GlesAbiBridge::genFramebuffers(int count, unsigned int* output) {
+    if (count < 0 || (count > 0 && !output)) { setError(0x0501); return; }
+    std::vector<std::uint32_t> generated;
+    try {
+        if (!names_.generate(falkana::gd22081::GlObjectNamespace::Framebuffer,
+                             static_cast<std::size_t>(count), generated)) { setError(0x0505); return; }
+        for (int i = 0; i < count; ++i) output[i] = generated[static_cast<std::size_t>(i)];
+    } catch (...) { setError(0x0505); }
+}
+void Gd22081GlesAbiBridge::deleteFramebuffers(int count, const unsigned int* values) {
+    if (count < 0 || (count > 0 && !values)) { setError(0x0501); return; }
+    for (int i = 0; i < count; ++i) {
+        const auto name = values[i];
+        if (!name) continue;
+        falkana::gd22081::GraphicsCommand command{};
+        command.type = falkana::gd22081::GraphicsCommandType::DeleteFramebuffer;
+        command.object = name;
+        if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+        names_.erase(falkana::gd22081::GlObjectNamespace::Framebuffer, name);
+        framebufferHasAttachment_.erase(name);
+        if (boundFramebuffer_ == name) boundFramebuffer_ = 0;
+    }
+}
+void Gd22081GlesAbiBridge::bindFramebuffer(unsigned int target, unsigned int name) {
+    if (target != 0x8D40) { setError(0x0500); return; }
+    if (name && !names_.contains(falkana::gd22081::GlObjectNamespace::Framebuffer, name)) {
+        setError(0x0501); return;
+    }
+    if (name) {
+        falkana::gd22081::GraphicsCommand create{};
+        create.type = falkana::gd22081::GraphicsCommandType::CreateFramebuffer;
+        create.object = name;
+        if (!commands_.submit(std::move(create))) { setError(0x0505); return; }
+    }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::BindFramebuffer;
+    command.object = name;
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    boundFramebuffer_ = name;
+}
+void Gd22081GlesAbiBridge::framebufferTexture2D(
+    unsigned int target, unsigned int attachment, unsigned int textureTarget,
+    unsigned int texture, int level) {
+    if (target != 0x8D40) { setError(0x0500); return; }
+    if (!boundFramebuffer_) { setError(0x0502); return; }
+    if (textureTarget != 0x0DE1 || level < 0 ||
+        (attachment != 0x8CE0 && attachment != 0x8D00 &&
+         attachment != 0x8D20 && attachment != 0x821A)) { setError(0x0500); return; }
+    if (texture && !names_.contains(falkana::gd22081::GlObjectNamespace::Texture, texture)) {
+        setError(0x0501); return;
+    }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferTexture;
+    command.object = boundFramebuffer_;
+    command.target = attachment;
+    command.args[0] = texture;
+    command.args[1] = static_cast<std::uint32_t>(level);
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    framebufferHasAttachment_[boundFramebuffer_] = texture != 0;
+}
+void Gd22081GlesAbiBridge::genRenderbuffers(int count, unsigned int* output) {
+    if (count < 0 || (count > 0 && !output)) { setError(0x0501); return; }
+    std::vector<std::uint32_t> generated;
+    try {
+        if (!names_.generate(falkana::gd22081::GlObjectNamespace::Renderbuffer,
+                             static_cast<std::size_t>(count), generated)) { setError(0x0505); return; }
+        for (int i = 0; i < count; ++i) output[i] = generated[static_cast<std::size_t>(i)];
+    } catch (...) { setError(0x0505); }
+}
+void Gd22081GlesAbiBridge::deleteRenderbuffers(int count, const unsigned int* values) {
+    if (count < 0 || (count > 0 && !values)) { setError(0x0501); return; }
+    for (int i = 0; i < count; ++i) {
+        const auto name = values[i];
+        if (!name) continue;
+        falkana::gd22081::GraphicsCommand command{};
+        command.type = falkana::gd22081::GraphicsCommandType::DeleteRenderbuffer;
+        command.object = name;
+        if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+        names_.erase(falkana::gd22081::GlObjectNamespace::Renderbuffer, name);
+        renderbufferHasStorage_.erase(name);
+        if (boundRenderbuffer_ == name) boundRenderbuffer_ = 0;
+    }
+}
+void Gd22081GlesAbiBridge::bindRenderbuffer(unsigned int target, unsigned int name) {
+    if (target != 0x8D41) { setError(0x0500); return; }
+    if (name && !names_.contains(falkana::gd22081::GlObjectNamespace::Renderbuffer, name)) {
+        setError(0x0501); return;
+    }
+    if (name) {
+        falkana::gd22081::GraphicsCommand create{};
+        create.type = falkana::gd22081::GraphicsCommandType::CreateRenderbuffer;
+        create.object = name;
+        if (!commands_.submit(std::move(create))) { setError(0x0505); return; }
+    }
+    boundRenderbuffer_ = name;
+}
+void Gd22081GlesAbiBridge::renderbufferStorage(
+    unsigned int target, unsigned int format, int width, int height) {
+    if (target != 0x8D41) { setError(0x0500); return; }
+    if (!boundRenderbuffer_) { setError(0x0502); return; }
+    if (width <= 0 || height <= 0) { setError(0x0501); return; }
+    if (format != 0x8056 && format != 0x8D62 && format != 0x8057 &&
+        format != 0x81A5 && format != 0x8D48 && format != 0x88F0) {
+        setError(0x0500); return;
+    }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::AllocateRenderbuffer;
+    command.object = boundRenderbuffer_;
+    command.target = format;
+    command.args[0] = static_cast<std::uint32_t>(width);
+    command.args[1] = static_cast<std::uint32_t>(height);
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    renderbufferHasStorage_[boundRenderbuffer_] = true;
+}
+void Gd22081GlesAbiBridge::framebufferRenderbuffer(
+    unsigned int target, unsigned int attachment, unsigned int renderbufferTarget,
+    unsigned int renderbuffer) {
+    if (target != 0x8D40 || renderbufferTarget != 0x8D41) { setError(0x0500); return; }
+    if (!boundFramebuffer_) { setError(0x0502); return; }
+    if (attachment != 0x8CE0 && attachment != 0x8D00 &&
+        attachment != 0x8D20 && attachment != 0x821A) { setError(0x0500); return; }
+    if (renderbuffer && !names_.contains(falkana::gd22081::GlObjectNamespace::Renderbuffer, renderbuffer)) {
+        setError(0x0501); return;
+    }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferRenderbuffer;
+    command.object = boundFramebuffer_;
+    command.target = attachment;
+    command.args[0] = renderbuffer;
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    framebufferHasAttachment_[boundFramebuffer_] =
+        renderbuffer != 0 && renderbufferHasStorage_[renderbuffer];
+}
+unsigned int Gd22081GlesAbiBridge::checkFramebufferStatus(unsigned int target) {
+    if (target != 0x8D40) { setError(0x0500); return 0; }
+    if (!boundFramebuffer_) return 0x8CD5;
+    const auto it = framebufferHasAttachment_.find(boundFramebuffer_);
+    return it != framebufferHasAttachment_.end() && it->second ? 0x8CD5 : 0x8CD7;
+}
+
 void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
                                        std::uint64_t b, std::uint64_t c, std::uint64_t d) {
     falkana::gd22081::GraphicsCommand command{};
@@ -485,6 +625,8 @@ void glGetIntegerv(unsigned int pname, int* data) {
     case GL_UNPACK_ALIGNMENT_VALUE: *data = b.textures().unpackAlignment(); break;
     case GL_VIEWPORT_VALUE: b.getViewport(data); break;
     case GL_SCISSOR_BOX_VALUE: b.getScissorBox(data); break;
+    case 0x8CA6: *data = static_cast<int>(b.boundFramebuffer()); break;
+    case 0x8CA7: *data = static_cast<int>(b.boundRenderbuffer()); break;
     default: b.setError(0x0500); break;
     }
 }
@@ -762,6 +904,40 @@ void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass) {
 }
 
 
+
+void glGenFramebuffers(int count, unsigned int* framebuffers) {
+    guarded([&] { Bridge::instance().genFramebuffers(count, framebuffers); });
+}
+void glDeleteFramebuffers(int count, const unsigned int* framebuffers) {
+    guarded([&] { Bridge::instance().deleteFramebuffers(count, framebuffers); });
+}
+void glBindFramebuffer(unsigned int target, unsigned int framebuffer) {
+    guarded([&] { Bridge::instance().bindFramebuffer(target, framebuffer); });
+}
+unsigned int glCheckFramebufferStatus(unsigned int target) {
+    return guardedValue(0u, [&] { return Bridge::instance().checkFramebufferStatus(target); });
+}
+void glFramebufferTexture2D(unsigned int target, unsigned int attachment,
+                            unsigned int textureTarget, unsigned int texture, int level) {
+    guarded([&] { Bridge::instance().framebufferTexture2D(target, attachment, textureTarget, texture, level); });
+}
+void glGenRenderbuffers(int count, unsigned int* renderbuffers) {
+    guarded([&] { Bridge::instance().genRenderbuffers(count, renderbuffers); });
+}
+void glDeleteRenderbuffers(int count, const unsigned int* renderbuffers) {
+    guarded([&] { Bridge::instance().deleteRenderbuffers(count, renderbuffers); });
+}
+void glBindRenderbuffer(unsigned int target, unsigned int renderbuffer) {
+    guarded([&] { Bridge::instance().bindRenderbuffer(target, renderbuffer); });
+}
+void glRenderbufferStorage(unsigned int target, unsigned int internalFormat, int width, int height) {
+    guarded([&] { Bridge::instance().renderbufferStorage(target, internalFormat, width, height); });
+}
+void glFramebufferRenderbuffer(unsigned int target, unsigned int attachment,
+                               unsigned int renderbufferTarget, unsigned int renderbuffer) {
+    guarded([&] { Bridge::instance().framebufferRenderbuffer(target, attachment, renderbufferTarget, renderbuffer); });
+}
+
 void glBlendFunc(unsigned int source, unsigned int destination) {
     guarded([&] { Bridge::instance().rasterState(8, source, destination, source, destination); });
 }
@@ -797,6 +973,16 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glStencilFunc);
     FALKANA_GLES_PROC(glStencilMask);
     FALKANA_GLES_PROC(glStencilOp);
+    FALKANA_GLES_PROC(glGenFramebuffers);
+    FALKANA_GLES_PROC(glDeleteFramebuffers);
+    FALKANA_GLES_PROC(glBindFramebuffer);
+    FALKANA_GLES_PROC(glCheckFramebufferStatus);
+    FALKANA_GLES_PROC(glFramebufferTexture2D);
+    FALKANA_GLES_PROC(glGenRenderbuffers);
+    FALKANA_GLES_PROC(glDeleteRenderbuffers);
+    FALKANA_GLES_PROC(glBindRenderbuffer);
+    FALKANA_GLES_PROC(glRenderbufferStorage);
+    FALKANA_GLES_PROC(glFramebufferRenderbuffer);
     FALKANA_GLES_PROC(glBlendFunc);
     FALKANA_GLES_PROC(glBlendFuncSeparate);
     FALKANA_GLES_PROC(glBlendEquation);

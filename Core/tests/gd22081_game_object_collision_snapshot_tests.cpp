@@ -1,4 +1,5 @@
 #include "Gd22081GameObjectCollisionSnapshotReader.h"
+#include "Gd22CollisionVTableContract.h"
 
 #include <array>
 #include <cassert>
@@ -9,6 +10,10 @@
 using namespace falkana::gd22081::abi;
 
 int main() {
+    using namespace falkana::gameplay::abi22081;
+    static_assert(kGameObjectTypeFieldOffset == offsetOf(GameObjectCollisionField::ObjectType));
+    static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetType) == 0x6f8);
+    static_assert(kCollisionSpecialObjectType == 0x15);
     std::array<std::byte, 0x400> storage{};
     const std::int32_t type = 0x19;
     const float radius = 0.0F;
@@ -25,6 +30,15 @@ int main() {
     assert(GameObjectCollisionSnapshotReader::read(
         {storage.data(), storage.size()}, snapshot));
     assert(snapshot.objectType == 0x19);
+
+    // Native collidedWithObjectInternal checks GameObject::getType() == 0x15
+    // at ELF callsites 0x62eed4 and 0x62fba0. The getter reads +0x388.
+    const std::int32_t specialType = static_cast<std::int32_t>(kCollisionSpecialObjectType);
+    std::memcpy(storage.data() + kGameObjectTypeFieldOffset, &specialType, sizeof(specialType));
+    GameObjectCollisionSnapshot specialSnapshot{};
+    assert(GameObjectCollisionSnapshotReader::read(
+        {storage.data(), storage.size()}, specialSnapshot));
+    assert(specialSnapshot.objectType == 0x15);
     assert(snapshot.objectRadius == 0.0F);
     assert(!snapshot.noTouchFlag);
     assert(snapshot.noCollisionFlag);

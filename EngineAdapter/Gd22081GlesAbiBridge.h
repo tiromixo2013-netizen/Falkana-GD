@@ -87,7 +87,7 @@ private:
     bool blendEnabled_{false};
     std::uint32_t boundFramebuffer_{0};
     std::uint32_t boundRenderbuffer_{0};
-    std::unordered_map<std::uint32_t, bool> framebufferHasAttachment_;
+    std::unordered_map<std::uint32_t, std::uint8_t> framebufferAttachmentMask_;
     std::unordered_map<std::uint32_t, bool> renderbufferHasStorage_;
     float clearColor_[4]{0.f, 0.f, 0.f, 0.f};
     float clearDepth_{1.f};

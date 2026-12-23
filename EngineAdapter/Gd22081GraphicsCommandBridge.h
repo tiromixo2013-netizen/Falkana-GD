@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <list>
 #include <mutex>
+#include <memory>
 #include <new>
 #include <utility>
 #include <vector>
@@ -48,6 +49,8 @@ struct GraphicsCommand {
     // payload stores copied data bytes; empty glBufferData payload means null.
     std::array<std::uint64_t, 8> args{};
     std::vector<std::byte> payload;
+    // Keeps linked Axmol objects alive until their ordered render command executes.
+    std::shared_ptr<void> retainedObject;
 };
 
 class VulkanCommandSink {

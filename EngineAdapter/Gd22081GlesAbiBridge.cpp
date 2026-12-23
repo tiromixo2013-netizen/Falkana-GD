@@ -284,6 +284,22 @@ void Gd22081GlesAbiBridge::setScissorEnabled(bool enabled) {
 }
 
 
+void Gd22081GlesAbiBridge::deleteTextures(int count, const unsigned int* values) {
+    textures_.deleteTextures(count, values);
+    if (count < 0 || (count > 0 && !values)) return;
+    for (int i = 0; i < count; ++i) {
+        const auto name = values[i];
+        if (!name) continue;
+        std::uint32_t width = 0, height = 0;
+        if (textures_.textureStorage(name, width, height)) continue;
+        for (auto& [fboName, fbo] : framebufferAttachments_) {
+            (void)fboName;
+            if (fbo.color.texture == name) fbo.color = {};
+            if (fbo.depthStencil.texture == name) fbo.depthStencil = {};
+        }
+    }
+}
+
 void Gd22081GlesAbiBridge::genFramebuffers(int count, unsigned int* output) {
     if (count < 0 || (count > 0 && !output)) { setError(0x0501); return; }
     std::vector<std::uint32_t> generated;
@@ -647,7 +663,7 @@ void glGenTextures(int count, unsigned int* textures) {
     guarded([&] { if (validOutput(count, textures)) Bridge::instance().textures().genTextures(count, textures); });
 }
 void glDeleteTextures(int count, const unsigned int* textures) {
-    guarded([&] { if (validOutput(count, textures)) Bridge::instance().textures().deleteTextures(count, textures); });
+    guarded([&] { if (validOutput(count, textures)) Bridge::instance().deleteTextures(count, textures); });
 }
 void glActiveTexture(unsigned int texture) { guarded([&] { Bridge::instance().textures().activeTexture(texture); }); }
 void glBindTexture(unsigned int target, unsigned int texture) { guarded([&] { Bridge::instance().textures().bindTexture(target, texture); }); }

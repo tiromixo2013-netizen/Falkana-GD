@@ -232,6 +232,7 @@ public:
             auto& state = p->second;
             ++state.revision; // Supersede any older in-flight link operation.
             state.linked = false;
+            state.artifact.reset();
             state.log.clear();
             state.uniformLocations.clear();
             state.activeUniforms.clear();
@@ -304,6 +305,7 @@ public:
         }
         p->second.log = result.log;
         p->second.linked = result.success;
+        p->second.artifact = result.success ? std::move(result.artifact) : nullptr;
         return true;
     }
 
@@ -332,6 +334,14 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         const auto p = programs_.find(program);
         return p == programs_.end() ? "Invalid program name." : p->second.log;
+    }
+
+    // Retained Axmol ProgramState created by the successful Vulkan linker.
+    // Consumers must cast only to the concrete type installed by the engine adapter.
+    std::shared_ptr<void> linkedProgramArtifact(Name program) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto p = programs_.find(program);
+        return p == programs_.end() || !p->second.linked ? nullptr : p->second.artifact;
     }
 
     // Populate only uniforms reported active by the linked SPIR-V reflection.
@@ -412,6 +422,7 @@ private:
         std::unordered_set<std::string> activeUniforms;
         std::int32_t nextUniformLocation{0};
         std::string log;
+        std::shared_ptr<void> artifact;
         bool linked{false};
         bool deletePending{false};
         std::uint64_t revision{0};

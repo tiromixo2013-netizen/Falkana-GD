@@ -310,7 +310,9 @@ void Gd22081GlesAbiBridge::refreshTextureAttachments(unsigned int texture) {
             if (slot.texture != texture) return true;
             slot.width = width;
             slot.height = height;
-            slot.allocated = true;
+            slot.allocated = attachment == 0x8CE0;
+            slot.format = 0x1908;
+            if (!slot.allocated) return true;
             falkana::gd22081::GraphicsCommand command{};
             command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferTexture;
             command.object = fboName;
@@ -382,7 +384,9 @@ void Gd22081GlesAbiBridge::framebufferTexture2D(
     auto& slot = attachment == 0x8CE0 ? fbo.color : fbo.depthStencil;
     slot = {};
     slot.texture = texture;
-    slot.allocated = texture != 0 && textures_.textureStorage(texture, slot.width, slot.height);
+    slot.allocated = texture != 0 && attachment == 0x8CE0 &&
+                     textures_.textureStorage(texture, slot.width, slot.height);
+    slot.format = texture ? 0x1908 : 0;
     if (!texture || slot.allocated) {
         falkana::gd22081::GraphicsCommand command{};
         command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferTexture;
@@ -414,6 +418,7 @@ void Gd22081GlesAbiBridge::deleteRenderbuffers(int count, const unsigned int* va
         names_.erase(falkana::gd22081::GlObjectNamespace::Renderbuffer, name);
         renderbufferHasStorage_.erase(name);
         renderbufferDimensions_.erase(name);
+        renderbufferFormats_.erase(name);
         for (auto& [fboName, fbo] : framebufferAttachments_) {
             (void)fboName;
             if (fbo.color.renderbuffer == name) fbo.color = {};
@@ -453,16 +458,29 @@ void Gd22081GlesAbiBridge::renderbufferStorage(
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
     renderbufferHasStorage_[boundRenderbuffer_] = true;
     renderbufferDimensions_[boundRenderbuffer_] = {static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height)};
+    renderbufferFormats_[boundRenderbuffer_] = format;
     for (auto& [fboName, fbo] : framebufferAttachments_) {
-        (void)fboName;
-        auto update = [&](FramebufferAttachmentState& slot) {
+        auto update = [&](FramebufferAttachmentState& slot, unsigned int attachment) {
             if (slot.renderbuffer != boundRenderbuffer_) return;
             slot.width = static_cast<std::uint32_t>(width);
             slot.height = static_cast<std::uint32_t>(height);
-            slot.allocated = true;
+            slot.format = format;
+            const bool colorFormat = format == 0x8056 || format == 0x8D62 || format == 0x8057;
+            const bool depthFormat = format == 0x81A5 || format == 0x8D48 || format == 0x88F0;
+            slot.allocated = attachment == 0x8CE0 ? colorFormat : depthFormat;
+            if (!slot.allocated) { setError(0x0502); return; }
+            falkana::gd22081::GraphicsCommand attach{};
+            attach.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferRenderbuffer;
+            attach.object = fboName;
+            attach.target = attachment;
+            attach.args[0] = boundRenderbuffer_;
+            if (!commands_.submit(std::move(attach))) {
+                slot.allocated = false;
+                setError(0x0505);
+            }
         };
-        update(fbo.color);
-        update(fbo.depthStencil);
+        update(fbo.color, 0x8CE0);
+        update(fbo.depthStencil, 0x8D00);
     }
 }
 void Gd22081GlesAbiBridge::framebufferRenderbuffer(
@@ -475,21 +493,36 @@ void Gd22081GlesAbiBridge::framebufferRenderbuffer(
     if (renderbuffer && !names_.contains(falkana::gd22081::GlObjectNamespace::Renderbuffer, renderbuffer)) {
         setError(0x0501); return;
     }
-    falkana::gd22081::GraphicsCommand command{};
-    command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferRenderbuffer;
-    command.object = boundFramebuffer_;
-    command.target = attachment;
-    command.args[0] = renderbuffer;
-    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
     auto& fbo = framebufferAttachments_[boundFramebuffer_];
     auto& slot = attachment == 0x8CE0 ? fbo.color : fbo.depthStencil;
     slot = {};
     slot.renderbuffer = renderbuffer;
     const auto dimensions = renderbufferDimensions_.find(renderbuffer);
-    if (renderbuffer && renderbufferHasStorage_[renderbuffer] && dimensions != renderbufferDimensions_.end()) {
+    const auto formatIt = renderbufferFormats_.find(renderbuffer);
+    if (!renderbuffer) {
+        falkana::gd22081::GraphicsCommand detach{};
+        detach.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferRenderbuffer;
+        detach.object = boundFramebuffer_;
+        detach.target = attachment;
+        detach.args[0] = 0;
+        if (!commands_.submit(std::move(detach))) setError(0x0505);
+        return;
+    }
+    if (renderbufferHasStorage_[renderbuffer] && dimensions != renderbufferDimensions_.end() &&
+        formatIt != renderbufferFormats_.end()) {
         slot.width = dimensions->second.first;
         slot.height = dimensions->second.second;
-        slot.allocated = true;
+        slot.format = formatIt->second;
+        const bool colorFormat = slot.format == 0x8056 || slot.format == 0x8D62 || slot.format == 0x8057;
+        const bool depthFormat = slot.format == 0x81A5 || slot.format == 0x8D48 || slot.format == 0x88F0;
+        slot.allocated = attachment == 0x8CE0 ? colorFormat : depthFormat;
+        if (!slot.allocated) { setError(0x0502); return; }
+        falkana::gd22081::GraphicsCommand attach{};
+        attach.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferRenderbuffer;
+        attach.object = boundFramebuffer_;
+        attach.target = attachment;
+        attach.args[0] = renderbuffer;
+        if (!commands_.submit(std::move(attach))) { slot.allocated = false; setError(0x0505); }
     }
 }
 unsigned int Gd22081GlesAbiBridge::checkFramebufferStatus(unsigned int target) {
@@ -502,6 +535,11 @@ unsigned int Gd22081GlesAbiBridge::checkFramebufferStatus(unsigned int target) {
     if ((!color.texture && !color.renderbuffer) && (!depth.texture && !depth.renderbuffer)) return 0x8CD7;
     if ((color.texture || color.renderbuffer) && !color.allocated) return 0x8CD6;
     if ((depth.texture || depth.renderbuffer) && !depth.allocated) return 0x8CD6;
+    const auto colorFormatValid = color.texture ? color.format == 0x1908
+        : (color.format == 0x8056 || color.format == 0x8D62 || color.format == 0x8057);
+    const auto depthFormatValid = depth.format == 0x81A5 || depth.format == 0x8D48 || depth.format == 0x88F0;
+    if (color.allocated && !colorFormatValid) return 0x8CD6;
+    if (depth.allocated && !depthFormatValid) return 0x8CD6;
     if (color.allocated && depth.allocated &&
         (color.width != depth.width || color.height != depth.height)) return 0x8CD9;
     return 0x8CD5;

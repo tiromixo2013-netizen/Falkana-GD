@@ -44,7 +44,7 @@ bool Gd22081AxmolVulkanResourceExecutor::decodeBufferUsage(
 }
 
 bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
-    ax::rhi::GraphicsContext& context, ax::rhi::RenderTarget*,
+    ax::rhi::GraphicsContext& context, ax::rhi::RenderTarget* target,
     const falkana::gd22081::GraphicsCommand& command) {
     using falkana::gd22081::GraphicsCommandType;
     switch (command.type) {

@@ -46,6 +46,11 @@ public:
     void setClearDepth(float depth);
     void setClearStencil(int stencil);
     bool rasterEnabled(std::uint32_t capability) const noexcept;
+    bool depthWriteEnabled() const noexcept;
+    void getColorWriteMask(unsigned char* values) const noexcept;
+    void getClearColor(float* values) const noexcept;
+    float clearDepthValue() const noexcept;
+    float lineWidthValue() const noexcept;
     std::uint32_t boundFramebuffer() const noexcept { return boundFramebuffer_; }
     std::uint32_t boundRenderbuffer() const noexcept { return boundRenderbuffer_; }
     void genFramebuffers(int count, unsigned int* names);
@@ -85,6 +90,9 @@ private:
     bool depthTestEnabled_{false};
     bool stencilTestEnabled_{false};
     bool blendEnabled_{false};
+    bool depthWriteEnabled_{true};
+    bool colorWriteMask_[4]{true, true, true, true};
+    float lineWidth_{1.f};
     std::uint32_t boundFramebuffer_{0};
     std::uint32_t boundRenderbuffer_{0};
     std::unordered_map<std::uint32_t, std::uint8_t> framebufferAttachmentMask_;
@@ -120,6 +128,9 @@ FALKANA_GLES_EXPORT void glVertexAttribPointer(unsigned int index, int size, uns
 FALKANA_GLES_EXPORT void glEnableVertexAttribArray(unsigned int index);
 FALKANA_GLES_EXPORT void glDisableVertexAttribArray(unsigned int index);
 FALKANA_GLES_EXPORT unsigned int glGetError(void);
+FALKANA_GLES_EXPORT void glGetBooleanv(unsigned int pname, unsigned char* data);
+FALKANA_GLES_EXPORT void glGetFloatv(unsigned int pname, float* data);
+FALKANA_GLES_EXPORT void glLineWidth(float width);
 FALKANA_GLES_EXPORT void glGetIntegerv(unsigned int pname, int* data);
 FALKANA_GLES_EXPORT const unsigned char* glGetString(unsigned int name);
 

@@ -25,8 +25,16 @@ enum class GameObjectVSlot : std::uint16_t {
     HasBeenActivatedByPlayer = 0x5f8,
     GetOrientedBox = 0x608,
     UpdateOrientedBox = 0x610,
+    // PlayerObject::collidedWithObjectInternal dispatches this slot on GameObject
+    // at ELF callsites 0x62eed4 and 0x62fba0. The native target is
+    // GameObject::getType() const (0x00620894), which loads the int32 at +0x388.
     GetType = 0x6f8,
 };
+
+inline constexpr std::size_t kGameObjectTypeFieldOffset = 0x388;
+inline constexpr std::uint32_t kCollisionSpecialObjectType = 0x15;
+static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetType) == 0x6f8);
+static_assert(kGameObjectTypeFieldOffset == 0x388);
 
 struct DispatchSite {
     std::uint32_t elfAddress;

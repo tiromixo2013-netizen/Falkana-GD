@@ -13,6 +13,7 @@ struct Gd22SlopePreCollisionInput final {
     double playerSpeed{0.0};
     double speedMultiplier{1.0};
     double deltaTime{0.0};
+    bool sameSlopeCollisionId{false};
     bool wallLeft{false};
     bool floorTop{false};
     bool slopeUphill{false};

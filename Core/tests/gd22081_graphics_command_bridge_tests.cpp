@@ -1,4 +1,5 @@
 #include "Gd22081GraphicsCommandBridge.h"
+#include "Gd22081GlesVertexFormat.h"
 
 #include <cassert>
 #include <cstddef>
@@ -173,6 +174,45 @@ static void testDrawAndUniformCommandsPreserveTheirPayloads() {
     assert(sink.commands[1].payload.size() == sizeof(float) * 4);
 }
 
+static void testGlesVertexScalarConversions() {
+    const std::int8_t signedByte = -127;
+    const std::uint8_t unsignedByte = 255;
+    const std::int16_t signedShort = -16384;
+    const std::uint16_t unsignedShort = 32768;
+    const std::int32_t fixed = 98304;
+    float value = 0.f;
+    assert(Gd22081GlesVertexFormat::decodeScalar(&signedByte, 0x1400, true, value));
+    assert(value == -1.f);
+    assert(Gd22081GlesVertexFormat::decodeScalar(&unsignedByte, 0x1401, true, value));
+    assert(value == 1.f);
+    assert(Gd22081GlesVertexFormat::decodeScalar(&signedShort, 0x1402, true, value));
+    assert(value < -0.49f && value > -0.51f);
+    assert(Gd22081GlesVertexFormat::decodeScalar(&unsignedShort, 0x1403, true, value));
+    assert(value > 0.49f && value < 0.51f);
+    assert(Gd22081GlesVertexFormat::decodeScalar(&fixed, 0x140C, false, value));
+    assert(value == 1.5f);
+    assert(!Gd22081GlesVertexFormat::decodeScalar(&fixed, 0xDEAD, false, value));
+}
+
+static void testGlesUnsignedByteAndTriangleFanIndices() {
+    const std::uint8_t fan[] = {2, 5, 7, 9};
+    std::vector<std::uint32_t> indices;
+    std::uint32_t maxIndex = 0;
+    assert(Gd22081GlesIndexFormat::decode(
+        std::span<const std::byte>(reinterpret_cast<const std::byte*>(fan), sizeof(fan)),
+        0x1401, 4, true, indices, maxIndex));
+    assert((indices == std::vector<std::uint32_t>{2, 5, 7, 2, 7, 9}));
+    assert(maxIndex == 9);
+
+    const std::uint16_t triangles[] = {4, 8, 12};
+    assert(Gd22081GlesIndexFormat::decode(
+        std::span<const std::byte>(reinterpret_cast<const std::byte*>(triangles), sizeof(triangles)),
+        0x1403, 3, false, indices, maxIndex));
+    assert((indices == std::vector<std::uint32_t>{4, 8, 12}));
+    assert(maxIndex == 12);
+    assert(!Gd22081GlesIndexFormat::decode({}, 0x1405, 0, false, indices, maxIndex));
+}
+
 int main() {
     testFifoHandoff();
     testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses();
@@ -180,4 +220,6 @@ int main() {
     testFailedTailStaysAheadOfCommandsSubmittedDuringFlush();
     testQueuedProgramAndVertexSnapshotLifetime();
     testDrawAndUniformCommandsPreserveTheirPayloads();
+    testGlesVertexScalarConversions();
+    testGlesUnsignedByteAndTriangleFanIndices();
 }

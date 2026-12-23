@@ -11,11 +11,11 @@ int main() {
     in.wallLeft = true;
     in.floorTop = true;
     auto out = Gd22SlopePreCollision::evaluate(in);
-    if (!out.sideCollided || !out.requestBaseCollision || !out.selectAsPotentialSlope) return 1;
+    if (!out.sideCollided || !out.requestBaseCollision || !out.selectAsPotentialSlope || out.allowSlopeResponse) return 1;
 
     in.playerBounds = {0, 0, 2, 2};
     out = Gd22SlopePreCollision::evaluate(in);
-    if (!out.sideCollided || out.requestBaseCollision) return 2;
+    if (!out.sideCollided || out.requestBaseCollision || out.allowSlopeResponse) return 2;
 
     in.platformer = true;
     in.onSlope = true;

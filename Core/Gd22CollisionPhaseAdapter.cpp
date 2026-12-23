@@ -38,6 +38,7 @@ void Gd22CollisionPhaseAdapter::processCollisions(
 
     Gd22CollisionFrameOutput next;
     std::vector<std::size_t> objectIndices;
+    std::vector<TriggerCandidate> localTriggers = input.triggers;
     if (input.spatialIndex) {
         if (!input.candidateAtObjectIndex ||
             !input.spatialIndex->queryCollisionCandidates(
@@ -56,6 +57,15 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             }
             const auto result = Gd22CollisionCandidateFilter::evaluate(candidate);
             next.candidateResults.push_back(result);
+            if (input.triggerAtObjectIndex) {
+                std::optional<TriggerCandidate> trigger;
+                if (!input.triggerAtObjectIndex(objectIndex, trigger)) {
+                    providerFailed_ = true;
+                    return;
+                }
+                if (trigger)
+                    localTriggers.push_back(*trigger);
+            }
             next.evaluatedObjectIndices.push_back(objectIndex);
             switch (result.status) {
             case Gd22CollisionCandidateStatus::Accepted:
@@ -90,7 +100,7 @@ void Gd22CollisionPhaseAdapter::processCollisions(
         }
     }
 
-    const auto ordered = TriggerDispatcher::order(input.triggers);
+    const auto ordered = TriggerDispatcher::order(localTriggers);
     next.orderedTriggers.reserve(ordered.size());
     for (const auto& dispatch : ordered) {
         if (TriggerDispatcher::shouldDispatch(

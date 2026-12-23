@@ -3,6 +3,7 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <algorithm>
 
 using namespace falkana;
 using namespace falkana::gameplay;
@@ -21,13 +22,15 @@ int main() {
         callbacks,
         [&](const core::Gd22PhaseContext&, Gd22SpawnTriggerPhaseInput& input) {
             input.actions = actions;
-            input.finishedIndices = finished;
             return true;
         },
         [&](const core::Gd22PhaseContext&, const Gd22SpawnTriggerPhaseOutput& output) {
             consumed = output.finishedCount;
             assert(output.finishedCount == 1);
             assert(output.finishedIndices[0] == 0);
+            assert(output.steppedActions.size() == actions.size());
+            // The consumer is the commit point for the updated action mirrors.
+            std::copy(output.steppedActions.begin(), output.steppedActions.end(), actions.begin());
             return true;
         });
     assert(bound);
@@ -42,13 +45,13 @@ int main() {
     assert(actions[1].elapsedAt16 == 0.0);
     assert(std::abs(actions[2].elapsedAt16 - 0.25) < 1e-9);
 
+    const auto beforeRejected = actions;
     Gd22SpawnTriggerPhaseAdapter rejected;
     core::Gd22SimulationPipeline::PhaseCallbacks rejectedCallbacks{};
     const bool rejectedBound = rejected.bind(
         rejectedCallbacks,
         [&](const core::Gd22PhaseContext&, Gd22SpawnTriggerPhaseInput& input) {
             input.actions = actions;
-            input.finishedIndices = finished;
             return true;
         },
         [](const core::Gd22PhaseContext&, const Gd22SpawnTriggerPhaseOutput&) {
@@ -57,5 +60,7 @@ int main() {
     assert(rejectedBound);
     rejectedCallbacks[0](context);
     assert(!rejected.lastStepValid());
+    assert(actions[0].finishedAt0 == beforeRejected[0].finishedAt0);
+    assert(actions[2].elapsedAt16 == beforeRejected[2].elapsedAt16);
     return 0;
 }

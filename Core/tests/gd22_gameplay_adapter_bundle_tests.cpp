@@ -11,8 +11,13 @@ int main() {
     Bundle bundle;
     Pipeline::PhaseCallbacks callbacks{};
     bool preservedPhaseRan = false;
+    bool commandsProcessedBeforeCollisionReset = false;
     callbacks[static_cast<std::size_t>(core::Gd22Phase::EffectsPreCollision)] =
         [&](const core::Gd22PhaseContext&) { preservedPhaseRan = true; };
+    callbacks[static_cast<std::size_t>(core::Gd22Phase::CommandsAndCollisionReset)] =
+        [&](const core::Gd22PhaseContext&) {
+            commandsProcessedBeforeCollisionReset = true;
+        };
 
     Bundle::Providers providers;
     providers.spawnInput = [](const auto&, auto&) { return false; };
@@ -38,6 +43,12 @@ int main() {
     const auto preserved = callbacks[static_cast<std::size_t>(core::Gd22Phase::EffectsPreCollision)];
     preserved(core::Gd22PhaseContext{core::Gd22Phase::EffectsPreCollision});
     if (!preservedPhaseRan) return 4;
+
+    // Phase 2 already owns processCommands in the original update order.
+    // Installing the collision adapter must compose with, not erase, that work.
+    callbacks[static_cast<std::size_t>(core::Gd22Phase::CommandsAndCollisionReset)](
+        core::Gd22PhaseContext{core::Gd22Phase::CommandsAndCollisionReset});
+    if (!commandsProcessedBeforeCollisionReset) return 8;
 
     Bundle::Providers incomplete;
     Pipeline::PhaseCallbacks untouched{};

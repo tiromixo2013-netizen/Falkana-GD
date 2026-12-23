@@ -55,6 +55,7 @@ FetchContent_MakeAvailable(axmol)
 
 # Correct ETC2 capability reporting in the pinned Axmol Vulkan backend.
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
+include(cmake/PatchAxmolGlesStencilClamp.cmake)
 
 if(ANDROID AND NOT AX_ENABLE_VK)
     message(FATAL_ERROR "Falkana requires Axmol Vulkan backend (AX_ENABLE_VK=1); refusing a non-Vulkan build")

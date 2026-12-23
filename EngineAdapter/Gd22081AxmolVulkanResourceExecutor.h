@@ -12,7 +12,8 @@
 namespace falkana::engine {
 
 // Vulkan RHI executor for the supported GLES2 resource, shader binding and draw slice.
-// Unsupported framebuffer, uniform and query operations remain explicit failures.
+// Uniforms, normalized vertex formats, indexed draws and primitive conversion
+// are translated here; framebuffer and synchronous query operations remain explicit failures.
 class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
 public:
     explicit Gd22081AxmolVulkanResourceExecutor(

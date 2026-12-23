@@ -111,7 +111,7 @@ The native collision routine contains repeated original-object virtual dispatch.
 - Receiver vtable byte offset `0x528`: 5 loads, matching `GameObject::getObjectRect(float,float)`.
 - Receiver vtable byte offset `0x540`: 2 loads, matching `GameObject::getRealPosition()`.
 - Receiver vtable byte offset `0xb8`: 4 loads, and `0xc0`: 27 loads across the observed player/object paths. These are CCNode position setter/getter dispatches in the original ABI; they are not Axmol vtable slots.
-- Receiver vtable byte offset `0x6f8`: 2 loads. Target signature and concrete receiver remain unresolved; keep this slot out of any compatibility enum until proven.
+- Receiver vtable byte offset `0x6f8`: 2 loads in `collidedWithObjectInternal`. Both callsites dispatch on the `GameObject*` receiver and compare the returned value with `0x15`. The original `GameObject` vtable relocation at slot `0x6f8` resolves to `GameObject::getType() const` (`0x00620894`), so this slot is now confirmed. See `GD22081_COLLISION_INTERNAL_CONTROL_FLOW.md` for the relocation and callsite evidence.
 - Additional indirect dispatches include a call through a vtable pointer at byte offset `0x500` on a layer/object path and other non-vtable indirections. Their receiver identity and signatures require local callsite inspection.
 
 The inventory reinforces a practical next integration task: implement/test the exact CCNode position and GameObject rectangle/real-position calls at the original-object boundary first, then resolve the remaining unknown slots. Do not infer the meaning of `0x6f8` from its frequency or substitute an Axmol method with a superficially similar name.

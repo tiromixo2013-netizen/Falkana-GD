@@ -54,6 +54,7 @@ public:
     float lineWidthValue() const noexcept;
     std::uint32_t boundFramebuffer() const noexcept { return boundFramebuffer_; }
     std::uint32_t boundRenderbuffer() const noexcept { return boundRenderbuffer_; }
+    void deleteTextures(int count, const unsigned int* names);
     void genFramebuffers(int count, unsigned int* names);
     void deleteFramebuffers(int count, const unsigned int* names);
     void bindFramebuffer(unsigned int target, unsigned int name);

@@ -101,3 +101,17 @@ This is evidence that the native collision function owns more than overlap detec
 **ABI boundary implication:** this function makes original virtual calls on both PlayerObject and GameObject, including rectangle/position access. Those receiver objects and their vtables must remain original-layout objects. The compatibility layer must provide the required Cocos value types and operations without substituting Axmol node pointers.
 
 **Not yet ported:** the complete branch-by-branch response logic and every virtual callsite have not yet been reconstructed as C++ source. The observations above are a verified first-pass map, not a completed collision port.
+
+
+### Verified indirect dispatch inventory
+
+The native collision routine contains repeated original-object virtual dispatch. The first-pass disassembly counts these load sites (not unique methods):
+
+- Receiver vtable byte offset `0x520`: 5 loads, matching the previously identified `GameObject::getObjectRect()`.
+- Receiver vtable byte offset `0x528`: 5 loads, matching `GameObject::getObjectRect(float,float)`.
+- Receiver vtable byte offset `0x540`: 2 loads, matching `GameObject::getRealPosition()`.
+- Receiver vtable byte offset `0xb8`: 4 loads, and `0xc0`: 27 loads across the observed player/object paths. These are CCNode position setter/getter dispatches in the original ABI; they are not Axmol vtable slots.
+- Receiver vtable byte offset `0x6f8`: 2 loads. Target signature and concrete receiver remain unresolved; keep this slot out of any compatibility enum until proven.
+- Additional indirect dispatches include a call through a vtable pointer at byte offset `0x500` on a layer/object path and other non-vtable indirections. Their receiver identity and signatures require local callsite inspection.
+
+The inventory reinforces a practical next integration task: implement/test the exact CCNode position and GameObject rectangle/real-position calls at the original-object boundary first, then resolve the remaining unknown slots. Do not infer the meaning of `0x6f8` from its frequency or substitute an Axmol method with a superficially similar name.

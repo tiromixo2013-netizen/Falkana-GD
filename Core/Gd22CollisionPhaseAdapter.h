@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gd22CollisionCandidateFilter.h"
+#include "Gd22SlopePreCollision.h"
 #include "GdLevelSpatialIndex.h"
 #include "Gd22SimulationPipeline.h"
 #include "TriggerDispatcher.h"
@@ -30,6 +31,9 @@ struct Gd22CollisionFrameInput final {
         candidateAtObjectIndex;
     std::function<bool(std::size_t, std::optional<TriggerCandidate>&)>
         triggerAtObjectIndex;
+    // Optional verified slope geometry provider; only accepted slope objects are queried.
+    std::function<bool(std::size_t, Gd22SlopePreCollisionInput&)>
+        slopePreCollisionAtObjectIndex;
 };
 
 struct Gd22CollisionFrameOutput final {
@@ -39,6 +43,11 @@ struct Gd22CollisionFrameOutput final {
     // Accepted slope objects require the native collidedWithSlope response path.
     // This list routes them separately; it does not implement that response.
     std::vector<std::size_t> slopeResponseCandidateIndices;
+    struct SlopePreCollisionRecord final {
+        std::size_t objectIndex{0};
+        Gd22SlopePreCollisionResult result{};
+    };
+    std::vector<SlopePreCollisionRecord> slopePreCollisionResults;
     std::vector<TriggerDispatch> orderedTriggers;
     std::vector<Gd22CollisionCandidateResult> candidateResults;
     // Source-level object indices in spatial mode; legacy candidate indices otherwise.

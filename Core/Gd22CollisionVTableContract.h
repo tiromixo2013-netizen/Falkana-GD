@@ -95,16 +95,17 @@ inline constexpr std::size_t kCollisionCheckObjectsGameObjectIndirectCalls = 38;
 inline constexpr std::size_t kCollisionCheckObjectsLayerIndirectCalls = 3;
 inline constexpr std::size_t kCheckCollisionsIndirectCalls = 36;
 
-// 35 of the 36 GameObject-receiver indirect-call sites in checkCollisions()
-// are listed with base-vtable slot identities. One call site is still absent
-// from this table; do not infer its slot from neighboring calls.
-inline constexpr std::array<DispatchSite, 35> kCheckCollisionsResolvedSites{{
+// All 36 GameObject-receiver indirect-call sites in checkCollisions() are
+// listed with their base-vtable slot identities. Derived overrides and runtime
+// receiver lifetime remain separate compatibility work.
+inline constexpr std::array<DispatchSite, 36> kCheckCollisionsResolvedSites{{
     {0x894a50, GameObjectVSlot::GetPosition},
     {0x894b14, GameObjectVSlot::GetPosition},
     {0x894b7c, GameObjectVSlot::GetPosition},
     {0x894bec, GameObjectVSlot::GetPosition},
     {0x894c0c, GameObjectVSlot::SetPosition},
     {0x894c84, GameObjectVSlot::GetPosition},
+    {0x894cb0, GameObjectVSlot::TriggerObject},
     {0x894ccc, GameObjectVSlot::GetPosition},
     {0x894ce8, GameObjectVSlot::GetPosition},
     {0x894d1c, GameObjectVSlot::SetPosition},
@@ -147,7 +148,7 @@ static_assert(kCollisionCheckObjectsSites.size() == kCollisionCheckObjectsGameOb
 static_assert(kCollisionCheckObjectsLayerSites.size() == kCollisionCheckObjectsLayerIndirectCalls);
 static_assert(kCollisionCheckObjectsSites.size() + kCollisionCheckObjectsLayerSites.size() ==
               kCollisionCheckObjectsIndirectCalls);
-static_assert(kCheckCollisionsResolvedSites.size() + 1 == kCheckCollisionsIndirectCalls);
+static_assert(kCheckCollisionsResolvedSites.size() == kCheckCollisionsIndirectCalls);
 static_assert(isAscending(kCollisionCheckObjectsSites));
 static_assert(isAscending(kCheckCollisionsResolvedSites));
 

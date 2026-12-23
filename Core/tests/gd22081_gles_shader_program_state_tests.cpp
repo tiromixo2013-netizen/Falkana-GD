@@ -76,6 +76,9 @@ int main() {
     assert(artifactLinkState.attachShader(alp, als) && artifactLinkState.attachShader(alp, ars));
     assert(artifactLinkState.linkProgram(alp) && artifactLinkState.programLinkStatus(alp));
     assert(linkerSawArtifacts);
+    auto linkedArtifact = std::static_pointer_cast<int>(artifactLinkState.linkedProgramArtifact(alp));
+    assert(linkedArtifact && *linkedArtifact == 42);
+    assert(artifactLinkState.linkedProgramArtifact(alp) == linkedArtifact);
 
     // The compiler callback may query or mutate the state without deadlocking.
     Gd22081GlesShaderProgramState* reentrantPtr = nullptr;

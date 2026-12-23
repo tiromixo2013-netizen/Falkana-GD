@@ -1,5 +1,8 @@
 #include "Gd22081GlesAbiBridge.h"
 #include "Gd22081EsslToSpirv.h"
+#include <axmol/base/Data.h>
+#include <axmol/rhi/GraphicsCore.h>
+#include <axmol/rhi/ProgramState.h>
 #include <axmol/rhi/axslc-spec.h>
 
 #include <cstdint>
@@ -29,6 +32,57 @@ Gd22081GlesAbiBridge::Gd22081GlesAbiBridge()
               artifact = std::make_shared<falkana::shader::CompiledEsslShader>(std::move(compiled));
           return falkana::gd22081::GlesCompileResult{
               success, std::move(diagnostics), std::static_pointer_cast<void>(std::move(artifact))};
+      },
+      [](std::string_view, std::string_view,
+         const std::shared_ptr<void>& vertexPayload,
+         const std::shared_ptr<void>& fragmentPayload,
+         const std::map<std::string, std::uint32_t>& attributeBindings) {
+          using falkana::shader::CompiledEsslShader;
+          if (!vertexPayload || !fragmentPayload)
+              return falkana::gd22081::GlesCompileResult{false, "Compiled vertex/fragment artifact is missing."};
+
+          const auto vertex = std::static_pointer_cast<CompiledEsslShader>(vertexPayload);
+          const auto fragment = std::static_pointer_cast<CompiledEsslShader>(fragmentPayload);
+          if (vertex->axslcArchive.empty() || fragment->axslcArchive.empty())
+              return falkana::gd22081::GlesCompileResult{false, "AXSLC archive is empty for a shader stage."};
+
+          for (const auto& [name, location] : attributeBindings) {
+              const auto input = std::find_if(vertex->inputs.begin(), vertex->inputs.end(),
+                  [&name](const auto& item) { return item.name == name; });
+              if (input == vertex->inputs.end() || input->location < 0 ||
+                  static_cast<std::uint32_t>(input->location) != location)
+                  return falkana::gd22081::GlesCompileResult{
+                      false, "glBindAttribLocation conflicts with the compiled SPIR-V input location: " + name};
+          }
+
+          auto* device = ax::GraphicsCore::device();
+          if (!device || !ax::GraphicsCore::isVulkan())
+              return falkana::gd22081::GlesCompileResult{
+                  false, "Axmol Vulkan graphics device is not initialized."};
+
+          ax::Data vertexData;
+          ax::Data fragmentData;
+          if (vertex->axslcArchive.size() > static_cast<std::size_t>(std::numeric_limits<ssize_t>::max()) ||
+              fragment->axslcArchive.size() > static_cast<std::size_t>(std::numeric_limits<ssize_t>::max()))
+              return falkana::gd22081::GlesCompileResult{false, "AXSLC archive exceeds Axmol Data size limits."};
+
+          const auto vertexSize = static_cast<ssize_t>(vertex->axslcArchive.size());
+          const auto fragmentSize = static_cast<ssize_t>(fragment->axslcArchive.size());
+          if (vertexData.copy(vertex->axslcArchive.data(), vertexSize) != vertexSize ||
+              fragmentData.copy(fragment->axslcArchive.data(), fragmentSize) != fragmentSize)
+              return falkana::gd22081::GlesCompileResult{false, "Unable to copy AXSLC archives into Axmol Data."};
+
+          auto* program = device->createProgram(std::move(vertexData), std::move(fragmentData));
+          if (!program || !program->isValid())
+              return falkana::gd22081::GlesCompileResult{
+                  false, "Axmol rejected the Vulkan SPIR-V program or its AXSLC reflection."};
+
+          auto* programState = new ax::ProgramState(program);
+          std::shared_ptr<void> retainedProgramState(
+              static_cast<void*>(programState),
+              [](void* value) { static_cast<ax::ProgramState*>(value)->release(); });
+          return falkana::gd22081::GlesCompileResult{
+              true, {}, std::move(retainedProgramState)};
       }),
       executor_(resources_) {}
 

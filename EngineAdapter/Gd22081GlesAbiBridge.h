@@ -25,6 +25,7 @@ public:
     Gd22081GlesAbiBridge& operator=(const Gd22081GlesAbiBridge&) = delete;
 
     bool scheduleFrame(ax::Renderer& renderer);
+    bool useProgram(std::uint32_t program);
     std::uint32_t getError() noexcept;
     void setError(std::uint32_t error) noexcept;
     void viewport(int x, int y, int width, int height);

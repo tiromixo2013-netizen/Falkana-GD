@@ -1,6 +1,7 @@
 #include "GdLevelSpatialIndex.h"
 #include "LevelSectionWindow.h"
 #include <cmath>
+#include <algorithm>
 #include <limits>
 #include <vector>
 
@@ -44,6 +45,38 @@ bool GdLevelSpatialIndex::queryCollisionCandidates(
     if (!plan.valid)
         return false;
     return LevelSectionWindow::appendCollisionCandidates(plan, index_, output);
+}
+
+bool GdLevelSpatialIndex::queryCollisionCandidates(
+    const Rect& playerBounds, double sweepDeltaX, double broadPhasePadding,
+    double maxObjectReach, std::vector<std::size_t>& output) const {
+    if (!built_ || !playerBounds.valid() ||
+        !std::isfinite(playerBounds.x) || !std::isfinite(playerBounds.width) ||
+        !std::isfinite(sweepDeltaX) || !std::isfinite(broadPhasePadding) ||
+        !std::isfinite(maxObjectReach) || broadPhasePadding < 0.0 ||
+        maxObjectReach < 0.0)
+        return false;
+
+    const double playerLeft = playerBounds.x;
+    const double playerRight = playerBounds.x + playerBounds.width;
+    if (!std::isfinite(playerRight))
+        return false;
+
+    const double sweptLeft = playerLeft + std::min(0.0, sweepDeltaX) -
+                             broadPhasePadding - maxObjectReach;
+    const double sweptRight = playerRight + std::max(0.0, sweepDeltaX) +
+                              broadPhasePadding;
+    if (!std::isfinite(sweptLeft) || !std::isfinite(sweptRight) ||
+        sweptRight < sweptLeft)
+        return false;
+
+    const double playerCenter = playerLeft + playerBounds.width * 0.5;
+    const double behind = playerCenter - sweptLeft;
+    const double ahead = sweptRight - playerCenter;
+    if (!std::isfinite(playerCenter) || behind < 0.0 || ahead < 0.0)
+        return false;
+
+    return queryCollisionCandidates(playerCenter, behind, ahead, output);
 }
 
 bool GdLevelSpatialIndex::valid() const noexcept {

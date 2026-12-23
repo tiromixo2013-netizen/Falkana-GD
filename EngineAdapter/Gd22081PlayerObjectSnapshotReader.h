@@ -16,10 +16,17 @@ struct PlayerObjectFlyingSnapshot final {
     bool bird{false};
     bool swing{false};
     bool flag99c{false};
+    bool groundStickBlocked{false};
 
     // Exact PlayerObject::isFlying() predicate from the 2.2081 ARM64 body:
     // ship || bird || swing || byte[0x99c].
     bool isFlying() const noexcept { return ship || bird || swing || flag99c; }
+
+    // Exact PlayerObject::canStickToGround(): ship/swing modes consult byte
+    // 0x95e; every other mode returns true.
+    bool canStickToGround() const noexcept {
+        return (ship || swing) ? !groundStickBlocked : true;
+    }
 };
 
 struct PlayerObjectPhysicsSnapshot final {
@@ -48,7 +55,8 @@ public:
         if (!readFlag(bytes, PlayerObjectField::IsShip, candidate.ship) ||
             !readFlag(bytes, PlayerObjectField::IsBird, candidate.bird) ||
             !readFlag(bytes, PlayerObjectField::IsSwing, candidate.swing) ||
-            !readFlag(bytes, PlayerObjectField::FallingFlag99c, candidate.flag99c)) {
+            !readFlag(bytes, PlayerObjectField::FallingFlag99c, candidate.flag99c) ||
+            !readFlag(bytes, PlayerObjectField::GroundStickBlocked, candidate.groundStickBlocked)) {
             return false;
         }
         output = candidate;

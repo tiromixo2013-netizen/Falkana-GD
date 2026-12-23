@@ -99,5 +99,42 @@ int main() {
     invalidCallbacks[4](sample);
     invalidCallbacks[6](update);
     assert(object == before);
+
+    // A late snapshot-field failure must not leave an earlier velocity write.
+    Gd22PlayerMotionPhaseAdapter lateInvalidAdapter;
+    core::Gd22SimulationPipeline::PhaseCallbacks lateInvalidCallbacks{};
+    assert(lateInvalidAdapter.bind(
+        lateInvalidCallbacks,
+        [&](const core::Gd22PhaseContext&, Gd22PlayerMotionFrameInput& input) {
+            input.playerBytes = {object.data(),
+                offsetOf(PlayerObjectField::FallingFlag549)};
+            input.velocityCommand = PlayerVelocityCommandKind::Set;
+            input.velocityValue = 88.0;
+            return true;
+        },
+        [](const core::Gd22PhaseContext&, const Gd22PlayerMotionFrameOutput&) {
+            return true;
+        }));
+    lateInvalidCallbacks[4](sample);
+    lateInvalidCallbacks[6](update);
+    assert(object == before);
+
+    // A rejected downstream phase consumer also leaves PlayerObject untouched.
+    Gd22PlayerMotionPhaseAdapter rejectedAdapter;
+    core::Gd22SimulationPipeline::PhaseCallbacks rejectedCallbacks{};
+    assert(rejectedAdapter.bind(
+        rejectedCallbacks,
+        [&](const core::Gd22PhaseContext&, Gd22PlayerMotionFrameInput& input) {
+            input.playerBytes = {object.data(), object.size()};
+            input.velocityCommand = PlayerVelocityCommandKind::Set;
+            input.velocityValue = 77.0;
+            return true;
+        },
+        [](const core::Gd22PhaseContext&, const Gd22PlayerMotionFrameOutput&) {
+            return false;
+        }));
+    rejectedCallbacks[4](sample);
+    rejectedCallbacks[6](update);
+    assert(object == before);
     return 0;
 }

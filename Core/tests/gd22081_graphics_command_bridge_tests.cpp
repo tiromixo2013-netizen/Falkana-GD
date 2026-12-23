@@ -199,18 +199,18 @@ static void testGlesUnsignedByteAndTriangleFanIndices() {
     std::vector<std::uint32_t> indices;
     std::uint32_t maxIndex = 0;
     assert(Gd22081GlesIndexFormat::decode(
-        std::span<const std::byte>(reinterpret_cast<const std::byte*>(fan), sizeof(fan)),
+        reinterpret_cast<const std::byte*>(fan), sizeof(fan),
         0x1401, 4, true, indices, maxIndex));
     assert((indices == std::vector<std::uint32_t>{2, 5, 7, 2, 7, 9}));
     assert(maxIndex == 9);
 
     const std::uint16_t triangles[] = {4, 8, 12};
     assert(Gd22081GlesIndexFormat::decode(
-        std::span<const std::byte>(reinterpret_cast<const std::byte*>(triangles), sizeof(triangles)),
+        reinterpret_cast<const std::byte*>(triangles), sizeof(triangles),
         0x1403, 3, false, indices, maxIndex));
     assert((indices == std::vector<std::uint32_t>{4, 8, 12}));
     assert(maxIndex == 12);
-    assert(!Gd22081GlesIndexFormat::decode({}, 0x1405, 0, false, indices, maxIndex));
+    assert(!Gd22081GlesIndexFormat::decode(nullptr, 0, 0x1405, 0, false, indices, maxIndex));
 }
 
 int main() {

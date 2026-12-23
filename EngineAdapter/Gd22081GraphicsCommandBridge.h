@@ -32,6 +32,12 @@ enum class GraphicsCommandType : std::uint8_t {
     QueryState, ReadPixels
 };
 
+struct VertexAttributeSnapshot {
+    std::uint32_t buffer{}, size{}, type{}, stride{};
+    std::size_t byteOffset{};
+    bool normalized{}, enabled{}, defined{};
+};
+
 struct GraphicsCommand {
     GraphicsCommandType type{};
     // Common object/target/format/count fields keep frequent buffer/draw
@@ -51,6 +57,8 @@ struct GraphicsCommand {
     std::vector<std::byte> payload;
     // Keeps linked Axmol objects alive until their ordered render command executes.
     std::shared_ptr<void> retainedObject;
+    std::array<VertexAttributeSnapshot, 32> vertexAttributes{};
+    std::uint32_t vertexAttributeCount{0};
 };
 
 class VulkanCommandSink {

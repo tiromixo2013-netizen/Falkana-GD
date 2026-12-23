@@ -118,6 +118,12 @@ int main() {
                     candidate.canTouchObject = true;
                     return true;
                 };
+            input.triggerAtObjectIndex =
+                [](std::size_t objectIndex, std::optional<TriggerCandidate>& trigger) {
+                    if (objectIndex == 4)
+                        trigger = TriggerCandidate{404, 1, TriggerKind::Ring, 4, false};
+                    return true;
+                };
             return true;
         },
         [&](const core::Gd22PhaseContext&, const Gd22CollisionFrameOutput& output) {
@@ -131,5 +137,7 @@ int main() {
     assert(spatialConsumed.evaluatedObjectIndices[0] == 4);
     assert(spatialConsumed.acceptedCandidateIndices.size() == 1);
     assert(spatialConsumed.acceptedCandidateIndices[0] == 4);
+    assert(spatialConsumed.orderedTriggers.size() == 1);
+    assert(spatialConsumed.orderedTriggers[0].candidate.objectId == 404);
     return 0;
 }

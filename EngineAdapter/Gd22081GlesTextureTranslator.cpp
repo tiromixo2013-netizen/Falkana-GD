@@ -291,8 +291,6 @@ void Gd22081GlesTextureTranslator::compressedTexImage2D(
         state.allocatedMipLevels = fullMipLevels;
         state.levels = 1;
         state.allocated = true;
-        state.compressed = false;
-        state.pixelFormat = FalkanaRgba8;
         state.compressed = true;
         state.pixelFormat = pixelFormat;
         state.mipPixels.clear();
@@ -493,6 +491,8 @@ void Gd22081GlesTextureTranslator::texImage2D(
         state.allocatedMipLevels = fullMipLevels;
         state.levels = 1;
         state.allocated = true;
+        state.compressed = false;
+        state.pixelFormat = FalkanaRgba8;
     } else {
         state.levels = std::max(state.levels, static_cast<std::uint32_t>(level) + 1u);
     }

@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <mutex>
 #include <unordered_map>
 
@@ -29,6 +30,8 @@ public:
                              std::size_t size, const void* data);
     bool deleteBuffer(std::uint32_t name);
     ax::rhi::Buffer* findBuffer(std::uint32_t name) const;
+    bool copyBufferBytes(std::uint32_t name, std::size_t offset, std::size_t size,
+                         std::vector<std::byte>& output) const;
 
     bool createTexture(std::uint32_t name, const ax::rhi::TextureDesc& desc);
     bool updateTexture(std::uint32_t name, const void* data, int width, int height,
@@ -54,6 +57,7 @@ private:
     std::unordered_map<std::uint32_t, ax::rhi::Buffer*> buffers_;
     std::unordered_map<std::uint32_t, ax::rhi::BufferType> bufferTypes_;
     std::unordered_map<std::uint32_t, ax::rhi::BufferUsage> bufferUsages_;
+    std::unordered_map<std::uint32_t, std::vector<std::byte>> bufferShadows_;
     std::unordered_map<std::uint32_t, ax::rhi::Texture*> textures_;
 };
 

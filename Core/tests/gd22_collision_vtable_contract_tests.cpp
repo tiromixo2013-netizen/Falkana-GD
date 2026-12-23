@@ -16,11 +16,15 @@ int main() {
     static_assert(kCollisionCheckObjectsLayerSites.size() == 3);
     static_assert(kCollisionCheckObjectsSites.size() + kCollisionCheckObjectsLayerSites.size() == 41);
     static_assert(kCheckCollisionsIndirectCalls == 36);
-    static_assert(kCheckCollisionsResolvedSites.size() == 35);
+    static_assert(kCheckCollisionsResolvedSites.size() == 36);
+    static_assert(static_cast<std::uint16_t>(GameObjectVSlot::TriggerObject) == 0x500);
     assert(kCollisionCheckObjectsSites.front().elfAddress == 0x88b78c);
     assert(kCollisionCheckObjectsSites.back().elfAddress == 0x88c70c);
     assert(kCollisionCheckObjectsLayerSites.front().elfAddress == 0x88bc44);
     assert(kCollisionCheckObjectsLayerSites.back().elfAddress == 0x88c748);
     assert(kCheckCollisionsResolvedSites.front().elfAddress == 0x894a50);
+    assert(kCheckCollisionsResolvedSites.back().elfAddress == 0x895868);
+    assert(kCheckCollisionsResolvedSites[23].elfAddress == 0x8954b0);
+    assert(kCheckCollisionsResolvedSites[23].slot == GameObjectVSlot::TriggerObject);
     return 0;
 }

@@ -30,6 +30,7 @@ int main() {
     putFlag(PlayerObjectField::IsShip, 0);
     putFlag(PlayerObjectField::IsBird, 1);
     putFlag(PlayerObjectField::IsSwing, 0);
+    putFlag(PlayerObjectField::GroundStickBlocked, 1);
 
     PlayerObjectPhysicsSnapshot snapshot{};
     assert(PlayerObjectSnapshotReader::readPhysics(
@@ -54,6 +55,22 @@ int main() {
     assert(!flying.swing);
     assert(!flying.flag99c);
     assert(flying.isFlying());
+    assert(flying.canStickToGround()); // Non-ship/non-swing modes ignore 0x95e.
+
+    putFlag(PlayerObjectField::IsShip, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.canStickToGround());
+    putFlag(PlayerObjectField::IsShip, 0);
+    putFlag(PlayerObjectField::IsSwing, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.canStickToGround());
+    putFlag(PlayerObjectField::GroundStickBlocked, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.canStickToGround());
+    putFlag(PlayerObjectField::IsSwing, 0);
 
     // Each original mode flag is independently represented; all false means
     // the exact binary predicate is false.

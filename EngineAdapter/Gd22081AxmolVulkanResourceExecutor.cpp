@@ -222,7 +222,8 @@ bool Gd22081AxmolVulkanResourceExecutor::rebuildFramebuffer(std::uint32_t name) 
     if (state.color && (state.color->getPixelFormat() == ax::rhi::PixelFormat::D24S8 ||
         state.color->getPixelFormat() == ax::rhi::PixelFormat::ETC1 ||
         state.color->getPixelFormat() == ax::rhi::PixelFormat::ETC2_RGB ||
-        state.color->getPixelFormat() == ax::rhi::PixelFormat::ETC2_RGBA))
+        state.color->getPixelFormat() == ax::rhi::PixelFormat::ETC2_RGBA ||
+        state.color->getPixelFormat() == ax::rhi::PixelFormat::ASTC6x6))
         return true;
     if (state.depthStencil && state.depthStencil->getPixelFormat() != ax::rhi::PixelFormat::D24S8)
         return true;
@@ -436,6 +437,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
              command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc1 &&
              command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc2Rgb &&
              command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc2Rgba &&
+             command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaAstc6x6 &&
              command.args[5] >= static_cast<std::uint64_t>(ax::rhi::PixelFormat::COUNT)) ||
             (command.args[6] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaReadOnly &&
              command.args[6] > static_cast<std::uint64_t>(ax::rhi::TextureUsage::RENDER_TARGET)) ||
@@ -456,6 +458,8 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             desc.pixelFormat = ax::rhi::PixelFormat::ETC2_RGB;
         else if (command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc2Rgba)
             desc.pixelFormat = ax::rhi::PixelFormat::ETC2_RGBA;
+        else if (command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaAstc6x6)
+            desc.pixelFormat = ax::rhi::PixelFormat::ASTC6x6;
         else
             desc.pixelFormat = static_cast<ax::rhi::PixelFormat>(command.args[5]);
         desc.textureUsage = command.args[6] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaReadOnly

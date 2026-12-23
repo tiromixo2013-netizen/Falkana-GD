@@ -27,6 +27,13 @@ int main() {
     assert(Gd22VerifiedPhysics::playerIsMovingUp(-1.0, true));
     assert(!Gd22VerifiedPhysics::playerIsMovingUp(1.0, true));
     assert(!Gd22VerifiedPhysics::playerIsMovingUp(0.0, false));
+    assert(Gd22VerifiedPhysics::activeMode({true, false, false, false, false, false}) == 5);
+    assert(Gd22VerifiedPhysics::activeMode({false, false, false, false, true, false}) == 16);
+    assert(Gd22VerifiedPhysics::activeMode({false, false, false, false, false, false}) == 6);
+    assert(Gd22VerifiedPhysics::activeMode({false, false, false, false, false, true}) == 33);
+    assert(!Gd22VerifiedPhysics::isInBasicMode({true, false, false, false, true, false}));
+    assert(Gd22VerifiedPhysics::isInBasicMode({false, false, false, false, true, true}));
+    assert(!Gd22VerifiedPhysics::isInBasicMode({false, false, false, false, false, true}));
     assert(std::abs(Gd22VerifiedPhysics::modifiedSlopeYVelocity(10.0f, 0.05) - 5.0f) < 1e-6f);
     assert(std::abs(Gd22VerifiedPhysics::setYVelocity(1.23456) - 1.235) < 1e-12);
     assert(std::abs(Gd22VerifiedPhysics::addToYVelocity(1.0, 0.23456) - 1.235) < 1e-12);

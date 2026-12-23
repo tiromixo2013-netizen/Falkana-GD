@@ -303,7 +303,7 @@ void Gd22081GlesAbiBridge::deleteFramebuffers(int count, const unsigned int* val
         command.object = name;
         if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
         names_.erase(falkana::gd22081::GlObjectNamespace::Framebuffer, name);
-        framebufferAttachmentMask_.erase(name);
+        framebufferAttachments_.erase(name);
         if (boundFramebuffer_ == name) boundFramebuffer_ = 0;
     }
 }
@@ -342,9 +342,11 @@ void Gd22081GlesAbiBridge::framebufferTexture2D(
     command.args[0] = texture;
     command.args[1] = static_cast<std::uint32_t>(level);
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
-    auto& mask = framebufferAttachmentMask_[boundFramebuffer_];
-    const std::uint8_t bit = attachment == 0x8CE0 ? 1u : 2u;
-    if (texture) mask |= bit; else mask &= static_cast<std::uint8_t>(~bit);
+    auto& fbo = framebufferAttachments_[boundFramebuffer_];
+    auto& slot = attachment == 0x8CE0 ? fbo.color : fbo.depthStencil;
+    slot = {};
+    slot.texture = texture;
+    slot.allocated = texture != 0 && textures_.textureStorage(texture, slot.width, slot.height);
 }
 void Gd22081GlesAbiBridge::genRenderbuffers(int count, unsigned int* output) {
     if (count < 0 || (count > 0 && !output)) { setError(0x0501); return; }
@@ -366,6 +368,12 @@ void Gd22081GlesAbiBridge::deleteRenderbuffers(int count, const unsigned int* va
         if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
         names_.erase(falkana::gd22081::GlObjectNamespace::Renderbuffer, name);
         renderbufferHasStorage_.erase(name);
+        renderbufferDimensions_.erase(name);
+        for (auto& [fboName, fbo] : framebufferAttachments_) {
+            (void)fboName;
+            if (fbo.color.renderbuffer == name) fbo.color = {};
+            if (fbo.depthStencil.renderbuffer == name) fbo.depthStencil = {};
+        }
         if (boundRenderbuffer_ == name) boundRenderbuffer_ = 0;
     }
 }
@@ -399,6 +407,18 @@ void Gd22081GlesAbiBridge::renderbufferStorage(
     command.args[1] = static_cast<std::uint32_t>(height);
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
     renderbufferHasStorage_[boundRenderbuffer_] = true;
+    renderbufferDimensions_[boundRenderbuffer_] = {static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height)};
+    for (auto& [fboName, fbo] : framebufferAttachments_) {
+        (void)fboName;
+        auto update = [&](FramebufferAttachmentState& slot) {
+            if (slot.renderbuffer != boundRenderbuffer_) return;
+            slot.width = static_cast<std::uint32_t>(width);
+            slot.height = static_cast<std::uint32_t>(height);
+            slot.allocated = true;
+        };
+        update(fbo.color);
+        update(fbo.depthStencil);
+    }
 }
 void Gd22081GlesAbiBridge::framebufferRenderbuffer(
     unsigned int target, unsigned int attachment, unsigned int renderbufferTarget,
@@ -416,16 +436,30 @@ void Gd22081GlesAbiBridge::framebufferRenderbuffer(
     command.target = attachment;
     command.args[0] = renderbuffer;
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
-    auto& mask = framebufferAttachmentMask_[boundFramebuffer_];
-    const std::uint8_t bit = attachment == 0x8CE0 ? 1u : 2u;
-    if (renderbuffer && renderbufferHasStorage_[renderbuffer]) mask |= bit;
-    else mask &= static_cast<std::uint8_t>(~bit);
+    auto& fbo = framebufferAttachments_[boundFramebuffer_];
+    auto& slot = attachment == 0x8CE0 ? fbo.color : fbo.depthStencil;
+    slot = {};
+    slot.renderbuffer = renderbuffer;
+    const auto dimensions = renderbufferDimensions_.find(renderbuffer);
+    if (renderbuffer && renderbufferHasStorage_[renderbuffer] && dimensions != renderbufferDimensions_.end()) {
+        slot.width = dimensions->second.first;
+        slot.height = dimensions->second.second;
+        slot.allocated = true;
+    }
 }
 unsigned int Gd22081GlesAbiBridge::checkFramebufferStatus(unsigned int target) {
     if (target != 0x8D40) { setError(0x0500); return 0; }
     if (!boundFramebuffer_) return 0x8CD5;
-    const auto it = framebufferAttachmentMask_.find(boundFramebuffer_);
-    return it != framebufferAttachmentMask_.end() && it->second != 0 ? 0x8CD5 : 0x8CD7;
+    const auto it = framebufferAttachments_.find(boundFramebuffer_);
+    if (it == framebufferAttachments_.end()) return 0x8CD7;
+    const auto& color = it->second.color;
+    const auto& depth = it->second.depthStencil;
+    if ((!color.texture && !color.renderbuffer) && (!depth.texture && !depth.renderbuffer)) return 0x8CD7;
+    if ((color.texture || color.renderbuffer) && !color.allocated) return 0x8CD6;
+    if ((depth.texture || depth.renderbuffer) && !depth.allocated) return 0x8CD6;
+    if (color.allocated && depth.allocated &&
+        (color.width != depth.width || color.height != depth.height)) return 0x8CD9;
+    return 0x8CD5;
 }
 
 void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,

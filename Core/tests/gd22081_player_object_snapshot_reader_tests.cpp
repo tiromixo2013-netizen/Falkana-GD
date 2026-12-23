@@ -46,6 +46,15 @@ int main() {
     assert(snapshot.fallingFlagB40);
     assert(!snapshot.fallingFlag99c);
     assert(snapshot.fallingFlag549);
+    assert(snapshot.playerIsMovingUp());
+    snapshot.gravityFlipped = false;
+    assert(!snapshot.playerIsMovingUp());
+    snapshot.yVelocity = 3.25;
+    assert(snapshot.playerIsMovingUp());
+    snapshot.yVelocity = 0.0;
+    assert(!snapshot.playerIsMovingUp());
+    snapshot.yVelocity = -3.25;
+    snapshot.gravityFlipped = true;
 
     PlayerObjectFlyingSnapshot flying{};
     assert(PlayerObjectSnapshotReader::readFlying(

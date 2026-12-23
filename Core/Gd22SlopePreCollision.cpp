@@ -90,7 +90,4 @@ Gd22SlopePreCollisionResult Gd22SlopePreCollision::evaluate(
                 : true;
         }
     }
-    return out;
-}
-
-} // namespace falkana::gameplay
+    // Decompiled preSlopeCollision returns true (skip slope response) when the\n    // full rectangles do not overlap, or when a side collision was selected.\n    out.allowSlopeResponse = overlaps(in.slopeBounds, in.playerBounds) &&\n                             !out.sideCollided;\n    return out;\n}\n\n} // namespace falkana::gameplay

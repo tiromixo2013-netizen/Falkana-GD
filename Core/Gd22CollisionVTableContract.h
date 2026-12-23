@@ -15,6 +15,7 @@ enum class GameObjectVSlot : std::uint16_t {
     TriggerObject = 0x500,
     GetObjectRect = 0x520,
     GetObjectRectAdjusted = 0x528,
+    GetRealPosition = 0x540,
     TriggerActivated = 0x5c0,
     ActivatedByPlayer = 0x5f0,
     HasBeenActivatedByPlayer = 0x5f8,

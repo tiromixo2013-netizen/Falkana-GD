@@ -84,11 +84,24 @@ Gd22081GlesAbiBridge::Gd22081GlesAbiBridge()
           return falkana::gd22081::GlesCompileResult{
               true, {}, std::move(retainedProgramState)};
       }),
-      executor_(resources_) {}
+      executor_(resources_, shaderPrograms_) {}
 
 Gd22081GlesAbiBridge& Gd22081GlesAbiBridge::instance() {
     static Gd22081GlesAbiBridge bridge;
     return bridge;
+}
+
+bool Gd22081GlesAbiBridge::useProgram(std::uint32_t program) {
+    if (!shaderPrograms_.useProgram(program))
+        return false;
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::UseProgram;
+    command.object = program;
+    if (!commands_.submit(std::move(command))) {
+        setError(0x0505);
+        return false;
+    }
+    return true;
 }
 
 bool Gd22081GlesAbiBridge::scheduleFrame(ax::Renderer& renderer) {
@@ -420,7 +433,7 @@ void glLinkProgram(unsigned int program) {
     guarded([&] { if (!Bridge::instance().shaderPrograms().linkProgram(program)) Bridge::instance().setError(0x0501); });
 }
 void glUseProgram(unsigned int program) {
-    guarded([&] { if (!Bridge::instance().shaderPrograms().useProgram(program)) Bridge::instance().setError(0x0502); });
+    guarded([&] { if (!Bridge::instance().useProgram(program)) Bridge::instance().setError(0x0502); });
 }
 void glGetProgramiv(unsigned int program, unsigned int pname, int* params) {
     guarded([&] {

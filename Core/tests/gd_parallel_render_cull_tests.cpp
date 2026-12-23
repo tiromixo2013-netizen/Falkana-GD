@@ -19,15 +19,17 @@ int main() {
         {{90, 90, 20, 20}, 3, true}
     }};
     std::vector<GdRenderBatchRun> runs;
-    assert(GdParallelRenderCull::buildBatchPlan(input, viewport, 8, runs));
+    const bool initialPlanBuilt = GdParallelRenderCull::buildBatchPlan(input, viewport, 8, runs);
+    assert(initialPlanBuilt);
     assert(runs.size() == 4);
     assert(runs[0].first == 0 && runs[0].count == 2 && runs[0].materialKey == 1);
     assert(runs[1].first == 3 && runs[1].count == 1 && runs[1].materialKey == 2);
     assert(runs[2].first == 5 && runs[2].count == 1 && runs[2].materialKey == 2);
     assert(runs[3].first == 7 && runs[3].count == 1 && runs[3].materialKey == 3);
 
-    assert(!GdParallelRenderCull::buildBatchPlan(
-        input, Rect{0, 0, 0, 0}, 8, runs));
+    const bool invalidPlanBuilt = GdParallelRenderCull::buildBatchPlan(
+        input, Rect{0, 0, 0, 0}, 8, runs);
+    assert(!invalidPlanBuilt);
     assert(runs.empty());
 
     // Force the worker-pool path and ensure parallel visibility evaluation
@@ -35,8 +37,9 @@ int main() {
     std::vector<GdRenderCullInput> large(4096);
     for (auto& item : large)
         item = {{1, 1, 2, 2}, 77, true};
-    assert(GdParallelRenderCull::buildBatchPlan(
-        large, viewport, 5000, runs));
+    const bool largePlanBuilt = GdParallelRenderCull::buildBatchPlan(
+        large, viewport, 5000, runs);
+    assert(largePlanBuilt);
     assert(runs.size() == 1);
     assert(runs[0].first == 0 && runs[0].count == large.size());
     assert(runs[0].materialKey == 77);

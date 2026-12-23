@@ -11,6 +11,9 @@ namespace falkana::gd22081::abi {
 enum class PlayerObjectField : std::size_t {
     PlayerMode = 0x0384,
     CheckpointMode = 0x05e5,
+    LastGroundObject = 0x05f0,
+    GroundCollisionTimer = 0x0ab4,
+    CeilingCollisionTimer = 0x0ab8,
     JumpVariable95d = 0x095d,
     JumpVariable95e = 0x095e,
     JumpVariable961 = 0x0961,
@@ -44,6 +47,9 @@ constexpr std::size_t offsetOf(PlayerObjectField field) noexcept {
 
 static_assert(offsetOf(PlayerObjectField::PlayerMode) == 0x0384);
 static_assert(offsetOf(PlayerObjectField::CheckpointMode) == 0x05e5);
+static_assert(offsetOf(PlayerObjectField::LastGroundObject) == 0x05f0);
+static_assert(offsetOf(PlayerObjectField::GroundCollisionTimer) == 0x0ab4);
+static_assert(offsetOf(PlayerObjectField::CeilingCollisionTimer) == 0x0ab8);
 static_assert(offsetOf(PlayerObjectField::JumpVariable95d) == 0x095d);
 static_assert(offsetOf(PlayerObjectField::JumpVariable95e) == 0x095e);
 static_assert(offsetOf(PlayerObjectField::JumpVariable961) == 0x0961);

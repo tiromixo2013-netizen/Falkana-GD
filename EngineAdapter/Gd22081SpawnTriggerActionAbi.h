@@ -33,6 +33,18 @@ struct SpawnTriggerActionBytes final {
         return true;
     }
 
+    // Commit only the two scalar fields changed by step(), after the
+    // caller has validated every action in the queue.
+    static bool writeStepState(std::span<std::byte> bytes,
+                               const gameplay::Gd22SpawnTriggerActionState& state) noexcept {
+        if (bytes.size() < minimumSize)
+            return false;
+        std::memcpy(bytes.data() + finishedOffset, &state.finishedAt0, 1);
+        std::memcpy(bytes.data() + elapsedOffset, &state.elapsedAt16,
+                    sizeof(state.elapsedAt16));
+        return true;
+    }
+
     // Stage the exact scalar operation in a local snapshot, then publish only
     // the two fields changed by step(). A truncated byte span is untouched.
     static bool step(std::span<std::byte> bytes, float deltaTime) noexcept {
@@ -42,10 +54,7 @@ struct SpawnTriggerActionBytes final {
         if (!read(std::span<const std::byte>(bytes.data(), bytes.size()), state))
             return false;
         gameplay::gd22SpawnTriggerStep(state, deltaTime);
-        std::memcpy(bytes.data() + finishedOffset, &state.finishedAt0, 1);
-        std::memcpy(bytes.data() + elapsedOffset, &state.elapsedAt16,
-                    sizeof(state.elapsedAt16));
-        return true;
+        return writeStepState(bytes, state);
     }
 };
 

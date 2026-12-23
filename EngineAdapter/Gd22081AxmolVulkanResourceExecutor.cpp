@@ -3,6 +3,8 @@
 #include "axmol/rhi/DepthStencilState.h"
 #include "axmol/rhi/RenderPassDesc.h"
 #include "axmol/rhi/PipelineDesc.h"
+#include "axmol/rhi/GraphicsCore.h"
+#include "axmol/rhi/GraphicsDevice.h"
 #include "axmol/rhi/VertexLayout.h"
 #include <cstring>
 #include <algorithm>
@@ -42,34 +44,38 @@ bool decodeVertexFormat(const falkana::gd22081::VertexAttributeSnapshot& attr,
     return false; // Other GLES formats need an explicit Vulkan vertex-format conversion.
 }
 
-bool validateVertexInput(const ax::ProgramState& state,
+bool buildVertexLayout(const ax::ProgramState& state,
                          const falkana::gd22081::GraphicsCommand& command,
-                         std::uint32_t& bufferName, std::size_t lastVertex, std::size_t& requiredBytes) {
-    auto* layout = state.getVertexLayout();
-    if (!layout || layout->getBindings().empty() ||
-        command.vertexAttributeCount == 0 || command.vertexAttributeCount > 32)
+                         ax::rhi::VertexLayoutDesc& layoutDesc,
+                         std::uint32_t& bufferName, std::size_t lastVertex,
+                         std::size_t& requiredBytes) {
+    const auto& inputs = state.getProgram()->getActiveVertexInputs();
+    if (inputs.empty() || command.vertexAttributeCount == 0 ||
+        command.vertexAttributeCount > 32)
         return false;
 
     bufferName = 0;
     requiredBytes = 0;
-    const auto& bindings = layout->getBindings();
-    for (const auto& binding : bindings) {
-        if (binding.index < 0 ||
-            static_cast<std::uint32_t>(binding.index) >= command.vertexAttributeCount)
+    std::uint32_t commonStride = 0;
+    layoutDesc.startLayout(inputs.size());
+    for (const auto& [semantic, input] : inputs) {
+        (void)semantic;
+        if (input.location < 0 ||
+            static_cast<std::uint32_t>(input.location) >= command.vertexAttributeCount)
             return false;
-        const auto& attr = command.vertexAttributes[static_cast<std::size_t>(binding.index)];
+        const auto& attr = command.vertexAttributes[static_cast<std::size_t>(input.location)];
         if (!attr.defined || !attr.enabled || attr.buffer == 0 ||
             attr.byteOffset > std::numeric_limits<unsigned int>::max())
             return false;
+
         ax::rhi::VertexElementType format{};
         std::size_t elementBytes = 0;
-        if (!decodeVertexFormat(attr, format, elementBytes) ||
-            format != binding.format || attr.normalized != binding.needToBeNormallized ||
-            attr.byteOffset != binding.offset)
+        if (!decodeVertexFormat(attr, format, elementBytes))
             return false;
         const auto stride = attr.stride ? attr.stride : static_cast<std::uint32_t>(elementBytes);
-        if (stride != layout->getStride())
+        if (commonStride && commonStride != stride)
             return false;
+        commonStride = stride;
         if (bufferName && bufferName != attr.buffer)
             return false;
         bufferName = attr.buffer;
@@ -77,8 +83,10 @@ bool validateVertexInput(const ax::ProgramState& state,
             lastVertex > (std::numeric_limits<std::size_t>::max() - attr.byteOffset - elementBytes) / stride)
             return false;
         requiredBytes = (std::max)(requiredBytes, attr.byteOffset + lastVertex * stride + elementBytes);
+        layoutDesc.addAttrib(&input, format, attr.byteOffset, attr.normalized, 0);
     }
-    return bufferName != 0;
+    layoutDesc.endLayout(static_cast<int>(commonStride));
+    return bufferName != 0 && layoutDesc.isValid();
 }
 
 constexpr std::uint32_t GL_ARRAY_BUFFER_VALUE = 0x8892;
@@ -311,16 +319,32 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             ? firstVertex : firstVertex + static_cast<std::size_t>(command.count) - 1;
         if (command.count != 0 && lastVertex < firstVertex)
             return false;
-        if (!validateVertexInput(*activeProgramState_, command, vertexBufferName, lastVertex, requiredVertexBytes))
+        ax::rhi::VertexLayoutDesc vertexDesc{};
+        if (!buildVertexLayout(*activeProgramState_, command, vertexDesc,
+                               vertexBufferName, lastVertex, requiredVertexBytes))
             return false;
         auto* vertexBuffer = store_.findBuffer(vertexBufferName);
         if (!vertexBuffer || requiredVertexBytes > vertexBuffer->getSize())
             return false;
         context.setVertexBuffer(vertexBuffer);
 
+        const auto layoutHash = vertexDesc.getHash();
+        auto layoutIt = vertexLayoutCache_.find(layoutHash);
+        if (layoutIt == vertexLayoutCache_.end()) {
+            auto* device = ax::GraphicsCore::device();
+            if (!device || !ax::GraphicsCore::isVulkan())
+                return false;
+            auto* created = device->createVertexLayout(std::move(vertexDesc));
+            if (!created)
+                return false;
+            auto retained = std::shared_ptr<ax::VertexLayout>(
+                created, [](ax::VertexLayout* value) { value->release(); });
+            layoutIt = vertexLayoutCache_.emplace(layoutHash, std::move(retained)).first;
+        }
+
         ax::PipelineDesc pipeline{};
         pipeline.programState = activeProgramState_.get();
-        pipeline.vertexLayout = activeProgramState_->getVertexLayout();
+        pipeline.vertexLayout = layoutIt->second.get();
         context.updatePipelineState(renderTarget, pipeline, primitive);
 
         if (command.type == GraphicsCommandType::DrawArrays) {

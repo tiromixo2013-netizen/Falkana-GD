@@ -12,6 +12,12 @@ option(FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
 # Lock the Android renderer to Vulkan. Do not let Axmol profile defaults
 # silently enable its GLES backend or select a fallback renderer.
 if(ANDROID)
+    # The original RobTop gameplay bridge is intentionally absent from Falkana.
+    # Fail configuration if it is ever reintroduced as a runtime source/header.
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/Gd22081OriginalGameplayBridge.cpp" OR
+       EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/Gd22081OriginalGameplayBridge.h")
+        message(FATAL_ERROR "Falkana must not depend on original libcocos2dcpp gameplay objects")
+    endif()
     set(AX_ENABLE_VK ON CACHE BOOL "Build Axmol Vulkan backend" FORCE)
     set(AX_ENABLE_GL OFF CACHE BOOL "Disable Axmol GLES backend" FORCE)
     set(AX_ENABLE_AUDIO ON CACHE BOOL "Enable Axmol audio compatibility layer" FORCE)

@@ -443,6 +443,11 @@ void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
         if (operation == 0) depthTestEnabled_ = a != 0;
         else if (operation == 3) stencilTestEnabled_ = a != 0;
         else if (operation == 7) blendEnabled_ = a != 0;
+        else if (operation == 2) depthWriteEnabled_ = a != 0;
+        else if (operation == 10) {
+            colorWriteMask_[0] = a != 0; colorWriteMask_[1] = b != 0;
+            colorWriteMask_[2] = c != 0; colorWriteMask_[3] = d != 0;
+        }
     }
 }
 
@@ -468,6 +473,29 @@ bool Gd22081GlesAbiBridge::rasterEnabled(std::uint32_t capability) const noexcep
     if (capability == 0x0B90u) return stencilTestEnabled_;
     if (capability == 0x0BE2u) return blendEnabled_;
     return false;
+}
+
+bool Gd22081GlesAbiBridge::depthWriteEnabled() const noexcept {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    return depthWriteEnabled_;
+}
+void Gd22081GlesAbiBridge::getColorWriteMask(unsigned char* values) const noexcept {
+    if (!values) return;
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    for (std::size_t i = 0; i < 4; ++i) values[i] = colorWriteMask_[i] ? 1 : 0;
+}
+void Gd22081GlesAbiBridge::getClearColor(float* values) const noexcept {
+    if (!values) return;
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    std::copy(std::begin(clearColor_), std::end(clearColor_), values);
+}
+float Gd22081GlesAbiBridge::clearDepthValue() const noexcept {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    return clearDepth_;
+}
+float Gd22081GlesAbiBridge::lineWidthValue() const noexcept {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    return lineWidth_;
 }
 
 void Gd22081GlesAbiBridge::clear(std::uint32_t mask) {
@@ -631,9 +659,47 @@ void glGetIntegerv(unsigned int pname, int* data) {
     case GL_SCISSOR_BOX_VALUE: b.getScissorBox(data); break;
     case 0x8CA6: *data = static_cast<int>(b.boundFramebuffer()); break;
     case 0x8CA7: *data = static_cast<int>(b.boundRenderbuffer()); break;
+    case 0x8B8D: *data = static_cast<int>(b.shaderPrograms().currentProgram()); break;
     default: b.setError(0x0500); break;
     }
 }
+void glGetBooleanv(unsigned int pname, unsigned char* data) {
+    if (!data) { Bridge::instance().setError(0x0501); return; }
+    auto& b = Bridge::instance();
+    switch (pname) {
+    case 0x0B72: data[0] = b.depthWriteEnabled() ? 1 : 0; break;
+    case 0x0C23: b.getColorWriteMask(data); break;
+    case 0x0B71: case 0x0B90: case 0x0BE2: case 0x0C11:
+        data[0] = b.rasterEnabled(pname) ? 1 : 0; break;
+    default: b.setError(0x0500); break;
+    }
+}
+void glGetFloatv(unsigned int pname, float* data) {
+    if (!data) { Bridge::instance().setError(0x0501); return; }
+    auto& b = Bridge::instance();
+    switch (pname) {
+    case 0x0C22: b.getClearColor(data); break;
+    case 0x0B73: data[0] = b.clearDepthValue(); break;
+    case 0x0B70: data[0] = 0.f; data[1] = 1.f; break;
+    case 0x0B21: data[0] = b.lineWidthValue(); break;
+    case 0x846E: data[0] = 1.f; data[1] = 1.f; break;
+    case GL_VIEWPORT_VALUE: {
+        int viewport[4]{}; b.getViewport(viewport);
+        for (int i = 0; i < 4; ++i) data[i] = static_cast<float>(viewport[i]);
+        break;
+    }
+    case GL_SCISSOR_BOX_VALUE: {
+        int box[4]{}; b.getScissorBox(box);
+        for (int i = 0; i < 4; ++i) data[i] = static_cast<float>(box[i]);
+        break;
+    }
+    default: b.setError(0x0500); break;
+    }
+}
+void glLineWidth(float width) {
+    if (width != 1.f) { Bridge::instance().setError(0x0501); return; }
+}
+
 const unsigned char* glGetString(unsigned int name) {
     switch (name) {
     case GL_VENDOR_VALUE: return kVendor;
@@ -1047,6 +1113,9 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glDisableVertexAttribArray);
     FALKANA_GLES_PROC(glGetError);
     FALKANA_GLES_PROC(glGetIntegerv);
+    FALKANA_GLES_PROC(glGetBooleanv);
+    FALKANA_GLES_PROC(glGetFloatv);
+    FALKANA_GLES_PROC(glLineWidth);
     FALKANA_GLES_PROC(glGetString);
 #undef FALKANA_GLES_PROC
     return nullptr;

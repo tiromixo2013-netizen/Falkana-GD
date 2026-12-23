@@ -60,6 +60,10 @@ add_executable(gd22_slope_velocity_tests tests/gd22_slope_velocity_tests.cpp)
 target_link_libraries(gd22_slope_velocity_tests PRIVATE falkana_core)
 add_test(NAME gd22_slope_velocity_tests COMMAND gd22_slope_velocity_tests)
 
+add_executable(gd22_slope_y_reference_tests tests/gd22_slope_y_reference_tests.cpp)
+target_link_libraries(gd22_slope_y_reference_tests PRIVATE falkana_core)
+add_test(NAME gd22_slope_y_reference_tests COMMAND gd22_slope_y_reference_tests)
+
 add_executable(motion_depth_provider_tests tests/motion_depth_provider_tests.cpp)
 target_link_libraries(motion_depth_provider_tests PRIVATE falkana_core)
 add_test(NAME motion_depth_provider_tests COMMAND motion_depth_provider_tests)

@@ -142,5 +142,39 @@ int main() {
     assert(spatialConsumed.acceptedCandidateIndices[0] == 4);
     assert(spatialConsumed.orderedTriggers.size() == 1);
     assert(spatialConsumed.orderedTriggers[0].candidate.objectId == 404);
+
+    // The source response switch is downstream of the candidate gates:
+    // a bounds-rejected spatial candidate must never reach trigger decoding.
+    Gd22CollisionPhaseAdapter rejectedSpatialAdapter(activated);
+    core::Gd22SimulationPipeline::PhaseCallbacks rejectedSpatialCallbacks{};
+    std::size_t triggerDecodeCalls = 0;
+    const bool rejectedSpatialBound = rejectedSpatialAdapter.bind(
+        rejectedSpatialCallbacks,
+        [&](const core::Gd22PhaseContext&, Gd22CollisionFrameInput& input) {
+            input.spatialIndex = &spatialIndex;
+            input.playerBounds = {390, -10, 20, 20};
+            input.maxObjectReach = 40.0;
+            input.candidateAtObjectIndex =
+                [](std::size_t, Gd22CollisionCandidateInput& candidate) {
+                    candidate.objectType = 1;
+                    candidate.playerBounds = {390, -10, 20, 20};
+                    candidate.objectBounds = {900, 900, 10, 10};
+                    candidate.canTouchObject = true;
+                    return true;
+                };
+            input.triggerAtObjectIndex =
+                [&](std::size_t, std::optional<TriggerCandidate>&) {
+                    ++triggerDecodeCalls;
+                    return true;
+                };
+            return true;
+        },
+        [](const core::Gd22PhaseContext&, const Gd22CollisionFrameOutput&) {
+            return true;
+        });
+    assert(rejectedSpatialBound);
+    rejectedSpatialCallbacks[2](reset);
+    rejectedSpatialCallbacks[7](collision);
+    assert(triggerDecodeCalls == 0);
     return 0;
 }

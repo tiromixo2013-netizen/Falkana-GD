@@ -696,6 +696,22 @@ void glGetFloatv(unsigned int pname, float* data) {
     default: b.setError(0x0500); break;
     }
 }
+void glReadPixels(int, int, int width, int height, unsigned int format,
+                 unsigned int type, void* pixels) {
+    if (width < 0 || height < 0 || (width > 0 && height > 0 && !pixels)) {
+        Bridge::instance().setError(0x0501);
+        return;
+    }
+    if ((format != 0x1907 && format != 0x1908 && format != 0x1906 &&
+         format != 0x1909 && format != 0x190A) || type != 0x1401) {
+        Bridge::instance().setError(0x0500);
+        return;
+    }
+    // Synchronous readback cannot safely block the GLES caller while the
+    // Axmol render queue is waiting for that same frame to execute.
+    Bridge::instance().setError(0x0502);
+}
+
 void glLineWidth(float width) {
     if (width != 1.f) { Bridge::instance().setError(0x0501); return; }
 }
@@ -1116,6 +1132,7 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glGetBooleanv);
     FALKANA_GLES_PROC(glGetFloatv);
     FALKANA_GLES_PROC(glLineWidth);
+    FALKANA_GLES_PROC(glReadPixels);
     FALKANA_GLES_PROC(glGetString);
 #undef FALKANA_GLES_PROC
     return nullptr;

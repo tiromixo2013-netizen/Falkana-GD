@@ -104,6 +104,7 @@ private:
         std::uint32_t width{0};
         std::uint32_t height{0};
         bool allocated{false};
+        std::uint32_t format{0};
     };
     struct FramebufferState {
         FramebufferAttachmentState color;
@@ -112,6 +113,7 @@ private:
     std::unordered_map<std::uint32_t, FramebufferState> framebufferAttachments_;
     std::unordered_map<std::uint32_t, bool> renderbufferHasStorage_;
     std::unordered_map<std::uint32_t, std::pair<std::uint32_t, std::uint32_t>> renderbufferDimensions_;
+    std::unordered_map<std::uint32_t, std::uint32_t> renderbufferFormats_;
     float clearColor_[4]{0.f, 0.f, 0.f, 0.f};
     float clearDepth_{1.f};
     int clearStencil_{0};

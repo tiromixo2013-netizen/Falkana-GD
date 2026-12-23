@@ -34,10 +34,14 @@ struct DispatchSite {
     GameObjectVSlot slot;
 };
 
-// Exact 41 indirect-call sites in collisionCheckObjects() at 0x88b734.
-// The order below is ascending instruction address and preserves the
-// receiver-independent slot identity only; it does not assert derived overrides.
-inline constexpr std::array<DispatchSite, 41> kCollisionCheckObjectsSites{{
+struct LayerDispatchSite {
+    std::uint32_t elfAddress;
+    GJBaseGameLayerVSlot slot;
+};
+
+// 38 GameObject-receiver indirect-call sites in collisionCheckObjects() at
+// 0x88b734. GJBaseGameLayer receiver calls are listed separately below.
+inline constexpr std::array<DispatchSite, 38> kCollisionCheckObjectsSites{{
     {0x88b78c, GameObjectVSlot::GetObjectRect},
     {0x88b804, GameObjectVSlot::HasBeenActivatedByPlayer},
     {0x88b970, GameObjectVSlot::GetType},
@@ -51,7 +55,6 @@ inline constexpr std::array<DispatchSite, 41> kCollisionCheckObjectsSites{{
     {0x88bae8, GameObjectVSlot::GetObjectRectAdjusted},
     {0x88bb90, GameObjectVSlot::GetObjectRect},
     {0x88bbc4, GameObjectVSlot::GetObjectRect},
-    {0x88bc44, static_cast<GameObjectVSlot>(0x598)},
     {0x88bc5c, GameObjectVSlot::GetPosition},
     {0x88bcc0, GameObjectVSlot::ActivatedByPlayer},
     {0x88bd44, GameObjectVSlot::ActivatedByPlayer},
@@ -75,13 +78,23 @@ inline constexpr std::array<DispatchSite, 41> kCollisionCheckObjectsSites{{
     {0x88c524, GameObjectVSlot::GetPosition},
     {0x88c5d0, GameObjectVSlot::GetPosition},
     {0x88c630, GameObjectVSlot::ActivatedByPlayer},
-    {0x88c66c, static_cast<GameObjectVSlot>(0x598)},
     {0x88c6ac, GameObjectVSlot::GetPosition},
     {0x88c70c, GameObjectVSlot::ActivatedByPlayer},
-    {0x88c748, static_cast<GameObjectVSlot>(0x598)}
+    {0x88c748, GameObjectVSlot::GetPosition}
+}};
+
+// Three gravity-portal response calls use the GJBaseGameLayer receiver,
+// not the GameObject receiver. Keeping a separate typed table prevents
+// accidental dispatch through the wrong class vtable.
+inline constexpr std::array<LayerDispatchSite, 3> kCollisionCheckObjectsLayerSites{{
+    {0x88bc44, GJBaseGameLayerVSlot::PlayGravityEffect},
+    {0x88c66c, GJBaseGameLayerVSlot::PlayGravityEffect},
+    {0x88c748, GJBaseGameLayerVSlot::PlayGravityEffect}
 }};
 
 inline constexpr std::size_t kCollisionCheckObjectsIndirectCalls = 41;
+inline constexpr std::size_t kCollisionCheckObjectsGameObjectIndirectCalls = 38;
+inline constexpr std::size_t kCollisionCheckObjectsLayerIndirectCalls = 3;
 inline constexpr std::size_t kCheckCollisionsIndirectCalls = 36;
 
 // checkCollisions() has a partial identity pass only. These are the confirmed
@@ -131,7 +144,10 @@ constexpr bool isAscending(const auto& sites) noexcept {
     return true;
 }
 
-static_assert(kCollisionCheckObjectsSites.size() == kCollisionCheckObjectsIndirectCalls);
+static_assert(kCollisionCheckObjectsSites.size() == kCollisionCheckObjectsGameObjectIndirectCalls);
+static_assert(kCollisionCheckObjectsLayerSites.size() == kCollisionCheckObjectsLayerIndirectCalls);
+static_assert(kCollisionCheckObjectsSites.size() + kCollisionCheckObjectsLayerSites.size() ==
+              kCollisionCheckObjectsIndirectCalls);
 static_assert(kCheckCollisionsResolvedSites.size() < kCheckCollisionsIndirectCalls);
 static_assert(isAscending(kCollisionCheckObjectsSites));
 static_assert(isAscending(kCheckCollisionsResolvedSites));

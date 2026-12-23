@@ -461,6 +461,12 @@ std::uint32_t Gd22081GlesTextureTranslator::activeTextureUnit() const noexcept {
 }
 
 Gd22081GlesTextureTranslator::Name
+Gd22081GlesTextureTranslator::boundTexture2D(std::uint32_t unit) const noexcept {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return unit < maxTextureUnits_ ? texture2DBindings_[unit] : 0;
+}
+
+Gd22081GlesTextureTranslator::Name
 Gd22081GlesTextureTranslator::boundTexture2D() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
     return texture2DBindings_[activeTextureUnit_];

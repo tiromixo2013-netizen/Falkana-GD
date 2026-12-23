@@ -305,7 +305,7 @@ void Gd22081GlesAbiBridge::refreshTextureAttachments(unsigned int texture) {
     if (!texture) return;
     std::uint32_t width = 0, height = 0;
     const bool allocated = textures_.textureStorage(texture, width, height);
-    if (!allocated) return;
+    if (!allocated || !textures_.textureColorRenderable(texture)) return;
     for (auto& [fboName, fbo] : framebufferAttachments_) {
         auto refresh = [&](FramebufferAttachmentState& slot, unsigned int attachment) {
             if (slot.texture != texture) return true;
@@ -386,7 +386,8 @@ void Gd22081GlesAbiBridge::framebufferTexture2D(
     slot = {};
     slot.texture = texture;
     slot.allocated = texture != 0 && attachment == 0x8CE0 &&
-                     textures_.textureStorage(texture, slot.width, slot.height);
+                     textures_.textureStorage(texture, slot.width, slot.height) &&
+                     textures_.textureColorRenderable(texture);
     slot.format = texture ? 0x1908 : 0;
     if (!texture || slot.allocated) {
         falkana::gd22081::GraphicsCommand command{};
@@ -845,8 +846,11 @@ void glCompressedTexImage2D(unsigned int target, int level, unsigned int interna
     if (target != 0x0DE1) { Bridge::instance().setError(0x0500); return; }
     if (level < 0 || width < 0 || height < 0 || border != 0 || imageSize < 0 ||
         (imageSize > 0 && !data)) { Bridge::instance().setError(0x0501); return; }
-    (void)internalFormat;
-    Bridge::instance().setError(0x0502);
+    auto& bridge = Bridge::instance();
+    bridge.textures().compressedTexImage2D(target, level, internalFormat,
+        width, height, border, imageSize, data);
+    if (level == 0 && bridge.getError() == 0)
+        bridge.refreshTextureAttachments(bridge.textures().boundTexture2D());
 }
 
 void glLineWidth(float width) {

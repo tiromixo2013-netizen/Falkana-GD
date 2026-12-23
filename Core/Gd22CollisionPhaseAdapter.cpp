@@ -78,6 +78,9 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
                 next.deferredCandidateIndices.push_back(objectIndex);
                 break;
+            case Gd22CollisionCandidateStatus::DeferredToSecondaryObjectPass:
+                next.secondaryPassCandidateIndices.push_back(objectIndex);
+                break;
             case Gd22CollisionCandidateStatus::Rejected:
             case Gd22CollisionCandidateStatus::IncompleteGeometry:
                 break;
@@ -96,6 +99,9 @@ void Gd22CollisionPhaseAdapter::processCollisions(
                 break;
             case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
                 next.deferredCandidateIndices.push_back(i);
+                break;
+            case Gd22CollisionCandidateStatus::DeferredToSecondaryObjectPass:
+                next.secondaryPassCandidateIndices.push_back(i);
                 break;
             case Gd22CollisionCandidateStatus::Rejected:
             case Gd22CollisionCandidateStatus::IncompleteGeometry:

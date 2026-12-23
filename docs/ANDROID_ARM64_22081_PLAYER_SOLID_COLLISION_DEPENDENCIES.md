@@ -191,3 +191,44 @@ Consequently all 36 GameObject-receiver indirect-call sites in
 previous one-site identity gap, but does not complete collision behavior:
 derived overrides, trigger object lifetime, and portable implementations
 remain to be recovered. No original virtual call is made on an Axmol object.
+
+
+## Newly isolated slope/platform collection traversal
+
+A closer read of the normalized `collidedWithObjectInternal` body
+(`physics-candidates.c.priority.c`, Ghidra VA `0x0072ea78`, ELF VA
+`0x0062ea78`) narrows the previously unresolved player-owned collection:
+
+- The routine loads a head pointer from `PlayerObject +0x6d8`.
+- It walks a singly linked chain: the next node is loaded from node word
+  `[0]`, and the current `GameObject*` is loaded from node word `[2]`
+  (byte offset `+0x10` on a 64-bit build).
+- The object is filtered against the current last-ground object at
+  `PlayerObject +0x668` on one branch; otherwise it evaluates the
+  candidate's adjusted rectangles through `GameObject +0x528`, tests
+  intersections, and evaluates `slopeYPos(CCRect)` plus
+  `slopeFloorTop()`.
+- The traversal preserves linked-list order and exits early on the
+  function's platform/slope classification branches.
+
+This establishes the traversal shape and the two node fields consumed by
+this function, but **does not** establish the allocator, node ownership,
+lifetime, list mutation rules, or a complete C++ container type. Do not
+reinterpret it as `CCArray`, `std::vector`, or a generic Axmol collection.
+
+The nonzero test of `PlayerObject +0x6e0` is a separate gate in the
+branch that decides whether this scan is entered. The current evidence
+does not identify its semantic type or writer; it is not evidence that
+`+0x6e0` is the list head or list length. Likewise, `+0x668` is used
+as a GameObject identity comparison here; its full lifetime contract is
+still not recovered.
+
+### Remaining evidence required
+
+1. Find all constructors, writers, and teardown paths for the `+0x6d8`
+   head and its linked nodes.
+2. Resolve the meaning and writer of `+0x6e0`.
+3. Verify whether `+0x668` is retained, weak, or otherwise lifetime-managed.
+4. Only then define a typed Falkana-owned slope/platform collection and
+   connect the equivalent ordered scan. No native list node is cast to an
+   Axmol object.

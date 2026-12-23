@@ -40,11 +40,23 @@ def wrap_astc_as_pvr(astc_data: bytes, expected_block: tuple[int, int] = (6, 6))
     return header + payload
 
 
-def convert_one(source: Path, encoder: str, quality: str, force: bool) -> dict:
+def should_include_astc(source_bytes: int, astc_bytes: int, only_if_smaller: bool) -> bool:
+    return not only_if_smaller or astc_bytes < source_bytes
+
+
+def convert_one(source: Path, encoder: str, quality: str, force: bool,
+                only_if_smaller: bool = False) -> dict:
     output = source.with_suffix(".astc.pvr")
+    source_bytes = source.stat().st_size
     if output.exists() and not force:
+        output_bytes = output.stat().st_size
+        if not should_include_astc(source_bytes, output_bytes, only_if_smaller):
+            output.unlink()
+            return {"source": str(source), "output": str(output), "status": "kept_original",
+                    "source_bytes": source_bytes, "output_bytes": 0,
+                    "candidate_bytes": output_bytes}
         return {"source": str(source), "output": str(output), "status": "exists",
-                "source_bytes": source.stat().st_size, "output_bytes": output.stat().st_size}
+                "source_bytes": source_bytes, "output_bytes": output_bytes}
     with tempfile.TemporaryDirectory(prefix="falkana-astc-") as temp_dir:
         astc_path = Path(temp_dir) / "texture.astc"
         subprocess.run([encoder, "-cs", str(source), str(astc_path), "6x6", quality],
@@ -57,7 +69,12 @@ def convert_one(source: Path, encoder: str, quality: str, force: bool) -> dict:
     finally:
         if temp_output.exists():
             temp_output.unlink()
-    source_bytes, output_bytes = source.stat().st_size, output.stat().st_size
+    output_bytes = output.stat().st_size
+    if not should_include_astc(source_bytes, output_bytes, only_if_smaller):
+        output.unlink()
+        return {"source": str(source), "output": str(output), "status": "kept_original",
+                "source_bytes": source_bytes, "output_bytes": 0,
+                "candidate_bytes": output_bytes}
     return {"source": str(source), "output": str(output), "status": "converted",
             "source_bytes": source_bytes, "output_bytes": output_bytes,
             "saved_bytes": source_bytes-output_bytes,
@@ -71,6 +88,8 @@ def main() -> int:
     parser.add_argument("--block", default="6x6")
     parser.add_argument("--quality", default="-fastest")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--only-if-smaller", action="store_true",
+                        help="keep the PNG/JPEG fallback and omit ASTC when ASTC would be larger")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     if args.block.lower() != "6x6":
@@ -86,18 +105,24 @@ def main() -> int:
         parser.error(f"no PNG/JPEG images found under {root}")
     results = []
     for source in sources:
-        result = convert_one(source, str(encoder), args.quality, args.force)
+        result = convert_one(source, str(encoder), args.quality, args.force, args.only_if_smaller)
         results.append(result)
         print(f"{result['status']}: {source} -> {result['output']} "
               f"({result['source_bytes']} -> {result['output_bytes']} bytes)")
-    converted = [x for x in results if x["status"] == "converted"]
-    src_total = sum(x["source_bytes"] for x in converted)
-    astc_total = sum(x["output_bytes"] for x in converted)
+    included = [x for x in results if x["status"] in ("converted", "exists")]
+    src_total = sum(x["source_bytes"] for x in results)
+    included_source_total = sum(x["source_bytes"] for x in included)
+    astc_total = sum(x["output_bytes"] for x in included)
+    saved_bytes = included_source_total - astc_total
     report = {"format": "ASTC 6x6 LDR sRGB / PVR v3", "encoder": "Arm ASTC Encoder 5.4.0",
-              "quality": args.quality, "images_seen": len(results), "images_converted": len(converted),
-              "source_bytes": src_total, "astc_pvr_bytes": astc_total,
-              "saved_bytes": src_total-astc_total,
-              "saved_percent": round((src_total-astc_total)*100.0/src_total, 2) if src_total else 0.0,
+              "quality": args.quality, "only_if_smaller": args.only_if_smaller,
+              "images_seen": len(results), "images_converted": sum(x["status"] == "converted" for x in results),
+              "images_astc_included": len(included),
+              "images_kept_original": sum(x["status"] == "kept_original" for x in results),
+              "source_bytes": src_total, "astc_source_bytes": included_source_total,
+              "astc_pvr_bytes": astc_total, "packaged_texture_bytes_before_zip": src_total + astc_total,
+              "saved_bytes_on_astc_eligible_assets": saved_bytes,
+              "saved_percent_on_astc_eligible_assets": round(saved_bytes*100.0/included_source_total, 2) if included_source_total else 0.0,
               "files": results}
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

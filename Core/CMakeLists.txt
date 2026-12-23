@@ -9,7 +9,7 @@ find_package(ZLIB REQUIRED)
 option(FALKANA_ENABLE_EXPERIMENTAL_PLAYER_MOTION_PROTOTYPE
     "Build the unverified legacy motion prototype (never used by production gameplay)" OFF)
 
-add_library(falkana_core STATIC Gd22081CCArrayStorageOps.cpp Gd22081AutoreleasePoolAdapter.cpp ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp Gd22CollisionCandidateFilter.cpp SimulationClock.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
+add_library(falkana_core STATIC Gd22CollisionPhaseAdapter.cpp Gd22081CCArrayStorageOps.cpp Gd22081AutoreleasePoolAdapter.cpp ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp Gd22CollisionCandidateFilter.cpp SimulationClock.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
 target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -245,3 +245,7 @@ target_include_directories(gd22081_player_object_collision_bridge_tests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_player_object_collision_bridge_tests
     COMMAND gd22081_player_object_collision_bridge_tests)
+
+add_executable(gd22_collision_phase_adapter_tests tests/gd22_collision_phase_adapter_tests.cpp)
+target_link_libraries(gd22_collision_phase_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22_collision_phase_adapter_tests COMMAND gd22_collision_phase_adapter_tests)

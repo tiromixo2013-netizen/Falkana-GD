@@ -6,6 +6,7 @@
 #include "AxmolTextureAssetLoader.h"
 #include "AxmolTextureCompressionProbe.h"
 #include "Gd22AxmolRuntime.h"
+#include "Gd22SimulationPipeline.h"
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
 #include "GdLevelSpatialIndex.h"
@@ -77,6 +78,18 @@ PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
 }
 } // namespace
 
+
+bool AxmolGdLevelScene::installGameplayPhaseCallbacks(
+    core::Gd22SimulationPipeline::PhaseCallbacks callbacks) {
+    if (!_runtime || !core::Gd22SimulationPipeline::hasAllCallbacks(callbacks))
+        return false;
+    _runtime->setPhaseCallbacks(std::move(callbacks));
+    return _runtime->hasSimulationCallbacks();
+}
+
+bool AxmolGdLevelScene::hasCompleteGameplayAdapter() const noexcept {
+    return _runtime && _runtime->hasSimulationCallbacks();
+}
 
 bool AxmolGdLevelScene::init() {
     if (!ax::Scene::init())

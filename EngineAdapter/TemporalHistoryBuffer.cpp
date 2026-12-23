@@ -119,6 +119,10 @@ ax::Texture2D* TemporalHistoryBuffer::lastCompletedTexture() const noexcept {
     return _historyValid ? _targets[_readIndex] : nullptr;
 }
 
+ax::Texture2D* TemporalHistoryBuffer::previousCompletedTexture() const noexcept {
+    return _previousValid ? _targets[_previousReadIndex] : nullptr;
+}
+
 ax::Texture2D* TemporalHistoryBuffer::currentWriteTexture() const noexcept {
     return _active ? _targets[_writeIndex] : nullptr;
 }

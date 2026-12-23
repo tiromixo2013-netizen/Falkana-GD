@@ -35,6 +35,10 @@ public:
     void getScissorBox(int* values) const noexcept;
     void rasterState(std::uint64_t operation, std::uint64_t a = 0, std::uint64_t b = 0, std::uint64_t c = 0);
     void clear(std::uint32_t mask);
+    void setClearColor(float r, float g, float b, float a);
+    void setClearDepth(float depth);
+    void setClearStencil(int stencil);
+    bool rasterEnabled(std::uint32_t capability) const noexcept;
 
     falkana::gd22081::Gd22081GlesBufferTranslator& buffers() noexcept { return buffers_; }
     falkana::gd22081::Gd22081GlesTextureTranslator& textures() noexcept { return textures_; }
@@ -57,6 +61,8 @@ private:
     int viewport_[4]{0, 0, 0, 0};
     int scissor_[4]{0, 0, 0, 0};
     bool scissorEnabled_{false};
+    bool depthTestEnabled_{false};
+    bool stencilTestEnabled_{false};
     float clearColor_[4]{0.f, 0.f, 0.f, 0.f};
     float clearDepth_{1.f};
     int clearStencil_{0};

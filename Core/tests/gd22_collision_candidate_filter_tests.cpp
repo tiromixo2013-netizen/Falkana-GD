@@ -80,6 +80,24 @@ int main() {
                Gd22CollisionCandidateReason::BoundsMiss);
     }
     {
+        // The native collisionCheckObjects() AABB gate is inclusive:
+        // edge and corner contact are retained for later touch/response gates.
+        auto input = baseInput();
+        input.playerBounds = {0.0, 0.0, 10.0, 10.0};
+        input.objectBounds = {10.0, 2.0, 5.0, 5.0};
+        assert(Gd22CollisionCandidateFilter::evaluate(input).status ==
+               Gd22CollisionCandidateStatus::Accepted);
+        input.objectBounds = {2.0, 10.0, 5.0, 5.0};
+        assert(Gd22CollisionCandidateFilter::evaluate(input).status ==
+               Gd22CollisionCandidateStatus::Accepted);
+        input.objectBounds = {10.0, 10.0, 5.0, 5.0};
+        assert(Gd22CollisionCandidateFilter::evaluate(input).status ==
+               Gd22CollisionCandidateStatus::Accepted);
+        input.objectBounds = {10.01, 2.0, 5.0, 5.0};
+        assert(Gd22CollisionCandidateFilter::evaluate(input).reason ==
+               Gd22CollisionCandidateReason::BoundsMiss);
+    }
+    {
         auto input = baseInput();
         input.objectRadius = 3.0;
         input.objectBounds = {100.0, 100.0, 10.0, 10.0};

@@ -17,6 +17,7 @@ enum class PlayerObjectField : std::size_t {
     IsShip = 0x0991,
     IsBird = 0x0992,
     IsSwing = 0x0994,
+    GroundStickBlocked = 0x095e,
     FallingFlag99b = 0x099b,
     FallingFlag99c = 0x099c,
     FallingFlag549 = 0x0549,
@@ -38,6 +39,7 @@ static_assert(offsetOf(PlayerObjectField::GravityFlipped) == 0x0997);
 static_assert(offsetOf(PlayerObjectField::IsShip) == 0x0991);
 static_assert(offsetOf(PlayerObjectField::IsBird) == 0x0992);
 static_assert(offsetOf(PlayerObjectField::IsSwing) == 0x0994);
+static_assert(offsetOf(PlayerObjectField::GroundStickBlocked) == 0x095e);
 static_assert(offsetOf(PlayerObjectField::UpsideDown) == 0x0a69);
 static_assert(offsetOf(PlayerObjectField::CurrentHeight) == 0x0a70);
 static_assert(offsetOf(PlayerObjectField::GameLayer) == 0x0c18);

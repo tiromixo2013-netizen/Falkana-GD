@@ -10,12 +10,14 @@
 #include "axmol/rhi/Texture.h"
 #include <unordered_map>
 #include <string>
+#include <vector>
 
 namespace falkana::engine {
 
 // Vulkan RHI executor for the supported GLES2 resource, shader binding and draw slice.
-// Uniforms, normalized vertex formats, indexed draws and primitive conversion
-// are translated here; framebuffer and synchronous query operations remain explicit failures.
+// Uniforms, normalized vertex formats, indexed draws, primitive conversion,
+// blend state and framebuffer attachments are translated into Vulkan RHI objects.
+// Synchronous pixel readback and unsupported GLES query variants remain explicit failures.
 class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
 public:
     ~Gd22081AxmolVulkanResourceExecutor() override;

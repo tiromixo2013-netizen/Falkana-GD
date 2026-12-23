@@ -29,5 +29,16 @@ int main() {
     assert(!GdParallelRenderCull::buildBatchPlan(
         input, Rect{0, 0, 0, 0}, 8, runs));
     assert(runs.empty());
+
+    // Force the worker-pool path and ensure parallel visibility evaluation
+    // still produces one stable contiguous batch without dropping entries.
+    std::vector<GdRenderCullInput> large(4096);
+    for (auto& item : large)
+        item = {{1, 1, 2, 2}, 77, true};
+    assert(GdParallelRenderCull::buildBatchPlan(
+        large, viewport, 5000, runs));
+    assert(runs.size() == 1);
+    assert(runs[0].first == 0 && runs[0].count == large.size());
+    assert(runs[0].materialKey == 77);
     return 0;
 }

@@ -95,8 +95,20 @@ private:
     float lineWidth_{1.f};
     std::uint32_t boundFramebuffer_{0};
     std::uint32_t boundRenderbuffer_{0};
-    std::unordered_map<std::uint32_t, std::uint8_t> framebufferAttachmentMask_;
+    struct FramebufferAttachmentState {
+        std::uint32_t texture{0};
+        std::uint32_t renderbuffer{0};
+        std::uint32_t width{0};
+        std::uint32_t height{0};
+        bool allocated{false};
+    };
+    struct FramebufferState {
+        FramebufferAttachmentState color;
+        FramebufferAttachmentState depthStencil;
+    };
+    std::unordered_map<std::uint32_t, FramebufferState> framebufferAttachments_;
     std::unordered_map<std::uint32_t, bool> renderbufferHasStorage_;
+    std::unordered_map<std::uint32_t, std::pair<std::uint32_t, std::uint32_t>> renderbufferDimensions_;
     float clearColor_[4]{0.f, 0.f, 0.f, 0.f};
     float clearDepth_{1.f};
     int clearStencil_{0};

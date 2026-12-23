@@ -8,6 +8,8 @@
 #include "axmol/rhi/VertexLayout.h"
 #include <cstring>
 #include <algorithm>
+#include <string>
+#include <vector>
 
 #include <limits>
 
@@ -316,34 +318,118 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             !activeProgramState_->getProgram()->isValid())
             return false;
         ax::rhi::PrimitiveType primitive{};
-        if (!decodePrimitive(command.target, primitive))
+        const bool triangleFan = command.target == 0x0006;
+        if (!triangleFan && !decodePrimitive(command.target, primitive))
             return false;
+        if (triangleFan) primitive = ax::rhi::PrimitiveType::TRIANGLE;
         auto* renderTarget = target ? target : context.getScreenRenderTarget();
         if (!renderTarget)
             return false;
 
         std::uint32_t vertexBufferName = 0;
         std::size_t requiredVertexBytes = 0;
-        const std::size_t firstVertex = command.type == GraphicsCommandType::DrawArrays
-            ? command.first : 0;
-        const std::size_t lastVertex = command.count == 0
-            ? firstVertex : firstVertex + static_cast<std::size_t>(command.count) - 1;
-        if (command.count != 0 && lastVertex < firstVertex)
-            return false;
+        std::size_t maxVertex = command.type == GraphicsCommandType::DrawArrays
+            ? static_cast<std::size_t>(command.first) + (command.count ? command.count - 1u : 0u)
+            : 0u;
+        std::vector<std::uint32_t> convertedIndices;
+        ax::rhi::IndexFormat drawIndexFormat = ax::rhi::IndexFormat::U_SHORT;
+        std::size_t drawIndexCount = command.count;
+        std::string indexKey;
+        auto* indexBuffer = static_cast<ax::rhi::Buffer*>(nullptr);
+
+        if (command.type == GraphicsCommandType::DrawElements) {
+            if (command.object == 0 || (command.indexType != 0x1401 && command.indexType != 0x1403))
+                return false;
+            const std::size_t indexSize = command.indexType == 0x1401 ? 1u : 2u;
+            if (command.byteOffset % indexSize != 0 ||
+                command.count > std::numeric_limits<std::size_t>::max() / indexSize)
+                return false;
+            std::vector<std::byte> source;
+            if (!store_.copyBufferBytes(command.object, command.byteOffset,
+                                        static_cast<std::size_t>(command.count) * indexSize, source))
+                return false;
+            if (triangleFan || command.indexType == 0x1401) {
+                std::vector<std::uint32_t> input;
+                input.reserve(command.count);
+                for (std::uint32_t i = 0; i < command.count; ++i) {
+                    std::uint32_t value = 0;
+                    if (command.indexType == 0x1401)
+                        value = std::to_integer<std::uint8_t>(source[i]);
+                    else {
+                        std::uint16_t shortValue{};
+                        std::memcpy(&shortValue, source.data() + i * sizeof(shortValue), sizeof(shortValue));
+                        value = shortValue;
+                    }
+                    input.push_back(value);
+                    maxVertex = (std::max)(maxVertex, static_cast<std::size_t>(value));
+                }
+                if (triangleFan) {
+                    if (input.size() >= 3) {
+                        convertedIndices.reserve((input.size() - 2) * 3);
+                        for (std::size_t i = 1; i + 1 < input.size(); ++i) {
+                            convertedIndices.push_back(input[0]);
+                            convertedIndices.push_back(input[i]);
+                            convertedIndices.push_back(input[i + 1]);
+                        }
+                    }
+                    drawIndexFormat = ax::rhi::IndexFormat::U_INT;
+                } else {
+                    convertedIndices.reserve(input.size());
+                    for (auto value : input) convertedIndices.push_back(value);
+                    drawIndexFormat = ax::rhi::IndexFormat::U_INT;
+                }
+            } else {
+                for (std::uint32_t i = 0; i < command.count; ++i) {
+                    std::uint16_t value{};
+                    std::memcpy(&value, source.data() + i * sizeof(value), sizeof(value));
+                    maxVertex = (std::max)(maxVertex, static_cast<std::size_t>(value));
+                }
+                indexBuffer = store_.findBuffer(command.object);
+            }
+        } else if (triangleFan) {
+            if (command.count >= 3) {
+                convertedIndices.reserve((static_cast<std::size_t>(command.count) - 2) * 3);
+                for (std::uint32_t i = 1; i + 1 < command.count; ++i) {
+                    convertedIndices.push_back(command.first);
+                    convertedIndices.push_back(command.first + i);
+                    convertedIndices.push_back(command.first + i + 1);
+                }
+            }
+            drawIndexFormat = ax::rhi::IndexFormat::U_INT;
+        }
+
         ax::rhi::VertexLayoutDesc vertexDesc{};
         if (!buildVertexLayout(*activeProgramState_, command, vertexDesc,
-                               vertexBufferName, lastVertex, requiredVertexBytes))
+                               vertexBufferName, maxVertex, requiredVertexBytes))
             return false;
         auto* vertexBuffer = store_.findBuffer(vertexBufferName);
         if (!vertexBuffer || requiredVertexBytes > vertexBuffer->getSize())
             return false;
         context.setVertexBuffer(vertexBuffer);
 
+        if (!convertedIndices.empty()) {
+            indexKey.assign(reinterpret_cast<const char*>(convertedIndices.data()),
+                            convertedIndices.size() * sizeof(std::uint32_t));
+            auto it = convertedIndexBuffers_.find(indexKey);
+            if (it == convertedIndexBuffers_.end()) {
+                auto* device = ax::GraphicsCore::device();
+                if (!device || !ax::GraphicsCore::isVulkan()) return false;
+                auto* created = device->createBuffer(indexKey.size(), ax::rhi::BufferType::INDEX,
+                    ax::rhi::BufferUsage::DYNAMIC, convertedIndices.data());
+                if (!created) return false;
+                auto retained = std::shared_ptr<ax::rhi::Buffer>(
+                    created, [](ax::rhi::Buffer* value) { value->release(); });
+                it = convertedIndexBuffers_.emplace(indexKey, std::move(retained)).first;
+            }
+            indexBuffer = it->second.get();
+            drawIndexCount = convertedIndices.size();
+        }
+
         const auto samplerIt = samplerUnitsByProgram_.find(activeProgramId_);
         for (const auto& textureInfo : activeProgramState_->getProgram()->getActiveTextureInfos()) {
             const auto location = activeProgramState_->getUniformLocation(textureInfo.first);
             if (!location) continue;
-            std::uint32_t unit = 0; // GLES sampler uniforms default to texture unit zero.
+            std::uint32_t unit = 0;
             if (samplerIt != samplerUnitsByProgram_.end()) {
                 const auto unitIt = samplerIt->second.find(location.location);
                 if (unitIt != samplerIt->second.end()) unit = unitIt->second;
@@ -364,11 +450,9 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         auto layoutIt = vertexLayoutCache_.find(layoutHash);
         if (layoutIt == vertexLayoutCache_.end()) {
             auto* device = ax::GraphicsCore::device();
-            if (!device || !ax::GraphicsCore::isVulkan())
-                return false;
+            if (!device || !ax::GraphicsCore::isVulkan()) return false;
             auto* created = device->createVertexLayout(std::move(vertexDesc));
-            if (!created)
-                return false;
+            if (!created) return false;
             auto retained = std::shared_ptr<ax::VertexLayout>(
                 created, [](ax::VertexLayout* value) { value->release(); });
             layoutIt = vertexLayoutCache_.emplace(layoutHash, std::move(retained)).first;
@@ -379,21 +463,16 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         pipeline.vertexLayout = layoutIt->second.get();
         context.updatePipelineState(renderTarget, pipeline, primitive);
 
-        if (command.type == GraphicsCommandType::DrawArrays) {
+        if (command.type == GraphicsCommandType::DrawArrays && !triangleFan) {
             context.drawArrays(command.first, command.count);
             return true;
         }
-
-        if (command.indexType != 0x1403 || command.object == 0 ||
-            command.byteOffset % sizeof(std::uint16_t) != 0)
-            return false;
-        auto* indexBuffer = store_.findBuffer(command.object);
-        if (!indexBuffer || command.byteOffset > indexBuffer->getSize() ||
-            static_cast<std::size_t>(command.count) >
-                (indexBuffer->getSize() - command.byteOffset) / sizeof(std::uint16_t))
-            return false;
+        if (drawIndexCount == 0) return true;
+        if (!indexBuffer) return false;
         context.setIndexBuffer(indexBuffer);
-        context.drawElements(ax::rhi::IndexFormat::U_SHORT, command.count, command.byteOffset);
+        context.drawElements(drawIndexFormat, drawIndexCount,
+                             command.type == GraphicsCommandType::DrawElements && convertedIndices.empty()
+                                 ? command.byteOffset : 0u);
         return true;
     }
 

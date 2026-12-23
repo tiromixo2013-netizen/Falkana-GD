@@ -129,9 +129,28 @@ static void testAtomicBatchSubmissionPreservesFifoOrder() {
     assert(vulkan.seen[1] == GraphicsCommandType::UploadTexture);
 }
 
+static void testQueuedProgramAndVertexSnapshotLifetime() {
+    GraphicsCommandBridge bridge;
+    RecordingVulkanSink sink;
+    auto program = std::make_shared<int>(77);
+    std::weak_ptr<int> weakProgram = program;
+    auto use = makeCommand(GraphicsCommandType::UseProgram);
+    use.object = 9;
+    use.retainedObject = program;
+    use.vertexAttributeCount = 1;
+    use.vertexAttributes[0] = {4, 2, 0x1406, 16, 8, false, true, true};
+    assert(bridge.submit(std::move(use)));
+    program.reset();
+    assert(!weakProgram.expired());
+    assert(bridge.flush(sink));
+    assert(weakProgram.expired());
+    assert(sink.seen.size() == 1 && sink.seen[0] == GraphicsCommandType::UseProgram);
+}
+
 int main() {
     testFifoHandoff();
     testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses();
     testAtomicBatchSubmissionPreservesFifoOrder();
     testFailedTailStaysAheadOfCommandsSubmittedDuringFlush();
+    testQueuedProgramAndVertexSnapshotLifetime();
 }

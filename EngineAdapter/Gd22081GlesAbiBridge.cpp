@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <cstring>
 #include <algorithm>
 #include <string>
@@ -23,7 +24,11 @@ Gd22081GlesAbiBridge::Gd22081GlesAbiBridge()
               ? SC_STAGE_VERTEX : SC_STAGE_FRAGMENT;
           const bool success = falkana::shader::compileEsslToSpirv(
               source, stageFourCC, compiled, diagnostics);
-          return falkana::gd22081::GlesCompileResult{success, std::move(diagnostics)};
+          std::shared_ptr<falkana::shader::CompiledEsslShader> artifact;
+          if (success)
+              artifact = std::make_shared<falkana::shader::CompiledEsslShader>(std::move(compiled));
+          return falkana::gd22081::GlesCompileResult{
+              success, std::move(diagnostics), std::static_pointer_cast<void>(std::move(artifact))};
       }),
       executor_(resources_) {}
 

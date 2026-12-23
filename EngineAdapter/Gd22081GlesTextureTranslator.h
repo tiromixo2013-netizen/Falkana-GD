@@ -56,6 +56,7 @@ public:
     static constexpr std::uint64_t FalkanaEtc1 = 0xF004u;
     static constexpr std::uint64_t FalkanaEtc2Rgb = 0xF005u;
     static constexpr std::uint64_t FalkanaEtc2Rgba = 0xF006u;
+    static constexpr std::uint64_t FalkanaAstc6x6 = 0xF007u;
 
     Gd22081GlesTextureTranslator(GraphicsCommandBridge& bridge,
                                  GlObjectNameRegistry& names,

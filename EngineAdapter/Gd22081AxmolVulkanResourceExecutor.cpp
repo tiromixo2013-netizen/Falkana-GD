@@ -5,6 +5,7 @@
 #include "axmol/rhi/PipelineDesc.h"
 #include "axmol/rhi/VertexLayout.h"
 #include <cstring>
+#include <algorithm>
 
 #include <limits>
 

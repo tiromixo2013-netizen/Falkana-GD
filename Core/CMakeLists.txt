@@ -253,6 +253,13 @@ add_executable(gd22081_player_object_state_mutator_tests tests/gd22081_player_ob
 target_include_directories(gd22081_player_object_state_mutator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_player_object_state_mutator_tests COMMAND gd22081_player_object_state_mutator_tests)
 
+add_executable(gd22081_game_object_collision_snapshot_tests
+    tests/gd22081_game_object_collision_snapshot_tests.cpp)
+target_include_directories(gd22081_game_object_collision_snapshot_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_game_object_collision_snapshot_tests
+    COMMAND gd22081_game_object_collision_snapshot_tests)
+
 add_executable(gd22081_player_object_collision_bridge_tests
     tests/gd22081_player_object_collision_bridge_tests.cpp)
 target_include_directories(gd22081_player_object_collision_bridge_tests

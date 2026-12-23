@@ -53,6 +53,9 @@ public:
     static constexpr std::uint64_t FalkanaRgba8 = 0xF001u;
     static constexpr std::uint64_t FalkanaReadOnly = 0xF002u;
     static constexpr std::uint64_t FalkanaTexture2D = 0xF003u;
+    static constexpr std::uint64_t FalkanaEtc1 = 0xF004u;
+    static constexpr std::uint64_t FalkanaEtc2Rgb = 0xF005u;
+    static constexpr std::uint64_t FalkanaEtc2Rgba = 0xF006u;
 
     Gd22081GlesTextureTranslator(GraphicsCommandBridge& bridge,
                                  GlObjectNameRegistry& names,
@@ -70,6 +73,10 @@ public:
     void pixelStorei(std::uint32_t pname, std::int32_t param);
     void generateMipmap(std::uint32_t target);
     std::int32_t unpackAlignment() const noexcept;
+    void compressedTexImage2D(std::uint32_t target, std::int32_t level,
+                              std::uint32_t internalFormat, std::int32_t width,
+                              std::int32_t height, std::int32_t border,
+                              std::int32_t imageSize, const void* data);
     void texImage2D(std::uint32_t target, std::int32_t level,
                     std::int32_t internalFormat, std::int32_t width,
                     std::int32_t height, std::int32_t border,
@@ -78,6 +85,7 @@ public:
     std::uint32_t getError() noexcept;
     Name boundTexture2D() const noexcept;
     bool textureStorage(Name name, std::uint32_t& width, std::uint32_t& height) const noexcept;
+    bool textureColorRenderable(Name name) const noexcept;
     Name boundTexture2D(std::uint32_t unit) const noexcept;
     std::uint32_t activeTextureUnit() const noexcept;
     std::uint32_t maxTextureUnits() const noexcept { return maxTextureUnits_; }
@@ -90,6 +98,8 @@ private:
         std::uint32_t allocatedMipLevels{0};
         std::vector<std::vector<std::uint8_t>> mipPixels;
         bool allocated{false};
+        bool compressed{false};
+        std::uint64_t pixelFormat{FalkanaRgba8};
         std::uint64_t minFilter{0};
         std::uint64_t magFilter{1};
         std::uint64_t mipFilter{1};

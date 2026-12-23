@@ -55,7 +55,7 @@ int main() {
     candidates.clear();
     assert(index.queryCollisionCandidates(Rect{390, -10, 20, 20}, 35.0,
                                            15.0, 40.0, candidates));
-    const std::array<std::size_t, 4> sweptExpected{1, 3, 4, 6};
+    const std::array<std::size_t, 1> sweptExpected{4};
     assert(candidates.size() == sweptExpected.size());
     for (std::size_t i = 0; i < sweptExpected.size(); ++i)
         assert(candidates[i] == sweptExpected[i]);

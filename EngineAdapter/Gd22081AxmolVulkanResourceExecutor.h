@@ -14,8 +14,7 @@ class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecut
 public:
     explicit Gd22081AxmolVulkanResourceExecutor(
         Gd22081VulkanResourceStore& store,
-        falkana::gd22081::Gd22081GlesShaderProgramState& programs,
-         )
+        falkana::gd22081::Gd22081GlesShaderProgramState& programs)
         : store_(store), programs_(programs) {
             depthStencilDesc_.flags = ax::rhi::DepthStencilFlags::DEPTH_WRITE;
             depthStencilDesc_.frontFaceStencil.readMask = ~0u;

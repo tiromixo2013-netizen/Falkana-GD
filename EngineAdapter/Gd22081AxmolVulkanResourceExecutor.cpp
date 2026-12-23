@@ -34,6 +34,54 @@ bool readVertexScalar(const std::byte* source, std::uint32_t type,
         source, type, normalized, value);
 }
 
+bool buildNativeVertexLayout(const ax::ProgramState& state,
+                              const falkana::gd22081::GraphicsCommand& command,
+                              ax::rhi::VertexLayoutDesc& layoutDesc,
+                              std::uint32_t& bufferName,
+                              std::size_t maxVertex,
+                              std::size_t& requiredBytes) {
+    const auto& inputs = state.getProgram()->getActiveVertexInputs();
+    if (inputs.empty() || command.vertexAttributeCount == 0) return false;
+    std::uint32_t commonStride = 0;
+    bufferName = 0;
+    requiredBytes = 0;
+    layoutDesc.startLayout(inputs.size());
+    for (const auto& [semantic, input] : inputs) {
+        (void)semantic;
+        if (input.location < 0 || static_cast<std::uint32_t>(input.location) >= command.vertexAttributeCount)
+            return false;
+        const auto& attr = command.vertexAttributes[static_cast<std::size_t>(input.location)];
+        if (!attr.defined || !attr.enabled || attr.buffer == 0) return false;
+        ax::rhi::VertexElementType format{};
+        std::size_t elementBytes = 0;
+        if (attr.type == 0x1406) {
+            switch (attr.size) {
+            case 1: format = ax::rhi::VertexElementType::FLOAT; elementBytes = 4; break;
+            case 2: format = ax::rhi::VertexElementType::FLOAT2; elementBytes = 8; break;
+            case 3: format = ax::rhi::VertexElementType::FLOAT3; elementBytes = 12; break;
+            case 4: format = ax::rhi::VertexElementType::FLOAT4; elementBytes = 16; break;
+            default: return false;
+            }
+        } else if (attr.type == 0x1401 && attr.size == 4) {
+            format = ax::rhi::VertexElementType::UBYTE4;
+            elementBytes = 4;
+        } else return false;
+        const auto stride = attr.stride ? attr.stride : static_cast<std::uint32_t>(elementBytes);
+        if ((commonStride && commonStride != stride) ||
+            (bufferName && bufferName != attr.buffer) || stride < elementBytes)
+            return false;
+        commonStride = stride;
+        bufferName = attr.buffer;
+        if (attr.byteOffset > std::numeric_limits<std::size_t>::max() - elementBytes ||
+            maxVertex > (std::numeric_limits<std::size_t>::max() - attr.byteOffset - elementBytes) / stride)
+            return false;
+        requiredBytes = (std::max)(requiredBytes, attr.byteOffset + maxVertex * stride + elementBytes);
+        layoutDesc.addAttrib(&input, format, attr.byteOffset, attr.normalized, 0);
+    }
+    layoutDesc.endLayout(static_cast<int>(commonStride));
+    return bufferName != 0 && layoutDesc.isValid();
+}
+
 bool packVertexInput(const Gd22081VulkanResourceStore& store, const ax::ProgramState& state,
                      const falkana::gd22081::GraphicsCommand& command,
                      std::size_t maxVertex,
@@ -395,24 +443,35 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         }
 
         ax::rhi::VertexLayoutDesc vertexDesc{};
-        std::vector<std::byte> packedVertexData;
-        if (!packVertexInput(store_, *activeProgramState_, command, maxVertex,
-                             vertexDesc, packedVertexData))
-            return false;
-        const std::string vertexKey(reinterpret_cast<const char*>(packedVertexData.data()),
-                                    packedVertexData.size());
-        auto vertexIt = packedVertexBuffers_.find(vertexKey);
-        if (vertexIt == packedVertexBuffers_.end()) {
-            auto* device = ax::GraphicsCore::device();
-            if (!device || !ax::GraphicsCore::isVulkan()) return false;
-            auto* created = device->createBuffer(packedVertexData.size(),
-                ax::rhi::BufferType::VERTEX, ax::rhi::BufferUsage::DYNAMIC, packedVertexData.data());
-            if (!created) return false;
-            auto retained = std::shared_ptr<ax::rhi::Buffer>(
-                created, [](ax::rhi::Buffer* value) { value->release(); });
-            vertexIt = packedVertexBuffers_.emplace(vertexKey, std::move(retained)).first;
+        std::uint32_t nativeBufferName = 0;
+        std::size_t requiredNativeBytes = 0;
+        ax::rhi::Buffer* vertexBuffer = nullptr;
+        const bool nativeLayout = buildNativeVertexLayout(
+            *activeProgramState_, command, vertexDesc, nativeBufferName,
+            maxVertex, requiredNativeBytes);
+        if (nativeLayout) {
+            vertexBuffer = store_.findBuffer(nativeBufferName);
+            if (!vertexBuffer || requiredNativeBytes > vertexBuffer->getSize()) return false;
+        } else {
+            std::vector<std::byte> packedVertexData;
+            if (!packVertexInput(store_, *activeProgramState_, command, maxVertex,
+                                 vertexDesc, packedVertexData))
+                return false;
+            const std::string vertexKey(reinterpret_cast<const char*>(packedVertexData.data()),
+                                        packedVertexData.size());
+            auto vertexIt = packedVertexBuffers_.find(vertexKey);
+            if (vertexIt == packedVertexBuffers_.end()) {
+                auto* device = ax::GraphicsCore::device();
+                if (!device || !ax::GraphicsCore::isVulkan()) return false;
+                auto* created = device->createBuffer(packedVertexData.size(),
+                    ax::rhi::BufferType::VERTEX, ax::rhi::BufferUsage::DYNAMIC, packedVertexData.data());
+                if (!created) return false;
+                auto retained = std::shared_ptr<ax::rhi::Buffer>(
+                    created, [](ax::rhi::Buffer* value) { value->release(); });
+                vertexIt = packedVertexBuffers_.emplace(vertexKey, std::move(retained)).first;
+            }
+            vertexBuffer = vertexIt->second.get();
         }
-        auto* vertexBuffer = vertexIt->second.get();
         context.setVertexBuffer(vertexBuffer);
 
         if (!convertedIndices.empty()) {

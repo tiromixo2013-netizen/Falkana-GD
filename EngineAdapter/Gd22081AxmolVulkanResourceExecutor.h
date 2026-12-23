@@ -5,6 +5,8 @@
 #include "Gd22081GlesShaderProgramState.h"
 #include "axmol/rhi/ProgramState.h"
 #include "axmol/rhi/DepthStencilState.h"
+#include "axmol/rhi/VertexLayout.h"
+#include <unordered_map>
 
 namespace falkana::engine {
 
@@ -38,6 +40,7 @@ private:
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};
     ax::rhi::DepthStencilDesc depthStencilDesc_{};
+    std::unordered_map<std::uint32_t, std::shared_ptr<ax::VertexLayout>> vertexLayoutCache_;
 };
 
 } // namespace falkana::engine

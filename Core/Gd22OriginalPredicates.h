@@ -71,6 +71,11 @@ public:
         return s.yVelocity > threshold;
     }
 
+    // Exact PlayerObject::playerIsMovingUp() predicate at Ghidra VA 0x62537c.
+    static bool playerIsMovingUp(double yVelocity, bool gravityFlipped) noexcept {
+        return gravityFlipped ? (yVelocity < 0.0) : (yVelocity > 0.0);
+    }
+
     // Exact PlayerObject::isFlying() OR chain at Ghidra VA 0x007253bc.
     static bool isFlying(const Gd22FlyingStateInput& s) noexcept {
         return s.mode991 || s.mode992 || s.mode994 || s.mode99c;

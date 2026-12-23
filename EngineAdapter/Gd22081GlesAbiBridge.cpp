@@ -305,7 +305,18 @@ void Gd22081GlesAbiBridge::refreshTextureAttachments(unsigned int texture) {
     if (!texture) return;
     std::uint32_t width = 0, height = 0;
     const bool allocated = textures_.textureStorage(texture, width, height);
-    if (!allocated || !textures_.textureColorRenderable(texture)) return;
+    if (!allocated) return;
+    const bool renderable = textures_.textureColorRenderable(texture);
+    if (!renderable) {
+        for (auto& [fboName, fbo] : framebufferAttachments_) {
+            (void)fboName;
+            if (fbo.color.texture == texture) {
+                fbo.color.allocated = false;
+                fbo.color.format = 0;
+            }
+        }
+        return;
+    }
     for (auto& [fboName, fbo] : framebufferAttachments_) {
         auto refresh = [&](FramebufferAttachmentState& slot, unsigned int attachment) {
             if (slot.texture != texture) return true;

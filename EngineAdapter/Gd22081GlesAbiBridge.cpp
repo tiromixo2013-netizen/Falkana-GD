@@ -195,7 +195,9 @@ bool Gd22081GlesAbiBridge::setUniform(std::int32_t location, const void* data,
                 command.first = static_cast<std::uint32_t>(location);
                 command.args[0] = 1; // sampler-unit assignment
                 command.args[1] = static_cast<std::uint32_t>(unit);
-                command.payload.assign(sampler.name.begin(), sampler.name.end());
+                command.payload.resize(sampler.name.size());
+                if (!sampler.name.empty())
+                    std::memcpy(command.payload.data(), sampler.name.data(), sampler.name.size());
                 if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
                 return true;
             }

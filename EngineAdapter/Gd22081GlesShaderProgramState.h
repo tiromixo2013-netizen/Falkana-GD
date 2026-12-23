@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -21,6 +22,9 @@ enum class GlesShaderStage : std::uint8_t { Vertex, Fragment, Compute };
 struct GlesCompileResult {
     bool success{false};
     std::string log;
+    // Type-erased immutable compiler output (e.g. SPIR-V + AXSLC archive).
+    // Kept alive with the GLES shader object for the later program-link step.
+    std::shared_ptr<void> artifact;
 };
 
 class Gd22081GlesShaderProgramState final {
@@ -56,6 +60,7 @@ public:
         if (it == shaders_.end() || it->second.deletePending) return false;
         it->second.source = std::move(joined);
         it->second.compiled = false;
+        it->second.artifact.reset();
         it->second.log.clear();
         ++it->second.revision;
         return true;
@@ -82,6 +87,7 @@ public:
                 return true;
             }
             it->second.compiled = false;
+            it->second.artifact.reset();
             ++it->second.revision;
             stage = it->second.stage;
             source = it->second.source;
@@ -104,6 +110,7 @@ public:
             it->second.revision != revision)
             return true; // A newer source/delete operation superseded this result.
         it->second.compiled = result.success;
+        it->second.artifact = result.success ? std::move(result.artifact) : nullptr;
         it->second.log = result.log;
         ++it->second.revision;
         return true;
@@ -133,6 +140,15 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         const auto it = shaders_.find(shader);
         return it == shaders_.end() ? std::string{} : it->second.source;
+    }
+
+    // Returns a shared snapshot so a linker can safely retain compiled output
+    // after releasing the object-state mutex. The payload type is owned by the
+    // compiler integration and must be cast only by that integration.
+    std::shared_ptr<void> shaderCompiledArtifact(Name shader) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = shaders_.find(shader);
+        return it == shaders_.end() || !it->second.compiled ? nullptr : it->second.artifact;
     }
 
     std::string shaderInfoLog(Name shader) const {
@@ -377,6 +393,7 @@ private:
         GlesShaderStage stage;
         std::string source;
         std::string log;
+        std::shared_ptr<void> artifact;
         bool compiled{false};
         bool deletePending{false};
         std::uint64_t revision{0};

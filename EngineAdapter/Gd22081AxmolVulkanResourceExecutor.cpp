@@ -441,7 +441,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             ? ax::rhi::PixelFormat::RGBA8
             : static_cast<ax::rhi::PixelFormat>(command.args[5]);
         desc.textureUsage = command.args[6] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaReadOnly
-            ? ax::rhi::TextureUsage::READ
+            ? ax::rhi::TextureUsage::RENDER_TARGET
             : static_cast<ax::rhi::TextureUsage>(command.args[6]);
         desc.textureType = command.args[7] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaTexture2D
             ? ax::rhi::TextureType::TEXTURE_2D
@@ -1195,9 +1195,8 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
     }
 
     default:
-        // Do not report success for shader, pipeline, framebuffer, draw,
-        // vertex-input, unsupported raster-state or query operations until their complete semantics
-        // are implemented. The bridge will retain this command and its tail.
+        // Unsupported shader operations, synchronous readback and query variants
+        // remain explicit failures; the bridge retains the failed command and tail.
         return false;
     }
 }

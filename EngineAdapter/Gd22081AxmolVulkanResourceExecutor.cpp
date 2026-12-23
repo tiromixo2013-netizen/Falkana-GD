@@ -1151,6 +1151,11 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         constexpr std::uint32_t Color = 0x00004000, Depth = 0x00000100, Stencil = 0x00000400;
         if ((mask & ~(Color | Depth | Stencil)) != 0) return false;
         auto* renderTarget = target ? target : context.getScreenRenderTarget();
+        if (boundFramebuffer_) {
+            const auto fbo = framebuffers_.find(boundFramebuffer_);
+            if (fbo == framebuffers_.end() || !fbo->second.target) return false;
+            renderTarget = fbo->second.target;
+        }
         if (!renderTarget) return false;
         ax::rhi::RenderPassDesc desc{};
         for (std::size_t i = 0; i < 4; ++i) {

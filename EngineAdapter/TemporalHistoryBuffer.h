@@ -46,8 +46,11 @@ private:
     int _height{0};
     unsigned int _readIndex{0};
     unsigned int _writeIndex{0};
+    unsigned int _previousReadIndex{0};
     bool _hasFrameId{false};
     bool _historyValid{false};
+    bool _writeHasPrevious{false};
+    bool _previousValid{false};
     bool _active{false};
 };
 

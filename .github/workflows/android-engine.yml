@@ -66,6 +66,30 @@ jobs:
             --apk "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" \
             --destination Content
 
+      - name: Install pinned Arm ASTC Encoder
+        env:
+          ASTCENC_SHA256: c98cb38b979a0d3464d1d445e7b485f7356457cdbc5d9c4bc9450f9ce45ebf73
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/ARM-software/astc-encoder/releases/download/5.4.0/astcenc-5.4.0-linux-x64.zip" -o "$RUNNER_TEMP/astcenc.zip"
+          echo "$ASTCENC_SHA256  $RUNNER_TEMP/astcenc.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/astcenc"
+          unzip -q "$RUNNER_TEMP/astcenc.zip" -d "$RUNNER_TEMP/astcenc"
+          ASTCENC_BIN="$(find "$RUNNER_TEMP/astcenc" -type f -name 'astcenc-sse4.1' -perm -u+x | head -n 1)"
+          test -n "$ASTCENC_BIN"
+          echo "ASTCENC_BIN=$ASTCENC_BIN" >> "$GITHUB_ENV"
+          "$ASTCENC_BIN" -version
+
+      - name: Convert original PNG/JPEG textures to ASTC 6x6 PVR
+        run: |
+          python3 tools/convert_textures_to_astc.py \
+            --input-dir Content \
+            --encoder "$ASTCENC_BIN" \
+            --block 6x6 \
+            --quality -fastest \
+            --report Content/.astc-conversion.json
+          python3 tools/test_convert_textures_to_astc.py
+
       - name: Prepare upstream Git object format
         run: git config --global --unset init.defaultObjectFormat
 

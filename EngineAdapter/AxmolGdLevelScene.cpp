@@ -3,6 +3,8 @@
 #include "Gd22081GlesAbiBridge.h"
 
 #include "AxmolGdLevelLoader.h"
+#include "AxmolTextureAssetLoader.h"
+#include "AxmolTextureCompressionProbe.h"
 #include "Gd22AxmolRuntime.h"
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
@@ -97,9 +99,19 @@ bool AxmolGdLevelScene::init() {
     if (!frames)
         return false;
 
-    // These are the exact original atlas/plist pairs from the 2.2081 APK.
-    frames->addSpriteFramesWithFile("GJ_GameSheet.plist");
-    frames->addSpriteFramesWithFile("GJ_GameSheet02.plist");
+    // Prefer ASTC 6x6 PVR atlases on supported Vulkan devices; keep PNG fallback.
+    const auto textureStatus = AxmolTextureCompressionProbe::query();
+    const AxmolTextureAssetLoader textureLoader(textureStatus.capabilities);
+    const auto loadAtlas = [&](std::string_view plist, std::string_view base) {
+        std::string loadedPath;
+        if (auto* texture = textureLoader.load(base, &loadedPath)) {
+            frames->addSpriteFramesWithFile(plist, texture);
+            return;
+        }
+        frames->addSpriteFramesWithFile(plist);
+    };
+    loadAtlas("GJ_GameSheet.plist", "GJ_GameSheet");
+    loadAtlas("GJ_GameSheet02.plist", "GJ_GameSheet02");
 
     auto level = AxmolGdLevelLoader::loadBuiltIn(1);
     if (!level) {

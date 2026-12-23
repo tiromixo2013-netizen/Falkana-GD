@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <span>
+#include <vector>
 
 namespace falkana::gameplay {
 
@@ -12,11 +13,12 @@ namespace falkana::gameplay {
 // original-action scalar mirrors for this step; the adapter never fabricates
 // queue contents or owns original action objects.
 struct Gd22SpawnTriggerPhaseInput final {
-    std::span<Gd22SpawnTriggerActionState> actions;
-    std::span<std::size_t> finishedIndices;
+    std::span<const Gd22SpawnTriggerActionState> actions;
+
 };
 
 struct Gd22SpawnTriggerPhaseOutput final {
+    std::span<const Gd22SpawnTriggerActionState> steppedActions;
     std::span<const std::size_t> finishedIndices;
     std::size_t finishedCount{0};
 };
@@ -39,6 +41,8 @@ private:
     InputProvider inputProvider_;
     OutputConsumer outputConsumer_;
     Gd22SpawnTriggerQueueStepResult result_{};
+    std::vector<Gd22SpawnTriggerActionState> workingActions_;
+    std::vector<std::size_t> finishedIndices_;
     bool lastStepValid_{false};
 };
 

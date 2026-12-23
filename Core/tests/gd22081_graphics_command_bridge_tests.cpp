@@ -10,9 +10,11 @@ class RecordingVulkanSink final : public VulkanCommandSink {
 public:
     bool executeVulkan(const GraphicsCommand& command) override {
         seen.push_back(command.type);
+        commands.push_back(command);
         return true;
     }
     std::vector<GraphicsCommandType> seen;
+    std::vector<GraphicsCommand> commands;
 };
 
 static GraphicsCommand makeCommand(GraphicsCommandType type);
@@ -147,10 +149,34 @@ static void testQueuedProgramAndVertexSnapshotLifetime() {
     assert(sink.seen.size() == 1 && sink.seen[0] == GraphicsCommandType::UseProgram);
 }
 
+static void testDrawAndUniformCommandsPreserveTheirPayloads() {
+    GraphicsCommandBridge bridge;
+    RecordingVulkanSink sink;
+    auto draw = makeCommand(GraphicsCommandType::DrawArrays);
+    draw.target = 0x0004;
+    draw.first = 3;
+    draw.count = 6;
+    draw.vertexAttributeCount = 1;
+    draw.vertexAttributes[0] = {12, 2, 0x1406, 16, 8, false, true, true};
+    auto uniform = makeCommand(GraphicsCommandType::SetUniform);
+    uniform.object = 21;
+    uniform.first = 5;
+    uniform.payload.resize(sizeof(float) * 4, std::byte{0x3f});
+    assert(bridge.submit(std::move(draw)));
+    assert(bridge.submit(std::move(uniform)));
+    assert(bridge.flush(sink));
+    assert(sink.commands.size() == 2);
+    assert(sink.commands[0].vertexAttributes[0].buffer == 12);
+    assert(sink.commands[0].vertexAttributes[0].byteOffset == 8);
+    assert(sink.commands[1].object == 21 && sink.commands[1].first == 5);
+    assert(sink.commands[1].payload.size() == sizeof(float) * 4);
+}
+
 int main() {
     testFifoHandoff();
     testFailedCommandAndTailAreRetriedWithoutReplayingSuccesses();
     testAtomicBatchSubmissionPreservesFifoOrder();
     testFailedTailStaysAheadOfCommandsSubmittedDuringFlush();
     testQueuedProgramAndVertexSnapshotLifetime();
+    testDrawAndUniformCommandsPreserveTheirPayloads();
 }

@@ -177,6 +177,130 @@ std::int32_t Gd22081GlesTextureTranslator::unpackAlignment() const noexcept {
     return static_cast<std::int32_t>(unpackAlignment_);
 }
 
+void Gd22081GlesTextureTranslator::compressedTexImage2D(
+    std::uint32_t target, std::int32_t level, std::uint32_t internalFormat,
+    std::int32_t width, std::int32_t height, std::int32_t border,
+    std::int32_t imageSize, const void* data) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (target != Texture2D) { setError(InvalidEnum); return; }
+    std::uint64_t pixelFormat = 0;
+    std::size_t blockBytes = 0;
+    if (internalFormat == 0x8D64u || internalFormat == 0x9274u) {
+        pixelFormat = internalFormat == 0x8D64u ? FalkanaEtc1 : FalkanaEtc2Rgb;
+        blockBytes = 8;
+    } else if (internalFormat == 0x9278u) {
+        pixelFormat = FalkanaEtc2Rgba;
+        blockBytes = 16;
+    } else {
+        setError(InvalidEnum);
+        return;
+    }
+    if (level < 0 || width <= 0 || height <= 0 || border != 0 || imageSize <= 0 ||
+        !data || width > std::numeric_limits<std::uint16_t>::max() ||
+        height > std::numeric_limits<std::uint16_t>::max()) {
+        setError(InvalidValue);
+        return;
+    }
+    const auto name = texture2DBindings_[activeTextureUnit_];
+    if (!name) { setError(InvalidOperation); return; }
+    const auto w = static_cast<std::size_t>(width);
+    const auto h = static_cast<std::size_t>(height);
+    const auto blocksX = (w + 3u) / 4u;
+    const auto blocksY = (h + 3u) / 4u;
+    if (blocksX > std::numeric_limits<std::size_t>::max() / blocksY ||
+        blocksX * blocksY > std::numeric_limits<std::size_t>::max() / blockBytes) {
+        setError(InvalidValue);
+        return;
+    }
+    const auto expectedBytes = blocksX * blocksY * blockBytes;
+    if (expectedBytes != static_cast<std::size_t>(imageSize) || expectedBytes > MaxTextureBytes) {
+        setError(InvalidValue);
+        return;
+    }
+    auto stateIt = textures_.find(name);
+    if (stateIt == textures_.end()) { setError(InvalidOperation); return; }
+    auto& state = stateIt->second;
+    const bool allocateBase = level == 0;
+    std::uint32_t fullMipLevels = 1;
+    if (allocateBase) {
+        auto mipWidth = static_cast<std::uint32_t>(w);
+        auto mipHeight = static_cast<std::uint32_t>(h);
+        while (mipWidth > 1 || mipHeight > 1) {
+            mipWidth = std::max(1u, mipWidth / 2u);
+            mipHeight = std::max(1u, mipHeight / 2u);
+            ++fullMipLevels;
+        }
+    } else {
+        if (!state.allocated || !state.compressed || state.pixelFormat != pixelFormat) {
+            setError(InvalidOperation);
+            return;
+        }
+        if (static_cast<std::uint32_t>(level) >= state.allocatedMipLevels ||
+            w != std::max(1u, state.width >> level) ||
+            h != std::max(1u, state.height >> level)) {
+            setError(InvalidValue);
+            return;
+        }
+    }
+    std::vector<GraphicsCommand> batch;
+    try {
+        batch.reserve(allocateBase ? 3u : 1u);
+        if (allocateBase) {
+            GraphicsCommand create{};
+            create.type = GraphicsCommandType::CreateTexture;
+            create.object = name;
+            create.target = Texture2D;
+            create.args[0] = w;
+            create.args[1] = h;
+            create.args[2] = 1;
+            create.args[3] = fullMipLevels;
+            create.args[4] = 1;
+            create.args[5] = pixelFormat;
+            create.args[6] = FalkanaReadOnly;
+            create.args[7] = FalkanaTexture2D;
+            batch.emplace_back(std::move(create));
+            GraphicsCommand sampler{};
+            sampler.type = GraphicsCommandType::SetTextureParameter;
+            sampler.object = name;
+            sampler.args[0] = state.minFilter;
+            sampler.args[1] = state.magFilter;
+            sampler.args[2] = state.mipFilter;
+            sampler.args[3] = state.wrapS;
+            sampler.args[4] = state.wrapT;
+            batch.emplace_back(std::move(sampler));
+        }
+        GraphicsCommand upload{};
+        upload.type = GraphicsCommandType::UploadTexture;
+        upload.object = name;
+        upload.args[0] = w;
+        upload.args[1] = h;
+        upload.args[2] = static_cast<std::uint64_t>(level);
+        upload.args[3] = 0;
+        upload.args[4] = 1;
+        upload.payload.resize(expectedBytes);
+        std::memcpy(upload.payload.data(), data, expectedBytes);
+        batch.emplace_back(std::move(upload));
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return;
+    }
+    if (!bridge_.submitBatch(std::move(batch))) { setError(OutOfMemory); return; }
+    if (allocateBase) {
+        state.width = static_cast<std::uint32_t>(w);
+        state.height = static_cast<std::uint32_t>(h);
+        state.allocatedMipLevels = fullMipLevels;
+        state.levels = 1;
+        state.allocated = true;
+        state.compressed = false;
+        state.pixelFormat = FalkanaRgba8;
+        state.compressed = true;
+        state.pixelFormat = pixelFormat;
+        state.mipPixels.clear();
+    } else {
+        state.levels = std::max(state.levels, static_cast<std::uint32_t>(level) + 1u);
+    }
+}
+
 void Gd22081GlesTextureTranslator::texImage2D(
     std::uint32_t target, std::int32_t level, std::int32_t internalFormat,
     std::int32_t width, std::int32_t height, std::int32_t border,
@@ -253,7 +377,7 @@ void Gd22081GlesTextureTranslator::texImage2D(
             ++fullMipLevels;
         }
     } else {
-        if (!state.allocated) {
+        if (!state.allocated || state.compressed) {
             setError(InvalidOperation);
             return;
         }
@@ -381,7 +505,7 @@ void Gd22081GlesTextureTranslator::generateMipmap(std::uint32_t target) {
     const Name name = texture2DBindings_[activeTextureUnit_];
     if (name == 0) { setError(InvalidOperation); return; }
     auto found = textures_.find(name);
-    if (found == textures_.end() || !found->second.allocated ||
+    if (found == textures_.end() || !found->second.allocated || found->second.compressed ||
         found->second.mipPixels.empty() || found->second.mipPixels[0].empty()) {
         setError(InvalidOperation);
         return;
@@ -465,6 +589,13 @@ bool Gd22081GlesTextureTranslator::textureStorage(
     width = it->second.width;
     height = it->second.height;
     return true;
+}
+
+bool Gd22081GlesTextureTranslator::textureColorRenderable(Name name) const noexcept {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = textures_.find(name);
+    return name != 0 && it != textures_.end() && it->second.allocated &&
+           !it->second.compressed && it->second.pixelFormat == FalkanaRgba8;
 }
 
 std::uint32_t Gd22081GlesTextureTranslator::activeTextureUnit() const noexcept {

@@ -96,7 +96,9 @@ Gd22RunResult Gd22SimulationPipeline::runAdaptive(
 
                 // GDP checks for a changed timewarp after end checks/save-position
                 // work, then still completes post-collision/state/camera phases.
-                if (phase == 9) {
+                // Resolve the boundary by semantic phase, not a fragile array index:
+                // phase ordering may grow as more verified source stages are ported.
+                if (order[phase] == Gd22Phase::EndChecksAndSavePositions) {
                     const double nextTimewarp = currentTimewarp();
                     if (!std::isfinite(nextTimewarp) || nextTimewarp <= 0.0)
                         throw std::invalid_argument("timewarp callback returned an invalid value");

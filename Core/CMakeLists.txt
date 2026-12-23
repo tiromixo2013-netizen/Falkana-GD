@@ -260,6 +260,7 @@ add_executable(gd22081_spawn_trigger_queue_array_view_tests
     tests/gd22081_spawn_trigger_queue_array_view_tests.cpp)
 target_include_directories(gd22081_spawn_trigger_queue_array_view_tests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_spawn_trigger_queue_array_view_tests PRIVATE falkana_core)
 add_test(NAME gd22081_spawn_trigger_queue_array_view_tests
     COMMAND gd22081_spawn_trigger_queue_array_view_tests)
 

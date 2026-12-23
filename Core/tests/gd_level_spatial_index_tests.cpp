@@ -51,9 +51,26 @@ int main() {
     assert(candidates.size() == movedExpected.size());
     for (std::size_t i=0; i<movedExpected.size(); ++i) assert(candidates[i] == movedExpected[i]);
 
+    // A swept player window selects only nearby chunks, including object reach.
+    candidates.clear();
+    assert(index.queryCollisionCandidates(Rect{390, -10, 20, 20}, 35.0,
+                                           15.0, 40.0, candidates));
+    const std::array<std::size_t, 4> sweptExpected{1, 3, 4, 6};
+    assert(candidates.size() == sweptExpected.size());
+    for (std::size_t i = 0; i < sweptExpected.size(); ++i)
+        assert(candidates[i] == sweptExpected[i]);
+
     candidates = {999};
     assert(!index.queryCollisionCandidates(std::numeric_limits<double>::quiet_NaN(),100,100,candidates));
     assert(candidates.size()==1 && candidates.front()==999);
+
+    candidates = {999};
+    assert(!index.queryCollisionCandidates(Rect{0, 0, 0, 10}, 0, 0, 0, candidates));
+    assert(candidates.size() == 1 && candidates.front() == 999);
+    assert(!index.queryCollisionCandidates(Rect{0, 0, 10, 10},
+                                           std::numeric_limits<double>::infinity(),
+                                           0, 0, candidates));
+    assert(candidates.size() == 1 && candidates.front() == 999);
 
     GdLevelSpatialIndex invalid(0.0);
     assert(!invalid.build(objects));

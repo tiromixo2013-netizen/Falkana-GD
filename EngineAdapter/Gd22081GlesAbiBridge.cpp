@@ -300,6 +300,33 @@ void Gd22081GlesAbiBridge::deleteTextures(int count, const unsigned int* values)
     }
 }
 
+void Gd22081GlesAbiBridge::refreshTextureAttachments(unsigned int texture) {
+    if (!texture) return;
+    std::uint32_t width = 0, height = 0;
+    const bool allocated = textures_.textureStorage(texture, width, height);
+    if (!allocated) return;
+    for (auto& [fboName, fbo] : framebufferAttachments_) {
+        auto refresh = [&](FramebufferAttachmentState& slot, unsigned int attachment) {
+            if (slot.texture != texture) return true;
+            slot.width = width;
+            slot.height = height;
+            slot.allocated = true;
+            falkana::gd22081::GraphicsCommand command{};
+            command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferTexture;
+            command.object = fboName;
+            command.target = attachment;
+            command.args[0] = texture;
+            command.args[1] = 0;
+            if (!commands_.submit(std::move(command))) {
+                setError(0x0505);
+                return false;
+            }
+            return true;
+        };
+        if (!refresh(fbo.color, 0x8CE0) || !refresh(fbo.depthStencil, 0x8D00)) return;
+    }
+}
+
 void Gd22081GlesAbiBridge::genFramebuffers(int count, unsigned int* output) {
     if (count < 0 || (count > 0 && !output)) { setError(0x0501); return; }
     std::vector<std::uint32_t> generated;
@@ -351,18 +378,20 @@ void Gd22081GlesAbiBridge::framebufferTexture2D(
     if (texture && !names_.contains(falkana::gd22081::GlObjectNamespace::Texture, texture)) {
         setError(0x0501); return;
     }
-    falkana::gd22081::GraphicsCommand command{};
-    command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferTexture;
-    command.object = boundFramebuffer_;
-    command.target = attachment;
-    command.args[0] = texture;
-    command.args[1] = static_cast<std::uint32_t>(level);
-    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
     auto& fbo = framebufferAttachments_[boundFramebuffer_];
     auto& slot = attachment == 0x8CE0 ? fbo.color : fbo.depthStencil;
     slot = {};
     slot.texture = texture;
     slot.allocated = texture != 0 && textures_.textureStorage(texture, slot.width, slot.height);
+    if (!texture || slot.allocated) {
+        falkana::gd22081::GraphicsCommand command{};
+        command.type = falkana::gd22081::GraphicsCommandType::AttachFramebufferTexture;
+        command.object = boundFramebuffer_;
+        command.target = attachment;
+        command.args[0] = texture;
+        command.args[1] = static_cast<std::uint32_t>(level);
+        if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    }
 }
 void Gd22081GlesAbiBridge::genRenderbuffers(int count, unsigned int* output) {
     if (count < 0 || (count > 0 && !output)) { setError(0x0501); return; }
@@ -678,8 +707,13 @@ void glGenerateMipmap(unsigned int target) {
 }
 void glTexImage2D(unsigned int target, int level, int internalFormat, int width, int height,
                   int border, unsigned int format, unsigned int type, const void* pixels) {
-    guarded([&] { Bridge::instance().textures().texImage2D(target, level, internalFormat, width, height,
-                                              border, format, type, pixels); });
+    guarded([&] {
+        auto& bridge = Bridge::instance();
+        bridge.textures().texImage2D(target, level, internalFormat, width, height,
+                                     border, format, type, pixels);
+        if (target == 0x0DE1 && level == 0)
+            bridge.refreshTextureAttachments(bridge.textures().boundTexture2D());
+    });
 }
 void glVertexAttribPointer(unsigned int index, int size, unsigned int type,
                            unsigned char normalized, int stride, const void* pointer) {

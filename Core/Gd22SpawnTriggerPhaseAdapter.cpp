@@ -22,7 +22,21 @@ void Gd22SpawnTriggerPhaseAdapter::update(
     Gd22SpawnTriggerPhaseInput input;
     if (!inputProvider_(context, input))
         return;
-    workingActions_.assign(input.actions.begin(), input.actions.end());
+    const bool hasOriginalBytes = !input.originalActionBytes.empty();
+    if (hasOriginalBytes) {
+        workingActions_.clear();
+        workingActions_.reserve(input.originalActionBytes.size());
+        for (const auto bytes : input.originalActionBytes) {
+            Gd22SpawnTriggerActionState state{};
+            if (!gd22081::abi::SpawnTriggerActionBytes::read(
+                    std::span<const std::byte>(bytes.data(), bytes.size()), state))
+                return;
+            workingActions_.push_back(state);
+        }
+    } else {
+        workingActions_.assign(input.actions.begin(), input.actions.end());
+    }
+
     finishedIndices_.resize(workingActions_.size());
     if (!gd22StepSpawnTriggerQueue(
             workingActions_, static_cast<float>(context.physicsDelta),
@@ -37,6 +51,16 @@ void Gd22SpawnTriggerPhaseAdapter::update(
     };
     if (!outputConsumer_(context, output))
         return;
+
+    // The consumer is the transaction's acceptance point. All raw spans were
+    // validated during decode, so commit only the exact two scalar fields now.
+    if (hasOriginalBytes) {
+        for (std::size_t i = 0; i < input.originalActionBytes.size(); ++i) {
+            if (!gd22081::abi::SpawnTriggerActionBytes::writeStepState(
+                    input.originalActionBytes[i], workingActions_[i]))
+                return;
+        }
+    }
     lastStepValid_ = true;
 }
 

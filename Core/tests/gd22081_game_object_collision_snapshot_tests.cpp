@@ -1,5 +1,5 @@
 #include "Gd22081GameObjectCollisionSnapshotReader.h"
-#include "Gd22CollisionVTableContract.h"
+#include "../Gd22CollisionVTableContract.h"
 
 #include <array>
 #include <cassert>

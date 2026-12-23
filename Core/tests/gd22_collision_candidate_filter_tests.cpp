@@ -124,6 +124,13 @@ int main() {
         input.canTouchObject = false;
         assert(Gd22CollisionCandidateFilter::evaluate(input).reason ==
                Gd22CollisionCandidateReason::TouchGate);
+        input.canTouchObject = true;
+        input.objectType = 2;
+        assert(Gd22CollisionCandidateFilter::evaluate(input).status ==
+               Gd22CollisionCandidateStatus::DeferredToSecondaryObjectPass);
+        input.objectType = 0x2f;
+        assert(Gd22CollisionCandidateFilter::evaluate(input).status ==
+               Gd22CollisionCandidateStatus::DeferredToSecondaryObjectPass);
     }
     return 0;
 }

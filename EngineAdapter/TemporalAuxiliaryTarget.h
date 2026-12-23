@@ -6,13 +6,13 @@
 
 namespace falkana::engine {
 
-// Compact backend-neutral GPU outputs:
+// GPU-resident temporal outputs:
 // motion RGBA8 = signed 16-bit NDC delta X (R,G), signed 16-bit NDC delta Y (B,A)
 // depth RGBA8 = normalized linear view depth 24-bit (R,G,B), validity (A).
-// These targets intentionally have no hardware depth attachment: Axmol's
-// default 2D render queue disables depth test/write. The linear-depth color
-// output therefore follows painter order and is NOT a physical nearest-depth
-// buffer. A depth-enabled pass can add a real depth attachment when integrated.
+// The depth color target records the visible sprite surface in Axmol painter
+// order. This is appropriate for Geometry Dash's 2D layer compositing, but it
+// is not a hardware Z-buffer and must not be interpreted as 3D nearest-depth
+// when a renderer uses depth testing or non-painter-ordered geometry.
 class TemporalAuxiliaryTarget {
 public:
     TemporalAuxiliaryTarget() = default;

@@ -69,9 +69,13 @@ bool TemporalHistoryBuffer::beginWrite(std::uint64_t frameId, const ax::Camera* 
 
     // A skipped/duplicated frame invalidates temporal reuse; callers must not
     // interpolate across a discontinuity such as pause, resize, or scene reset.
-    if (_hasFrameId && frameId != _lastFrameId + 1)
+    if (_hasFrameId && frameId != _lastFrameId + 1) {
         _historyValid = false;
+        _previousValid = false;
+    }
 
+    _writeHasPrevious = _historyValid;
+    _previousReadIndex = _readIndex;
     _writeIndex = _historyValid ? (1u - _readIndex) : 0u;
     _activeFrameId = frameId;
     _passes[_writeIndex]->begin(camera);

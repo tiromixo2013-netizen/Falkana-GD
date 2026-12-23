@@ -103,6 +103,15 @@ void Gd22AxmolRuntime::clearPhaseCallbacks() {
         callback = {};
 }
 
+bool Gd22AxmolRuntime::installGameplayAdapters(
+    gameplay::Gd22GameplayAdapterBundle::Providers providers) {
+    auto callbacks = _callbacks;
+    if (!_gameplayAdapters.bind(callbacks, std::move(providers)))
+        return false;
+    _callbacks = std::move(callbacks);
+    return true;
+}
+
 
 
 bool Gd22AxmolRuntime::removeShadowNodeForOriginal(

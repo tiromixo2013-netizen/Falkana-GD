@@ -26,7 +26,6 @@ enum class GameObjectVSlot : std::uint16_t {
     GetOrientedBox = 0x608,
     UpdateOrientedBox = 0x610,
     GetType = 0x6f8,
-    Slot500ReceiverUnresolved = 0x500
 };
 
 struct DispatchSite {
@@ -96,9 +95,10 @@ inline constexpr std::size_t kCollisionCheckObjectsGameObjectIndirectCalls = 38;
 inline constexpr std::size_t kCollisionCheckObjectsLayerIndirectCalls = 3;
 inline constexpr std::size_t kCheckCollisionsIndirectCalls = 36;
 
-// checkCollisions() has a partial identity pass only. These are the confirmed
-// sites; remaining branches stay unresolved and must not be guessed.
-inline constexpr std::array<DispatchSite, 35> kCheckCollisionsResolvedSites{{
+// All 36 GameObject-receiver indirect-call sites in checkCollisions() have
+// base-vtable slot identities. Derived overrides and runtime receiver lifetime
+// remain separate compatibility work.
+inline constexpr std::array<DispatchSite, 36> kCheckCollisionsResolvedSites{{
     {0x894a50, GameObjectVSlot::GetPosition},
     {0x894b14, GameObjectVSlot::GetPosition},
     {0x894b7c, GameObjectVSlot::GetPosition},
@@ -122,7 +122,7 @@ inline constexpr std::array<DispatchSite, 35> kCheckCollisionsResolvedSites{{
     {0x895344, GameObjectVSlot::GetObjectRect},
     {0x8953b4, GameObjectVSlot::GetObjectRect},
     {0x895400, GameObjectVSlot::UpdateOrientedBox},
-    {0x8954b0, GameObjectVSlot::Slot500ReceiverUnresolved},
+    {0x8954b0, GameObjectVSlot::TriggerObject},
     {0x8954c8, GameObjectVSlot::GetOrientedBox},
     {0x8954dc, GameObjectVSlot::GetOrientedBox},
     {0x895598, GameObjectVSlot::GetPosition},
@@ -147,7 +147,7 @@ static_assert(kCollisionCheckObjectsSites.size() == kCollisionCheckObjectsGameOb
 static_assert(kCollisionCheckObjectsLayerSites.size() == kCollisionCheckObjectsLayerIndirectCalls);
 static_assert(kCollisionCheckObjectsSites.size() + kCollisionCheckObjectsLayerSites.size() ==
               kCollisionCheckObjectsIndirectCalls);
-static_assert(kCheckCollisionsResolvedSites.size() < kCheckCollisionsIndirectCalls);
+static_assert(kCheckCollisionsResolvedSites.size() == kCheckCollisionsIndirectCalls);
 static_assert(isAscending(kCollisionCheckObjectsSites));
 static_assert(isAscending(kCheckCollisionsResolvedSites));
 

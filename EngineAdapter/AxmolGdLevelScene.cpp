@@ -481,4 +481,14 @@ bool AxmolGdLevelScene::queryCollisionCandidates(
         playerWorldX, collisionBehind, collisionAhead, output);
 }
 
+bool AxmolGdLevelScene::queryCollisionCandidates(
+    const gameplay::Rect& playerBounds, double sweepDeltaX,
+    double broadPhasePadding, double maxObjectReach,
+    std::vector<std::size_t>& output) const {
+    if (!_levelSpatialIndex)
+        return false;
+    return _levelSpatialIndex->queryCollisionCandidates(
+        playerBounds, sweepDeltaX, broadPhasePadding, maxObjectReach, output);
+}
+
 } // namespace falkana::engine

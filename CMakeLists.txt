@@ -135,6 +135,7 @@ if(ANDROID)
         EngineAdapter/Gd22PartAnimationNode.cpp
         EngineAdapter/Gd22PartSpriteTransform.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
+        EngineAdapter/Gd22081OriginalGameplayBridge.cpp
         EngineAdapter/Gd22AudioCompat.cpp
         EngineAdapter/Gd22PointerCompat.cpp
         EngineAdapter/Gd22081VulkanResourceStore.cpp

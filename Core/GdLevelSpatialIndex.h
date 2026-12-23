@@ -2,6 +2,7 @@
 
 #include "GdLevelObjectStream.h"
 #include "ObjectSectionIndex.h"
+#include "ObjectCollision.h"
 
 #include <cstddef>
 #include <span>
@@ -19,6 +20,10 @@ public:
     bool buildFromXPositions(std::span<const double> objectXPositions);
     bool queryCollisionCandidates(double playerX, double collisionBehind,
                                   double collisionAhead,
+                                  std::vector<std::size_t>& output) const;
+    // Swept player-local broad phase, including movement, padding and object reach.
+    bool queryCollisionCandidates(const Rect& playerBounds, double sweepDeltaX,
+                                  double broadPhasePadding, double maxObjectReach,
                                   std::vector<std::size_t>& output) const;
     bool valid() const noexcept;
     std::size_t objectCount() const noexcept;

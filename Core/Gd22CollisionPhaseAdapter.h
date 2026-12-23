@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gd22CollisionCandidateFilter.h"
+#include "GdLevelSpatialIndex.h"
 #include "Gd22SimulationPipeline.h"
 #include "TriggerDispatcher.h"
 
@@ -13,8 +14,19 @@ namespace falkana::gameplay {
 // source flags must come from the actual level objects/player; this processor
 // never invents bounds or calls an unverified RobTop virtual method.
 struct Gd22CollisionFrameInput final {
+    // Legacy prebuilt candidate list. When spatialIndex is null this path is used.
     std::vector<Gd22CollisionCandidateInput> candidates;
     std::vector<TriggerCandidate> triggers;
+
+    // Optional bridge from the immutable level index to this collision phase.
+    // candidateAtObjectIndex decodes only objects selected by the local sweep.
+    const GdLevelSpatialIndex* spatialIndex{nullptr};
+    Rect playerBounds{};
+    double sweepDeltaX{0.0};
+    double broadPhasePadding{0.0};
+    double maxObjectReach{0.0};
+    std::function<bool(std::size_t, Gd22CollisionCandidateInput&)>
+        candidateAtObjectIndex;
 };
 
 struct Gd22CollisionFrameOutput final {
@@ -22,6 +34,8 @@ struct Gd22CollisionFrameOutput final {
     std::vector<std::size_t> deferredCandidateIndices;
     std::vector<TriggerDispatch> orderedTriggers;
     std::vector<Gd22CollisionCandidateResult> candidateResults;
+    // Source-level object indices in spatial mode; legacy candidate indices otherwise.
+    std::vector<std::size_t> evaluatedObjectIndices;
 };
 
 class Gd22CollisionPhaseAdapter final {

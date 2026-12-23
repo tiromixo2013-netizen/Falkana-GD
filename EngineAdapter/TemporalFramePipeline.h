@@ -77,6 +77,13 @@ public:
     ax::Texture2D* linearDepthTexture() const noexcept;
     TemporalFrameInputs frameInputs() const noexcept;
 
+    // Register the temporal upscaler / frame-generation hand-off. Invoked only
+    // after color, motion and depth captures all completed successfully.
+    using TemporalInputConsumer = std::function<void(const TemporalFrameInputs&)>;
+    void setTemporalInputConsumer(TemporalInputConsumer consumer) {
+        _temporalInputConsumer = std::move(consumer);
+    }
+
     TemporalObjectHistory& objectHistory() noexcept { return _objectHistory; }
     const TemporalObjectHistory& objectHistory() const noexcept { return _objectHistory; }
 
@@ -92,6 +99,7 @@ private:
     TemporalObjectHistory _objectHistory;
     TemporalAuxiliaryCapture _auxiliaryCapture;
     TemporalAuxiliaryShader* _activeAuxiliaryShader{nullptr};
+    TemporalInputConsumer _temporalInputConsumer;
     std::uint64_t _lastCompletedFrameId{0};
     bool _hasCompletedFrame{false};
     bool _auxiliaryValid{false};

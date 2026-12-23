@@ -22,6 +22,13 @@ struct TemporalFrameInputs {
     std::uint64_t frameId{0};
     int width{0};
     int height{0};
+    // Motion RGBA8 packs two UNORM16 values in RG and BA. Decoded vector is
+    // current NDC minus previous NDC, clamped to +/- motionMaxAbsNdc.
+    float motionMaxAbsNdc{2.0f};
+    // Linear depth is normalized to [depthNearPlane, depthFarPlane] and
+    // packed as 24-bit big-endian RGB; alpha zero marks an invalid pixel.
+    float depthNearPlane{0.1f};
+    float depthFarPlane{1000.0f};
     bool previousColorValid{false};
     bool motionVectorsValid{false};
     bool linearDepthValid{false};

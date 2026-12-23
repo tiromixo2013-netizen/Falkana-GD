@@ -216,8 +216,6 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             case 0x0000: out = ax::rhi::StencilOp::ZERO; return true;
             case 0x1E01: out = ax::rhi::StencilOp::REPLACE; return true;
             case 0x150A: out = ax::rhi::StencilOp::INVERT; return true;
-            case 0x1E02: out = ax::rhi::StencilOp::INCREMENT_WRAP; return true;
-            case 0x1E03: out = ax::rhi::StencilOp::DECREMENT_WRAP; return true;
             default: return false;
             }
         };

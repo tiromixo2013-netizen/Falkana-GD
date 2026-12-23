@@ -116,3 +116,29 @@ This resolves the base GameObject slot identity only. Derived overrides,
 receiver lifetime, and a safe portable implementation remain separate work;
 do not call the slot on Axmol nodes or infer a universal object adapter from
 this single resolution.
+
+
+## Exact GameObject vtable evidence for rectangle and type queries
+
+The same original ELF resolves the two collision-query slots used by the
+decompiled body above:
+
+| Primary address-point offset | Vtable entry ELF VA | Relocation target | Resolved symbol |
+|---:|---:|---:|---|
+| `+0x520` | `0x011539d0` | `0x006402e0` | `GameObject::getObjectRect()`, size 36 |
+| `+0x540` | `0x011539f0` | `0x00640c3c` | `GameObject::getRealPosition()`, size 56 |
+| `+0x6f8` | `0x01153ba8` | `0x00620894` | `GameObject::getType()`, weak symbol, size 8 |
+
+The table is based on `_ZTV10GameObject` at `0x011534a0` and its
+primary Itanium address point at `0x011534b0`. The relocation records at
+the listed entry addresses resolve to the function addresses shown; the
+symbol table identifies each target. The call sites in
+`PlayerObject::collidedWithObjectInternal` use `+0x520` to obtain an
+ordinary GameObject rectangle and `+0x6f8` to branch on its type. The
+`+0x540` call returns a point-like value through caller-provided storage.
+
+These are base GameObject slot identities only. They do not prove derived
+class overrides, object lifetime, or that an Axmol node can be used as a
+receiver. The portable runtime must implement equivalent typed operations
+against Falkana-owned object state rather than dispatching these slots on
+Axmol objects or raw native pointers.

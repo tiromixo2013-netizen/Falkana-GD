@@ -20,10 +20,11 @@ int main() {
     }};
     std::vector<GdRenderBatchRun> runs;
     assert(GdParallelRenderCull::buildBatchPlan(input, viewport, 8, runs));
-    assert(runs.size() == 3);
+    assert(runs.size() == 4);
     assert(runs[0].first == 0 && runs[0].count == 2 && runs[0].materialKey == 1);
     assert(runs[1].first == 3 && runs[1].count == 1 && runs[1].materialKey == 2);
     assert(runs[2].first == 5 && runs[2].count == 1 && runs[2].materialKey == 2);
+    assert(runs[3].first == 7 && runs[3].count == 1 && runs[3].materialKey == 3);
 
     assert(!GdParallelRenderCull::buildBatchPlan(
         input, Rect{0, 0, 0, 0}, 8, runs));

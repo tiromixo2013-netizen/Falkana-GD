@@ -185,12 +185,19 @@ void Gd22081GlesTextureTranslator::compressedTexImage2D(
     if (target != Texture2D) { setError(InvalidEnum); return; }
     std::uint64_t pixelFormat = 0;
     std::size_t blockBytes = 0;
+    std::size_t blockWidth = 4;
+    std::size_t blockHeight = 4;
     if (internalFormat == 0x8D64u || internalFormat == 0x9274u) {
         pixelFormat = internalFormat == 0x8D64u ? FalkanaEtc1 : FalkanaEtc2Rgb;
         blockBytes = 8;
     } else if (internalFormat == 0x9278u) {
         pixelFormat = FalkanaEtc2Rgba;
         blockBytes = 16;
+    } else if (internalFormat == 0x93B4u) { // GL_COMPRESSED_RGBA_ASTC_6x6_KHR
+        pixelFormat = FalkanaAstc6x6;
+        blockBytes = 16;
+        blockWidth = 6;
+        blockHeight = 6;
     } else {
         setError(InvalidEnum);
         return;
@@ -205,8 +212,8 @@ void Gd22081GlesTextureTranslator::compressedTexImage2D(
     if (!name) { setError(InvalidOperation); return; }
     const auto w = static_cast<std::size_t>(width);
     const auto h = static_cast<std::size_t>(height);
-    const auto blocksX = (w + 3u) / 4u;
-    const auto blocksY = (h + 3u) / 4u;
+    const auto blocksX = (w + blockWidth - 1u) / blockWidth;
+    const auto blocksY = (h + blockHeight - 1u) / blockHeight;
     if (blocksX > std::numeric_limits<std::size_t>::max() / blocksY ||
         blocksX * blocksY > std::numeric_limits<std::size_t>::max() / blockBytes) {
         setError(InvalidValue);

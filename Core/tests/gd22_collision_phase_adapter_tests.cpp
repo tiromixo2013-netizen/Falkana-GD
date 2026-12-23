@@ -28,6 +28,11 @@ int main() {
             accepted.canTouchObject = true;
             input.candidates.push_back(accepted);
 
+            auto slope = accepted;
+            slope.objectType = 0x19;
+            slope.adjustedObjectBounds = accepted.objectBounds;
+            input.candidates.push_back(slope);
+
             auto deferred = accepted;
             deferred.objectType = 0;
             input.candidates.push_back(deferred);
@@ -66,14 +71,17 @@ int main() {
     callbacks[7](collision);
 
     assert(providerCalled && consumerCalled);
-    assert(consumed.candidateResults.size() == 4);
-    assert(consumed.acceptedCandidateIndices.size() == 1);
+    assert(consumed.candidateResults.size() == 5);
+    assert(consumed.acceptedCandidateIndices.size() == 2);
     assert(consumed.acceptedCandidateIndices[0] == 0);
+    assert(consumed.acceptedCandidateIndices[1] == 1);
+    assert(consumed.slopeResponseCandidateIndices.size() == 1);
+    assert(consumed.slopeResponseCandidateIndices[0] == 1);
     assert(consumed.deferredCandidateIndices.size() == 1);
-    assert(consumed.deferredCandidateIndices[0] == 1);
+    assert(consumed.deferredCandidateIndices[0] == 2);
     assert(consumed.secondaryPassCandidateIndices.size() == 2);
-    assert(consumed.secondaryPassCandidateIndices[0] == 2);
-    assert(consumed.secondaryPassCandidateIndices[1] == 3);
+    assert(consumed.secondaryPassCandidateIndices[0] == 3);
+    assert(consumed.secondaryPassCandidateIndices[1] == 4);
     assert(consumed.orderedTriggers.size() == 2);
     assert(consumed.orderedTriggers[0].candidate.kind == TriggerKind::CoinPickup);
     assert(consumed.orderedTriggers[1].candidate.objectId == 9);

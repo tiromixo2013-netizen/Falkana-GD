@@ -74,6 +74,8 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             switch (result.status) {
             case Gd22CollisionCandidateStatus::Accepted:
                 next.acceptedCandidateIndices.push_back(objectIndex);
+                if (candidate.objectType == 0x19)
+                    next.slopeResponseCandidateIndices.push_back(objectIndex);
                 break;
             case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
                 next.deferredCandidateIndices.push_back(objectIndex);
@@ -96,6 +98,8 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             switch (result.status) {
             case Gd22CollisionCandidateStatus::Accepted:
                 next.acceptedCandidateIndices.push_back(i);
+                if (input.candidates[i].objectType == 0x19)
+                    next.slopeResponseCandidateIndices.push_back(i);
                 break;
             case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
                 next.deferredCandidateIndices.push_back(i);

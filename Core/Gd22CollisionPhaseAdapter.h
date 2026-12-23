@@ -36,6 +36,9 @@ struct Gd22CollisionFrameOutput final {
     std::vector<std::size_t> acceptedCandidateIndices;
     std::vector<std::size_t> deferredCandidateIndices;
     std::vector<std::size_t> secondaryPassCandidateIndices;
+    // Accepted slope objects require the native collidedWithSlope response path.
+    // This list routes them separately; it does not implement that response.
+    std::vector<std::size_t> slopeResponseCandidateIndices;
     std::vector<TriggerDispatch> orderedTriggers;
     std::vector<Gd22CollisionCandidateResult> candidateResults;
     // Source-level object indices in spatial mode; legacy candidate indices otherwise.

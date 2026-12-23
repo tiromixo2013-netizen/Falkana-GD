@@ -93,7 +93,7 @@ Gd22SlopePreCollisionResult Gd22SlopePreCollision::evaluate(
                 !in.currentPotentialSlopeUphill || in.currentPotentialSlopeFloorTop;
             const bool newIsFloorTop = !in.slopeUphill || in.floorTop;
             out.selectAsPotentialSlope = currentIsFloorTop && newIsFloorTop
-                ? in.currentPotentialSlopeX > in.slopeBounds.x
+                ? in.currentPotentialSlopeX > in.slopePositionX
                 : true;
         }
     }

@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <unordered_map>
 
 namespace falkana::engine {
 
@@ -45,6 +46,18 @@ public:
     void setClearDepth(float depth);
     void setClearStencil(int stencil);
     bool rasterEnabled(std::uint32_t capability) const noexcept;
+    void genFramebuffers(int count, unsigned int* names);
+    void deleteFramebuffers(int count, const unsigned int* names);
+    void bindFramebuffer(unsigned int target, unsigned int name);
+    void framebufferTexture2D(unsigned int target, unsigned int attachment,
+                              unsigned int textureTarget, unsigned int texture, int level);
+    void genRenderbuffers(int count, unsigned int* names);
+    void deleteRenderbuffers(int count, const unsigned int* names);
+    void bindRenderbuffer(unsigned int target, unsigned int name);
+    void renderbufferStorage(unsigned int target, unsigned int format, int width, int height);
+    void framebufferRenderbuffer(unsigned int target, unsigned int attachment,
+                                 unsigned int renderbufferTarget, unsigned int renderbuffer);
+    unsigned int checkFramebufferStatus(unsigned int target);
 
     falkana::gd22081::Gd22081GlesBufferTranslator& buffers() noexcept { return buffers_; }
     falkana::gd22081::Gd22081GlesTextureTranslator& textures() noexcept { return textures_; }
@@ -70,6 +83,10 @@ private:
     bool depthTestEnabled_{false};
     bool stencilTestEnabled_{false};
     bool blendEnabled_{false};
+    std::uint32_t boundFramebuffer_{0};
+    std::uint32_t boundRenderbuffer_{0};
+    std::unordered_map<std::uint32_t, bool> framebufferHasAttachment_;
+    std::unordered_map<std::uint32_t, bool> renderbufferHasStorage_;
     float clearColor_[4]{0.f, 0.f, 0.f, 0.f};
     float clearDepth_{1.f};
     int clearStencil_{0};
@@ -155,6 +172,16 @@ FALKANA_GLES_EXPORT void glDepthMask(unsigned char flag);
 FALKANA_GLES_EXPORT void glStencilFunc(unsigned int func, int ref, unsigned int mask);
 FALKANA_GLES_EXPORT void glStencilMask(unsigned int mask);
 FALKANA_GLES_EXPORT void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass);
+FALKANA_GLES_EXPORT void glGenFramebuffers(int count, unsigned int* framebuffers);
+FALKANA_GLES_EXPORT void glDeleteFramebuffers(int count, const unsigned int* framebuffers);
+FALKANA_GLES_EXPORT void glBindFramebuffer(unsigned int target, unsigned int framebuffer);
+FALKANA_GLES_EXPORT unsigned int glCheckFramebufferStatus(unsigned int target);
+FALKANA_GLES_EXPORT void glFramebufferTexture2D(unsigned int target, unsigned int attachment, unsigned int textureTarget, unsigned int texture, int level);
+FALKANA_GLES_EXPORT void glGenRenderbuffers(int count, unsigned int* renderbuffers);
+FALKANA_GLES_EXPORT void glDeleteRenderbuffers(int count, const unsigned int* renderbuffers);
+FALKANA_GLES_EXPORT void glBindRenderbuffer(unsigned int target, unsigned int renderbuffer);
+FALKANA_GLES_EXPORT void glRenderbufferStorage(unsigned int target, unsigned int internalFormat, int width, int height);
+FALKANA_GLES_EXPORT void glFramebufferRenderbuffer(unsigned int target, unsigned int attachment, unsigned int renderbufferTarget, unsigned int renderbuffer);
 FALKANA_GLES_EXPORT void glBlendFunc(unsigned int source, unsigned int destination);
 FALKANA_GLES_EXPORT void glBlendFuncSeparate(unsigned int sourceRgb, unsigned int destinationRgb, unsigned int sourceAlpha, unsigned int destinationAlpha);
 FALKANA_GLES_EXPORT void glBlendEquation(unsigned int mode);

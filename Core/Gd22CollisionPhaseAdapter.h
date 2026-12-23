@@ -6,6 +6,7 @@
 #include "TriggerDispatcher.h"
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace falkana::gameplay {
@@ -27,6 +28,8 @@ struct Gd22CollisionFrameInput final {
     double maxObjectReach{0.0};
     std::function<bool(std::size_t, Gd22CollisionCandidateInput&)>
         candidateAtObjectIndex;
+    std::function<bool(std::size_t, std::optional<TriggerCandidate>&)>
+        triggerAtObjectIndex;
 };
 
 struct Gd22CollisionFrameOutput final {

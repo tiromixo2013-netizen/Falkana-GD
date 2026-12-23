@@ -75,6 +75,14 @@ bool TemporalFramePipeline::captureFrame(
     _hasCompletedFrame = true;
     _auxiliaryValid = true;
     _capturing = false;
+
+    // Deliver GPU-resident inputs only after all passes and history commits
+    // succeeded. Consumers can enqueue their own Vulkan reconstruction pass.
+    if (_temporalInputConsumer) {
+        const auto inputs = frameInputs();
+        if (inputs.currentColor && inputs.linearDepthValid)
+            _temporalInputConsumer(inputs);
+    }
     return true;
 }
 

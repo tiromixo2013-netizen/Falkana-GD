@@ -22,14 +22,17 @@ void Gd22SpawnTriggerPhaseAdapter::update(
     Gd22SpawnTriggerPhaseInput input;
     if (!inputProvider_(context, input))
         return;
+    workingActions_.assign(input.actions.begin(), input.actions.end());
+    finishedIndices_.resize(workingActions_.size());
     if (!gd22StepSpawnTriggerQueue(
-            input.actions, static_cast<float>(context.physicsDelta),
-            input.finishedIndices, result_))
+            workingActions_, static_cast<float>(context.physicsDelta),
+            finishedIndices_, result_))
         return;
 
     const Gd22SpawnTriggerPhaseOutput output{
+        workingActions_,
         std::span<const std::size_t>(
-            input.finishedIndices.data(), result_.finishedCount),
+            finishedIndices_.data(), result_.finishedCount),
         result_.finishedCount
     };
     if (!outputConsumer_(context, output))

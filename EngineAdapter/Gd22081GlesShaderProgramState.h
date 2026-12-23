@@ -32,7 +32,9 @@ public:
     using Name = std::uint32_t;
     using CompileCallback = std::function<GlesCompileResult(GlesShaderStage, std::string_view)>;
     using LinkCallback = std::function<GlesCompileResult(
-        std::string_view, std::string_view, const std::map<std::string, std::uint32_t>&)>;
+        std::string_view, std::string_view,
+        const std::shared_ptr<void>&, const std::shared_ptr<void>&,
+        const std::map<std::string, std::uint32_t>&)>;
 
     explicit Gd22081GlesShaderProgramState(CompileCallback compiler = {},
                                            LinkCallback linker = {})
@@ -218,6 +220,8 @@ public:
     bool linkProgram(Name program) {
         std::string vertexSource;
         std::string fragmentSource;
+        std::shared_ptr<void> vertexArtifact;
+        std::shared_ptr<void> fragmentArtifact;
         std::map<std::string, std::uint32_t> attributeBindings;
         std::vector<std::pair<Name, std::uint64_t>> shaderRevisions;
         std::uint64_t programRevision = 0;
@@ -250,11 +254,13 @@ public:
                     if (hasVertex) { state.log = "Multiple vertex shaders attached."; return true; }
                     hasVertex = true;
                     vertexSource = shader->second.source;
+                    vertexArtifact = shader->second.artifact;
                     break;
                 case GlesShaderStage::Fragment:
                     if (hasFragment) { state.log = "Multiple fragment shaders attached."; return true; }
                     hasFragment = true;
                     fragmentSource = shader->second.source;
+                    fragmentArtifact = shader->second.artifact;
                     break;
                 case GlesShaderStage::Compute:
                     hasCompute = true;
@@ -277,7 +283,8 @@ public:
         // shared object-state mutex. Inputs are immutable snapshots.
         GlesCompileResult result{};
         try {
-            result = linker_(vertexSource, fragmentSource, attributeBindings);
+            result = linker_(vertexSource, fragmentSource,
+                             vertexArtifact, fragmentArtifact, attributeBindings);
         } catch (const std::exception& error) {
             result = {false, std::string("Program linker callback threw: ") + error.what()};
         } catch (...) {

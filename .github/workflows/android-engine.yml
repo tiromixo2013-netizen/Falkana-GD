@@ -230,6 +230,39 @@ jobs:
           test -n "$ELF"
           python3 tools/verify_gles_abi_exports.py --elf "$ELF"
 
+      - name: Export standalone Falkana ARM64 shared library
+        run: |
+          set -euo pipefail
+          mkdir -p dist/native
+          python3 - <<'PY'
+          import glob, os, zipfile
+          apks = glob.glob('proj.android/app/build/outputs/apk/**/*.apk', recursive=True)
+          if not apks:
+              raise SystemExit('No APKs available to export the native library')
+          exported = False
+          for apk in apks:
+              with zipfile.ZipFile(apk) as archive:
+                  name = 'lib/arm64-v8a/libFalkana.so'
+                  if name not in archive.namelist():
+                      raise SystemExit(f'{apk}: missing {name}')
+                  out = os.path.join('dist/native', os.path.basename(apk) + '.libFalkana.so')
+                  with open(out, 'wb') as target:
+                      target.write(archive.read(name))
+                  print(f'Exported {out}: {os.path.getsize(out)} bytes')
+                  exported = True
+          if not exported:
+              raise SystemExit('No standalone Falkana library was exported')
+          PY
+          sha256sum dist/native/* > dist/native/SHA256SUMS.txt
+
+      - name: Upload standalone Falkana ARM64 library
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-native-library-arm64-vulkan
+          path: dist/native/*
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload Falkana APK
         uses: actions/upload-artifact@v4
         with:

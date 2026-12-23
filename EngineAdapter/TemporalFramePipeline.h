@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <utility>
 
 #include "TemporalAuxiliaryCapture.h"
 #include "TemporalAuxiliaryShader.h"

@@ -251,6 +251,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
     case GraphicsCommandType::UseProgram: {
         if (command.object == 0) {
             activeProgramState_.reset();
+            activeProgramId_ = 0;
             return true;
         }
         auto artifact = command.retainedObject ? command.retainedObject
@@ -260,7 +261,33 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         if (!state || !state->getProgram() || !state->getProgram()->isValid())
             return false;
         activeProgramState_ = std::shared_ptr<ax::ProgramState>(artifact, state);
+        activeProgramId_ = command.object;
         return true;
+    }
+
+    case GraphicsCommandType::SetUniform: {
+        if (!activeProgramState_ || command.object == 0 ||
+            command.object != activeProgramId_ || command.payload.empty())
+            return false;
+        const auto& infos = activeProgramState_->getProgram()->getActiveUniformInfos();
+        for (const auto& [key, info] : infos) {
+            (void)key;
+            if (info.location != static_cast<std::int16_t>(command.first))
+                continue;
+            if (info.offset < 0 || info.cpuOffset < 0 ||
+                command.payload.size() > info.sizeBytes)
+                return false;
+            const auto base = static_cast<std::size_t>(info.cpuOffset) +
+                              static_cast<std::size_t>(info.offset);
+            const auto uniformBytes = activeProgramState_->getUniformBuffer().size();
+            if (base > uniformBytes || command.payload.size() > uniformBytes - base)
+                return false;
+            const ax::rhi::UniformLocation location{
+                info.location, info.runtimeLocation, info.offset, info.cpuOffset};
+            activeProgramState_->setUniform(location, command.payload.data(), command.payload.size());
+            return true;
+        }
+        return false;
     }
 
     case GraphicsCommandType::DrawArrays:

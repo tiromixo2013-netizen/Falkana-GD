@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <cmath>
 
 using namespace falkana::gd22081::abi;
 

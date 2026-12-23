@@ -32,6 +32,12 @@ int main() {
             deferred.objectType = 0;
             input.candidates.push_back(deferred);
 
+            auto secondary = accepted;
+            secondary.objectType = 2;
+            input.candidates.push_back(secondary);
+            secondary.objectType = 0x2f;
+            input.candidates.push_back(secondary);
+
             input.triggers.push_back({7, 1, TriggerKind::CoinPickup, 0, false});
             input.triggers.push_back({8, 1, TriggerKind::TouchTrigger, 1, false});
             input.triggers.push_back({9, 1, TriggerKind::TouchTrigger, 2, true});
@@ -60,11 +66,14 @@ int main() {
     callbacks[7](collision);
 
     assert(providerCalled && consumerCalled);
-    assert(consumed.candidateResults.size() == 2);
+    assert(consumed.candidateResults.size() == 4);
     assert(consumed.acceptedCandidateIndices.size() == 1);
     assert(consumed.acceptedCandidateIndices[0] == 0);
     assert(consumed.deferredCandidateIndices.size() == 1);
     assert(consumed.deferredCandidateIndices[0] == 1);
+    assert(consumed.secondaryPassCandidateIndices.size() == 2);
+    assert(consumed.secondaryPassCandidateIndices[0] == 2);
+    assert(consumed.secondaryPassCandidateIndices[1] == 3);
     assert(consumed.orderedTriggers.size() == 2);
     assert(consumed.orderedTriggers[0].candidate.kind == TriggerKind::CoinPickup);
     assert(consumed.orderedTriggers[1].candidate.objectId == 9);

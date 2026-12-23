@@ -100,10 +100,15 @@ public:
         if (grainSize == 0)
             grainSize = 1;
 
+        if (insideParallelWork_ || count < minimumParallelCount) {
+            for (std::size_t i = 0; i < count; ++i)
+                function(i);
+            return;
+        }
+
         Pool& executor = pool();
         const std::size_t totalThreads = executor.totalThreads();
-        if (insideParallelWork_ || count < minimumParallelCount ||
-            totalThreads < 2) {
+        if (totalThreads < 2) {
             for (std::size_t i = 0; i < count; ++i)
                 function(i);
             return;

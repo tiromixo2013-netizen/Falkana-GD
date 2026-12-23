@@ -35,7 +35,7 @@ Related native routines:
 - `handleRotatedCollisionInternal(float, GameObject*, CCRect, bool, bool, bool)`: `0x006385c0`.
 - `collidedWithObjectInternal(float, GameObject*, CCRect, bool)`: `0x0062ea78`, 6768 bytes.
 
-The rotated helper copies the rectangle and forwards to `handleRotatedCollisionInternal` with its final two boolean flags set to false. Its exact body is not a substitute for the deeper collision routine.
+The rotated helper copies the rectangle and forwards to `handleRotatedCollisionInternal` with its final two boolean flags set to false. The internal routine obtains the player's current position through the original CCNode vtable slot at byte offset `0xc0`, copies that CCPoint, calls `rotateGameplayObject(object)` and `rotatePreSlopeObjects()`, then routes through `collidedWithObjectInternal` or `collidedWithSlopeInternal` according to its slope-path flag. It obtains the post-collision position through the same getter, computes the inverse-rotated position as `(oldX + (newY - oldY), oldY - (newX - oldX))`, writes it through the original CCNode vtable slot at byte offset `0xb8`, then calls `unrotateGameplayObject(object)` and `unrotatePreSlopeObjects()`. The slope path returns false; otherwise it returns the underlying object-collision result. These offsets are verified for this native build only, not Axmol. This exact body is still not a substitute for the deeper collision routine.
 
 ## 2. PlayerObject::update(float)
 

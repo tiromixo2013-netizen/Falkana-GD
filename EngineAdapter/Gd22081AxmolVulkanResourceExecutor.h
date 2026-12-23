@@ -13,7 +13,13 @@ namespace falkana::engine {
 class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
 public:
     explicit Gd22081AxmolVulkanResourceExecutor(Gd22081VulkanResourceStore& store)
-        : store_(store) { depthStencilDesc_.flags = ax::rhi::DepthStencilFlags::NONE; }
+        : store_(store) {
+            depthStencilDesc_.flags = ax::rhi::DepthStencilFlags::NONE;
+            depthStencilDesc_.frontFaceStencil.readMask = ~0u;
+            depthStencilDesc_.frontFaceStencil.writeMask = ~0u;
+            depthStencilDesc_.backFaceStencil.readMask = ~0u;
+            depthStencilDesc_.backFaceStencil.writeMask = ~0u;
+        }
 
     bool encodeVulkan(ax::rhi::GraphicsContext& context,
                       ax::rhi::RenderTarget* target,

@@ -65,6 +65,29 @@ int main() {
     assert(!flying.flag99c);
     assert(flying.isFlying());
     assert(flying.canStickToGround()); // Non-ship/non-swing modes ignore 0x95e.
+    assert(flying.activeMode() == 5);
+    assert(!flying.isInBasicMode());
+
+    putFlag(PlayerObjectField::IsBird, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.activeMode() == 6);
+    assert(flying.isInBasicMode());
+    putFlag(PlayerObjectField::ModeFlag993, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.activeMode() == 16);
+    assert(flying.isInBasicMode());
+    putFlag(PlayerObjectField::ModeFlag993, 0);
+    putFlag(PlayerObjectField::ModeFlag996, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.activeMode() == 33);
+    assert(!flying.isInBasicMode());
+    putFlag(PlayerObjectField::ModeFlag996, 0);
+    putFlag(PlayerObjectField::IsBird, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
 
     putFlag(PlayerObjectField::IsShip, 1);
     assert(PlayerObjectSnapshotReader::readFlying(

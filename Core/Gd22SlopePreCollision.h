@@ -23,6 +23,7 @@ struct Gd22SlopePreCollisionInput final {
     bool wasOnSlope{false};
     bool sideways{false};
     bool hasCurrentPotentialSlope{false};
+    double slopePositionX{0.0};
     double currentPotentialSlopeX{0.0};
     bool currentPotentialSlopeUphill{false};
     bool currentPotentialSlopeFloorTop{false};

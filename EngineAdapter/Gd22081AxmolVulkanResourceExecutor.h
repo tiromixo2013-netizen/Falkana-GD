@@ -54,6 +54,7 @@ private:
     std::unordered_map<std::string, std::shared_ptr<ax::rhi::Buffer>> packedVertexBuffers_;
     struct FramebufferState { ax::rhi::Texture* color{}; ax::rhi::Texture* depthStencil{}; ax::rhi::RenderTarget* target{}; };
     std::unordered_map<std::uint32_t, FramebufferState> framebuffers_;
+    std::vector<ax::rhi::RenderTarget*> retiredRenderTargets_;
     std::unordered_map<std::uint32_t, ax::rhi::Texture*> renderbuffers_;
     std::uint32_t boundFramebuffer_{0};
 };

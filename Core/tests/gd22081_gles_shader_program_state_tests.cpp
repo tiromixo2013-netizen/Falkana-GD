@@ -1,6 +1,7 @@
 #include "Gd22081GlesShaderProgramState.h"
 
 #include <cassert>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -32,6 +33,21 @@ int main() {
     assert(state.shaderSource(fs, 1, fsrc));
     assert(state.compileShader(vs) && state.shaderCompileStatus(vs));
     assert(state.compileShader(fs) && state.shaderCompileStatus(fs));
+
+    // Compiled payloads survive beyond the callback and are invalidated by new source.
+    Gd22081GlesShaderProgramState artifactState(
+        [](GlesShaderStage, std::string_view) {
+            return GlesCompileResult{true, {}, std::static_pointer_cast<void>(std::make_shared<int>(42))};
+        });
+    const auto artifactShader = artifactState.createShader(GlesShaderStage::Vertex);
+    const char* artifactSource[] = {"void main(){}"};
+    assert(artifactState.shaderSource(artifactShader, 1, artifactSource));
+    assert(artifactState.compileShader(artifactShader));
+    auto artifact = std::static_pointer_cast<int>(artifactState.shaderCompiledArtifact(artifactShader));
+    assert(artifact && *artifact == 42);
+    assert(artifactState.shaderSource(artifactShader, 1, artifactSource));
+    assert(!artifactState.shaderCompiledArtifact(artifactShader));
+    assert(*artifact == 42); // outstanding linker snapshots remain valid
 
     // The compiler callback may query or mutate the state without deadlocking.
     Gd22081GlesShaderProgramState* reentrantPtr = nullptr;

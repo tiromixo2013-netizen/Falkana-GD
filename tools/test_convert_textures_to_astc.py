@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import struct
 import unittest
-from convert_textures_to_astc import ASTC_MAGIC, PVR3_MAGIC, PVR_ASTC_6X6, wrap_astc_as_pvr
+from convert_textures_to_astc import (ASTC_MAGIC, PVR3_MAGIC, PVR_ASTC_6X6,
+                                      validate_pvr_data, wrap_astc_as_pvr)
 
 class AstcPvrTests(unittest.TestCase):
     def test_wraps_astc_12x12_as_pvr_v3(self):
@@ -16,6 +17,9 @@ class AstcPvrTests(unittest.TestCase):
         self.assertEqual(fields[3], 1)
         self.assertEqual(fields[5:8], (12, 12, 1))
         self.assertEqual(pvr[52:], payload)
+        self.assertEqual(validate_pvr_data(pvr), (12, 12))
+        with self.assertRaises(ValueError):
+            validate_pvr_data(pvr[:-1])
 
     def test_rejects_wrong_footprint(self):
         header = ASTC_MAGIC + bytes((4, 4, 1))

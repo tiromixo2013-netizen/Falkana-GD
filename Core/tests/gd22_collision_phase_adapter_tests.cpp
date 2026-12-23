@@ -1,4 +1,5 @@
 #include "Gd22CollisionPhaseAdapter.h"
+#include "GdLevelSpatialIndex.h"
 
 #include <cassert>
 #include <cstddef>
@@ -90,5 +91,45 @@ int main() {
     failingCallbacks[2](reset);
     failingCallbacks[7](collision);
     assert(activated.size() == 1);
+
+    // The production spatial path queries the player's swept local window and
+    // decodes only the selected level-object indices (not the whole stage).
+    const std::vector<double> levelX{50, 260, 120, 680, 400, 610, 310};
+    GdLevelSpatialIndex spatialIndex(100.0);
+    assert(spatialIndex.buildFromXPositions(levelX));
+    Gd22CollisionPhaseAdapter spatialAdapter(activated);
+    core::Gd22SimulationPipeline::PhaseCallbacks spatialCallbacks{};
+    std::vector<std::size_t> loadedIndices;
+    Gd22CollisionFrameOutput spatialConsumed{};
+    assert(spatialAdapter.bind(
+        spatialCallbacks,
+        [&](const core::Gd22PhaseContext&, Gd22CollisionFrameInput& input) {
+            input.spatialIndex = &spatialIndex;
+            input.playerBounds = {390, -10, 20, 20};
+            input.sweepDeltaX = 35.0;
+            input.broadPhasePadding = 15.0;
+            input.maxObjectReach = 40.0;
+            input.candidateAtObjectIndex =
+                [&](std::size_t objectIndex, Gd22CollisionCandidateInput& candidate) {
+                    loadedIndices.push_back(objectIndex);
+                    candidate.objectType = 1;
+                    candidate.playerBounds = {390, -10, 20, 20};
+                    candidate.objectBounds = {395, -5, 10, 10};
+                    candidate.canTouchObject = true;
+                    return true;
+                };
+            return true;
+        },
+        [&](const core::Gd22PhaseContext&, const Gd22CollisionFrameOutput& output) {
+            spatialConsumed = output;
+            return true;
+        }));
+    spatialCallbacks[2](reset);
+    spatialCallbacks[7](collision);
+    assert(loadedIndices.size() == 1 && loadedIndices[0] == 4);
+    assert(spatialConsumed.evaluatedObjectIndices.size() == 1);
+    assert(spatialConsumed.evaluatedObjectIndices[0] == 4);
+    assert(spatialConsumed.acceptedCandidateIndices.size() == 1);
+    assert(spatialConsumed.acceptedCandidateIndices[0] == 4);
     return 0;
 }

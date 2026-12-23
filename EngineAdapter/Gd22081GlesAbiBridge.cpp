@@ -296,7 +296,8 @@ void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
     if (operation == 0 || operation == 3) {
         std::lock_guard<std::mutex> lock(rasterMutex_);
         if (operation == 0) depthTestEnabled_ = a != 0;
-        else stencilTestEnabled_ = a != 0;
+        else if (operation == 3) stencilTestEnabled_ = a != 0;
+        else if (operation == 7) blendEnabled_ = a != 0;
     }
 }
 
@@ -320,6 +321,7 @@ bool Gd22081GlesAbiBridge::rasterEnabled(std::uint32_t capability) const noexcep
     std::lock_guard<std::mutex> lock(rasterMutex_);
     if (capability == 0x0B71u) return depthTestEnabled_;
     if (capability == 0x0B90u) return stencilTestEnabled_;
+    if (capability == 0x0BE2u) return blendEnabled_;
     return false;
 }
 
@@ -388,6 +390,7 @@ constexpr unsigned int GL_SCISSOR_TEST_VALUE = 0x0C11;
 constexpr unsigned int GL_UNPACK_ALIGNMENT_VALUE = 0x0CF5;
 constexpr unsigned int GL_DEPTH_TEST_VALUE = 0x0B71;
 constexpr unsigned int GL_STENCIL_TEST_VALUE = 0x0B90;
+constexpr unsigned int GL_BLEND_VALUE = 0x0BE2;
 const unsigned char kVendor[] = "Falkana";
 const unsigned char kRenderer[] = "Axmol Vulkan 1.1";
 const unsigned char kVersion[] = "OpenGL ES 2.0 compatibility ABI (Vulkan translation)";
@@ -714,17 +717,19 @@ void glEnable(unsigned int capability) {
     if (capability == GL_SCISSOR_TEST_VALUE) { guarded([&] { Bridge::instance().setScissorEnabled(true); }); return; }
     if (capability == GL_DEPTH_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(0, 1); }); return; }
     if (capability == GL_STENCIL_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(3, 1); }); return; }
+    if (capability == GL_BLEND_VALUE) { guarded([&] { Bridge::instance().rasterState(7, 1); }); return; }
     Bridge::instance().setError(0x0500);
 }
 void glDisable(unsigned int capability) {
     if (capability == GL_SCISSOR_TEST_VALUE) { guarded([&] { Bridge::instance().setScissorEnabled(false); }); return; }
     if (capability == GL_DEPTH_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(0, 0); }); return; }
     if (capability == GL_STENCIL_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(3, 0); }); return; }
+    if (capability == GL_BLEND_VALUE) { guarded([&] { Bridge::instance().rasterState(7, 0); }); return; }
     Bridge::instance().setError(0x0500);
 }
 unsigned char glIsEnabled(unsigned int capability) {
     if (capability == GL_SCISSOR_TEST_VALUE) return Bridge::instance().scissorEnabled() ? 1 : 0;
-    if (capability == GL_DEPTH_TEST_VALUE || capability == GL_STENCIL_TEST_VALUE)
+    if (capability == GL_DEPTH_TEST_VALUE || capability == GL_STENCIL_TEST_VALUE || capability == GL_BLEND_VALUE)
         return Bridge::instance().rasterEnabled(capability) ? 1 : 0;
     Bridge::instance().setError(0x0500); return 0;
 }
@@ -755,6 +760,24 @@ void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass) {
     guarded([&] { Bridge::instance().rasterState(6, fail, zfail, zpass); });
 }
 
+
+void glBlendFunc(unsigned int source, unsigned int destination) {
+    guarded([&] { Bridge::instance().rasterState(8, source, destination, source, destination); });
+}
+void glBlendFuncSeparate(unsigned int sourceRgb, unsigned int destinationRgb,
+                         unsigned int sourceAlpha, unsigned int destinationAlpha) {
+    guarded([&] { Bridge::instance().rasterState(8, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha); });
+}
+void glBlendEquation(unsigned int mode) {
+    guarded([&] { Bridge::instance().rasterState(9, mode, mode); });
+}
+void glBlendEquationSeparate(unsigned int modeRgb, unsigned int modeAlpha) {
+    guarded([&] { Bridge::instance().rasterState(9, modeRgb, modeAlpha); });
+}
+void glColorMask(unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha) {
+    guarded([&] { Bridge::instance().rasterState(10, red ? 1u : 0u, green ? 1u : 0u, blue ? 1u : 0u | (alpha ? 0x100u : 0u)); });
+}
+
 void* falkanaGetGlesProcAddress(const char* name) {
     if (!name) return nullptr;
 #define FALKANA_GLES_PROC(symbol) if (std::strcmp(name, #symbol) == 0) return reinterpret_cast<void*>(&symbol)
@@ -772,6 +795,11 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glStencilFunc);
     FALKANA_GLES_PROC(glStencilMask);
     FALKANA_GLES_PROC(glStencilOp);
+    FALKANA_GLES_PROC(glBlendFunc);
+    FALKANA_GLES_PROC(glBlendFuncSeparate);
+    FALKANA_GLES_PROC(glBlendEquation);
+    FALKANA_GLES_PROC(glBlendEquationSeparate);
+    FALKANA_GLES_PROC(glColorMask);
     FALKANA_GLES_PROC(glCreateShader);
     FALKANA_GLES_PROC(glDeleteShader);
     FALKANA_GLES_PROC(glShaderSource);

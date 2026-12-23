@@ -528,6 +528,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         ax::PipelineDesc pipeline{};
         pipeline.programState = activeProgramState_.get();
         pipeline.vertexLayout = layoutIt->second.get();
+        pipeline.blendDesc = blendDesc_;
         context.updatePipelineState(renderTarget, pipeline, primitive);
 
         if (command.type == GraphicsCommandType::DrawArrays && !triangleFan) {
@@ -619,6 +620,64 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             };
             apply(depthStencilDesc_.frontFaceStencil);
             apply(depthStencilDesc_.backFaceStencil);
+            break;
+        }
+        case 7:
+            blendDesc_.blendEnabled = command.args[1] != 0;
+            break;
+        case 8: {
+            auto decodeFactor = [](std::uint64_t value, ax::rhi::BlendFactor& out) {
+                switch (value) {
+                case 0x0000: out = ax::rhi::BlendFactor::ZERO; return true;
+                case 0x0001: out = ax::rhi::BlendFactor::ONE; return true;
+                case 0x0300: out = ax::rhi::BlendFactor::SRC_COLOR; return true;
+                case 0x0301: out = ax::rhi::BlendFactor::ONE_MINUS_SRC_COLOR; return true;
+                case 0x0302: out = ax::rhi::BlendFactor::SRC_ALPHA; return true;
+                case 0x0303: out = ax::rhi::BlendFactor::ONE_MINUS_SRC_ALPHA; return true;
+                case 0x0304: out = ax::rhi::BlendFactor::DST_ALPHA; return true;
+                case 0x0305: out = ax::rhi::BlendFactor::ONE_MINUS_DST_ALPHA; return true;
+                case 0x0306: out = ax::rhi::BlendFactor::DST_COLOR; return true;
+                case 0x0307: out = ax::rhi::BlendFactor::ONE_MINUS_DST_COLOR; return true;
+                case 0x0308: out = ax::rhi::BlendFactor::SRC_ALPHA_SATURATE; return true;
+                case 0x8001: out = ax::rhi::BlendFactor::BLEND_COLOR; return true;
+                case 0x8003: out = ax::rhi::BlendFactor::CONSTANT_ALPHA; return true;
+                case 0x8004: out = ax::rhi::BlendFactor::ONE_MINUS_CONSTANT_ALPHA; return true;
+                default: return false;
+                }
+            };
+            ax::rhi::BlendFactor srcRgb{}, dstRgb{}, srcAlpha{}, dstAlpha{};
+            if (!decodeFactor(command.args[1], srcRgb) ||
+                !decodeFactor(command.args[2], dstRgb) ||
+                !decodeFactor(command.args[3], srcAlpha) ||
+                !decodeFactor(command.args[4], dstAlpha)) return false;
+            blendDesc_.sourceRGBBlendFactor = srcRgb;
+            blendDesc_.destinationRGBBlendFactor = dstRgb;
+            blendDesc_.sourceAlphaBlendFactor = srcAlpha;
+            blendDesc_.destinationAlphaBlendFactor = dstAlpha;
+            break;
+        }
+        case 9: {
+            auto decodeEquation = [](std::uint64_t value, ax::rhi::BlendOp& out) {
+                switch (value) {
+                case 0x8006: out = ax::rhi::BlendOp::ADD; return true;
+                case 0x800A: out = ax::rhi::BlendOp::SUBTRACT; return true;
+                case 0x800B: out = ax::rhi::BlendOp::REVERSE_SUBTRACT; return true;
+                default: return false;
+                }
+            };
+            if (!decodeEquation(command.args[1], blendDesc_.rgbBlendOp) ||
+                !decodeEquation(command.args[2], blendDesc_.alphaBlendOp)) return false;
+            break;
+        }
+        case 10: {
+            if (command.args[1] > 1 || command.args[2] > 1 ||
+                command.args[3] > 1 || command.args[4] > 1) return false;
+            auto mask = ax::rhi::ColorWriteMask::NONE;
+            if (command.args[1]) mask |= ax::rhi::ColorWriteMask::RED;
+            if (command.args[2]) mask |= ax::rhi::ColorWriteMask::GREEN;
+            if (command.args[3]) mask |= ax::rhi::ColorWriteMask::BLUE;
+            if (command.args[4]) mask |= ax::rhi::ColorWriteMask::ALPHA;
+            blendDesc_.writeMask = mask;
             break;
         }
         default: return false;

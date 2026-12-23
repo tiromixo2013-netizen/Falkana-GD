@@ -68,6 +68,7 @@ private:
     bool scissorEnabled_{false};
     bool depthTestEnabled_{false};
     bool stencilTestEnabled_{false};
+    bool blendEnabled_{false};
     float clearColor_[4]{0.f, 0.f, 0.f, 0.f};
     float clearDepth_{1.f};
     int clearStencil_{0};
@@ -153,6 +154,11 @@ FALKANA_GLES_EXPORT void glDepthMask(unsigned char flag);
 FALKANA_GLES_EXPORT void glStencilFunc(unsigned int func, int ref, unsigned int mask);
 FALKANA_GLES_EXPORT void glStencilMask(unsigned int mask);
 FALKANA_GLES_EXPORT void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass);
+FALKANA_GLES_EXPORT void glBlendFunc(unsigned int source, unsigned int destination);
+FALKANA_GLES_EXPORT void glBlendFuncSeparate(unsigned int sourceRgb, unsigned int destinationRgb, unsigned int sourceAlpha, unsigned int destinationAlpha);
+FALKANA_GLES_EXPORT void glBlendEquation(unsigned int mode);
+FALKANA_GLES_EXPORT void glBlendEquationSeparate(unsigned int modeRgb, unsigned int modeAlpha);
+FALKANA_GLES_EXPORT void glColorMask(unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha);
 FALKANA_GLES_EXPORT void* falkanaGetGlesProcAddress(const char* name);
 FALKANA_GLES_EXPORT int falkanaBindGlesImportsForLibrary(const char* soname, unsigned int* patchedCount);
 }

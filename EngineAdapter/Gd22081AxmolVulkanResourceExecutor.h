@@ -42,6 +42,7 @@ private:
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};
     ax::rhi::DepthStencilDesc depthStencilDesc_{};
+    ax::rhi::BlendDesc blendDesc_{};
     std::unordered_map<std::uint32_t, std::shared_ptr<ax::VertexLayout>> vertexLayoutCache_;
     std::unordered_map<std::uint32_t, std::unordered_map<std::int32_t, std::uint32_t>> samplerUnitsByProgram_;
     std::unordered_map<std::string, std::shared_ptr<ax::rhi::Buffer>> convertedIndexBuffers_;

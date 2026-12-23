@@ -113,6 +113,7 @@ bool Gd22081GlesAbiBridge::drawArrays(std::uint32_t mode, std::int32_t first,
     if (first < 0 || count < 0) { setError(0x0501); return false; }
     if (mode > 0x0006) { setError(0x0500); return false; }
     if (shaderPrograms_.currentProgram() == 0) { setError(0x0502); return false; }
+    if (boundFramebuffer_ && checkFramebufferStatus(0x8D40) != 0x8CD5) { setError(0x0506); return false; }
     falkana::gd22081::GraphicsCommand command{};
     command.type = falkana::gd22081::GraphicsCommandType::DrawArrays;
     command.target = mode;
@@ -143,6 +144,7 @@ bool Gd22081GlesAbiBridge::drawElements(std::uint32_t mode, std::int32_t count,
     if (shaderPrograms_.currentProgram() == 0 || buffers_.boundElementBuffer() == 0) {
         setError(0x0502); return false;
     }
+    if (boundFramebuffer_ && checkFramebufferStatus(0x8D40) != 0x8CD5) { setError(0x0506); return false; }
     const auto offset = reinterpret_cast<std::uintptr_t>(indices);
     if (indexType == GL_UNSIGNED_SHORT_VALUE && (offset % sizeof(std::uint16_t)) != 0) { setError(0x0501); return false; }
     falkana::gd22081::GraphicsCommand command{};

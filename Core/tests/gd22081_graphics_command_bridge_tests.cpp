@@ -145,6 +145,7 @@ static void testQueuedProgramAndVertexSnapshotLifetime() {
     program.reset();
     assert(!weakProgram.expired());
     assert(bridge.flush(sink));
+    sink.commands.clear();
     assert(weakProgram.expired());
     assert(sink.seen.size() == 1 && sink.seen[0] == GraphicsCommandType::UseProgram);
 }

@@ -11,7 +11,7 @@ Linux x64 Arm ASTC Encoder release and runs:
 
 ```sh
 python3 tools/convert_textures_to_astc.py --input-dir Content \
-  --encoder "$ASTCENC_BIN" --block 6x6 --quality -fastest
+  --encoder "$ASTCENC_BIN" --block 6x6 --quality=-fastest
 ```
 
 Each source image is encoded with the ASTC sRGB LDR profile, validated against the ASTC

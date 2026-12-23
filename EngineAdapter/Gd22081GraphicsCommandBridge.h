@@ -59,6 +59,8 @@ struct GraphicsCommand {
     std::shared_ptr<void> retainedObject;
     std::array<VertexAttributeSnapshot, 32> vertexAttributes{};
     std::uint32_t vertexAttributeCount{0};
+    std::array<std::uint32_t, 32> textureBindings{};
+    std::uint32_t textureUnitCount{0};
 };
 
 class VulkanCommandSink {

@@ -41,6 +41,12 @@ struct PlayerObjectPhysicsSnapshot final {
     bool fallingFlagB40{false};
     bool fallingFlag99c{false};
     bool fallingFlag549{false};
+
+    // Exact PlayerObject::playerIsMovingUp() predicate (Ghidra VA 0x62537c):
+    // gravity-flipped players move up while yVelocity < 0; otherwise > 0.
+    bool playerIsMovingUp() const noexcept {
+        return gravityFlipped ? (yVelocity < 0.0) : (yVelocity > 0.0);
+    }
 };
 
 class PlayerObjectSnapshotReader final {

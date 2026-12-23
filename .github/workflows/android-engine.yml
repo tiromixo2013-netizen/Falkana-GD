@@ -92,6 +92,7 @@ jobs:
             --encoder "$ASTCENC_BIN" \
             --block 6x6 \
             --quality=-fastest \
+            --remove-originals \
             --report Content/.astc-conversion.json
           python3 tools/test_convert_textures_to_astc.py
 
@@ -180,9 +181,9 @@ jobs:
           required = (
               'assets/levels/1.txt',
               'assets/GJ_GameSheet.plist',
-              'assets/GJ_GameSheet.png',
+              'assets/GJ_GameSheet.astc.pvr',
               'assets/GJ_GameSheet02.plist',
-              'assets/GJ_GameSheet02.png',
+              'assets/GJ_GameSheet02.astc.pvr',
           )
           for apk in apks:
               with zipfile.ZipFile(apk) as archive:
@@ -190,7 +191,10 @@ jobs:
                   missing = [name for name in required if name not in names]
                   if missing:
                       raise SystemExit(f'{apk}: missing original GD resources: {missing}')
-                  print(f'{apk}: verified original level and both sprite atlases')
+                  leftovers = [name for name in names if name.startswith('assets/') and name.lower().endswith(('.png', '.jpg', '.jpeg'))]
+              if leftovers:
+                  raise SystemExit(f'{apk}: original uncompressed image assets remain: {leftovers[:20]}')
+              print(f'{apk}: verified original level and ASTC-only sprite atlases; no PNG/JPEG assets remain')
           PY
 
       - name: Verify Vulkan-only ELF and APK native boundary

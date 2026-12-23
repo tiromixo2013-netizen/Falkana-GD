@@ -14,7 +14,7 @@ REQUIRED = {
     "glDetachShader", "glBindAttribLocation", "glLinkProgram", "glUseProgram",
     "glGetProgramiv", "glGetProgramInfoLog", "glGetUniformLocation",
     "falkanaGetGlesProcAddress", "falkanaBindGlesImportsForLibrary",
-    "glViewport", "glScissor", "glEnable", "glDisable", "glIsEnabled",
+    "glViewport", "glScissor", "glEnable", "glDisable", "glIsEnabled", "glClearColor", "glClearDepthf", "glClearStencil", "glClear", "glDepthFunc", "glDepthMask", "glStencilFunc", "glStencilMask", "glStencilOp",
 }
 
 def main():

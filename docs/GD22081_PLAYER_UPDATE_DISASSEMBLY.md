@@ -72,3 +72,32 @@ For `PlayerObject::update`, the full 3324-byte body is not yet a source port. It
 ## Status
 
 This document records verified disassembly and source gaps. No claim is made that either function has yet been restored in the imported source tree, compiled into Falkana, or run in the Axmol Vulkan runtime.
+
+
+## 4. collidedWithObjectInternal — verified native gates and call graph
+
+Native body:
+- ELF VA: `0x0062ea78`
+- Size: 6768 bytes (`0x1a70`)
+- AArch64 ABI: `(PlayerObject*, float, GameObject*, cocos2d::CCRect by value, bool)`.
+
+The first section of the body has these confirmed operations:
+
+1. Reads player flags at `+0xad0`, `+0xad1`, and `+0xad2`; the third flag selects complementary boolean state when the first two flags are both enabled.
+2. Compares the supplied rectangle with the native empty rectangle using `CCRect::equals`. The empty-rectangle path obtains both player and object rectangles through their original vtables (GameObject/CCNode receiver calls); null object is rejected on this path.
+3. Reads `PlayerObject +0xb40` and `+0x989` to choose a collision margin path. The margin begins at 10.0 and changes to 15.0 when the signed integer at `+0xac0` is positive. It is multiplied by `flipMod()`; in the flying/non-`+0xb40` branch the margin is instead 6.0 times `flipMod()`.
+4. Reads the object's byte at `+0x4fd` and the player's sideways flag at `+0x99b`. It obtains the object's last position and current real position, and compares the object's movement against the player's current position and gravity-flipped state (`+0x997`). This is a swept/moving-object path, not merely a static AABB test.
+5. The later body includes branches to the native rectangle intersection helpers, slope helpers, object destruction, player collision-side handlers, ground/head response, snap-jump logic, and game-event forwarding.
+
+Verified direct native call targets in this 6768-byte function (names from the ELF symbol table):
+
+- Geometry: `CCRect::equals`, `CCRect::intersectsRect`, `getMinX/getMaxX/getMinY/getMaxY`, `CCPoint` constructors.
+- Object state/shape: `GameObject::getLastPosition`, `GameObject::getScalePosDelta`, `GameObject::slopeFloorTop`, `GameObject::slopeYPos(CCRect)`, `GameObject::destroyObject`.
+- Player response: `flipMod`, `isFlying`, `isInNormalMode`, `isSafeFlip`, `isSafeSpiderFlip`, `checkSnapJumpToObject`, `updateLastGroundObject`, `updateCollideBottom/Top/Left/Right`, `setYVelocity`, `exitPlatformerAnimateJump`, `hitGround`, `hitGroundNoJump`, `didHitHead`, `stopDashing`, `gameEventTriggered`.
+- Layer/manager: `GJBaseGameLayer::destroyObject`, `GameManager::sharedState`.
+
+This is evidence that the native collision function owns more than overlap detection: it performs player response, slope handling, velocity changes, ground/head state transitions, event dispatch, and object destruction. A replacement that only filters candidates through the spatial index cannot be called a gameplay collision implementation.
+
+**ABI boundary implication:** this function makes original virtual calls on both PlayerObject and GameObject, including rectangle/position access. Those receiver objects and their vtables must remain original-layout objects. The compatibility layer must provide the required Cocos value types and operations without substituting Axmol node pointers.
+
+**Not yet ported:** the complete branch-by-branch response logic and every virtual callsite have not yet been reconstructed as C++ source. The observations above are a verified first-pass map, not a completed collision port.

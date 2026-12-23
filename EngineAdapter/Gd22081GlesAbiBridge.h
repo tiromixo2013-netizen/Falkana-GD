@@ -120,6 +120,15 @@ FALKANA_GLES_EXPORT void glGetProgramiv(unsigned int program, unsigned int pname
 FALKANA_GLES_EXPORT void glGetProgramInfoLog(unsigned int program, int bufSize, int* length, char* infoLog);
 FALKANA_GLES_EXPORT int glGetUniformLocation(unsigned int program, const char* name);
 FALKANA_GLES_EXPORT void glUniform1f(int location, float x);
+FALKANA_GLES_EXPORT void glUniform1i(int location, int x);
+FALKANA_GLES_EXPORT void glUniform2i(int location, int x, int y);
+FALKANA_GLES_EXPORT void glUniform3i(int location, int x, int y, int z);
+FALKANA_GLES_EXPORT void glUniform4i(int location, int x, int y, int z, int w);
+FALKANA_GLES_EXPORT void glUniform1iv(int location, int count, const int* value);
+FALKANA_GLES_EXPORT void glUniform2iv(int location, int count, const int* value);
+FALKANA_GLES_EXPORT void glUniform3iv(int location, int count, const int* value);
+FALKANA_GLES_EXPORT void glUniform4iv(int location, int count, const int* value);
+FALKANA_GLES_EXPORT void glUniformMatrix3fv(int location, int count, unsigned char transpose, const float* value);
 FALKANA_GLES_EXPORT void glUniform2f(int location, float x, float y);
 FALKANA_GLES_EXPORT void glUniform3f(int location, float x, float y, float z);
 FALKANA_GLES_EXPORT void glUniform4f(int location, float x, float y, float z, float w);

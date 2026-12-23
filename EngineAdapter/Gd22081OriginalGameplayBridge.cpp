@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstring>
 #include <mutex>
+#include <condition_variable>
 
 #if defined(__aarch64__)
 namespace {
@@ -113,6 +114,8 @@ struct Gd22081OriginalGameplayBridge::State {
     void* originalLayer{nullptr};
     OriginalUpdate update{nullptr};
     std::uint64_t updateCount{0};
+    std::uint32_t activeUpdates{0};
+    std::condition_variable idle;
 };
 
 Gd22081OriginalGameplayBridge::State* Gd22081OriginalGameplayBridge::state() noexcept {
@@ -144,7 +147,10 @@ bool Gd22081OriginalGameplayBridge::bind(void* originalLayer) noexcept {
         return false;
     }
     auto* s = state();
-    std::lock_guard<std::mutex> lock(s->mutex);
+    std::unique_lock<std::mutex> lock(s->mutex);
+    s->originalLayer = nullptr;
+    s->update = nullptr;
+    s->idle.wait(lock, [s] { return s->activeUpdates == 0; });
     s->originalLayer = originalLayer;
     s->update = lookup.update;
     s->updateCount = 0;
@@ -160,10 +166,11 @@ bool Gd22081OriginalGameplayBridge::bind(void* originalLayer) noexcept {
 
 void Gd22081OriginalGameplayBridge::unbind(void* originalLayer) noexcept {
     auto* s = state();
-    std::lock_guard<std::mutex> lock(s->mutex);
+    std::unique_lock<std::mutex> lock(s->mutex);
     if (!originalLayer || s->originalLayer == originalLayer) {
         s->originalLayer = nullptr;
         s->update = nullptr;
+        s->idle.wait(lock, [s] { return s->activeUpdates == 0; });
     }
 }
 
@@ -183,13 +190,17 @@ bool Gd22081OriginalGameplayBridge::update(float delta) noexcept {
         std::lock_guard<std::mutex> lock(s->mutex);
         layer = s->originalLayer;
         function = s->update;
+        if (!layer || !function)
+            return false;
+        ++s->activeUpdates;
     }
-    if (!layer || !function)
-        return false;
     function(layer, delta);
     {
         std::lock_guard<std::mutex> lock(s->mutex);
         ++s->updateCount;
+        --s->activeUpdates;
+        if (s->activeUpdates == 0)
+            s->idle.notify_all();
     }
     return true;
 }

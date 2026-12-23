@@ -54,18 +54,24 @@ void Gd22CollisionPhaseAdapter::processCollisions(
         }
     }
 
-    next.orderedTriggers = TriggerDispatcher::order(input.triggers);
-    for (const auto& dispatch : next.orderedTriggers) {
+    const auto ordered = TriggerDispatcher::order(input.triggers);
+    next.orderedTriggers.reserve(ordered.size());
+    for (const auto& dispatch : ordered) {
         if (TriggerDispatcher::shouldDispatch(
-                dispatch.candidate, activationRecords_)) {
-            if (dispatch.oneShotPerPlayer)
-                TriggerDispatcher::markActivated(dispatch.candidate, activationRecords_);
-        }
+                dispatch.candidate, activationRecords_))
+            next.orderedTriggers.push_back(dispatch);
     }
 
     if (!outputConsumer_(context, next)) {
         providerFailed_ = true;
         return;
+    }
+
+    // Commit one-shot activation only after the BaseGameLayer consumer
+    // confirms that this ordered dispatch batch was accepted.
+    for (const auto& dispatch : next.orderedTriggers) {
+        if (dispatch.oneShotPerPlayer)
+            TriggerDispatcher::markActivated(dispatch.candidate, activationRecords_);
     }
     output_ = std::move(next);
 }

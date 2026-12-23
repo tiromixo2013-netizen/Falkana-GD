@@ -81,14 +81,12 @@ bool Gd22081VulkanResourceStore::updateBufferSubData(
         return false;
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = buffers_.find(name);
-    if (it == buffers_.end() || offset > it->second->getSize() ||
-        size > it->second->getSize() - offset)
+    const auto shadow = bufferShadows_.find(name);
+    if (it == buffers_.end() || shadow == bufferShadows_.end() ||
+        offset > it->second->getSize() || size > it->second->getSize() - offset ||
+        offset > shadow->second.size() || size > shadow->second.size() - offset)
         return false;
     it->second->updateSubData(data, offset, size);
-    auto shadow = bufferShadows_.find(name);
-    if (shadow == bufferShadows_.end() || offset > shadow->second.size() ||
-        size > shadow->second.size() - offset)
-        return false;
     std::memcpy(shadow->second.data() + offset, data, size);
     return true;
 }

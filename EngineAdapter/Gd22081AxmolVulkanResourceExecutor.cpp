@@ -430,6 +430,9 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             command.args[3] > std::numeric_limits<std::uint16_t>::max() ||
             command.args[4] > std::numeric_limits<std::uint16_t>::max() ||
             (command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaRgba8 &&
+             command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc1 &&
+             command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc2Rgb &&
+             command.args[5] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc2Rgba &&
              command.args[5] >= static_cast<std::uint64_t>(ax::rhi::PixelFormat::COUNT)) ||
             (command.args[6] != falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaReadOnly &&
              command.args[6] > static_cast<std::uint64_t>(ax::rhi::TextureUsage::RENDER_TARGET)) ||
@@ -442,9 +445,16 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         desc.depth = static_cast<std::uint16_t>(command.args[2]);
         desc.mipLevels = static_cast<std::uint16_t>(command.args[3]);
         desc.arraySize = static_cast<std::uint16_t>(command.args[4]);
-        desc.pixelFormat = command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaRgba8
-            ? ax::rhi::PixelFormat::RGBA8
-            : static_cast<ax::rhi::PixelFormat>(command.args[5]);
+        if (command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaRgba8)
+            desc.pixelFormat = ax::rhi::PixelFormat::RGBA8;
+        else if (command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc1)
+            desc.pixelFormat = ax::rhi::PixelFormat::ETC1;
+        else if (command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc2Rgb)
+            desc.pixelFormat = ax::rhi::PixelFormat::ETC2_RGB;
+        else if (command.args[5] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaEtc2Rgba)
+            desc.pixelFormat = ax::rhi::PixelFormat::ETC2_RGBA;
+        else
+            desc.pixelFormat = static_cast<ax::rhi::PixelFormat>(command.args[5]);
         desc.textureUsage = command.args[6] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaReadOnly
             ? ax::rhi::TextureUsage::RENDER_TARGET
             : static_cast<ax::rhi::TextureUsage>(command.args[6]);

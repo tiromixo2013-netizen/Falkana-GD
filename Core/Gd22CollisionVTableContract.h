@@ -9,6 +9,10 @@ namespace falkana::gameplay::abi22081 {
 // Byte offsets are relative to the primary vtable address point (not the
 // Itanium vtable symbol start). These identities were resolved from the
 // original Android ARM64 ELF and are used as compatibility-layer contracts.
+enum class GJBaseGameLayerVSlot : std::uint16_t {
+    PlayGravityEffect = 0x598
+};
+
 enum class GameObjectVSlot : std::uint16_t {
     SetPosition = 0x0b8,
     GetPosition = 0x0c0,

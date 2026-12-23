@@ -95,3 +95,24 @@ The next safe implementation sequence is:
 
 Do not route this method to Axmol shadow nodes or invoke the original method by raw
 function pointer against a non-original receiver.
+
+
+## Newly resolved GameObject virtual slot +0x540
+
+The native call in `PlayerObject::collidedWithObjectInternal` that was previously
+left as an unresolved point-returning operation is now identified from the exact
+2.2081 ARM64 ELF vtable:
+
+- The primary `GameObject` vtable symbol is `_ZTV10GameObject` at ELF VA
+  `0x011534a0`; its Itanium primary address point is `0x011534b0`.
+- The relocation at address point + `0x540` (ELF VA `0x011539f0`) resolves
+  to `GameObject::getRealPosition()`, ELF VA `0x00640c3c`, size 56 bytes.
+- The decompiled collision body invokes this slot with an output `CCPoint`
+  buffer and the `GameObject*` receiver, consistent with the aggregate-return
+  ABI for the returned point.
+
+The compatibility contract now names this slot `GetRealPosition = 0x540`.
+This resolves the base GameObject slot identity only. Derived overrides,
+receiver lifetime, and a safe portable implementation remain separate work;
+do not call the slot on Axmol nodes or infer a universal object adapter from
+this single resolution.

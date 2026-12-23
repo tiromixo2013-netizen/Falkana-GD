@@ -2,6 +2,7 @@
 
 #include "Gd22081GraphicsBridgeRenderHook.h"
 #include "Gd22081VulkanResourceStore.h"
+#include "axmol/rhi/DepthStencilState.h"
 
 namespace falkana::engine {
 

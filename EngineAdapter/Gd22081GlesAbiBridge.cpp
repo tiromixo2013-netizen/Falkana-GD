@@ -849,7 +849,7 @@ void glCompressedTexImage2D(unsigned int target, int level, unsigned int interna
     auto& bridge = Bridge::instance();
     bridge.textures().compressedTexImage2D(target, level, internalFormat,
         width, height, border, imageSize, data);
-    if (level == 0 && bridge.getError() == 0)
+    if (level == 0)
         bridge.refreshTextureAttachments(bridge.textures().boundTexture2D());
 }
 

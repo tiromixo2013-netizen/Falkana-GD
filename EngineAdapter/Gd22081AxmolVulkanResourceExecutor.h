@@ -3,7 +3,6 @@
 #include "Gd22081GraphicsBridgeRenderHook.h"
 #include "Gd22081VulkanResourceStore.h"
 #include "Gd22081GlesShaderProgramState.h"
-#include "Gd22081GlesVertexInputTranslator.h"
 #include "axmol/rhi/ProgramState.h"
 #include "axmol/rhi/DepthStencilState.h"
 
@@ -16,8 +15,8 @@ public:
     explicit Gd22081AxmolVulkanResourceExecutor(
         Gd22081VulkanResourceStore& store,
         falkana::gd22081::Gd22081GlesShaderProgramState& programs,
-        falkana::gd22081::Gd22081GlesVertexInputTranslator& vertexInput)
-        : store_(store), programs_(programs), vertexInput_(vertexInput) {
+         )
+        : store_(store), programs_(programs) {
             depthStencilDesc_.flags = ax::rhi::DepthStencilFlags::DEPTH_WRITE;
             depthStencilDesc_.frontFaceStencil.readMask = ~0u;
             depthStencilDesc_.frontFaceStencil.writeMask = ~0u;
@@ -35,7 +34,6 @@ private:
 
     Gd22081VulkanResourceStore& store_;
     falkana::gd22081::Gd22081GlesShaderProgramState& programs_;
-    falkana::gd22081::Gd22081GlesVertexInputTranslator& vertexInput_;
     std::shared_ptr<ax::ProgramState> activeProgramState_;
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};

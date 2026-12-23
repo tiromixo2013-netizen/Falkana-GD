@@ -30,9 +30,10 @@ This slot is now resolved from the original `GameObject` vtable relocation, not 
 - Itanium vtable address point: symbol + `0x10`
 - Slot byte offset: `0x6f8`
 - ELF relocation at the corresponding vtable entry: `R_AARCH64_RELATIVE`, addend `0x00620894`
-- ELF symbol at `0x00620894`: `GameObject::getType() const`
+- ELF symbol at `0x00620894`: `GameObject::getType() const` (8-byte function)
+- The getter body is `ldr w0, [x0, #0x388]; ret`; it reads the stored object type from `GameObject +0x388`.
 
-Therefore `GameObjectVSlot::GetType = 0x6f8` is supported by both the callsite shape and the original vtable relocation. The returned value is compared against object type `0x15` at both collision sites. This resolves the earlier "unknown slot" note in `GD22081_PLAYER_UPDATE_DISASSEMBLY.md`; it does not resolve every other indirect dispatch in the function.
+Therefore `GameObjectVSlot::GetType = 0x6f8` is supported by both the callsite shape and the original vtable relocation. The returned value is the 32-bit object type stored at `GameObject +0x388` and is compared against `0x15` at both collision sites. This resolves the earlier "unknown slot" note in `GD22081_PLAYER_UPDATE_DISASSEMBLY.md`; it does not resolve every other indirect dispatch in the function.
 
 ## Direct native call inventory
 

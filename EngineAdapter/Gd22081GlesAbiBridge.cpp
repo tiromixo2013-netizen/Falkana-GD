@@ -487,7 +487,7 @@ void Gd22081GlesAbiBridge::getColorWriteMask(unsigned char* values) const noexce
 void Gd22081GlesAbiBridge::getClearColor(float* values) const noexcept {
     if (!values) return;
     std::lock_guard<std::mutex> lock(rasterMutex_);
-    std::copy(std::begin(clearColor_), std::end(clearColor_), values);
+    for (std::size_t i = 0; i < 4; ++i) values[i] = clearColor_[i];
 }
 float Gd22081GlesAbiBridge::clearDepthValue() const noexcept {
     std::lock_guard<std::mutex> lock(rasterMutex_);

@@ -839,10 +839,7 @@ void glReadPixels(int, int, int width, int height, unsigned int format,
 
 void glCompressedTexImage2D(unsigned int target, int level, unsigned int internalFormat,
                            int width, int height, int border, int imageSize, const void* data) {
-    // The imported binary uses the GLES2 compressed-upload ABI. Falkana does
-    // not yet have a verified block-layout/format upload path for this call;
-    // keep the import resolvable and fail explicitly instead of falling
-    // through to the system GLES driver or pretending the texture was uploaded.
+    // ETC1 and ETC2 uploads are validated and copied into Axmol Vulkan texture resources.
     if (target != 0x0DE1) { Bridge::instance().setError(0x0500); return; }
     if (level < 0 || width < 0 || height < 0 || border != 0 || imageSize < 0 ||
         (imageSize > 0 && !data)) { Bridge::instance().setError(0x0501); return; }

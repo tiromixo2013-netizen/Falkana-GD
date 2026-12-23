@@ -252,7 +252,8 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             activeProgramState_.reset();
             return true;
         }
-        auto artifact = programs_.linkedProgramArtifact(command.object);
+        auto artifact = command.retainedObject ? command.retainedObject
+                                               : programs_.linkedProgramArtifact(command.object);
         if (!artifact) return false;
         auto* state = static_cast<ax::ProgramState*>(artifact.get());
         if (!state || !state->getProgram() || !state->getProgram()->isValid())

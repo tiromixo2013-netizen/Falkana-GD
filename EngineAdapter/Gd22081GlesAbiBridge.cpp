@@ -285,15 +285,16 @@ void Gd22081GlesAbiBridge::setScissorEnabled(bool enabled) {
 
 
 void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
-                                       std::uint64_t b, std::uint64_t c) {
+                                       std::uint64_t b, std::uint64_t c, std::uint64_t d) {
     falkana::gd22081::GraphicsCommand command{};
     command.type = falkana::gd22081::GraphicsCommandType::SetRasterState;
     command.args[0] = operation;
     command.args[1] = a;
     command.args[2] = b;
     command.args[3] = c;
+    command.args[4] = d;
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
-    if (operation == 0 || operation == 3) {
+    if (operation == 0 || operation == 3 || operation == 7) {
         std::lock_guard<std::mutex> lock(rasterMutex_);
         if (operation == 0) depthTestEnabled_ = a != 0;
         else if (operation == 3) stencilTestEnabled_ = a != 0;
@@ -775,7 +776,8 @@ void glBlendEquationSeparate(unsigned int modeRgb, unsigned int modeAlpha) {
     guarded([&] { Bridge::instance().rasterState(9, modeRgb, modeAlpha); });
 }
 void glColorMask(unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha) {
-    guarded([&] { Bridge::instance().rasterState(10, red ? 1u : 0u, green ? 1u : 0u, blue ? 1u : 0u | (alpha ? 0x100u : 0u)); });
+    guarded([&] { Bridge::instance().rasterState(10, red ? 1u : 0u, green ? 1u : 0u,
+                                                  blue ? 1u : 0u, alpha ? 1u : 0u); });
 }
 
 void* falkanaGetGlesProcAddress(const char* name) {

@@ -38,7 +38,8 @@ public:
     bool scissorEnabled() const noexcept;
     void getViewport(int* values) const noexcept;
     void getScissorBox(int* values) const noexcept;
-    void rasterState(std::uint64_t operation, std::uint64_t a = 0, std::uint64_t b = 0, std::uint64_t c = 0);
+    void rasterState(std::uint64_t operation, std::uint64_t a = 0, std::uint64_t b = 0,
+                     std::uint64_t c = 0, std::uint64_t d = 0);
     void clear(std::uint32_t mask);
     void setClearColor(float r, float g, float b, float a);
     void setClearDepth(float depth);

@@ -92,6 +92,11 @@ void Gd22081GlesAbiBridge::setScissorEnabled(bool enabled) {
 
 void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
                                        std::uint64_t b, std::uint64_t c) {
+    if (operation == 0 || operation == 3) {
+        std::lock_guard<std::mutex> lock(rasterMutex_);
+        if (operation == 0) depthTestEnabled_ = a != 0;
+        else stencilTestEnabled_ = a != 0;
+    }
     falkana::gd22081::GraphicsCommand command{};
     command.type = falkana::gd22081::GraphicsCommandType::SetRasterState;
     command.args[0] = operation;
@@ -99,6 +104,29 @@ void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
     command.args[2] = b;
     command.args[3] = c;
     if (!commands_.submit(std::move(command))) setError(0x0505);
+}
+
+
+void Gd22081GlesAbiBridge::setClearColor(float r, float g, float b, float a) {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    clearColor_[0] = std::clamp(r, 0.f, 1.f);
+    clearColor_[1] = std::clamp(g, 0.f, 1.f);
+    clearColor_[2] = std::clamp(b, 0.f, 1.f);
+    clearColor_[3] = std::clamp(a, 0.f, 1.f);
+}
+void Gd22081GlesAbiBridge::setClearDepth(float depth) {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    clearDepth_ = std::clamp(depth, 0.f, 1.f);
+}
+void Gd22081GlesAbiBridge::setClearStencil(int stencil) {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    clearStencil_ = stencil;
+}
+bool Gd22081GlesAbiBridge::rasterEnabled(std::uint32_t capability) const noexcept {
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    if (capability == GL_DEPTH_TEST_VALUE) return depthTestEnabled_;
+    if (capability == GL_STENCIL_TEST_VALUE) return stencilTestEnabled_;
+    return false;
 }
 
 void Gd22081GlesAbiBridge::clear(std::uint32_t mask) {
@@ -380,35 +408,19 @@ void glDisable(unsigned int capability) {
 unsigned char glIsEnabled(unsigned int capability) {
     if (capability == GL_SCISSOR_TEST_VALUE) return Bridge::instance().scissorEnabled() ? 1 : 0;
     if (capability == GL_DEPTH_TEST_VALUE || capability == GL_STENCIL_TEST_VALUE)
-        return 0; // query readback is not yet backed by the executor's live state.
+        return Bridge::instance().rasterEnabled(capability) ? 1 : 0;
     Bridge::instance().setError(0x0500); return 0;
 }
 
 
 void glClearColor(float r, float g, float b, float a) {
-    guarded([&] {
-        auto& bridge = Bridge::instance();
-        // GLES clamps clear color to [0,1].
-        std::lock_guard<std::mutex> lock(bridge.rasterMutex_);
-        bridge.clearColor_[0] = std::clamp(r, 0.f, 1.f);
-        bridge.clearColor_[1] = std::clamp(g, 0.f, 1.f);
-        bridge.clearColor_[2] = std::clamp(b, 0.f, 1.f);
-        bridge.clearColor_[3] = std::clamp(a, 0.f, 1.f);
-    });
+    guarded([&] { Bridge::instance().setClearColor(r, g, b, a); });
 }
 void glClearDepthf(float depth) {
-    guarded([&] {
-        auto& bridge = Bridge::instance();
-        std::lock_guard<std::mutex> lock(bridge.rasterMutex_);
-        bridge.clearDepth_ = std::clamp(depth, 0.f, 1.f);
-    });
+    guarded([&] { Bridge::instance().setClearDepth(depth); });
 }
 void glClearStencil(int stencil) {
-    guarded([&] {
-        auto& bridge = Bridge::instance();
-        std::lock_guard<std::mutex> lock(bridge.rasterMutex_);
-        bridge.clearStencil_ = stencil;
-    });
+    guarded([&] { Bridge::instance().setClearStencil(stencil); });
 }
 void glClear(unsigned int mask) { guarded([&] { Bridge::instance().clear(mask); }); }
 void glDepthFunc(unsigned int func) { guarded([&] { Bridge::instance().rasterState(1, func); }); }

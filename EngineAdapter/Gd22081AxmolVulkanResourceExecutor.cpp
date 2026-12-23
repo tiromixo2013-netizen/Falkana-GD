@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <limits>
+#include <new>
 
 namespace falkana::engine {
 namespace {

@@ -81,3 +81,23 @@ It still does not execute this complete response switch against a live native
 BaseGameLayer. The missing work is the verified virtual-operation adapter,
 player-state mutation/response bindings, effect-manager/event/trigger services,
 secondary-pass body, and live gameplay integration.
+
+
+## Newly resolved GJBaseGameLayer gravity-effect slot
+
+The calls through `GJBaseGameLayer` vtable byte offset `+0x598` in the
+gravity portal cases (object types 3 and 4) resolve against the primary
+`GJBaseGameLayer` vtable:
+
+- Vtable symbol: `_ZTV15GJBaseGameLayer`, ELF VA `0x01190200`.
+- Primary address point: `0x01190210`.
+- Address point + `0x598` resolves through the ELF relocation at
+  `0x011907a8` to `GJBaseGameLayer::playGravityEffect(bool)`,
+  ELF VA `0x0065b1f8`, size 4 bytes.
+- The decompiled call sites pass `true` for gravity-flip-to-up and `false`
+  for gravity-flip-to-down, before the corresponding `flipGravity` operation.
+
+The compatibility header now records this separately as
+`GJBaseGameLayerVSlot::PlayGravityEffect = 0x598`. It is not a
+`GameObject` slot. The base identity is resolved; derived overrides and
+the required layer/effect-manager lifetime are still not implemented.

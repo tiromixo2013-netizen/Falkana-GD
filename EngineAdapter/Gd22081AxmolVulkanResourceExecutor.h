@@ -2,6 +2,8 @@
 
 #include "Gd22081GraphicsBridgeRenderHook.h"
 #include "Gd22081VulkanResourceStore.h"
+#include "Gd22081GlesShaderProgramState.h"
+#include "axmol/rhi/ProgramState.h"
 #include "axmol/rhi/DepthStencilState.h"
 
 namespace falkana::engine {
@@ -12,8 +14,10 @@ namespace falkana::engine {
 // full GLES semantics are translated. Viewport and scissor are supported.
 class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
 public:
-    explicit Gd22081AxmolVulkanResourceExecutor(Gd22081VulkanResourceStore& store)
-        : store_(store) {
+    explicit Gd22081AxmolVulkanResourceExecutor(
+        Gd22081VulkanResourceStore& store,
+        falkana::gd22081::Gd22081GlesShaderProgramState& programs)
+        : store_(store), programs_(programs) {
             depthStencilDesc_.flags = ax::rhi::DepthStencilFlags::DEPTH_WRITE;
             depthStencilDesc_.frontFaceStencil.readMask = ~0u;
             depthStencilDesc_.frontFaceStencil.writeMask = ~0u;
@@ -30,6 +34,8 @@ private:
     static bool decodeBufferUsage(std::uint64_t usage, ax::rhi::BufferUsage& out);
 
     Gd22081VulkanResourceStore& store_;
+    falkana::gd22081::Gd22081GlesShaderProgramState& programs_;
+    std::shared_ptr<ax::ProgramState> activeProgramState_;
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};
     ax::rhi::DepthStencilDesc depthStencilDesc_{};

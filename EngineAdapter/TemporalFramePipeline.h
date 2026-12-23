@@ -10,6 +10,22 @@
 
 namespace falkana::engine {
 
+// Stable hand-off contract for temporal upscalers / frame interpolation.
+// Textures stay GPU-resident; consumers should sample them directly and must
+// honor the validity flags (first frame has no previous color/motion history).
+struct TemporalFrameInputs {
+    ax::Texture2D* currentColor{nullptr};
+    ax::Texture2D* previousColor{nullptr};
+    ax::Texture2D* motionVectors{nullptr};
+    ax::Texture2D* linearDepth{nullptr};
+    std::uint64_t frameId{0};
+    int width{0};
+    int height{0};
+    bool previousColorValid{false};
+    bool motionVectorsValid{false};
+    bool linearDepthValid{false};
+};
+
 // Coordinates the color-frame history and auxiliary motion/depth passes.
 // The caller supplies the actual Axmol scene traversal/material preparation;
 // this class does not pretend to own or replace the game's renderer.
@@ -47,8 +63,9 @@ public:
 
     void invalidate() noexcept;
 
+    // The previous texture is the preceding frame, not the latest frame.
     ax::Texture2D* previousColorTexture() const noexcept {
-        return _colorHistory.lastCompletedTexture();
+        return _colorHistory.previousCompletedTexture();
     }
     ax::Texture2D* currentColorWriteTexture() const noexcept {
         return _colorHistory.currentWriteTexture();
@@ -58,6 +75,7 @@ public:
     }
     ax::Texture2D* motionTexture() const noexcept;
     ax::Texture2D* linearDepthTexture() const noexcept;
+    TemporalFrameInputs frameInputs() const noexcept;
 
     TemporalObjectHistory& objectHistory() noexcept { return _objectHistory; }
     const TemporalObjectHistory& objectHistory() const noexcept { return _objectHistory; }
@@ -74,6 +92,9 @@ private:
     TemporalObjectHistory _objectHistory;
     TemporalAuxiliaryCapture _auxiliaryCapture;
     TemporalAuxiliaryShader* _activeAuxiliaryShader{nullptr};
+    std::uint64_t _lastCompletedFrameId{0};
+    bool _hasCompletedFrame{false};
+    bool _auxiliaryValid{false};
     bool _ready{false};
     bool _capturing{false};
 };

@@ -14,7 +14,6 @@ int main() {
         {0, 1, 0.10, 0.0},
         {0, 0, 1.00, 0.0}
     }};
-    std::array<std::size_t, 3> finished{};
     std::size_t consumed = 0;
     Gd22SpawnTriggerPhaseAdapter adapter;
     core::Gd22SimulationPipeline::PhaseCallbacks callbacks{};

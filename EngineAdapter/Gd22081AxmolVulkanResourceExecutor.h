@@ -6,6 +6,8 @@
 #include "axmol/rhi/ProgramState.h"
 #include "axmol/rhi/DepthStencilState.h"
 #include "axmol/rhi/VertexLayout.h"
+#include "axmol/rhi/RenderTarget.h"
+#include "axmol/rhi/Texture.h"
 #include <unordered_map>
 #include <string>
 
@@ -16,6 +18,8 @@ namespace falkana::engine {
 // are translated here; framebuffer and synchronous query operations remain explicit failures.
 class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
 public:
+    ~Gd22081AxmolVulkanResourceExecutor() override;
+
     explicit Gd22081AxmolVulkanResourceExecutor(
         Gd22081VulkanResourceStore& store,
         falkana::gd22081::Gd22081GlesShaderProgramState& programs)
@@ -34,6 +38,7 @@ public:
 private:
     static bool decodeBufferType(std::uint32_t target, ax::rhi::BufferType& out);
     static bool decodeBufferUsage(std::uint64_t usage, ax::rhi::BufferUsage& out);
+    bool rebuildFramebuffer(std::uint32_t name);
 
     Gd22081VulkanResourceStore& store_;
     falkana::gd22081::Gd22081GlesShaderProgramState& programs_;
@@ -47,6 +52,10 @@ private:
     std::unordered_map<std::uint32_t, std::unordered_map<std::int32_t, std::uint32_t>> samplerUnitsByProgram_;
     std::unordered_map<std::string, std::shared_ptr<ax::rhi::Buffer>> convertedIndexBuffers_;
     std::unordered_map<std::string, std::shared_ptr<ax::rhi::Buffer>> packedVertexBuffers_;
+    struct FramebufferState { ax::rhi::Texture* color{}; ax::rhi::Texture* depthStencil{}; ax::rhi::RenderTarget* target{}; };
+    std::unordered_map<std::uint32_t, FramebufferState> framebuffers_;
+    std::unordered_map<std::uint32_t, ax::rhi::Texture*> renderbuffers_;
+    std::uint32_t boundFramebuffer_{0};
 };
 
 } // namespace falkana::engine

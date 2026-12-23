@@ -1,5 +1,6 @@
 #include "GdLevelSpatialIndex.h"
 #include "LevelSectionWindow.h"
+#include "CoreWorkDistributor.h"
 #include <cmath>
 #include <algorithm>
 #include <limits>
@@ -11,11 +12,11 @@ GdLevelSpatialIndex::GdLevelSpatialIndex(double sectionWidth) noexcept
 
 bool GdLevelSpatialIndex::build(std::span<const GdLevelObject> objects) {
     std::vector<double> positions;
-    positions.reserve(objects.size());
-    for (const auto& object : objects) {
-        const auto x = object.x();
-        positions.push_back(x ? *x : std::numeric_limits<double>::quiet_NaN());
-    }
+    positions.resize(objects.size());
+    core::CoreWorkDistributor::parallelFor(objects.size(), [&](std::size_t i) {
+        const auto x = objects[i].x();
+        positions[i] = x ? *x : std::numeric_limits<double>::quiet_NaN();
+    });
     return buildFromXPositions(positions);
 }
 

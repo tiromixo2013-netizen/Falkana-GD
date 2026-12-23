@@ -79,7 +79,7 @@ int main() {
     // A failed output consumer must not commit new one-shot activation.
     Gd22CollisionPhaseAdapter failingAdapter(activated);
     core::Gd22SimulationPipeline::PhaseCallbacks failingCallbacks{};
-    assert(failingAdapter.bind(
+    const bool failingBound = failingAdapter.bind(
         failingCallbacks,
         [](const core::Gd22PhaseContext&, Gd22CollisionFrameInput& input) {
             input.triggers.push_back({77, 1, TriggerKind::Ring, 0, false});
@@ -87,7 +87,8 @@ int main() {
         },
         [](const core::Gd22PhaseContext&, const Gd22CollisionFrameOutput&) {
             return false;
-        }));
+        });
+    assert(failingBound);
     failingCallbacks[2](reset);
     failingCallbacks[7](collision);
     assert(activated.size() == 1);
@@ -96,12 +97,13 @@ int main() {
     // decodes only the selected level-object indices (not the whole stage).
     const std::vector<double> levelX{50, 260, 120, 680, 400, 610, 310};
     GdLevelSpatialIndex spatialIndex(100.0);
-    assert(spatialIndex.buildFromXPositions(levelX));
+    const bool spatialIndexBuilt = spatialIndex.buildFromXPositions(levelX);
+    assert(spatialIndexBuilt);
     Gd22CollisionPhaseAdapter spatialAdapter(activated);
     core::Gd22SimulationPipeline::PhaseCallbacks spatialCallbacks{};
     std::vector<std::size_t> loadedIndices;
     Gd22CollisionFrameOutput spatialConsumed{};
-    assert(spatialAdapter.bind(
+    const bool spatialBound = spatialAdapter.bind(
         spatialCallbacks,
         [&](const core::Gd22PhaseContext&, Gd22CollisionFrameInput& input) {
             input.spatialIndex = &spatialIndex;
@@ -129,7 +131,8 @@ int main() {
         [&](const core::Gd22PhaseContext&, const Gd22CollisionFrameOutput& output) {
             spatialConsumed = output;
             return true;
-        }));
+        });
+    assert(spatialBound);
     spatialCallbacks[2](reset);
     spatialCallbacks[7](collision);
     assert(loadedIndices.size() == 1 && loadedIndices[0] == 4);

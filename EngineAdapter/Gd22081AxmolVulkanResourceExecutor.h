@@ -44,6 +44,7 @@ private:
     std::unordered_map<std::uint32_t, std::shared_ptr<ax::VertexLayout>> vertexLayoutCache_;
     std::unordered_map<std::uint32_t, std::unordered_map<std::int32_t, std::uint32_t>> samplerUnitsByProgram_;
     std::unordered_map<std::string, std::shared_ptr<ax::rhi::Buffer>> convertedIndexBuffers_;
+    std::unordered_map<std::string, std::shared_ptr<ax::rhi::Buffer>> packedVertexBuffers_;
 };
 
 } // namespace falkana::engine

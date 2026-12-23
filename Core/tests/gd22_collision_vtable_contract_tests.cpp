@@ -8,6 +8,7 @@ int main() {
     static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetPosition) == 0x0c0);
     static_assert(static_cast<std::uint16_t>(GameObjectVSlot::SetPosition) == 0x0b8);
     static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetObjectRect) == 0x520);
+    static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetRealPosition) == 0x540);
     static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetOrientedBox) == 0x608);
     static_assert(kCollisionCheckObjectsSites.size() == 41);
     static_assert(kCheckCollisionsIndirectCalls == 36);

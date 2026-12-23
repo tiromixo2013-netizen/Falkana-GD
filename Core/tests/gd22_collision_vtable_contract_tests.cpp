@@ -5,6 +5,7 @@
 
 int main() {
     using namespace falkana::gameplay::abi22081;
+    static_assert(static_cast<std::uint16_t>(GJBaseGameLayerVSlot::PlayGravityEffect) == 0x598);
     static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetPosition) == 0x0c0);
     static_assert(static_cast<std::uint16_t>(GameObjectVSlot::SetPosition) == 0x0b8);
     static_assert(static_cast<std::uint16_t>(GameObjectVSlot::GetObjectRect) == 0x520);

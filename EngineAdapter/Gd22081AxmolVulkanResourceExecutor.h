@@ -34,6 +34,7 @@ private:
     Gd22081VulkanResourceStore& store_;
     falkana::gd22081::Gd22081GlesShaderProgramState& programs_;
     std::shared_ptr<ax::ProgramState> activeProgramState_;
+    std::uint32_t activeProgramId_{0};
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};
     ax::rhi::DepthStencilDesc depthStencilDesc_{};

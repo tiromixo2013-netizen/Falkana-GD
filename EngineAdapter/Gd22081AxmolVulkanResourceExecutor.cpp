@@ -417,7 +417,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             if (triangleFan || command.indexType == 0x1401) {
                 std::uint32_t maxIndex = 0;
                 if (!falkana::gd22081::Gd22081GlesIndexFormat::decode(
-                        source, command.indexType, command.count, triangleFan,
+                        source.data(), source.size(), command.indexType, command.count, triangleFan,
                         convertedIndices, maxIndex))
                     return false;
                 maxVertex = maxIndex;

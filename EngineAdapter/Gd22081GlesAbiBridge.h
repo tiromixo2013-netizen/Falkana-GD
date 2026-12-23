@@ -131,6 +131,7 @@ FALKANA_GLES_EXPORT unsigned int glGetError(void);
 FALKANA_GLES_EXPORT void glGetBooleanv(unsigned int pname, unsigned char* data);
 FALKANA_GLES_EXPORT void glGetFloatv(unsigned int pname, float* data);
 FALKANA_GLES_EXPORT void glLineWidth(float width);
+FALKANA_GLES_EXPORT void glReadPixels(int x, int y, int width, int height, unsigned int format, unsigned int type, void* pixels);
 FALKANA_GLES_EXPORT void glGetIntegerv(unsigned int pname, int* data);
 FALKANA_GLES_EXPORT const unsigned char* glGetString(unsigned int name);
 

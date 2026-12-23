@@ -90,7 +90,9 @@ public:
 
     bool ready() const noexcept { return _ready; }
     bool capturing() const noexcept { return _capturing; }
-    bool historyValid() const noexcept { return _colorHistory.historyValid() && _objectHistory.historyValid(); }
+    bool historyValid() const noexcept {
+        return _colorHistory.previousFrameValid() && _objectHistory.historyValid();
+    }
     int width() const noexcept { return _colorHistory.width(); }
     int height() const noexcept { return _colorHistory.height(); }
 

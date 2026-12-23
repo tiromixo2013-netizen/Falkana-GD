@@ -92,18 +92,18 @@ void Gd22081GlesAbiBridge::setScissorEnabled(bool enabled) {
 
 void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
                                        std::uint64_t b, std::uint64_t c) {
-    if (operation == 0 || operation == 3) {
-        std::lock_guard<std::mutex> lock(rasterMutex_);
-        if (operation == 0) depthTestEnabled_ = a != 0;
-        else stencilTestEnabled_ = a != 0;
-    }
     falkana::gd22081::GraphicsCommand command{};
     command.type = falkana::gd22081::GraphicsCommandType::SetRasterState;
     command.args[0] = operation;
     command.args[1] = a;
     command.args[2] = b;
     command.args[3] = c;
-    if (!commands_.submit(std::move(command))) setError(0x0505);
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
+    if (operation == 0 || operation == 3) {
+        std::lock_guard<std::mutex> lock(rasterMutex_);
+        if (operation == 0) depthTestEnabled_ = a != 0;
+        else stencilTestEnabled_ = a != 0;
+    }
 }
 
 

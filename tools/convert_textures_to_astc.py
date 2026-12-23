@@ -40,13 +40,23 @@ def wrap_astc_as_pvr(astc_data: bytes, expected_block: tuple[int, int] = (6, 6))
     return header + payload
 
 
-def validate_pvr_file(path: Path) -> None:
-    data = path.read_bytes()
-    if len(data) <= 52 or struct.unpack("<I", data[:4])[0] != PVR3_MAGIC:
-        raise ValueError(f"invalid or truncated PVR v3 ASTC file: {path}")
+def validate_pvr_data(data: bytes) -> tuple[int, int]:
+    if len(data) < 52 or struct.unpack("<I", data[:4])[0] != PVR3_MAGIC:
+        raise ValueError("invalid or truncated PVR v3 header")
     fields = struct.unpack("<IIQIIIIIIIII", data[:52])
-    if fields[2] != PVR_ASTC_6X6 or fields[5] <= 0 or fields[6] <= 0:
-        raise ValueError(f"PVR is not a valid ASTC 6x6 texture: {path}")
+    height, width, depth = fields[5], fields[6], fields[7]
+    if (fields[2] != PVR_ASTC_6X6 or width <= 0 or height <= 0 or depth != 1 or
+            fields[8] != 1 or fields[9] != 1 or fields[10] < 1):
+        raise ValueError("PVR is not a valid 2D ASTC 6x6 texture")
+    expected_payload = math.ceil(width / 6) * math.ceil(height / 6) * 16
+    if len(data) != 52 + fields[11] + expected_payload:
+        raise ValueError(
+            f"PVR payload size mismatch: {len(data) - 52 - fields[11]} != {expected_payload}")
+    return width, height
+
+
+def validate_pvr_file(path: Path) -> None:
+    validate_pvr_data(path.read_bytes())
 
 
 def convert_one(source: Path, encoder: str, quality: str, force: bool,

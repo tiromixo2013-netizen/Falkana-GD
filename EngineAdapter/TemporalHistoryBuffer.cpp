@@ -108,6 +108,8 @@ void TemporalHistoryBuffer::invalidate() noexcept {
         _passes[_writeIndex]->end();
     _active = false;
     _historyValid = false;
+    _writeHasPrevious = false;
+    _previousValid = false;
     _hasFrameId = false;
     _lastFrameId = 0;
     _activeFrameId = 0;

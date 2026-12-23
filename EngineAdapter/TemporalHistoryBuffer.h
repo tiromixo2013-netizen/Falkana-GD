@@ -23,8 +23,13 @@ public:
     bool endWrite();
     void invalidate() noexcept;
 
+    // Current completed color frame and the immediately preceding completed
+    // frame are separate textures. The previous texture is valid only after
+    // two consecutive successful writes.
     ax::Texture2D* lastCompletedTexture() const noexcept;
+    ax::Texture2D* previousCompletedTexture() const noexcept;
     ax::Texture2D* currentWriteTexture() const noexcept;
+    bool previousFrameValid() const noexcept { return _previousValid; }
     bool historyValid() const noexcept { return _historyValid; }
     bool active() const noexcept { return _active; }
     int width() const noexcept { return _width; }

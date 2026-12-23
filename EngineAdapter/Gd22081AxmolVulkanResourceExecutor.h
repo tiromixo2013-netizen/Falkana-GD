@@ -25,6 +25,7 @@ private:
     Gd22081VulkanResourceStore& store_;
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};
+    ax::rhi::DepthStencilDesc depthStencilDesc_{};
 };
 
 } // namespace falkana::engine

@@ -86,7 +86,7 @@ jobs:
             --input-dir Content \
             --encoder "$ASTCENC_BIN" \
             --block 6x6 \
-            --quality -fastest \
+            --quality=-fastest \
             --report Content/.astc-conversion.json
           python3 tools/test_convert_textures_to_astc.py
 

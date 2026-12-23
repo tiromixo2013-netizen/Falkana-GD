@@ -104,7 +104,6 @@ bool packVertexInput(const Gd22081VulkanResourceStore& store, const ax::ProgramS
 
     for (const auto& source : sources) {
         const auto elementBytes = source.scalarBytes * source.attr->size;
-        const auto lastOffset = source.attr->byteOffset + maxVertex * source.stride;
         std::vector<std::byte> raw;
         // Pull the complete strided range in one operation; each source attribute
         // may refer to a different GLES buffer object.
@@ -370,11 +369,9 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         if (!renderTarget)
             return false;
 
-        std::uint32_t vertexBufferName = 0;
-        std::size_t requiredVertexBytes = 0;
+        if (command.count == 0 || (triangleFan && command.count < 3)) return true;
         std::size_t maxVertex = command.type == GraphicsCommandType::DrawArrays
-            ? static_cast<std::size_t>(command.first) + (command.count ? command.count - 1u : 0u)
-            : 0u;
+            ? static_cast<std::size_t>(command.first) + command.count - 1u : 0u;
         std::vector<std::uint32_t> convertedIndices;
         ax::rhi::IndexFormat drawIndexFormat = ax::rhi::IndexFormat::U_SHORT;
         std::size_t drawIndexCount = command.count;

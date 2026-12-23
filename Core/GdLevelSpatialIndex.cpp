@@ -63,10 +63,12 @@ bool GdLevelSpatialIndex::queryCollisionCandidates(
     if (!std::isfinite(playerRight))
         return false;
 
+    // Object origins may lie outside the player bounds on either side while
+    // their hitboxes still overlap the swept player bounds.
     const double sweptLeft = playerLeft + std::min(0.0, sweepDeltaX) -
                              broadPhasePadding - maxObjectReach;
     const double sweptRight = playerRight + std::max(0.0, sweepDeltaX) +
-                              broadPhasePadding;
+                              broadPhasePadding + maxObjectReach;
     if (!std::isfinite(sweptLeft) || !std::isfinite(sweptRight) ||
         sweptRight < sweptLeft)
         return false;

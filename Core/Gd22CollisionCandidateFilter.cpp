@@ -43,6 +43,11 @@ Gd22CollisionCandidateResult Gd22CollisionCandidateFilter::evaluate(
     if (!input.canTouchObject)
         return {Status::Rejected, Reason::TouchGate, usesAdjustedBounds};
 
+    // collisionCheckObjects() routes these two types to a distinct secondary
+    // per-frame vector only after all candidate and canTouchObject gates pass.
+    if (input.objectType == 2 || input.objectType == 0x2f)
+        return {Status::DeferredToSecondaryObjectPass, Reason::None, usesAdjustedBounds};
+
     return {Status::Accepted, Reason::None, usesAdjustedBounds};
 }
 

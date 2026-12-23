@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
-#include <span>
 #include <vector>
 #include <utility>
 
@@ -47,12 +46,12 @@ public:
 
 class Gd22081GlesIndexFormat final {
 public:
-    static bool decode(std::span<const std::byte> source, std::uint32_t type,
-                       std::size_t count, bool triangleFan,
+    static bool decode(const std::byte* source, std::size_t sourceSize,
+                       std::uint32_t type, std::size_t count, bool triangleFan,
                        std::vector<std::uint32_t>& output,
                        std::uint32_t& maxIndex) {
         const std::size_t scalarBytes = type == 0x1401 ? 1u : type == 0x1403 ? 2u : 0u;
-        if (!scalarBytes || count > source.size() / scalarBytes)
+        if (!scalarBytes || (count > 0 && !source) || count > sourceSize / scalarBytes)
             return false;
         std::vector<std::uint32_t> input;
         try { input.reserve(count); } catch (...) { return false; }
@@ -62,7 +61,7 @@ public:
             if (scalarBytes == 1) value = std::to_integer<std::uint8_t>(source[i]);
             else {
                 std::uint16_t shortValue{};
-                std::memcpy(&shortValue, source.data() + i * sizeof(shortValue), sizeof(shortValue));
+                std::memcpy(&shortValue, source + i * sizeof(shortValue), sizeof(shortValue));
                 value = shortValue;
             }
             input.push_back(value);

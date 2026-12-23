@@ -27,68 +27,112 @@ bool decodePrimitive(std::uint32_t mode, ax::rhi::PrimitiveType& out) {
     }
 }
 
-bool decodeVertexFormat(const falkana::gd22081::VertexAttributeSnapshot& attr,
-                        ax::rhi::VertexElementType& out, std::size_t& elementBytes) {
-    if (attr.type == 0x1406) { // GL_FLOAT
-        switch (attr.size) {
-        case 1: out = ax::rhi::VertexElementType::FLOAT; elementBytes = 4; return true;
-        case 2: out = ax::rhi::VertexElementType::FLOAT2; elementBytes = 8; return true;
-        case 3: out = ax::rhi::VertexElementType::FLOAT3; elementBytes = 12; return true;
-        case 4: out = ax::rhi::VertexElementType::FLOAT4; elementBytes = 16; return true;
-        default: return false;
-        }
+bool readVertexScalar(const std::byte* source, std::uint32_t type,
+                      bool normalized, float& value) {
+    switch (type) {
+    case 0x1406: std::memcpy(&value, source, sizeof(float)); return true; // FLOAT
+    case 0x1400: {
+        std::int8_t v{}; std::memcpy(&v, source, sizeof(v));
+        value = normalized ? (std::max)(-1.f, static_cast<float>(v) / 127.f)
+                           : static_cast<float>(v); return true;
     }
-    if (attr.type == 0x1401 && attr.size == 4) { // GL_UNSIGNED_BYTE x4
-        out = ax::rhi::VertexElementType::UBYTE4;
-        elementBytes = 4;
-        return true;
+    case 0x1401: {
+        std::uint8_t v{}; std::memcpy(&v, source, sizeof(v));
+        value = normalized ? static_cast<float>(v) / 255.f : static_cast<float>(v); return true;
     }
-    return false; // Other GLES formats need an explicit Vulkan vertex-format conversion.
+    case 0x1402: {
+        std::int16_t v{}; std::memcpy(&v, source, sizeof(v));
+        value = normalized ? (std::max)(-1.f, static_cast<float>(v) / 32767.f)
+                           : static_cast<float>(v); return true;
+    }
+    case 0x1403: {
+        std::uint16_t v{}; std::memcpy(&v, source, sizeof(v));
+        value = normalized ? static_cast<float>(v) / 65535.f : static_cast<float>(v); return true;
+    }
+    case 0x140C: {
+        std::int32_t v{}; std::memcpy(&v, source, sizeof(v));
+        value = static_cast<float>(v) / 65536.f; return true;
+    }
+    default: return false;
+    }
 }
 
-bool buildVertexLayout(const ax::ProgramState& state,
-                         const falkana::gd22081::GraphicsCommand& command,
-                         ax::rhi::VertexLayoutDesc& layoutDesc,
-                         std::uint32_t& bufferName, std::size_t lastVertex,
-                         std::size_t& requiredBytes) {
+bool packVertexInput(const Gd22081VulkanResourceStore& store, const ax::ProgramState& state,
+                     const falkana::gd22081::GraphicsCommand& command,
+                     std::size_t maxVertex,
+                     ax::rhi::VertexLayoutDesc& layoutDesc,
+                     std::vector<std::byte>& packed) {
     const auto& inputs = state.getProgram()->getActiveVertexInputs();
     if (inputs.empty() || command.vertexAttributeCount == 0 ||
-        command.vertexAttributeCount > 32)
+        command.vertexAttributeCount > command.vertexAttributes.size() ||
+        maxVertex >= (1u << 22))
         return false;
-
-    bufferName = 0;
-    requiredBytes = 0;
-    std::uint32_t commonStride = 0;
-    layoutDesc.startLayout(inputs.size());
+    struct Source { const ax::rhi::VertexInputDesc* input; const falkana::gd22081::VertexAttributeSnapshot* attr; std::size_t scalarBytes; std::size_t stride; std::size_t packedOffset; };
+    std::vector<Source> sources;
+    std::size_t packedStride = 0;
+    try { sources.reserve(inputs.size()); } catch (const std::bad_alloc&) { return false; }
     for (const auto& [semantic, input] : inputs) {
         (void)semantic;
-        if (input.location < 0 ||
-            static_cast<std::uint32_t>(input.location) >= command.vertexAttributeCount)
+        if (input.location < 0 || static_cast<std::uint32_t>(input.location) >= command.vertexAttributeCount)
             return false;
         const auto& attr = command.vertexAttributes[static_cast<std::size_t>(input.location)];
-        if (!attr.defined || !attr.enabled || attr.buffer == 0 ||
-            attr.byteOffset > std::numeric_limits<unsigned int>::max())
+        if (!attr.defined || !attr.enabled || attr.buffer == 0 || attr.size < 1 || attr.size > 4)
             return false;
-
-        ax::rhi::VertexElementType format{};
-        std::size_t elementBytes = 0;
-        if (!decodeVertexFormat(attr, format, elementBytes))
+        std::size_t scalarBytes = 0;
+        switch (attr.type) {
+        case 0x1400: case 0x1401: scalarBytes = 1; break;
+        case 0x1402: case 0x1403: scalarBytes = 2; break;
+        case 0x1406: case 0x140C: scalarBytes = 4; break;
+        default: return false;
+        }
+        const auto elementBytes = scalarBytes * attr.size;
+        const auto stride = attr.stride ? attr.stride : elementBytes;
+        if (stride < elementBytes || attr.byteOffset > std::numeric_limits<std::size_t>::max() - elementBytes ||
+            maxVertex > (std::numeric_limits<std::size_t>::max() - attr.byteOffset - elementBytes) / stride)
             return false;
-        const auto stride = attr.stride ? attr.stride : static_cast<std::uint32_t>(elementBytes);
-        if (commonStride && commonStride != stride)
+        if (packedStride > std::numeric_limits<std::size_t>::max() - attr.size * sizeof(float))
             return false;
-        commonStride = stride;
-        if (bufferName && bufferName != attr.buffer)
-            return false;
-        bufferName = attr.buffer;
-        if (attr.byteOffset > std::numeric_limits<std::size_t>::max() - elementBytes ||
-            lastVertex > (std::numeric_limits<std::size_t>::max() - attr.byteOffset - elementBytes) / stride)
-            return false;
-        requiredBytes = (std::max)(requiredBytes, attr.byteOffset + lastVertex * stride + elementBytes);
-        layoutDesc.addAttrib(&input, format, attr.byteOffset, attr.normalized, 0);
+        sources.push_back({&input, &attr, scalarBytes, stride, packedStride});
+        packedStride += attr.size * sizeof(float);
     }
-    layoutDesc.endLayout(static_cast<int>(commonStride));
-    return bufferName != 0 && layoutDesc.isValid();
+    if (packedStride == 0 || maxVertex + 1 > std::numeric_limits<std::size_t>::max() / packedStride)
+        return false;
+    const auto vertexCount = maxVertex + 1;
+    const auto totalBytes = vertexCount * packedStride;
+    if (totalBytes > 256u * 1024u * 1024u) return false;
+    try { packed.assign(totalBytes, std::byte{0}); } catch (const std::bad_alloc&) { return false; }
+
+    for (const auto& source : sources) {
+        const auto elementBytes = source.scalarBytes * source.attr->size;
+        const auto lastOffset = source.attr->byteOffset + maxVertex * source.stride;
+        std::vector<std::byte> raw;
+        // Pull the complete strided range in one operation; each source attribute
+        // may refer to a different GLES buffer object.
+        const auto rangeBytes = maxVertex * source.stride + elementBytes;
+        if (!store.copyBufferBytes(source.attr->buffer, source.attr->byteOffset, rangeBytes, raw)) return false;
+        for (std::size_t vertex = 0; vertex < vertexCount; ++vertex) {
+            const auto* inputBytes = raw.data() + vertex * source.stride;
+            auto* output = reinterpret_cast<float*>(packed.data() + vertex * packedStride + source.packedOffset);
+            for (std::uint32_t component = 0; component < source.attr->size; ++component) {
+                if (!readVertexScalar(inputBytes + component * source.scalarBytes,
+                                      source.attr->type, source.attr->normalized, output[component]))
+                    return false;
+            }
+        }
+    }
+    layoutDesc.startLayout(inputs.size());
+    for (const auto& source : sources) {
+        ax::rhi::VertexElementType format = ax::rhi::VertexElementType::FLOAT;
+        switch (source.attr->size) {
+        case 2: format = ax::rhi::VertexElementType::FLOAT2; break;
+        case 3: format = ax::rhi::VertexElementType::FLOAT3; break;
+        case 4: format = ax::rhi::VertexElementType::FLOAT4; break;
+        default: break;
+        }
+        layoutDesc.addAttrib(source.input, format, source.packedOffset, false, 0);
+    }
+    layoutDesc.endLayout(static_cast<int>(packedStride));
+    return layoutDesc.isValid();
 }
 
 constexpr std::uint32_t GL_ARRAY_BUFFER_VALUE = 0x8892;
@@ -399,12 +443,24 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         }
 
         ax::rhi::VertexLayoutDesc vertexDesc{};
-        if (!buildVertexLayout(*activeProgramState_, command, vertexDesc,
-                               vertexBufferName, maxVertex, requiredVertexBytes))
+        std::vector<std::byte> packedVertexData;
+        if (!packVertexInput(store_, *activeProgramState_, command, maxVertex,
+                             vertexDesc, packedVertexData))
             return false;
-        auto* vertexBuffer = store_.findBuffer(vertexBufferName);
-        if (!vertexBuffer || requiredVertexBytes > vertexBuffer->getSize())
-            return false;
+        const std::string vertexKey(reinterpret_cast<const char*>(packedVertexData.data()),
+                                    packedVertexData.size());
+        auto vertexIt = packedVertexBuffers_.find(vertexKey);
+        if (vertexIt == packedVertexBuffers_.end()) {
+            auto* device = ax::GraphicsCore::device();
+            if (!device || !ax::GraphicsCore::isVulkan()) return false;
+            auto* created = device->createBuffer(packedVertexData.size(),
+                ax::rhi::BufferType::VERTEX, ax::rhi::BufferUsage::DYNAMIC, packedVertexData.data());
+            if (!created) return false;
+            auto retained = std::shared_ptr<ax::rhi::Buffer>(
+                created, [](ax::rhi::Buffer* value) { value->release(); });
+            vertexIt = packedVertexBuffers_.emplace(vertexKey, std::move(retained)).first;
+        }
+        auto* vertexBuffer = vertexIt->second.get();
         context.setVertexBuffer(vertexBuffer);
 
         if (!convertedIndices.empty()) {

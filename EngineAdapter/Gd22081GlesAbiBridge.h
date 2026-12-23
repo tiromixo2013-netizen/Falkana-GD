@@ -33,6 +33,8 @@ public:
     bool scissorEnabled() const noexcept;
     void getViewport(int* values) const noexcept;
     void getScissorBox(int* values) const noexcept;
+    void rasterState(std::uint64_t operation, std::uint64_t a = 0, std::uint64_t b = 0, std::uint64_t c = 0);
+    void clear(std::uint32_t mask);
 
     falkana::gd22081::Gd22081GlesBufferTranslator& buffers() noexcept { return buffers_; }
     falkana::gd22081::Gd22081GlesTextureTranslator& textures() noexcept { return textures_; }
@@ -55,6 +57,9 @@ private:
     int viewport_[4]{0, 0, 0, 0};
     int scissor_[4]{0, 0, 0, 0};
     bool scissorEnabled_{false};
+    float clearColor_[4]{0.f, 0.f, 0.f, 0.f};
+    float clearDepth_{1.f};
+    int clearStencil_{0};
 };
 
 } // namespace falkana::engine
@@ -108,6 +113,15 @@ FALKANA_GLES_EXPORT void glScissor(int x, int y, int width, int height);
 FALKANA_GLES_EXPORT void glEnable(unsigned int capability);
 FALKANA_GLES_EXPORT void glDisable(unsigned int capability);
 FALKANA_GLES_EXPORT unsigned char glIsEnabled(unsigned int capability);
+FALKANA_GLES_EXPORT void glClearColor(float red, float green, float blue, float alpha);
+FALKANA_GLES_EXPORT void glClearDepthf(float depth);
+FALKANA_GLES_EXPORT void glClearStencil(int stencil);
+FALKANA_GLES_EXPORT void glClear(unsigned int mask);
+FALKANA_GLES_EXPORT void glDepthFunc(unsigned int func);
+FALKANA_GLES_EXPORT void glDepthMask(unsigned char flag);
+FALKANA_GLES_EXPORT void glStencilFunc(unsigned int func, int ref, unsigned int mask);
+FALKANA_GLES_EXPORT void glStencilMask(unsigned int mask);
+FALKANA_GLES_EXPORT void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass);
 FALKANA_GLES_EXPORT void* falkanaGetGlesProcAddress(const char* name);
 FALKANA_GLES_EXPORT int falkanaBindGlesImportsForLibrary(const char* soname, unsigned int* patchedCount);
 }

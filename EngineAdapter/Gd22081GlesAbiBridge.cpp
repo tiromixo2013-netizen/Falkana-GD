@@ -111,7 +111,6 @@ bool Gd22081GlesAbiBridge::useProgram(std::uint32_t program) {
 bool Gd22081GlesAbiBridge::drawArrays(std::uint32_t mode, std::int32_t first,
                                                std::int32_t count) {
     if (first < 0 || count < 0) { setError(0x0501); return false; }
-    if (mode == 0x0006) { setError(0x0502); return false; }
     if (mode > 0x0006) { setError(0x0500); return false; }
     if (shaderPrograms_.currentProgram() == 0) { setError(0x0502); return false; }
     falkana::gd22081::GraphicsCommand command{};

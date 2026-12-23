@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cmath>
 
+using namespace falkana;
 using namespace falkana::gameplay;
 
 int main() {

@@ -46,6 +46,8 @@ public:
     void setClearDepth(float depth);
     void setClearStencil(int stencil);
     bool rasterEnabled(std::uint32_t capability) const noexcept;
+    std::uint32_t boundFramebuffer() const noexcept { return boundFramebuffer_; }
+    std::uint32_t boundRenderbuffer() const noexcept { return boundRenderbuffer_; }
     void genFramebuffers(int count, unsigned int* names);
     void deleteFramebuffers(int count, const unsigned int* names);
     void bindFramebuffer(unsigned int target, unsigned int name);

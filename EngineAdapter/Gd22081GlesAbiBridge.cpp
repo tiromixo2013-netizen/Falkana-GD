@@ -329,7 +329,7 @@ void Gd22081GlesAbiBridge::framebufferTexture2D(
     unsigned int texture, int level) {
     if (target != 0x8D40) { setError(0x0500); return; }
     if (!boundFramebuffer_) { setError(0x0502); return; }
-    if (textureTarget != 0x0DE1 || level < 0 ||
+    if (textureTarget != 0x0DE1 || level != 0 ||
         (attachment != 0x8CE0 && attachment != 0x8D00 &&
          attachment != 0x8D20 && attachment != 0x821A)) { setError(0x0500); return; }
     if (texture && !names_.contains(falkana::gd22081::GlObjectNamespace::Texture, texture)) {
@@ -386,7 +386,7 @@ void Gd22081GlesAbiBridge::renderbufferStorage(
     unsigned int target, unsigned int format, int width, int height) {
     if (target != 0x8D41) { setError(0x0500); return; }
     if (!boundRenderbuffer_) { setError(0x0502); return; }
-    if (width <= 0 || height <= 0) { setError(0x0501); return; }
+    if (width <= 0 || height <= 0 || width > 65535 || height > 65535) { setError(0x0501); return; }
     if (format != 0x8056 && format != 0x8D62 && format != 0x8057 &&
         format != 0x81A5 && format != 0x8D48 && format != 0x88F0) {
         setError(0x0500); return;

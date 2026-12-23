@@ -31,6 +31,7 @@ struct Gd22SlopePreCollisionResult final {
     bool sideCollided{false};
     bool requestBaseCollision{false};
     bool selectAsPotentialSlope{false};
+    bool allowSlopeResponse{false};
     bool usedPlatformerEdgeInset{false};
 };
 

@@ -669,8 +669,9 @@ void glGetBooleanv(unsigned int pname, unsigned char* data) {
     switch (pname) {
     case 0x0B72: data[0] = b.depthWriteEnabled() ? 1 : 0; break;
     case 0x0C23: b.getColorWriteMask(data); break;
-    case 0x0B71: case 0x0B90: case 0x0BE2: case 0x0C11:
+    case 0x0B71: case 0x0B90: case 0x0BE2:
         data[0] = b.rasterEnabled(pname) ? 1 : 0; break;
+    case 0x0C11: data[0] = b.scissorEnabled() ? 1 : 0; break;
     default: b.setError(0x0500); break;
     }
 }

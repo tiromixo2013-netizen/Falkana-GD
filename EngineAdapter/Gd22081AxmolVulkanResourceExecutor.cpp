@@ -461,7 +461,51 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         desc.textureType = command.args[7] == falkana::gd22081::Gd22081GlesTextureTranslator::FalkanaTexture2D
             ? ax::rhi::TextureType::TEXTURE_2D
             : static_cast<ax::rhi::TextureType>(command.args[7]);
-        return store_.createTexture(command.object, desc);
+        auto* previous = store_.findTexture(command.object);
+        std::vector<std::uint32_t> colorAttachments;
+        std::vector<std::uint32_t> depthAttachments;
+        if (previous) {
+            try {
+                colorAttachments.reserve(framebuffers_.size());
+                depthAttachments.reserve(framebuffers_.size());
+            } catch (const std::bad_alloc&) {
+                return false;
+            }
+            for (auto& [fboName, state] : framebuffers_) {
+                bool changed = false;
+                if (state.color == previous) {
+                    state.color = nullptr;
+                    colorAttachments.push_back(fboName);
+                    changed = true;
+                }
+                if (state.depthStencil == previous) {
+                    state.depthStencil = nullptr;
+                    depthAttachments.push_back(fboName);
+                    changed = true;
+                }
+                if (changed && !rebuildFramebuffer(fboName)) return false;
+            }
+        }
+        if (!store_.createTexture(command.object, desc)) {
+            if (previous) {
+                for (auto name : colorAttachments) framebuffers_[name].color = previous;
+                for (auto name : depthAttachments) framebuffers_[name].depthStencil = previous;
+                for (auto name : colorAttachments) if (!rebuildFramebuffer(name)) return false;
+                for (auto name : depthAttachments)
+                    if (std::find(colorAttachments.begin(), colorAttachments.end(), name) == colorAttachments.end() &&
+                        !rebuildFramebuffer(name)) return false;
+            }
+            return false;
+        }
+        auto* replacement = store_.findTexture(command.object);
+        if (!replacement) return false;
+        for (auto name : colorAttachments) framebuffers_[name].color = replacement;
+        for (auto name : depthAttachments) framebuffers_[name].depthStencil = replacement;
+        for (auto name : colorAttachments) if (!rebuildFramebuffer(name)) return false;
+        for (auto name : depthAttachments)
+            if (std::find(colorAttachments.begin(), colorAttachments.end(), name) == colorAttachments.end() &&
+                !rebuildFramebuffer(name)) return false;
+        return true;
     }
 
     case GraphicsCommandType::DeleteTexture: {

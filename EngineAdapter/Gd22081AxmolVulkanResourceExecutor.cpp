@@ -537,6 +537,11 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             return false;
         if (triangleFan) primitive = ax::rhi::PrimitiveType::TRIANGLE;
         auto* renderTarget = target ? target : context.getScreenRenderTarget();
+        if (boundFramebuffer_) {
+            const auto fbo = framebuffers_.find(boundFramebuffer_);
+            if (fbo == framebuffers_.end() || !fbo->second.target) return false;
+            renderTarget = fbo->second.target;
+        }
         if (!renderTarget)
             return false;
 

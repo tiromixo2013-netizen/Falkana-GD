@@ -438,7 +438,7 @@ void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
     command.args[3] = c;
     command.args[4] = d;
     if (!commands_.submit(std::move(command))) { setError(0x0505); return; }
-    if (operation == 0 || operation == 3 || operation == 7) {
+    if (operation == 0 || operation == 2 || operation == 3 || operation == 7 || operation == 10) {
         std::lock_guard<std::mutex> lock(rasterMutex_);
         if (operation == 0) depthTestEnabled_ = a != 0;
         else if (operation == 3) stencilTestEnabled_ = a != 0;

@@ -87,8 +87,18 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             switch (result.status) {
             case Gd22CollisionCandidateStatus::Accepted:
                 next.acceptedCandidateIndices.push_back(objectIndex);
-                if (candidate.objectType == 0x19)
+                if (candidate.objectType == 0x19) {
                     next.slopeResponseCandidateIndices.push_back(objectIndex);
+                    if (input.slopePreCollisionAtObjectIndex) {
+                        Gd22SlopePreCollisionInput slopeInput;
+                        if (!input.slopePreCollisionAtObjectIndex(objectIndex, slopeInput)) {
+                            providerFailed_ = true;
+                            return;
+                        }
+                        next.slopePreCollisionResults.push_back({
+                            objectIndex, Gd22SlopePreCollision::evaluate(slopeInput)});
+                    }
+                }
                 break;
             case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
                 next.deferredCandidateIndices.push_back(objectIndex);
@@ -111,8 +121,18 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             switch (result.status) {
             case Gd22CollisionCandidateStatus::Accepted:
                 next.acceptedCandidateIndices.push_back(i);
-                if (input.candidates[i].objectType == 0x19)
+                if (input.candidates[i].objectType == 0x19) {
                     next.slopeResponseCandidateIndices.push_back(i);
+                    if (input.slopePreCollisionAtObjectIndex) {
+                        Gd22SlopePreCollisionInput slopeInput;
+                        if (!input.slopePreCollisionAtObjectIndex(i, slopeInput)) {
+                            providerFailed_ = true;
+                            return;
+                        }
+                        next.slopePreCollisionResults.push_back({
+                            i, Gd22SlopePreCollision::evaluate(slopeInput)});
+                    }
+                }
                 break;
             case Gd22CollisionCandidateStatus::DeferredToSpecialObjectPass:
                 next.deferredCandidateIndices.push_back(i);

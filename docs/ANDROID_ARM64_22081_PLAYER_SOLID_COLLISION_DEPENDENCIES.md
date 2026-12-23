@@ -164,3 +164,30 @@ class overrides, object lifetime, or that an Axmol node can be used as a
 receiver. The portable runtime must implement equivalent typed operations
 against Falkana-owned object state rather than dispatching these slots on
 Axmol objects or raw native pointers.
+
+
+## Newly resolved checkCollisions GameObject slot +0x500
+
+The final previously unresolved GameObject-receiver call in
+`GJBaseGameLayer::checkCollisions` is now identified:
+
+- Call site: ELF VA `0x008954b0` (decompiler VA `0x009854b0`).
+- The receiver is the current `GameObject*` (`local_38`), and the call
+  passes the owning `GJBaseGameLayer*`, the player/object ID, and a final
+  zero argument.
+- The primary `GameObject` address point is `0x011534b0`; slot `+0x500`
+  is entry `0x011539b0`.
+- The relocation at `0x011539b0` resolves to ELF VA `0x006207d4`.
+- Symbol `_ZN10GameObject13triggerObjectEP15GJBaseGameLayeriPKSt6vectorIiSaIiEE`
+  identifies the virtual operation as
+  `GameObject::triggerObject(GJBaseGameLayer*, int, const std::vector<int>*)`.
+  Its base implementation is a four-byte weak stub; concrete subclasses may
+  override it, so this is a base-slot identity and not proof of every
+  derived implementation.
+
+The contract now records this call site as `GameObjectVSlot::TriggerObject`.
+Consequently all 36 GameObject-receiver indirect-call sites in
+`checkCollisions` have base-vtable slot identities. This closes the
+previous one-site identity gap, but does not complete collision behavior:
+derived overrides, trigger object lifetime, and portable implementations
+remain to be recovered. No original virtual call is made on an Axmol object.

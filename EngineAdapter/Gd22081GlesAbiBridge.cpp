@@ -124,8 +124,8 @@ void Gd22081GlesAbiBridge::setClearStencil(int stencil) {
 }
 bool Gd22081GlesAbiBridge::rasterEnabled(std::uint32_t capability) const noexcept {
     std::lock_guard<std::mutex> lock(rasterMutex_);
-    if (capability == GL_DEPTH_TEST_VALUE) return depthTestEnabled_;
-    if (capability == GL_STENCIL_TEST_VALUE) return stencilTestEnabled_;
+    if (capability == 0x0B71u) return depthTestEnabled_;
+    if (capability == 0x0B90u) return stencilTestEnabled_;
     return false;
 }
 
@@ -423,13 +423,16 @@ void glClearStencil(int stencil) {
     guarded([&] { Bridge::instance().setClearStencil(stencil); });
 }
 void glClear(unsigned int mask) { guarded([&] { Bridge::instance().clear(mask); }); }
-void glDepthFunc(unsigned int func) { guarded([&] { Bridge::instance().rasterState(1, func); }); }
+void glDepthFunc(unsigned int func) { if (func < 0x0200u || func > 0x0207u) { Bridge::instance().setError(0x0500); return; } guarded([&] { Bridge::instance().rasterState(1, func); }); }
 void glDepthMask(unsigned char flag) { guarded([&] { Bridge::instance().rasterState(2, flag ? 1u : 0u); }); }
 void glStencilFunc(unsigned int func, int ref, unsigned int mask) {
+    if (func < 0x0200u || func > 0x0207u) { Bridge::instance().setError(0x0500); return; }
     guarded([&] { Bridge::instance().rasterState(4, func, static_cast<std::uint32_t>(ref), mask); });
 }
 void glStencilMask(unsigned int mask) { guarded([&] { Bridge::instance().rasterState(5, mask); }); }
 void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass) {
+    const auto valid = [](unsigned int v) { return v == 0x1E00u || v == 0x0000u || v == 0x1E01u || v == 0x150Au || v == 0x1E02u || v == 0x1E03u; };
+    if (!valid(fail) || !valid(zfail) || !valid(zpass)) { Bridge::instance().setError(0x0500); return; }
     guarded([&] { Bridge::instance().rasterState(6, fail, zfail, zpass); });
 }
 

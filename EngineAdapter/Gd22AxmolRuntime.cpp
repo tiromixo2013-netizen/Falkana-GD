@@ -1,5 +1,4 @@
 #include "Gd22AxmolRuntime.h"
-#include "Gd22081OriginalGameplayBridge.h"
 
 #include "axmol/2d/Action.h"
 #include "axmol/2d/Sprite.h"
@@ -36,19 +35,9 @@ void Gd22AxmolRuntime::update(float renderDelta) {
     if (!std::isfinite(renderDelta) || renderDelta < 0.0f)
         return;
 
-    // Prefer the exact 2.2081 native GJBaseGameLayer::update entrypoint when
-    // an original layer has been registered by the host. This executes the
-    // complete original per-step order (input, spawn/effects, player update,
-    // collision, triggers, camera and snapshots) once per render update.
-    // The bridge validates the original ELF build-id before resolving the
-    // function address and never casts an Axmol node to a RobTop object.
-    auto& nativeGameplay = Gd22081OriginalGameplayBridge::instance();
-    if (nativeGameplay.isBound()) {
-        _lastUpdateValid = nativeGameplay.update(renderDelta);
-        if (_lastUpdateValid)
-            ++_frameIndex;
-        return;
-    }
+    // Falkana is a standalone Axmol/Vulkan runtime. It never dispatches
+    // into the original libcocos2dcpp.so; only the ported phase callbacks below
+    // may advance gameplay.
 
     // Do not report a successful simulation frame when the RobTop/gameplay
     // phase callbacks have not been connected yet. Rendering may continue,

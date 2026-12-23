@@ -2,6 +2,7 @@
 
 #include "Gd22SimulationPipeline.h"
 #include "Gd22SpawnTriggerAction.h"
+#include "Gd22081SpawnTriggerActionAbi.h"
 
 #include <functional>
 #include <span>
@@ -14,7 +15,8 @@ namespace falkana::gameplay {
 // queue contents or owns original action objects.
 struct Gd22SpawnTriggerPhaseInput final {
     std::span<const Gd22SpawnTriggerActionState> actions;
-
+    // When supplied, raw original action byte views take precedence over mirrors.
+    std::span<std::span<std::byte>> originalActionBytes;
 };
 
 struct Gd22SpawnTriggerPhaseOutput final {

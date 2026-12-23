@@ -3,6 +3,7 @@
 #include "axmol/scene/Scene.h"
 #include "axmol/2d/Label.h"
 #include "GdLevelSpatialIndex.h"
+#include "Gd22SimulationPipeline.h"
 
 #include <cstddef>
 #include <memory>
@@ -23,6 +24,12 @@ public:
     // The scene owns the Axmol runtime node. Gameplay callbacks remain unset until
     // verified RobTop adapters are connected; an empty runtime never advances simulation.
     Gd22AxmolRuntime* runtime() const noexcept { return _runtime; }
+
+    // Atomically attach the verified BaseGameLayer/PlayerObject phase adapter.
+    // Partial callback sets are rejected so the scene cannot advance a fake frame.
+    bool installGameplayPhaseCallbacks(
+        core::Gd22SimulationPipeline::PhaseCallbacks callbacks);
+    bool hasCompleteGameplayAdapter() const noexcept;
 
     bool queryCollisionCandidates(double playerWorldX,
                                   double collisionBehind,

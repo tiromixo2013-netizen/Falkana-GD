@@ -57,6 +57,19 @@ The collision routine uses these slots on original GameObject receivers.
 This establishes their base-class identities, not safe dispatch on Axmol
 objects or proof of derived overrides.
 
+## Receiver typing for gravity-effect dispatch
+
+The three virtual calls at `0x88bc44`, `0x88c66c`, and `0x88c748`
+are issued through the `GJBaseGameLayer* this` receiver, not through a
+`GameObject*`. Their receiver vtable is `_ZTV15GJBaseGameLayer`; slot
+`+0x598` resolves to `GJBaseGameLayer::playGravityEffect(bool)` at
+ELF VA `0x0065b1f8`. They are therefore tracked in a distinct
+`LayerDispatchSite` table. The 38 GameObject-receiver calls remain in the
+GameObject table, for 41 total indirect calls in this function.
+
+This distinction is required: the identical numeric byte offset belongs to
+different class vtables and must never be represented as a GameObject slot.
+
 ## Integration constraints
 
 - Spatial/chunk lookup may narrow the input set, but it must return candidates in the

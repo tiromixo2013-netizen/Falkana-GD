@@ -278,6 +278,17 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         if (!activeProgramState_ || command.object == 0 ||
             command.object != activeProgramId_ || command.payload.empty())
             return false;
+        if (command.args[0] == 1) {
+            const std::string_view samplerName(
+                reinterpret_cast<const char*>(command.payload.data()), command.payload.size());
+            const auto location = activeProgramState_->getUniformLocation(samplerName);
+            if (!location || location.location != static_cast<std::int16_t>(command.first) ||
+                command.args[1] >= Gd22081GlesTextureTranslator::MaximumTextureUnits)
+                return false;
+            samplerUnitsByProgram_[activeProgramId_][location.location] =
+                static_cast<std::uint32_t>(command.args[1]);
+            return true;
+        }
         const auto& infos = activeProgramState_->getProgram()->getActiveUniformInfos();
         for (const auto& [key, info] : infos) {
             (void)key;
@@ -327,6 +338,27 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         if (!vertexBuffer || requiredVertexBytes > vertexBuffer->getSize())
             return false;
         context.setVertexBuffer(vertexBuffer);
+
+        const auto samplerIt = samplerUnitsByProgram_.find(activeProgramId_);
+        for (const auto& sampler : activeProgramState_->getProgram()->getActiveSamplerInfos()) {
+            const auto location = activeProgramState_->getUniformLocation(sampler.name);
+            if (!location) continue;
+            std::uint32_t unit = 0; // GLES sampler uniforms default to texture unit zero.
+            if (samplerIt != samplerUnitsByProgram_.end()) {
+                const auto unitIt = samplerIt->second.find(location.location);
+                if (unitIt != samplerIt->second.end()) unit = unitIt->second;
+            }
+            if (unit >= command.textureUnitCount || unit >= command.textureBindings.size())
+                return false;
+            const auto textureName = command.textureBindings[unit];
+            if (textureName == 0) {
+                activeProgramState_->setTextureArray(location, std::span<ax::rhi::TextureBinding>{});
+                continue;
+            }
+            auto* texture = store_.findTexture(textureName);
+            if (!texture) return false;
+            activeProgramState_->setTexture(location, static_cast<int>(unit), texture);
+        }
 
         const auto layoutHash = vertexDesc.getHash();
         auto layoutIt = vertexLayoutCache_.find(layoutHash);

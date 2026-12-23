@@ -57,7 +57,11 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             }
             const auto result = Gd22CollisionCandidateFilter::evaluate(candidate);
             next.candidateResults.push_back(result);
-            if (input.triggerAtObjectIndex) {
+            // In the original collisionCheckObjects() the object-type response
+            // switch is reached only after the geometry and canTouchObject gates.
+            // Do not decode/dispatch a trigger for rejected or deferred candidates.
+            if (result.status == Gd22CollisionCandidateStatus::Accepted &&
+                input.triggerAtObjectIndex) {
                 std::optional<TriggerCandidate> trigger;
                 if (!input.triggerAtObjectIndex(objectIndex, trigger)) {
                     providerFailed_ = true;

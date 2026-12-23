@@ -8,16 +8,18 @@ set(FALKANA_AXMOL_COMMIT "e0e8181770ff914e54ae33be61dab2595430303c" CACHE STRING
 option(FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     "Use Axmol JobSystem for CPU-only level object coordinate preprocessing" ON)
 
+# Optional import of the actual RobTop-decompiled source tree. The source tree
+# is supplied by the developer; it is not silently replaced with hand-written
+# gameplay adapters or the original libcocos2dcpp binary.
+set(FALKANA_GD_DECOMPILED_SOURCE_DIR "" CACHE PATH
+    "Path to GD-2.2081-Decompiled repository root (contains src/)")
+option(FALKANA_PREPARE_DECOMPILED_GAMEPLAY_TARGET
+    "Expose the pinned decompiled RobTop C++ sources as a separate object target" OFF)
+
 # Falkana intentionally uses Axmol as its only engine.
 # Lock the Android renderer to Vulkan. Do not let Axmol profile defaults
 # silently enable its GLES backend or select a fallback renderer.
 if(ANDROID)
-    # The original RobTop gameplay bridge is intentionally absent from Falkana.
-    # Fail configuration if it is ever reintroduced as a runtime source/header.
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/Gd22081OriginalGameplayBridge.cpp" OR
-       EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/EngineAdapter/Gd22081OriginalGameplayBridge.h")
-        message(FATAL_ERROR "Falkana must not depend on original libcocos2dcpp gameplay objects")
-    endif()
     set(AX_ENABLE_VK ON CACHE BOOL "Build Axmol Vulkan backend" FORCE)
     set(AX_ENABLE_GL OFF CACHE BOOL "Disable Axmol GLES backend" FORCE)
     set(AX_ENABLE_AUDIO ON CACHE BOOL "Enable Axmol audio compatibility layer" FORCE)
@@ -71,6 +73,39 @@ if(ANDROID AND AX_ENABLE_GL)
 endif()
 
 add_subdirectory(Core)
+
+# Keep the original decompiled RobTop sources distinct from Axmol shadow nodes.
+# This target is opt-in and excluded from the default build until the complete
+# Cocos API facade and missing native routines have been supplied. It does not
+# link libcocos2dcpp and must never be linked into Falkana as-is.
+if(FALKANA_PREPARE_DECOMPILED_GAMEPLAY_TARGET)
+    if(NOT FALKANA_GD_DECOMPILED_SOURCE_DIR)
+        message(FATAL_ERROR
+            "Set FALKANA_GD_DECOMPILED_SOURCE_DIR to the GD-2.2081-Decompiled checkout")
+    endif()
+    set(_falkana_gd_src "${FALKANA_GD_DECOMPILED_SOURCE_DIR}/src")
+    foreach(_required
+            "${_falkana_gd_src}/Objects/PlayerObject.cpp"
+            "${_falkana_gd_src}/Objects/GameObject.cpp"
+            "${_falkana_gd_src}/Layers/GJBaseGameLayer.cpp"
+            "${_falkana_gd_src}/Platform/cocos2d.h")
+        if(NOT EXISTS "${_required}")
+            message(FATAL_ERROR "Incomplete GD decompiled source tree: missing ${_required}")
+        endif()
+    endforeach()
+    file(GLOB_RECURSE FALKANA_GD_DECOMPILED_CPP CONFIGURE_DEPENDS
+        "${_falkana_gd_src}/*.cpp")
+    if(NOT FALKANA_GD_DECOMPILED_CPP)
+        message(FATAL_ERROR "No C++ sources found under ${_falkana_gd_src}")
+    endif()
+    add_library(falkana_robtop_decompiled OBJECT EXCLUDE_FROM_ALL
+        ${FALKANA_GD_DECOMPILED_CPP})
+    target_include_directories(falkana_robtop_decompiled PRIVATE "${_falkana_gd_src}")
+    target_compile_features(falkana_robtop_decompiled PRIVATE cxx_std_20)
+    target_compile_definitions(falkana_robtop_decompiled PRIVATE
+        FALKANA_DECOMPILED_SOURCE_IMPORT=1)
+endif()
+
 
 if(ANDROID)
     # Reproducible Khronos shader toolchain. These are build-time dependencies

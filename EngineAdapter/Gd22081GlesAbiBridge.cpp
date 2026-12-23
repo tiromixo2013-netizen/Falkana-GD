@@ -180,8 +180,8 @@ bool Gd22081GlesAbiBridge::setUniform(std::int32_t location, const void* data,
         found = true;
         if (info.offset < 0 || info.cpuOffset < 0) {
             if (size != sizeof(std::int32_t)) { setError(0x0502); return false; }
-            for (const auto& sampler : state->getProgram()->getActiveSamplerInfos()) {
-                const auto samplerLocation = state->getUniformLocation(sampler.name);
+            for (const auto& textureInfo : state->getProgram()->getActiveTextureInfos()) {
+                const auto samplerLocation = state->getUniformLocation(textureInfo.first);
                 if (samplerLocation.location != location) continue;
                 std::int32_t unit = -1;
                 std::memcpy(&unit, data, sizeof(unit));
@@ -195,9 +195,9 @@ bool Gd22081GlesAbiBridge::setUniform(std::int32_t location, const void* data,
                 command.first = static_cast<std::uint32_t>(location);
                 command.args[0] = 1; // sampler-unit assignment
                 command.args[1] = static_cast<std::uint32_t>(unit);
-                command.payload.resize(sampler.name.size());
-                if (!sampler.name.empty())
-                    std::memcpy(command.payload.data(), sampler.name.data(), sampler.name.size());
+                command.payload.resize(textureInfo.first.size());
+                if (!textureInfo.first.empty())
+                    std::memcpy(command.payload.data(), textureInfo.first.data(), textureInfo.first.size());
                 if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
                 return true;
             }

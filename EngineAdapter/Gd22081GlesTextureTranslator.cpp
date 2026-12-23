@@ -455,6 +455,18 @@ std::uint32_t Gd22081GlesTextureTranslator::getError() noexcept {
     return result;
 }
 
+bool Gd22081GlesTextureTranslator::textureStorage(
+    Name name, std::uint32_t& width, std::uint32_t& height) const noexcept {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = textures_.find(name);
+    if (name == 0 || it == textures_.end() || !it->second.allocated ||
+        it->second.width == 0 || it->second.height == 0)
+        return false;
+    width = it->second.width;
+    height = it->second.height;
+    return true;
+}
+
 std::uint32_t Gd22081GlesTextureTranslator::activeTextureUnit() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
     return activeTextureUnit_;

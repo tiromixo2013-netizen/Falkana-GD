@@ -603,6 +603,62 @@ void glUniform4fv(int location, int count, const float* value) {
             Bridge::instance().setError(0x0502);
     });
 }
+void glUniform1i(int location, int x) {
+    guarded([&] { if (!Bridge::instance().setUniform(location, &x, sizeof(x))) Bridge::instance().setError(0x0502); });
+}
+void glUniform2i(int location, int x, int y) {
+    const int values[2] = {x, y};
+    guarded([&] { if (!Bridge::instance().setUniform(location, values, sizeof(values))) Bridge::instance().setError(0x0502); });
+}
+void glUniform3i(int location, int x, int y, int z) {
+    const int values[3] = {x, y, z};
+    guarded([&] { if (!Bridge::instance().setUniform(location, values, sizeof(values))) Bridge::instance().setError(0x0502); });
+}
+void glUniform4i(int location, int x, int y, int z, int w) {
+    const int values[4] = {x, y, z, w};
+    guarded([&] { if (!Bridge::instance().setUniform(location, values, sizeof(values))) Bridge::instance().setError(0x0502); });
+}
+void glUniform1iv(int location, int count, const int* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / sizeof(int)) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * sizeof(int)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniform2iv(int location, int count, const int* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (2u * sizeof(int))) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 2u * sizeof(int)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniform3iv(int location, int count, const int* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (3u * sizeof(int))) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 3u * sizeof(int)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniform4iv(int location, int count, const int* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (4u * sizeof(int))) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 4u * sizeof(int)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniformMatrix3fv(int location, int count, unsigned char transpose, const float* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value) || transpose != 0) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (9u * sizeof(float))) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 9u * sizeof(float)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+
 void glUniformMatrix4fv(int location, int count, unsigned char transpose, const float* value) {
     guarded([&] {
         if (count < 0 || (count > 0 && !value) || transpose != 0) { Bridge::instance().setError(0x0501); return; }
@@ -704,6 +760,26 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glGetProgramiv);
     FALKANA_GLES_PROC(glGetProgramInfoLog);
     FALKANA_GLES_PROC(glGetUniformLocation);
+    FALKANA_GLES_PROC(glUniform1f);
+    FALKANA_GLES_PROC(glUniform2f);
+    FALKANA_GLES_PROC(glUniform3f);
+    FALKANA_GLES_PROC(glUniform4f);
+    FALKANA_GLES_PROC(glUniform1fv);
+    FALKANA_GLES_PROC(glUniform2fv);
+    FALKANA_GLES_PROC(glUniform3fv);
+    FALKANA_GLES_PROC(glUniform4fv);
+    FALKANA_GLES_PROC(glUniform1i);
+    FALKANA_GLES_PROC(glUniform2i);
+    FALKANA_GLES_PROC(glUniform3i);
+    FALKANA_GLES_PROC(glUniform4i);
+    FALKANA_GLES_PROC(glUniform1iv);
+    FALKANA_GLES_PROC(glUniform2iv);
+    FALKANA_GLES_PROC(glUniform3iv);
+    FALKANA_GLES_PROC(glUniform4iv);
+    FALKANA_GLES_PROC(glUniformMatrix3fv);
+    FALKANA_GLES_PROC(glUniformMatrix4fv);
+    FALKANA_GLES_PROC(glDrawArrays);
+    FALKANA_GLES_PROC(glDrawElements);
     FALKANA_GLES_PROC(glGenBuffers);
     FALKANA_GLES_PROC(glDeleteBuffers);
     FALKANA_GLES_PROC(glBindBuffer);

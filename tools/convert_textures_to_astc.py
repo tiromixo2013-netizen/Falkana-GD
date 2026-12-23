@@ -40,22 +40,26 @@ def wrap_astc_as_pvr(astc_data: bytes, expected_block: tuple[int, int] = (6, 6))
     return header + payload
 
 
-def should_include_astc(source_bytes: int, astc_bytes: int, only_if_smaller: bool) -> bool:
-    return not only_if_smaller or astc_bytes < source_bytes
+def validate_pvr_file(path: Path) -> None:
+    data = path.read_bytes()
+    if len(data) <= 52 or struct.unpack("<I", data[:4])[0] != PVR3_MAGIC:
+        raise ValueError(f"invalid or truncated PVR v3 ASTC file: {path}")
+    fields = struct.unpack("<IIQIIIIIIIII", data[:52])
+    if fields[2] != PVR_ASTC_6X6 or fields[5] <= 0 or fields[6] <= 0:
+        raise ValueError(f"PVR is not a valid ASTC 6x6 texture: {path}")
 
 
 def convert_one(source: Path, encoder: str, quality: str, force: bool,
-                only_if_smaller: bool = False) -> dict:
+                remove_originals: bool = False) -> dict:
     output = source.with_suffix(".astc.pvr")
     source_bytes = source.stat().st_size
     if output.exists() and not force:
+        validate_pvr_file(output)
         output_bytes = output.stat().st_size
-        if not should_include_astc(source_bytes, output_bytes, only_if_smaller):
-            output.unlink()
-            return {"source": str(source), "output": str(output), "status": "kept_original",
-                    "source_bytes": source_bytes, "output_bytes": 0,
-                    "candidate_bytes": output_bytes}
-        return {"source": str(source), "output": str(output), "status": "exists",
+        if remove_originals:
+            source.unlink()
+        return {"source": str(source), "output": str(output),
+                "status": "exists_original_removed" if remove_originals else "exists",
                 "source_bytes": source_bytes, "output_bytes": output_bytes}
     with tempfile.TemporaryDirectory(prefix="falkana-astc-") as temp_dir:
         astc_path = Path(temp_dir) / "texture.astc"
@@ -69,13 +73,12 @@ def convert_one(source: Path, encoder: str, quality: str, force: bool,
     finally:
         if temp_output.exists():
             temp_output.unlink()
+    validate_pvr_file(output)
     output_bytes = output.stat().st_size
-    if not should_include_astc(source_bytes, output_bytes, only_if_smaller):
-        output.unlink()
-        return {"source": str(source), "output": str(output), "status": "kept_original",
-                "source_bytes": source_bytes, "output_bytes": 0,
-                "candidate_bytes": output_bytes}
-    return {"source": str(source), "output": str(output), "status": "converted",
+    if remove_originals:
+        source.unlink()
+    return {"source": str(source), "output": str(output),
+            "status": "converted_original_removed" if remove_originals else "converted",
             "source_bytes": source_bytes, "output_bytes": output_bytes,
             "saved_bytes": source_bytes-output_bytes,
             "saved_percent": round((source_bytes-output_bytes)*100.0/source_bytes, 2) if source_bytes else 0.0}
@@ -88,8 +91,8 @@ def main() -> int:
     parser.add_argument("--block", default="6x6")
     parser.add_argument("--quality", default="-fastest")
     parser.add_argument("--force", action="store_true")
-    parser.add_argument("--only-if-smaller", action="store_true",
-                        help="keep the PNG/JPEG fallback and omit ASTC when ASTC would be larger")
+    parser.add_argument("--remove-originals", action="store_true",
+                        help="delete each PNG/JPEG only after its ASTC PVR has been validated")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     if args.block.lower() != "6x6":
@@ -105,24 +108,21 @@ def main() -> int:
         parser.error(f"no PNG/JPEG images found under {root}")
     results = []
     for source in sources:
-        result = convert_one(source, str(encoder), args.quality, args.force, args.only_if_smaller)
+        result = convert_one(source, str(encoder), args.quality, args.force, args.remove_originals)
         results.append(result)
         print(f"{result['status']}: {source} -> {result['output']} "
               f"({result['source_bytes']} -> {result['output_bytes']} bytes)")
-    included = [x for x in results if x["status"] in ("converted", "exists")]
+    astc_total = sum(x["output_bytes"] for x in results)
     src_total = sum(x["source_bytes"] for x in results)
-    included_source_total = sum(x["source_bytes"] for x in included)
-    astc_total = sum(x["output_bytes"] for x in included)
-    saved_bytes = included_source_total - astc_total
     report = {"format": "ASTC 6x6 LDR sRGB / PVR v3", "encoder": "Arm ASTC Encoder 5.4.0",
-              "quality": args.quality, "only_if_smaller": args.only_if_smaller,
-              "images_seen": len(results), "images_converted": sum(x["status"] == "converted" for x in results),
-              "images_astc_included": len(included),
-              "images_kept_original": sum(x["status"] == "kept_original" for x in results),
-              "source_bytes": src_total, "astc_source_bytes": included_source_total,
-              "astc_pvr_bytes": astc_total, "packaged_texture_bytes_before_zip": src_total + astc_total,
-              "saved_bytes_on_astc_eligible_assets": saved_bytes,
-              "saved_percent_on_astc_eligible_assets": round(saved_bytes*100.0/included_source_total, 2) if included_source_total else 0.0,
+              "quality": args.quality, "remove_originals": args.remove_originals,
+              "images_seen": len(results),
+              "images_converted": sum(x["status"].startswith("converted") for x in results),
+              "images_originals_removed": sum(x["status"].endswith("original_removed") for x in results),
+              "source_bytes": src_total, "astc_pvr_bytes": astc_total,
+              "packaged_texture_bytes_after_replacement": astc_total,
+              "net_storage_change_bytes": src_total - astc_total,
+              "net_storage_change_percent": round((src_total-astc_total)*100.0/src_total, 2) if src_total else 0.0,
               "files": results}
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

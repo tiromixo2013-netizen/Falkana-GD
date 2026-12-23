@@ -157,6 +157,43 @@ bool Gd22081GlesAbiBridge::drawElements(std::uint32_t mode, std::int32_t count,
     return true;
 }
 
+bool Gd22081GlesAbiBridge::setUniform(std::int32_t location, const void* data,
+                                           std::size_t size) {
+    if (location < 0) return true; // GLES ignores writes to an inactive uniform.
+    if (!data || size == 0) { setError(0x0501); return false; }
+    const auto program = shaderPrograms_.currentProgram();
+    if (program == 0) { setError(0x0502); return false; }
+    auto artifact = shaderPrograms_.linkedProgramArtifact(program);
+    if (!artifact) { setError(0x0502); return false; }
+    auto* state = static_cast<ax::ProgramState*>(artifact.get());
+    if (!state || !state->getProgram()) { setError(0x0502); return false; }
+    bool found = false;
+    for (const auto& [key, info] : state->getProgram()->getActiveUniformInfos()) {
+        (void)key;
+        if (info.location != location) continue;
+        found = true;
+        if (info.offset < 0 || info.cpuOffset < 0 || size > info.sizeBytes) {
+            setError(0x0502);
+            return false;
+        }
+        break;
+    }
+    if (!found) { setError(0x0501); return false; }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::SetUniform;
+    command.object = program;
+    command.first = static_cast<std::uint32_t>(location);
+    try {
+        command.payload.resize(size);
+        std::memcpy(command.payload.data(), data, size);
+    } catch (const std::bad_alloc&) {
+        setError(0x0505);
+        return false;
+    }
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
+    return true;
+}
+
 bool Gd22081GlesAbiBridge::scheduleFrame(ax::Renderer& renderer) {
     return Gd22081GraphicsBridgeRenderHook::scheduleFrame(renderer, commands_, executor_);
 }
@@ -507,10 +544,65 @@ void glGetProgramInfoLog(unsigned int program, int bufSize, int* length, char* i
 int glGetUniformLocation(unsigned int program, const char* name) {
     return guardedValue(-1, [&] {
         if (!name) { Bridge::instance().setError(0x0501); return -1; }
-        return Bridge::instance().shaderPrograms().getUniformLocation(program, name);
+        auto artifact = Bridge::instance().shaderPrograms().linkedProgramArtifact(program);
+        if (!artifact) return -1;
+        auto* state = static_cast<ax::ProgramState*>(artifact.get());
+        if (!state || !state->getProgram()) return -1;
+        return static_cast<int>(state->getUniformLocation(name).location);
     });
 }
 
+
+void glUniform1f(int location, float x) {
+    guarded([&] { if (!Bridge::instance().setUniform(location, &x, sizeof(x))) Bridge::instance().setError(0x0502); });
+}
+void glUniform2f(int location, float x, float y) {
+    const float values[2] = {x, y};
+    guarded([&] { if (!Bridge::instance().setUniform(location, values, sizeof(values))) Bridge::instance().setError(0x0502); });
+}
+void glUniform3f(int location, float x, float y, float z) {
+    const float values[3] = {x, y, z};
+    guarded([&] { if (!Bridge::instance().setUniform(location, values, sizeof(values))) Bridge::instance().setError(0x0502); });
+}
+void glUniform4f(int location, float x, float y, float z, float w) {
+    const float values[4] = {x, y, z, w};
+    guarded([&] { if (!Bridge::instance().setUniform(location, values, sizeof(values))) Bridge::instance().setError(0x0502); });
+}
+void glUniform1fv(int location, int count, const float* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * sizeof(float)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniform2fv(int location, int count, const float* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 2u * sizeof(float)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniform3fv(int location, int count, const float* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 3u * sizeof(float)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniform4fv(int location, int count, const float* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 4u * sizeof(float)))
+            Bridge::instance().setError(0x0502);
+    });
+}
+void glUniformMatrix4fv(int location, int count, unsigned char transpose, const float* value) {
+    guarded([&] {
+        if (count < 0 || (count > 0 && !value) || transpose != 0) { Bridge::instance().setError(0x0501); return; }
+        if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 16u * sizeof(float)))
+            Bridge::instance().setError(0x0502);
+    });
+}
 
 void glDrawArrays(unsigned int mode, int first, int count) {
     guarded([&] { if (!Bridge::instance().drawArrays(mode, first, count)) Bridge::instance().setError(0x0502); });

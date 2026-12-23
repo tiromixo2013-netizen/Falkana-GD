@@ -43,6 +43,20 @@ claim that the entire collision response or every callee has been reconstructed.
     specific responses (notably slope, ring, and teleport-related paths), so a future
     runtime must not precompute one static player rectangle for the whole pass.
 
+## Verified GameObject query slot identities
+
+The original `_ZTV10GameObject` primary address point is `0x011534b0`.
+Its relocation entries confirm:
+
+- `+0x520` at `0x011539d0` resolves to
+  `GameObject::getObjectRect()` at `0x006402e0`.
+- `+0x6f8` at `0x01153ba8` resolves to
+  `GameObject::getType()` at `0x00620894`.
+
+The collision routine uses these slots on original GameObject receivers.
+This establishes their base-class identities, not safe dispatch on Axmol
+objects or proof of derived overrides.
+
 ## Integration constraints
 
 - Spatial/chunk lookup may narrow the input set, but it must return candidates in the

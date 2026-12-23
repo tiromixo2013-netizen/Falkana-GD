@@ -46,7 +46,7 @@ def validate_pvr_data(data: bytes) -> tuple[int, int]:
     fields = struct.unpack("<IIQIIIIIIIII", data[:52])
     height, width, depth = fields[5], fields[6], fields[7]
     if (fields[2] != PVR_ASTC_6X6 or width <= 0 or height <= 0 or depth != 1 or
-            fields[8] != 1 or fields[9] != 1 or fields[10] < 1):
+            fields[8] != 1 or fields[9] != 1 or fields[10] != 1):
         raise ValueError("PVR is not a valid 2D ASTC 6x6 texture")
     expected_payload = math.ceil(width / 6) * math.ceil(height / 6) * 16
     if len(data) != 52 + fields[11] + expected_payload:

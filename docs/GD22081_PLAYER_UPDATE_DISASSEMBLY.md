@@ -1,0 +1,74 @@
+# PlayerObject::update and collision wrapper — ARM64 recovery notes
+
+## Exact recovered input
+
+This analysis is against the Library-recovered file:
+
+- `libcocos2dcpp.so`
+- SHA-256: `0926fc6ea6802128f057008b7840708c46765acb8df57d1968c966e41d72089d`
+- ELF Build ID: `ca621323d54c1d94f5f13a2778ce9c8baa31b9a8`
+- AArch64 ELF64, file size 19,077,352 bytes.
+
+An older branch analysis document records a different SHA-256 for a same-sized extraction. Treat that older hash as a separate artifact until the files are compared; do not silently merge their evidence. The Build ID matches the currently recovered file.
+
+## 1. PlayerObject::collidedWithObject(float, GameObject*, CCRect, bool)
+
+Native symbol:
+- ELF VA: `0x006387c4`
+- Size: 188 bytes (`0xbc`)
+- Mangled name: `_ZN12PlayerObject18collidedWithObjectEfP10GameObjectN7cocos2d6CCRectEb`
+
+Verified ARM64 behavior:
+1. Reads the original PlayerObject byte at `this + 0x99b` as the sideways-player flag.
+2. Copies the by-value `CCRect` argument to a local stack object using the original Cocos `CCRect` copy constructor.
+3. If `this[0x99b] == 0`, calls `PlayerObject::collidedWithObjectInternal(dt, object, copiedRect, skipPre)` at `0x0062ea78`.
+4. Otherwise calls `PlayerObject::handleRotatedObjectCollision(dt, object, copiedRect, skipPre)` at `0x00638738`.
+5. Returns the selected callee's boolean result.
+6. Checks the stack canary before returning.
+
+The community decompilation currently implements the four-argument overload as `return false;`. This is a confirmed missing source body, not a missing native implementation.
+
+**ABI correction:** the native mangled symbol takes `cocos2d::CCRect` by value. The community header declares this overload with `cocos2d::CCRect&`. That declaration does not match the Android ARM64 native ABI. A source restoration must correct the declaration/definition consistently and audit all call sites; do not silently preserve the reference signature and claim ABI parity.
+
+Related native routines:
+- `handleRotatedObjectCollision(float, GameObject*, CCRect, bool)`: `0x00638738`, 140 bytes.
+- `handleRotatedCollisionInternal(float, GameObject*, CCRect, bool, bool, bool)`: `0x006385c0`.
+- `collidedWithObjectInternal(float, GameObject*, CCRect, bool)`: `0x0062ea78`, 6768 bytes.
+
+The rotated helper copies the rectangle and forwards to `handleRotatedCollisionInternal` with its final two boolean flags set to false. Its exact body is not a substitute for the deeper collision routine.
+
+## 2. PlayerObject::update(float)
+
+Native symbol:
+- ELF VA: `0x0063f4d8`
+- Size: 3324 bytes (`0xcfc`)
+- Mangled name: `_ZN12PlayerObject6updateEf`
+
+The native body is present in the recovered ELF, while the public community `PlayerObject.cpp` has no matching definition.
+
+Verified initial control flow:
+- Reads the double at `this + 0x7e8` and compares it with zero.
+- In the non-negative path, reads current height at `this + 0xa70`, float state at `this + 0x7f4`, and another float at `this + 0x7f0`. It computes a bounded interpolation ratio and updates primary/secondary player colors through `GameToolbox::multipliedColorValue` and `PlayerObject::setSecondColor`.
+- Reads Y velocity at `this + 0x978` and clamps it against constants loaded from the function's literal pool. If additional player flags are set, it also clamps the value at `this + 0xac8`.
+- Several early-return paths check the byte at `this + 0x998`; the function uses a stack canary.
+- The later body calls the original movement/state helpers `updateStateVariables` (`0x00632174`), `updateJumpVariables` (`0x0062e528`), `updateJump` (`0x00634c40`), `updateMove` (`0x0062b290`), and other player helpers.
+- It also invokes original Cocos actions, particle-system methods, director/window-size access, texture-cache access and virtual methods. These are concrete compatibility dependencies, not optional rendering decoration.
+
+Confirmed direct call targets found in this function include:
+- Player routines: `updateStateVariables`, `updateJumpVariables`, `updateJump`, `updateMove`, `stopDashing`, `updateDashAnimation`, `levelFlipping`, `runNormalRotation`, `setSecondColor`, `flipMod`, `isFlying`, `getCurrentXVelocity`, `setYVelocity`, `addToYVelocity`.
+- GameObject: `getLastPosition`.
+- GameToolbox: `multipliedColorValue`.
+- Cocos services: `CCNode::runAction`, `CCNode::getActionByTag`, `CCNode::stopAllActions`, `CCSequence::create`, `CCDelayTime::create`, `CCCallFunc::create`, particle `stopSystem/resumeSystem`, `CCDirector::sharedDirector/getWinSize`, and `CCTextureCache::sharedTextureCache/addImage`.
+- Indirect calls through original vtables also occur; these require receiver-specific ABI verification.
+
+## 3. Integration decision
+
+Do not copy the ARM64 function bytes into Falkana, and do not invoke these addresses in the Vulkan-only runtime. The original ELF contains its Cocos implementation and a GLES dependency. The useful path is source restoration from the disassembly, with each Cocos operation redirected through the existing original-object compatibility boundary.
+
+For `collidedWithObject`, the top-level dispatch is small enough to restore as source once the by-value ABI declaration and helper declarations are reconciled.
+
+For `PlayerObject::update`, the full 3324-byte body is not yet a source port. Its Cocos action/particle/texture/window calls and indirect virtual dispatch must be mapped before an implementation can be considered safe. Do not replace it with a simplified update loop or a synthetic physics step.
+
+## Status
+
+This document records verified disassembly and source gaps. No claim is made that either function has yet been restored in the imported source tree, compiled into Falkana, or run in the Axmol Vulkan runtime.

@@ -91,6 +91,11 @@ bool AxmolGdLevelScene::hasCompleteGameplayAdapter() const noexcept {
     return _runtime && _runtime->hasSimulationCallbacks();
 }
 
+bool AxmolGdLevelScene::installGameplayAdapters(
+    gameplay::Gd22GameplayAdapterBundle::Providers providers) {
+    return _runtime && _runtime->installGameplayAdapters(std::move(providers));
+}
+
 bool AxmolGdLevelScene::init() {
     if (!ax::Scene::init())
         return false;
@@ -459,6 +464,12 @@ bool AxmolGdLevelScene::init() {
     }
 
     _renderedSpriteCount = rendered;
+
+    // Keep the decoded source objects alive for live gameplay providers.
+    // The spatial index stores source indices, so both structures must share
+    // this immutable document for the entire PlayLayer lifetime.
+    _levelDocument = std::make_unique<gameplay::GdLevelDocument>(
+        std::move(level.document));
     return true;
 }
 

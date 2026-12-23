@@ -3,6 +3,8 @@
 #include "axmol/scene/Scene.h"
 #include "axmol/2d/Label.h"
 #include "GdLevelSpatialIndex.h"
+#include "GdLevelDocument.h"
+#include "Gd22GameplayAdapterBundle.h"
 #include "Gd22SimulationPipeline.h"
 
 #include <cstddef>
@@ -30,6 +32,10 @@ public:
     bool installGameplayPhaseCallbacks(
         core::Gd22SimulationPipeline::PhaseCallbacks callbacks);
     bool hasCompleteGameplayAdapter() const noexcept;
+    bool installGameplayAdapters(gameplay::Gd22GameplayAdapterBundle::Providers providers);
+    const gameplay::GdLevelDocument* levelDocument() const noexcept {
+        return _levelDocument.get();
+    }
 
     bool queryCollisionCandidates(double playerWorldX,
                                   double collisionBehind,
@@ -46,6 +52,7 @@ public:
 
 private:
     std::unique_ptr<gameplay::GdLevelSpatialIndex> _levelSpatialIndex;
+    std::unique_ptr<gameplay::GdLevelDocument> _levelDocument;
     Gd22AxmolRuntime* _runtime{nullptr};
     ax::Label* _renderStatsLabel{nullptr};
     std::size_t _renderedSpriteCount{0};

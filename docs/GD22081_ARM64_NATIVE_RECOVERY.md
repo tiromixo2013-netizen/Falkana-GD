@@ -20,10 +20,10 @@ The following are real defined ARM64 functions in that exact ELF. Addresses are 
 
 | Function | ELF VA | Size | Meaning |
 |---|---:|---:|---|
-| `PlayerObject::update(float)` | `0x0063f4d8` | 3324 | Full native body exists; disassembly begins with player state/time/color/velocity handling and continues through the complete 0xCFC-byte function. |
+| `PlayerObject::update(float)` | `0x0063f4d8` | 3324 | Full native body exists; it is not present as a definition in the community PlayerObject.cpp. |
 | `PlayerObject::collidedWithObject(float, GameObject*, CCRect, bool)` | `0x006387c4` | 188 | Real wrapper body exists; copies CCRect, routes rotated-object case to `handleRotatedObjectCollision`, otherwise calls `collidedWithObjectInternal`. |
 | `PlayerObject::collidedWithObjectInternal(float, GameObject*, CCRect, bool)` | `0x0062ea78` | 6768 | Native collision response body. |
-| `PlayerObject::collidedWithSlopeInternal(float, GameObject*, bool)` | `0x006374a8` |  (see symbol table) | Native slope collision response body. |
+| `PlayerObject::collidedWithSlopeInternal(float, GameObject*, bool)` | `0x006374a8` | 4332 | Native slope collision response body. |
 | `GameObject::update(float)` | `0x00640284` | 4 | Native base implementation is a 4-byte body; do not replace with invented update logic. |
 | `GameObject::hasBeenActivatedByPlayer(PlayerObject*)` | `0x006207e8` | 8 | Weak base implementation. |
 | `EnhancedGameObject::hasBeenActivatedByPlayer(PlayerObject*)` | `0x00641c7c` | 92 | Derived override with real behavior. |
@@ -31,12 +31,13 @@ The following are real defined ARM64 functions in that exact ELF. Addresses are 
 | `GJBaseGameLayer::checkCollisions(PlayerObject*, float, bool)` | `0x00894970` | 3956 | Native player/object collision dispatcher. |
 | `GJBaseGameLayer::update(float)` | `0x0089d808` | 4392 | Native game-layer update body. |
 
-The symbol table is the authoritative source for exact function sizes. Re-check a row against the recovered ELF before using any copied size in code.
+Important ABI discrepancy: the community header/source declares the four-argument `PlayerObject::collidedWithObject` overload with `cocos2d::CCRect&`, while the native ELF symbol demangles as `cocos2d::CCRect` by value. Do not treat the community declaration as the Android ABI contract. The ARM64 wrapper receives the rectangle in the AArch64 aggregate/value calling convention and copies it before dispatching.
 
 ## Direct disassembly checks performed
 
-- `PlayerObject::update(float)` disassembled from `0x0063f4d8`; the prologue and first control-flow paths are present in the binary.
+- `PlayerObject::update(float)` disassembled from `0x0063f4d8`; the native body is 3324 bytes according to the ELF symbol table.
 - `PlayerObject::collidedWithObject(...)` disassembled from `0x006387c4`; the 188-byte wrapper body is present and calls the native internal collision routine at `0x0062ea78`.
+- The wrapper branches to `handleRotatedObjectCollision` when the player is sideways; otherwise it calls `collidedWithObjectInternal`.
 - `readelf -h`, `readelf -Ws`, `readelf -d`, and LLVM AArch64 disassembly were used against the recovered file.
 
 ## Integration implications for Falkana

@@ -11,6 +11,17 @@ namespace falkana::gd22081::abi {
 // Typed snapshot of only the original PlayerObject fields whose offsets and
 // scalar widths were confirmed in the 2.2081 ARM64 decompilation.
 // This is an ABI boundary helper, not a replacement PlayerObject.
+struct PlayerObjectFlyingSnapshot final {
+    bool ship{false};
+    bool bird{false};
+    bool swing{false};
+    bool flag99c{false};
+
+    // Exact PlayerObject::isFlying() predicate from the 2.2081 ARM64 body:
+    // ship || bird || swing || byte[0x99c].
+    bool isFlying() const noexcept { return ship || bird || swing || flag99c; }
+};
+
 struct PlayerObjectPhysicsSnapshot final {
     double gravity{0.0};
     double referenceHeight{0.0};
@@ -31,6 +42,19 @@ public:
     // byte range is null, truncated, or any field read would exceed it.
     // The caller must establish object identity/lifetime before constructing
     // OriginalObjectBytes; this reader cannot validate an arbitrary pointer.
+    static bool readFlying(const OriginalObjectBytes& bytes,
+                           PlayerObjectFlyingSnapshot& output) noexcept {
+        PlayerObjectFlyingSnapshot candidate{};
+        if (!readFlag(bytes, PlayerObjectField::IsShip, candidate.ship) ||
+            !readFlag(bytes, PlayerObjectField::IsBird, candidate.bird) ||
+            !readFlag(bytes, PlayerObjectField::IsSwing, candidate.swing) ||
+            !readFlag(bytes, PlayerObjectField::FallingFlag99c, candidate.flag99c)) {
+            return false;
+        }
+        output = candidate;
+        return true;
+    }
+
     static bool readPhysics(const OriginalObjectBytes& bytes,
                             PlayerObjectPhysicsSnapshot& output) noexcept {
         PlayerObjectPhysicsSnapshot candidate{};

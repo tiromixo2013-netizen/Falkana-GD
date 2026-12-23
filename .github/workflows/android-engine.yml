@@ -55,13 +55,18 @@ jobs:
           submodules: recursive
 
       - name: Download and verify original Geometry Dash 2.2081 APK assets
+        env:
+          GH_TOKEN: ${{ secrets.FALKANA_ASSETS_TOKEN }}
+          EXPECTED_SHA256: 51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0
         run: |
           set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "Missing repository secret FALKANA_ASSETS_TOKEN"; exit 2; }
           mkdir -p "$RUNNER_TEMP/original"
-          curl --location --retry 4 --retry-all-errors --fail --silent --show-error \
-            'https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1' \
-            -o "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk"
-          echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  $RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" | sha256sum -c -
+          gh release download gd-2.2081-original \
+            --repo "tiromixo2013-netizen/Falkana-GD-Assets" \
+            --pattern "Geometry_Dash_2.2081.apk" \
+            --dir "$RUNNER_TEMP/original"
+          echo "$EXPECTED_SHA256  $RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" | sha256sum -c -
           python3 tools/prepare_original_gd_assets.py \
             --apk "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" \
             --destination Content

@@ -256,7 +256,7 @@ void Gd22081GlesTextureTranslator::compressedTexImage2D(
             create.args[3] = fullMipLevels;
             create.args[4] = 1;
             create.args[5] = pixelFormat;
-            create.args[6] = FalkanaReadOnly;
+            create.args[6] = 0; // Sampled-only compressed texture; not a render target.
             create.args[7] = FalkanaTexture2D;
             batch.emplace_back(std::move(create));
             GraphicsCommand sampler{};

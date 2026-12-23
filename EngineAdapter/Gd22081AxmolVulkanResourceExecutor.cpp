@@ -2,12 +2,83 @@
 #include "Gd22081GlesTextureTranslator.h"
 #include "axmol/rhi/DepthStencilState.h"
 #include "axmol/rhi/RenderPassDesc.h"
+#include "axmol/rhi/PipelineDesc.h"
+#include "axmol/rhi/VertexLayout.h"
 #include <cstring>
 
 #include <limits>
 
 namespace falkana::engine {
 namespace {
+bool decodePrimitive(std::uint32_t mode, ax::rhi::PrimitiveType& out) {
+    switch (mode) {
+    case 0x0000: out = ax::rhi::PrimitiveType::POINT; return true;
+    case 0x0001: out = ax::rhi::PrimitiveType::LINE; return true;
+    case 0x0002: out = ax::rhi::PrimitiveType::LINE_LOOP; return true;
+    case 0x0003: out = ax::rhi::PrimitiveType::LINE_STRIP; return true;
+    case 0x0004: out = ax::rhi::PrimitiveType::TRIANGLE; return true;
+    case 0x0005: out = ax::rhi::PrimitiveType::TRIANGLE_STRIP; return true;
+    default: return false; // GLES TRIANGLE_FAN has no equivalent Axmol primitive.
+    }
+}
+
+bool decodeVertexFormat(const falkana::gd22081::VertexAttributeSnapshot& attr,
+                        ax::rhi::VertexElementType& out, std::size_t& elementBytes) {
+    if (attr.type == 0x1406) { // GL_FLOAT
+        switch (attr.size) {
+        case 1: out = ax::rhi::VertexElementType::FLOAT; elementBytes = 4; return true;
+        case 2: out = ax::rhi::VertexElementType::FLOAT2; elementBytes = 8; return true;
+        case 3: out = ax::rhi::VertexElementType::FLOAT3; elementBytes = 12; return true;
+        case 4: out = ax::rhi::VertexElementType::FLOAT4; elementBytes = 16; return true;
+        default: return false;
+        }
+    }
+    if (attr.type == 0x1401 && attr.size == 4) { // GL_UNSIGNED_BYTE x4
+        out = ax::rhi::VertexElementType::UBYTE4;
+        elementBytes = 4;
+        return true;
+    }
+    return false; // Other GLES formats need an explicit Vulkan vertex-format conversion.
+}
+
+bool validateVertexInput(const ax::ProgramState& state,
+                         const falkana::gd22081::GraphicsCommand& command,
+                         std::uint32_t& bufferName, std::size_t lastVertex) {
+    auto* layout = state.getVertexLayout();
+    if (!layout || layout->getBindings().empty() ||
+        command.vertexAttributeCount == 0 || command.vertexAttributeCount > 32)
+        return false;
+
+    bufferName = 0;
+    const auto& bindings = layout->getBindings();
+    for (const auto& binding : bindings) {
+        if (binding.index < 0 ||
+            static_cast<std::uint32_t>(binding.index) >= command.vertexAttributeCount)
+            return false;
+        const auto& attr = command.vertexAttributes[static_cast<std::size_t>(binding.index)];
+        if (!attr.defined || !attr.enabled || attr.buffer == 0 ||
+            attr.byteOffset > std::numeric_limits<unsigned int>::max())
+            return false;
+        ax::rhi::VertexElementType format{};
+        std::size_t elementBytes = 0;
+        if (!decodeVertexFormat(attr, format, elementBytes) ||
+            format != binding.format || attr.normalized != binding.needToBeNormallized ||
+            attr.byteOffset != binding.offset)
+            return false;
+        const auto stride = attr.stride ? attr.stride : static_cast<std::uint32_t>(elementBytes);
+        if (stride != layout->getStride())
+            return false;
+        if (bufferName && bufferName != attr.buffer)
+            return false;
+        bufferName = attr.buffer;
+        const auto* buffer = static_cast<const ax::rhi::Buffer*>(nullptr);
+        (void)buffer;
+        if (lastVertex > (std::numeric_limits<std::size_t>::max() - attr.byteOffset - elementBytes) / stride)
+            return false;
+    }
+    return bufferName != 0;
+}
+
 constexpr std::uint32_t GL_ARRAY_BUFFER_VALUE = 0x8892;
 constexpr std::uint32_t GL_ELEMENT_ARRAY_BUFFER_VALUE = 0x8893;
 constexpr std::uint32_t GL_STATIC_DRAW_VALUE = 0x88E4;
@@ -187,6 +258,55 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         if (!state || !state->getProgram() || !state->getProgram()->isValid())
             return false;
         activeProgramState_ = std::shared_ptr<ax::ProgramState>(artifact, state);
+        return true;
+    }
+
+    case GraphicsCommandType::DrawArrays:
+    case GraphicsCommandType::DrawElements: {
+        if (!activeProgramState_ || !activeProgramState_->getProgram() ||
+            !activeProgramState_->getProgram()->isValid())
+            return false;
+        ax::rhi::PrimitiveType primitive{};
+        if (!decodePrimitive(command.target, primitive))
+            return false;
+        auto* renderTarget = target ? target : context.getScreenRenderTarget();
+        if (!renderTarget)
+            return false;
+
+        std::uint32_t vertexBufferName = 0;
+        const std::size_t firstVertex = command.type == GraphicsCommandType::DrawArrays
+            ? command.first : 0;
+        const std::size_t lastVertex = command.count == 0
+            ? firstVertex : firstVertex + static_cast<std::size_t>(command.count) - 1;
+        if (command.count != 0 && lastVertex < firstVertex)
+            return false;
+        if (!validateVertexInput(*activeProgramState_, command, vertexBufferName, lastVertex))
+            return false;
+        auto* vertexBuffer = store_.findBuffer(vertexBufferName);
+        if (!vertexBuffer)
+            return false;
+        context.setVertexBuffer(vertexBuffer);
+
+        ax::PipelineDesc pipeline{};
+        pipeline.programState = activeProgramState_.get();
+        pipeline.vertexLayout = activeProgramState_->getVertexLayout();
+        context.updatePipelineState(renderTarget, pipeline, primitive);
+
+        if (command.type == GraphicsCommandType::DrawArrays) {
+            context.drawArrays(command.first, command.count);
+            return true;
+        }
+
+        if (command.indexType != 0x1403 || command.object == 0 ||
+            command.byteOffset % sizeof(std::uint16_t) != 0)
+            return false;
+        auto* indexBuffer = store_.findBuffer(command.object);
+        if (!indexBuffer || command.byteOffset > indexBuffer->getSize() ||
+            static_cast<std::size_t>(command.count) >
+                (indexBuffer->getSize() - command.byteOffset) / sizeof(std::uint16_t))
+            return false;
+        context.setIndexBuffer(indexBuffer);
+        context.drawElements(ax::rhi::IndexFormat::U_SHORT, command.count, command.byteOffset);
         return true;
     }
 

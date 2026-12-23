@@ -1,5 +1,8 @@
 #include "Gd22081AxmolVulkanResourceExecutor.h"
 #include "Gd22081GlesTextureTranslator.h"
+#include "axmol/rhi/DepthStencilState.h"
+#include "axmol/rhi/RenderPassDesc.h"
+#include <cstring>
 
 #include <limits>
 
@@ -190,6 +193,96 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             static_cast<float>(static_cast<std::int64_t>(command.args[1])),
             static_cast<float>(command.args[2]), static_cast<float>(command.args[3]));
         return true;
+
+
+    case GraphicsCommandType::SetRasterState: {
+        const auto op = command.args[0];
+        auto decodeCompare = [](std::uint64_t value, ax::rhi::CompareFunc& out) {
+            switch (value) {
+            case 0x0200: out = ax::rhi::CompareFunc::NEVER; return true;
+            case 0x0201: out = ax::rhi::CompareFunc::LESS; return true;
+            case 0x0202: out = ax::rhi::CompareFunc::EQUAL; return true;
+            case 0x0203: out = ax::rhi::CompareFunc::LESS_EQUAL; return true;
+            case 0x0204: out = ax::rhi::CompareFunc::GREATER; return true;
+            case 0x0205: out = ax::rhi::CompareFunc::NOT_EQUAL; return true;
+            case 0x0206: out = ax::rhi::CompareFunc::GREATER_EQUAL; return true;
+            case 0x0207: out = ax::rhi::CompareFunc::ALWAYS; return true;
+            default: return false;
+            }
+        };
+        auto decodeStencil = [](std::uint64_t value, ax::rhi::StencilOp& out) {
+            switch (value) {
+            case 0x1E00: out = ax::rhi::StencilOp::KEEP; return true;
+            case 0x0000: out = ax::rhi::StencilOp::ZERO; return true;
+            case 0x1E01: out = ax::rhi::StencilOp::REPLACE; return true;
+            case 0x150A: out = ax::rhi::StencilOp::INVERT; return true;
+            case 0x1E02: out = ax::rhi::StencilOp::INCREMENT_WRAP; return true;
+            case 0x1E03: out = ax::rhi::StencilOp::DECREMENT_WRAP; return true;
+            default: return false;
+            }
+        };
+        switch (op) {
+        case 0: if (command.args[1]) depthStencilDesc_.addFlag(ax::rhi::DepthStencilFlags::DEPTH_TEST);
+                else depthStencilDesc_.removeFlag(ax::rhi::DepthStencilFlags::DEPTH_TEST); break;
+        case 1: if (!decodeCompare(command.args[1], depthStencilDesc_.depthCompareFunc)) return false; break;
+        case 2: if (command.args[1]) depthStencilDesc_.addFlag(ax::rhi::DepthStencilFlags::DEPTH_WRITE);
+                else depthStencilDesc_.removeFlag(ax::rhi::DepthStencilFlags::DEPTH_WRITE); break;
+        case 3: if (command.args[1]) depthStencilDesc_.addFlag(ax::rhi::DepthStencilFlags::STENCIL_TEST);
+                else depthStencilDesc_.removeFlag(ax::rhi::DepthStencilFlags::STENCIL_TEST); break;
+        case 4: {
+            ax::rhi::CompareFunc compare{};
+            if (!decodeCompare(command.args[1], compare)) return false;
+            auto& face = depthStencilDesc_.frontFaceStencil;
+            face.stencilCompareFunc = compare;
+            face.readMask = static_cast<unsigned int>(command.args[3]);
+            context.setStencilReferenceValue(static_cast<std::uint32_t>(command.args[2]));
+            depthStencilDesc_.backFaceStencil = face;
+            break;
+        }
+        case 5:
+            depthStencilDesc_.frontFaceStencil.writeMask = static_cast<unsigned int>(command.args[1]);
+            depthStencilDesc_.backFaceStencil.writeMask = static_cast<unsigned int>(command.args[1]);
+            break;
+        case 6: {
+            ax::rhi::StencilOp fail{}, zfail{}, zpass{};
+            if (!decodeStencil(command.args[1], fail) ||
+                !decodeStencil(command.args[2], zfail) ||
+                !decodeStencil(command.args[3], zpass)) return false;
+            auto apply = [&](ax::rhi::StencilDesc& face) {
+                face.stencilFailureOp = fail; face.depthFailureOp = zfail;
+                face.depthStencilPassOp = zpass;
+            };
+            apply(depthStencilDesc_.frontFaceStencil);
+            apply(depthStencilDesc_.backFaceStencil);
+            break;
+        }
+        default: return false;
+        }
+        context.updateDepthStencilState(depthStencilDesc_);
+        return true;
+    }
+    case GraphicsCommandType::Clear: {
+        const auto mask = static_cast<std::uint32_t>(command.args[0]);
+        constexpr std::uint32_t Color = 0x00004000, Depth = 0x00000100, Stencil = 0x00000400;
+        if ((mask & ~(Color | Depth | Stencil)) != 0) return false;
+        auto* renderTarget = target ? target : context.getScreenRenderTarget();
+        if (!renderTarget) return false;
+        ax::rhi::RenderPassDesc desc{};
+        for (std::size_t i = 0; i < 4; ++i) {
+            const auto bits = static_cast<std::uint32_t>(command.args[i + 1]);
+            std::memcpy(&desc.clearColorValue[i], &bits, sizeof(bits));
+        }
+        const auto depthBits = static_cast<std::uint32_t>(command.args[5]);
+        std::memcpy(&desc.clearDepthValue, &depthBits, sizeof(depthBits));
+        desc.clearStencilValue = static_cast<float>(static_cast<std::int32_t>(command.args[6]));
+        desc.flags.clear = ax::rhi::TargetBufferFlags::NONE;
+        if (mask & Color) desc.flags.clear |= ax::rhi::TargetBufferFlags::COLOR;
+        if (mask & Depth) desc.flags.clear |= ax::rhi::TargetBufferFlags::DEPTH;
+        if (mask & Stencil) desc.flags.clear |= ax::rhi::TargetBufferFlags::STENCIL;
+        context.beginRenderPass(renderTarget, desc);
+        context.endRenderPass();
+        return true;
+    }
 
     case GraphicsCommandType::UploadTexture: {
         if (command.payload.empty() ||

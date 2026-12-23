@@ -111,7 +111,8 @@ bool Gd22081GlesAbiBridge::useProgram(std::uint32_t program) {
 bool Gd22081GlesAbiBridge::drawArrays(std::uint32_t mode, std::int32_t first,
                                                std::int32_t count) {
     if (first < 0 || count < 0) { setError(0x0501); return false; }
-    if (mode > 0x0005) { setError(0x0500); return false; }
+    if (mode == 0x0006) { setError(0x0502); return false; }
+    if (mode > 0x0006) { setError(0x0500); return false; }
     if (shaderPrograms_.currentProgram() == 0) { setError(0x0502); return false; }
     falkana::gd22081::GraphicsCommand command{};
     command.type = falkana::gd22081::GraphicsCommandType::DrawArrays;
@@ -132,8 +133,10 @@ bool Gd22081GlesAbiBridge::drawElements(std::uint32_t mode, std::int32_t count,
                                          std::uint32_t indexType, const void* indices) {
     constexpr std::uint32_t GL_UNSIGNED_SHORT_VALUE = 0x1403;
     if (count < 0) { setError(0x0501); return false; }
-    if (mode > 0x0005 || indexType != GL_UNSIGNED_SHORT_VALUE) {
-        setError(0x0500); return false;
+    if (mode == 0x0006) { setError(0x0502); return false; }
+    if (mode > 0x0006) { setError(0x0500); return false; }
+    if (indexType != GL_UNSIGNED_SHORT_VALUE) {
+        setError(indexType == 0x1401 ? 0x0502 : 0x0500); return false;
     }
     if (shaderPrograms_.currentProgram() == 0 || buffers_.boundElementBuffer() == 0) {
         setError(0x0502); return false;
@@ -571,6 +574,7 @@ void glUniform4f(int location, float x, float y, float z, float w) {
 void glUniform1fv(int location, int count, const float* value) {
     guarded([&] {
         if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (1u * sizeof(float))) { Bridge::instance().setError(0x0501); return; }
         if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * sizeof(float)))
             Bridge::instance().setError(0x0502);
     });
@@ -578,6 +582,7 @@ void glUniform1fv(int location, int count, const float* value) {
 void glUniform2fv(int location, int count, const float* value) {
     guarded([&] {
         if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (2u * sizeof(float))) { Bridge::instance().setError(0x0501); return; }
         if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 2u * sizeof(float)))
             Bridge::instance().setError(0x0502);
     });
@@ -585,6 +590,7 @@ void glUniform2fv(int location, int count, const float* value) {
 void glUniform3fv(int location, int count, const float* value) {
     guarded([&] {
         if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (3u * sizeof(float))) { Bridge::instance().setError(0x0501); return; }
         if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 3u * sizeof(float)))
             Bridge::instance().setError(0x0502);
     });
@@ -592,6 +598,7 @@ void glUniform3fv(int location, int count, const float* value) {
 void glUniform4fv(int location, int count, const float* value) {
     guarded([&] {
         if (count < 0 || (count > 0 && !value)) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (4u * sizeof(float))) { Bridge::instance().setError(0x0501); return; }
         if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 4u * sizeof(float)))
             Bridge::instance().setError(0x0502);
     });
@@ -599,6 +606,7 @@ void glUniform4fv(int location, int count, const float* value) {
 void glUniformMatrix4fv(int location, int count, unsigned char transpose, const float* value) {
     guarded([&] {
         if (count < 0 || (count > 0 && !value) || transpose != 0) { Bridge::instance().setError(0x0501); return; }
+        if (static_cast<std::size_t>(count) > std::numeric_limits<std::size_t>::max() / (16u * sizeof(float))) { Bridge::instance().setError(0x0501); return; }
         if (count > 0 && !Bridge::instance().setUniform(location, value, static_cast<std::size_t>(count) * 16u * sizeof(float)))
             Bridge::instance().setError(0x0502);
     });

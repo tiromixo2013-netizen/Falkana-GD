@@ -35,6 +35,14 @@ public:
                                   double collisionBehind,
                                   double collisionAhead,
                                   std::vector<std::size_t>& output) const;
+    bool queryCollisionCandidates(const gameplay::Rect& playerBounds,
+                                  double sweepDeltaX,
+                                  double broadPhasePadding,
+                                  double maxObjectReach,
+                                  std::vector<std::size_t>& output) const;
+    const gameplay::GdLevelSpatialIndex* levelSpatialIndex() const noexcept {
+        return _levelSpatialIndex.get();
+    }
 
 private:
     std::unique_ptr<gameplay::GdLevelSpatialIndex> _levelSpatialIndex;

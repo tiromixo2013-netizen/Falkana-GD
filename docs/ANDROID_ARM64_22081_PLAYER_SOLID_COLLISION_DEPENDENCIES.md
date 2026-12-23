@@ -118,6 +118,28 @@ do not call the slot on Axmol nodes or infer a universal object adapter from
 this single resolution.
 
 
+## Newly resolved GameObject adjusted-rectangle slot +0x528
+
+The adjusted-rectangle calls in `PlayerObject::collidedWithObjectInternal` pass
+an output `CCRect` buffer, two float arguments, and the GameObject receiver
+through vtable byte offset `+0x528`. The original ARM64 ELF resolves this slot:
+
+- Primary `GameObject` vtable symbol: `_ZTV10GameObject` at ELF VA
+  `0x011534a0`; primary address point: `0x011534b0`.
+- Address point + `0x528` is ELF VA `0x011539d8`; its relocation resolves
+  to `0x00647e88`.
+- Symbol `_ZN10GameObject13getObjectRectEff` identifies
+  `GameObject::getObjectRect(float, float)`, ELF VA `0x00647e88`, size
+  340 bytes.
+- This matches the decompiled call ABI: caller-provided rectangle output,
+  two float parameters, and the GameObject receiver.
+
+The existing contract name `GameObjectVSlot::GetObjectRectAdjusted = 0x528`
+is therefore grounded in the base GameObject vtable. This does not establish
+all derived overrides or permit dispatch on Axmol nodes; Falkana must provide
+a typed equivalent using its own verified object data.
+
+
 ## Exact GameObject vtable evidence for rectangle and type queries
 
 The same original ELF resolves the two collision-query slots used by the

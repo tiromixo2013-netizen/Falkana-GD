@@ -22,8 +22,11 @@ void TemporalHistoryBuffer::releaseTargets() noexcept {
     _height = 0;
     _readIndex = 0;
     _writeIndex = 0;
+    _previousReadIndex = 0;
     _hasFrameId = false;
     _historyValid = false;
+    _writeHasPrevious = false;
+    _previousValid = false;
     _active = false;
     _lastFrameId = 0;
     _activeFrameId = 0;

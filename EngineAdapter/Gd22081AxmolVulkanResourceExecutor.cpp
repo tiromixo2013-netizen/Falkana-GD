@@ -1,5 +1,6 @@
 #include "Gd22081AxmolVulkanResourceExecutor.h"
 #include "Gd22081GlesTextureTranslator.h"
+#include "Gd22081GlesVertexFormat.h"
 #include "axmol/rhi/DepthStencilState.h"
 #include "axmol/rhi/RenderPassDesc.h"
 #include "axmol/rhi/PipelineDesc.h"
@@ -29,32 +30,8 @@ bool decodePrimitive(std::uint32_t mode, ax::rhi::PrimitiveType& out) {
 
 bool readVertexScalar(const std::byte* source, std::uint32_t type,
                       bool normalized, float& value) {
-    switch (type) {
-    case 0x1406: std::memcpy(&value, source, sizeof(float)); return true; // FLOAT
-    case 0x1400: {
-        std::int8_t v{}; std::memcpy(&v, source, sizeof(v));
-        value = normalized ? (std::max)(-1.f, static_cast<float>(v) / 127.f)
-                           : static_cast<float>(v); return true;
-    }
-    case 0x1401: {
-        std::uint8_t v{}; std::memcpy(&v, source, sizeof(v));
-        value = normalized ? static_cast<float>(v) / 255.f : static_cast<float>(v); return true;
-    }
-    case 0x1402: {
-        std::int16_t v{}; std::memcpy(&v, source, sizeof(v));
-        value = normalized ? (std::max)(-1.f, static_cast<float>(v) / 32767.f)
-                           : static_cast<float>(v); return true;
-    }
-    case 0x1403: {
-        std::uint16_t v{}; std::memcpy(&v, source, sizeof(v));
-        value = normalized ? static_cast<float>(v) / 65535.f : static_cast<float>(v); return true;
-    }
-    case 0x140C: {
-        std::int32_t v{}; std::memcpy(&v, source, sizeof(v));
-        value = static_cast<float>(v) / 65536.f; return true;
-    }
-    default: return false;
-    }
+    return falkana::gd22081::Gd22081GlesVertexFormat::decodeScalar(
+        source, type, normalized, value);
 }
 
 bool packVertexInput(const Gd22081VulkanResourceStore& store, const ax::ProgramState& state,
@@ -390,35 +367,13 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
                                         static_cast<std::size_t>(command.count) * indexSize, source))
                 return false;
             if (triangleFan || command.indexType == 0x1401) {
-                std::vector<std::uint32_t> input;
-                input.reserve(command.count);
-                for (std::uint32_t i = 0; i < command.count; ++i) {
-                    std::uint32_t value = 0;
-                    if (command.indexType == 0x1401)
-                        value = std::to_integer<std::uint8_t>(source[i]);
-                    else {
-                        std::uint16_t shortValue{};
-                        std::memcpy(&shortValue, source.data() + i * sizeof(shortValue), sizeof(shortValue));
-                        value = shortValue;
-                    }
-                    input.push_back(value);
-                    maxVertex = (std::max)(maxVertex, static_cast<std::size_t>(value));
-                }
-                if (triangleFan) {
-                    if (input.size() >= 3) {
-                        convertedIndices.reserve((input.size() - 2) * 3);
-                        for (std::size_t i = 1; i + 1 < input.size(); ++i) {
-                            convertedIndices.push_back(input[0]);
-                            convertedIndices.push_back(input[i]);
-                            convertedIndices.push_back(input[i + 1]);
-                        }
-                    }
-                    drawIndexFormat = ax::rhi::IndexFormat::U_INT;
-                } else {
-                    convertedIndices.reserve(input.size());
-                    for (auto value : input) convertedIndices.push_back(value);
-                    drawIndexFormat = ax::rhi::IndexFormat::U_INT;
-                }
+                std::uint32_t maxIndex = 0;
+                if (!falkana::gd22081::Gd22081GlesIndexFormat::decode(
+                        source, command.indexType, command.count, triangleFan,
+                        convertedIndices, maxIndex))
+                    return false;
+                maxVertex = maxIndex;
+                drawIndexFormat = ax::rhi::IndexFormat::U_INT;
             } else {
                 for (std::uint32_t i = 0; i < command.count; ++i) {
                     std::uint16_t value{};

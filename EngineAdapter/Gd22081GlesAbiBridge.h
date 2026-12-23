@@ -26,6 +26,9 @@ public:
 
     bool scheduleFrame(ax::Renderer& renderer);
     bool useProgram(std::uint32_t program);
+    bool drawArrays(std::uint32_t mode, std::int32_t first, std::int32_t count);
+    bool drawElements(std::uint32_t mode, std::int32_t count,
+                      std::uint32_t indexType, const void* indices);
     std::uint32_t getError() noexcept;
     void setError(std::uint32_t error) noexcept;
     void viewport(int x, int y, int width, int height);
@@ -115,6 +118,8 @@ FALKANA_GLES_EXPORT void glUseProgram(unsigned int program);
 FALKANA_GLES_EXPORT void glGetProgramiv(unsigned int program, unsigned int pname, int* params);
 FALKANA_GLES_EXPORT void glGetProgramInfoLog(unsigned int program, int bufSize, int* length, char* infoLog);
 FALKANA_GLES_EXPORT int glGetUniformLocation(unsigned int program, const char* name);
+FALKANA_GLES_EXPORT void glDrawArrays(unsigned int mode, int first, int count);
+FALKANA_GLES_EXPORT void glDrawElements(unsigned int mode, int count, unsigned int type, const void* indices);
 FALKANA_GLES_EXPORT void glViewport(int x, int y, int width, int height);
 FALKANA_GLES_EXPORT void glScissor(int x, int y, int width, int height);
 FALKANA_GLES_EXPORT void glEnable(unsigned int capability);

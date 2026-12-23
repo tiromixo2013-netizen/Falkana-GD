@@ -84,7 +84,7 @@ Gd22081GlesAbiBridge::Gd22081GlesAbiBridge()
           return falkana::gd22081::GlesCompileResult{
               true, {}, std::move(retainedProgramState)};
       }),
-      executor_(resources_, shaderPrograms_, vertexInput_) {}
+      executor_(resources_, shaderPrograms_) {}
 
 Gd22081GlesAbiBridge& Gd22081GlesAbiBridge::instance() {
     static Gd22081GlesAbiBridge bridge;
@@ -119,6 +119,12 @@ bool Gd22081GlesAbiBridge::drawArrays(std::uint32_t mode, std::int32_t first,
     command.target = mode;
     command.first = static_cast<std::uint32_t>(first);
     command.count = static_cast<std::uint32_t>(count);
+    command.vertexAttributeCount = vertexInput_.maxAttributes();
+    for (std::uint32_t i = 0; i < command.vertexAttributeCount; ++i) {
+        const auto state = vertexInput_.attribute(i);
+        command.vertexAttributes[i] = {state.buffer, state.size, state.type, state.stride,
+            state.byteOffset, state.normalized, state.enabled, state.defined};
+    }
     if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
     return true;
 }
@@ -140,6 +146,12 @@ bool Gd22081GlesAbiBridge::drawElements(std::uint32_t mode, std::int32_t count,
     command.count = static_cast<std::uint32_t>(count);
     command.indexType = indexType;
     command.byteOffset = static_cast<std::size_t>(offset);
+    command.vertexAttributeCount = vertexInput_.maxAttributes();
+    for (std::uint32_t i = 0; i < command.vertexAttributeCount; ++i) {
+        const auto state = vertexInput_.attribute(i);
+        command.vertexAttributes[i] = {state.buffer, state.size, state.type, state.stride,
+            state.byteOffset, state.normalized, state.enabled, state.defined};
+    }
     if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
     return true;
 }

@@ -89,6 +89,39 @@ void Gd22081GlesAbiBridge::setScissorEnabled(bool enabled) {
     scissorEnabled_ = enabled;
 }
 
+
+void Gd22081GlesAbiBridge::rasterState(std::uint64_t operation, std::uint64_t a,
+                                       std::uint64_t b, std::uint64_t c) {
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::SetRasterState;
+    command.args[0] = operation;
+    command.args[1] = a;
+    command.args[2] = b;
+    command.args[3] = c;
+    if (!commands_.submit(std::move(command))) setError(0x0505);
+}
+
+void Gd22081GlesAbiBridge::clear(std::uint32_t mask) {
+    constexpr std::uint32_t Color = 0x00004000;
+    constexpr std::uint32_t Depth = 0x00000100;
+    constexpr std::uint32_t Stencil = 0x00000400;
+    if ((mask & ~(Color | Depth | Stencil)) != 0) { setError(0x0500); return; }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::Clear;
+    command.args[0] = mask;
+    std::lock_guard<std::mutex> lock(rasterMutex_);
+    for (std::size_t i = 0; i < 4; ++i) {
+        std::uint32_t bits{};
+        std::memcpy(&bits, &clearColor_[i], sizeof(bits));
+        command.args[i + 1] = bits;
+    }
+    std::uint32_t depthBits{};
+    std::memcpy(&depthBits, &clearDepth_, sizeof(depthBits));
+    command.args[5] = depthBits;
+    command.args[6] = static_cast<std::uint32_t>(clearStencil_);
+    if (!commands_.submit(std::move(command))) setError(0x0505);
+}
+
 bool Gd22081GlesAbiBridge::scissorEnabled() const noexcept {
     std::lock_guard<std::mutex> lock(rasterMutex_);
     return scissorEnabled_;
@@ -131,6 +164,8 @@ constexpr unsigned int GL_VIEWPORT_VALUE = 0x0BA2;
 constexpr unsigned int GL_SCISSOR_BOX_VALUE = 0x0C10;
 constexpr unsigned int GL_SCISSOR_TEST_VALUE = 0x0C11;
 constexpr unsigned int GL_UNPACK_ALIGNMENT_VALUE = 0x0CF5;
+constexpr unsigned int GL_DEPTH_TEST_VALUE = 0x0B71;
+constexpr unsigned int GL_STENCIL_TEST_VALUE = 0x0B90;
 const unsigned char kVendor[] = "Falkana";
 const unsigned char kRenderer[] = "Axmol Vulkan 1.1";
 const unsigned char kVersion[] = "OpenGL ES 2.0 compatibility ABI (Vulkan translation)";
@@ -331,16 +366,59 @@ void glScissor(int x, int y, int width, int height) {
     guarded([&] { Bridge::instance().scissor(x, y, width, height); });
 }
 void glEnable(unsigned int capability) {
-    if (capability != GL_SCISSOR_TEST_VALUE) { Bridge::instance().setError(0x0500); return; }
-    guarded([&] { Bridge::instance().setScissorEnabled(true); });
+    if (capability == GL_SCISSOR_TEST_VALUE) { guarded([&] { Bridge::instance().setScissorEnabled(true); }); return; }
+    if (capability == GL_DEPTH_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(0, 1); }); return; }
+    if (capability == GL_STENCIL_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(3, 1); }); return; }
+    Bridge::instance().setError(0x0500);
 }
 void glDisable(unsigned int capability) {
-    if (capability != GL_SCISSOR_TEST_VALUE) { Bridge::instance().setError(0x0500); return; }
-    guarded([&] { Bridge::instance().setScissorEnabled(false); });
+    if (capability == GL_SCISSOR_TEST_VALUE) { guarded([&] { Bridge::instance().setScissorEnabled(false); }); return; }
+    if (capability == GL_DEPTH_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(0, 0); }); return; }
+    if (capability == GL_STENCIL_TEST_VALUE) { guarded([&] { Bridge::instance().rasterState(3, 0); }); return; }
+    Bridge::instance().setError(0x0500);
 }
 unsigned char glIsEnabled(unsigned int capability) {
-    if (capability != GL_SCISSOR_TEST_VALUE) { Bridge::instance().setError(0x0500); return 0; }
-    return Bridge::instance().scissorEnabled() ? 1 : 0;
+    if (capability == GL_SCISSOR_TEST_VALUE) return Bridge::instance().scissorEnabled() ? 1 : 0;
+    if (capability == GL_DEPTH_TEST_VALUE || capability == GL_STENCIL_TEST_VALUE)
+        return 0; // query readback is not yet backed by the executor's live state.
+    Bridge::instance().setError(0x0500); return 0;
+}
+
+
+void glClearColor(float r, float g, float b, float a) {
+    guarded([&] {
+        auto& bridge = Bridge::instance();
+        // GLES clamps clear color to [0,1].
+        std::lock_guard<std::mutex> lock(bridge.rasterMutex_);
+        bridge.clearColor_[0] = std::clamp(r, 0.f, 1.f);
+        bridge.clearColor_[1] = std::clamp(g, 0.f, 1.f);
+        bridge.clearColor_[2] = std::clamp(b, 0.f, 1.f);
+        bridge.clearColor_[3] = std::clamp(a, 0.f, 1.f);
+    });
+}
+void glClearDepthf(float depth) {
+    guarded([&] {
+        auto& bridge = Bridge::instance();
+        std::lock_guard<std::mutex> lock(bridge.rasterMutex_);
+        bridge.clearDepth_ = std::clamp(depth, 0.f, 1.f);
+    });
+}
+void glClearStencil(int stencil) {
+    guarded([&] {
+        auto& bridge = Bridge::instance();
+        std::lock_guard<std::mutex> lock(bridge.rasterMutex_);
+        bridge.clearStencil_ = stencil;
+    });
+}
+void glClear(unsigned int mask) { guarded([&] { Bridge::instance().clear(mask); }); }
+void glDepthFunc(unsigned int func) { guarded([&] { Bridge::instance().rasterState(1, func); }); }
+void glDepthMask(unsigned char flag) { guarded([&] { Bridge::instance().rasterState(2, flag ? 1u : 0u); }); }
+void glStencilFunc(unsigned int func, int ref, unsigned int mask) {
+    guarded([&] { Bridge::instance().rasterState(4, func, static_cast<std::uint32_t>(ref), mask); });
+}
+void glStencilMask(unsigned int mask) { guarded([&] { Bridge::instance().rasterState(5, mask); }); }
+void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass) {
+    guarded([&] { Bridge::instance().rasterState(6, fail, zfail, zpass); });
 }
 
 void* falkanaGetGlesProcAddress(const char* name) {
@@ -351,6 +429,15 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glEnable);
     FALKANA_GLES_PROC(glDisable);
     FALKANA_GLES_PROC(glIsEnabled);
+    FALKANA_GLES_PROC(glClearColor);
+    FALKANA_GLES_PROC(glClearDepthf);
+    FALKANA_GLES_PROC(glClearStencil);
+    FALKANA_GLES_PROC(glClear);
+    FALKANA_GLES_PROC(glDepthFunc);
+    FALKANA_GLES_PROC(glDepthMask);
+    FALKANA_GLES_PROC(glStencilFunc);
+    FALKANA_GLES_PROC(glStencilMask);
+    FALKANA_GLES_PROC(glStencilOp);
     FALKANA_GLES_PROC(glCreateShader);
     FALKANA_GLES_PROC(glDeleteShader);
     FALKANA_GLES_PROC(glShaderSource);

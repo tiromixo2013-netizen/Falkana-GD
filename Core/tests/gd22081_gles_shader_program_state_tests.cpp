@@ -14,6 +14,7 @@ int main() {
                                      source.find("bad") == std::string_view::npos ? "" : "synthetic compile failure"};
         },
         [](std::string_view vertex, std::string_view fragment,
+           const std::shared_ptr<void>&, const std::shared_ptr<void>&,
            const std::map<std::string, std::uint32_t>& bindings) {
             const bool valid = !vertex.empty() && !fragment.empty() &&
                                bindings.count("a_position") == 1 &&
@@ -48,6 +49,33 @@ int main() {
     assert(artifactState.shaderSource(artifactShader, 1, artifactSource));
     assert(!artifactState.shaderCompiledArtifact(artifactShader));
     assert(*artifact == 42); // outstanding linker snapshots remain valid
+
+    // The linker receives immutable snapshots of both compiled stage payloads.
+    bool linkerSawArtifacts = false;
+    Gd22081GlesShaderProgramState artifactLinkState(
+        [](GlesShaderStage stage, std::string_view) {
+            const int value = stage == GlesShaderStage::Vertex ? 11 : 22;
+            return GlesCompileResult{true, {}, std::static_pointer_cast<void>(std::make_shared<int>(value))};
+        },
+        [&linkerSawArtifacts](std::string_view, std::string_view,
+                              const std::shared_ptr<void>& vertexArtifact,
+                              const std::shared_ptr<void>& fragmentArtifact,
+                              const std::map<std::string, std::uint32_t>&) {
+            const auto vertexValue = std::static_pointer_cast<int>(vertexArtifact);
+            const auto fragmentValue = std::static_pointer_cast<int>(fragmentArtifact);
+            linkerSawArtifacts = vertexValue && fragmentValue &&
+                                 *vertexValue == 11 && *fragmentValue == 22;
+            return GlesCompileResult{linkerSawArtifacts, {}};
+        });
+    const auto als = artifactLinkState.createShader(GlesShaderStage::Vertex);
+    const auto ars = artifactLinkState.createShader(GlesShaderStage::Fragment);
+    assert(artifactLinkState.shaderSource(als, 1, artifactSource));
+    assert(artifactLinkState.shaderSource(ars, 1, artifactSource));
+    assert(artifactLinkState.compileShader(als) && artifactLinkState.compileShader(ars));
+    const auto alp = artifactLinkState.createProgram();
+    assert(artifactLinkState.attachShader(alp, als) && artifactLinkState.attachShader(alp, ars));
+    assert(artifactLinkState.linkProgram(alp) && artifactLinkState.programLinkStatus(alp));
+    assert(linkerSawArtifacts);
 
     // The compiler callback may query or mutate the state without deadlocking.
     Gd22081GlesShaderProgramState* reentrantPtr = nullptr;
@@ -89,6 +117,7 @@ int main() {
     Gd22081GlesShaderProgramState reentrantLinker(
         [](GlesShaderStage, std::string_view) { return GlesCompileResult{true, {}}; },
         [&linkerStatePtr](std::string_view vertex, std::string_view fragment,
+                          const std::shared_ptr<void>&, const std::shared_ptr<void>&,
                           const std::map<std::string, std::uint32_t>&) {
             assert(linkerStatePtr != nullptr);
             (void)linkerStatePtr->programInfoLog(1);

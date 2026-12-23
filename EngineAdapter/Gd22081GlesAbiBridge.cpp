@@ -1117,7 +1117,7 @@ void glStencilFunc(unsigned int func, int ref, unsigned int mask) {
 }
 void glStencilMask(unsigned int mask) { guarded([&] { Bridge::instance().rasterState(5, mask); }); }
 void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass) {
-    const auto valid = [](unsigned int v) { return v == 0x1E00u || v == 0x0000u || v == 0x1E01u || v == 0x150Au; };
+    const auto valid = [](unsigned int v) { return v == 0x1E00u || v == 0x0000u || v == 0x1E01u || v == 0x150Au || v == 0x1E02u || v == 0x1E03u; };
     const auto known = [](unsigned int v) { return v == 0x1E00u || v == 0x0000u || v == 0x1E01u || v == 0x150Au || v == 0x1E02u || v == 0x1E03u; };
     if (!known(fail) || !known(zfail) || !known(zpass)) { Bridge::instance().setError(0x0500); return; }
     if (!valid(fail) || !valid(zfail) || !valid(zpass)) { Bridge::instance().setError(0x0502); return; }

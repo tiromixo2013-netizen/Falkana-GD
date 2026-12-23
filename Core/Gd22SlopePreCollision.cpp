@@ -1,6 +1,6 @@
 #include "Gd22SlopePreCollision.h"
 
-#include <algorithm>
+#include <cmath>
 
 namespace falkana::gameplay {
 namespace {

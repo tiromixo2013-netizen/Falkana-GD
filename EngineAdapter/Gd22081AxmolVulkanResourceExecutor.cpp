@@ -43,13 +43,14 @@ bool decodeVertexFormat(const falkana::gd22081::VertexAttributeSnapshot& attr,
 
 bool validateVertexInput(const ax::ProgramState& state,
                          const falkana::gd22081::GraphicsCommand& command,
-                         std::uint32_t& bufferName, std::size_t lastVertex) {
+                         std::uint32_t& bufferName, std::size_t lastVertex, std::size_t& requiredBytes) {
     auto* layout = state.getVertexLayout();
     if (!layout || layout->getBindings().empty() ||
         command.vertexAttributeCount == 0 || command.vertexAttributeCount > 32)
         return false;
 
     bufferName = 0;
+    requiredBytes = 0;
     const auto& bindings = layout->getBindings();
     for (const auto& binding : bindings) {
         if (binding.index < 0 ||
@@ -71,10 +72,10 @@ bool validateVertexInput(const ax::ProgramState& state,
         if (bufferName && bufferName != attr.buffer)
             return false;
         bufferName = attr.buffer;
-        const auto* buffer = static_cast<const ax::rhi::Buffer*>(nullptr);
-        (void)buffer;
-        if (lastVertex > (std::numeric_limits<std::size_t>::max() - attr.byteOffset - elementBytes) / stride)
+        if (attr.byteOffset > std::numeric_limits<std::size_t>::max() - elementBytes ||
+            lastVertex > (std::numeric_limits<std::size_t>::max() - attr.byteOffset - elementBytes) / stride)
             return false;
+        requiredBytes = (std::max)(requiredBytes, attr.byteOffset + lastVertex * stride + elementBytes);
     }
     return bufferName != 0;
 }
@@ -275,16 +276,17 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
             return false;
 
         std::uint32_t vertexBufferName = 0;
+        std::size_t requiredVertexBytes = 0;
         const std::size_t firstVertex = command.type == GraphicsCommandType::DrawArrays
             ? command.first : 0;
         const std::size_t lastVertex = command.count == 0
             ? firstVertex : firstVertex + static_cast<std::size_t>(command.count) - 1;
         if (command.count != 0 && lastVertex < firstVertex)
             return false;
-        if (!validateVertexInput(*activeProgramState_, command, vertexBufferName, lastVertex))
+        if (!validateVertexInput(*activeProgramState_, command, vertexBufferName, lastVertex, requiredVertexBytes))
             return false;
         auto* vertexBuffer = store_.findBuffer(vertexBufferName);
-        if (!vertexBuffer)
+        if (!vertexBuffer || requiredVertexBytes > vertexBuffer->getSize())
             return false;
         context.setVertexBuffer(vertexBuffer);
 

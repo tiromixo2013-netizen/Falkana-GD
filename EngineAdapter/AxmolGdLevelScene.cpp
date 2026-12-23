@@ -112,19 +112,40 @@ bool AxmolGdLevelScene::init() {
     if (!frames)
         return false;
 
-    // Prefer ASTC 6x6 PVR atlases on supported Vulkan devices; keep PNG fallback.
+    // The package contains ASTC-only texture assets. Refuse to continue on a
+    // device/driver that cannot sample ASTC rather than silently trying files
+    // that were intentionally removed from the package.
     const auto textureStatus = AxmolTextureCompressionProbe::query();
+    if (!textureStatus.capabilities.astcLdr) {
+        auto error = ax::Label::createWithSystemFont(
+            "Falkana requires Vulkan ASTC LDR texture support.",
+            "sans-serif", 18.0f);
+        if (error) {
+            error->setPosition(director->getVisibleSize() * 0.5f);
+            addChild(error);
+        }
+        return true;
+    }
     const AxmolTextureAssetLoader textureLoader(textureStatus.capabilities);
     const auto loadAtlas = [&](std::string_view plist, std::string_view base) {
         std::string loadedPath;
-        if (auto* texture = textureLoader.load(base, &loadedPath)) {
-            frames->addSpriteFramesWithFile(plist, texture);
-            return;
-        }
-        frames->addSpriteFramesWithFile(plist);
+        auto* texture = textureLoader.load(base, &loadedPath);
+        if (!texture)
+            return false;
+        frames->addSpriteFramesWithFile(plist, texture);
+        return true;
     };
-    loadAtlas("GJ_GameSheet.plist", "GJ_GameSheet");
-    loadAtlas("GJ_GameSheet02.plist", "GJ_GameSheet02");
+    if (!loadAtlas("GJ_GameSheet.plist", "GJ_GameSheet") ||
+        !loadAtlas("GJ_GameSheet02.plist", "GJ_GameSheet02")) {
+        auto error = ax::Label::createWithSystemFont(
+            "Could not load required ASTC sprite atlases.",
+            "sans-serif", 18.0f);
+        if (error) {
+            error->setPosition(director->getVisibleSize() * 0.5f);
+            addChild(error);
+        }
+        return true;
+    }
 
     auto level = AxmolGdLevelLoader::loadBuiltIn(1);
     if (!level) {

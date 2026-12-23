@@ -105,10 +105,14 @@ void Gd22AxmolRuntime::clearPhaseCallbacks() {
 
 bool Gd22AxmolRuntime::installGameplayAdapters(
     gameplay::Gd22GameplayAdapterBundle::Providers providers) {
+    if (!providers.currentTimewarp)
+        return false;
     auto callbacks = _callbacks;
+    auto readTimewarp = providers.currentTimewarp;
     if (!_gameplayAdapters.bind(callbacks, std::move(providers)))
         return false;
     _callbacks = std::move(callbacks);
+    _timewarpProvider = std::move(readTimewarp);
     return true;
 }
 

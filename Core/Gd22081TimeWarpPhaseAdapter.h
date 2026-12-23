@@ -24,6 +24,8 @@ public:
               InputProvider inputProvider,
               OutputConsumer outputConsumer);
 
+    bool lastStepValid() const noexcept { return lastStepValid_; }
+
     const gd22081::abi::Gd22081TimeWarpResult& lastResult() const noexcept {
         return lastResult_;
     }
@@ -34,6 +36,7 @@ private:
     InputProvider inputProvider_;
     OutputConsumer outputConsumer_;
     gd22081::abi::Gd22081TimeWarpResult lastResult_{};
+    bool lastStepValid_{false};
 };
 
 } // namespace falkana::gameplay

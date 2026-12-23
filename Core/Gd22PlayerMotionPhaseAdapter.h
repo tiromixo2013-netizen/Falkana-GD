@@ -36,6 +36,9 @@ public:
     bool bind(core::Gd22SimulationPipeline::PhaseCallbacks& callbacks,
               InputProvider inputProvider, OutputConsumer outputConsumer);
 
+    bool lastSampleValid() const noexcept { return lastSampleValid_; }
+    bool lastUpdateValid() const noexcept { return lastUpdateValid_; }
+
     const Gd22PlayerMotionFrameOutput& lastOutput() const noexcept {
         return output_;
     }
@@ -49,6 +52,8 @@ private:
     Gd22PlayerMotionFrameInput pending_{};
     Gd22PlayerMotionFrameOutput output_{};
     bool pendingValid_{false};
+    bool lastSampleValid_{false};
+    bool lastUpdateValid_{false};
 };
 
 } // namespace falkana::gameplay

@@ -26,6 +26,7 @@ bool Gd22PlayerMotionPhaseAdapter::bind(
 void Gd22PlayerMotionPhaseAdapter::sample(
     const core::Gd22PhaseContext& context) {
     pendingValid_ = false;
+    lastSampleValid_ = false;
     output_ = {};
     Gd22PlayerMotionFrameInput candidate;
     if (!inputProvider_(context, candidate) ||
@@ -35,10 +36,12 @@ void Gd22PlayerMotionPhaseAdapter::sample(
     }
     pending_ = candidate;
     pendingValid_ = true;
+    lastSampleValid_ = true;
 }
 
 void Gd22PlayerMotionPhaseAdapter::update(
     const core::Gd22PhaseContext& context) {
+    lastUpdateValid_ = false;
     if (!pendingValid_ || !outputConsumer_)
         return;
 
@@ -84,6 +87,7 @@ void Gd22PlayerMotionPhaseAdapter::update(
     }
     output_ = next;
     pendingValid_ = false;
+    lastUpdateValid_ = true;
 }
 
 } // namespace falkana::gameplay

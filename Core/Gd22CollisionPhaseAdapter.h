@@ -65,6 +65,8 @@ public:
               InputProvider inputProvider,
               OutputConsumer outputConsumer);
 
+    bool lastStepValid() const noexcept { return lastStepValid_; }
+
     const Gd22CollisionFrameOutput& lastOutput() const noexcept {
         return output_;
     }
@@ -78,6 +80,7 @@ private:
     OutputConsumer outputConsumer_;
     Gd22CollisionFrameOutput output_{};
     bool providerFailed_{false};
+    bool lastStepValid_{false};
 };
 
 } // namespace falkana::gameplay

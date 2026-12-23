@@ -5,6 +5,7 @@
 #include "Gd22PlayerMotionPhaseAdapter.h"
 #include "Gd22081TimeWarpPhaseAdapter.h"
 
+#include <functional>
 #include <vector>
 
 namespace falkana::gameplay {
@@ -22,6 +23,8 @@ public:
         Gd22CollisionPhaseAdapter::OutputConsumer collisionOutput;
         Gd22PlayerMotionPhaseAdapter::InputProvider playerInput;
         Gd22PlayerMotionPhaseAdapter::OutputConsumer playerOutput;
+        // Reads the same live GJBaseGameLayer timewarp field used by timewarpInput.
+        std::function<double()> currentTimewarp;
     };
 
     // Binds six verified phase slots. Existing callbacks for all other phases

@@ -23,10 +23,12 @@ bool Gd22CollisionPhaseAdapter::bind(
 void Gd22CollisionPhaseAdapter::resetStep() {
     output_ = {};
     providerFailed_ = false;
+    lastStepValid_ = true;
 }
 
 void Gd22CollisionPhaseAdapter::processCollisions(
     const core::Gd22PhaseContext& context) {
+    lastStepValid_ = false;
     if (providerFailed_ || !inputProvider_ || !outputConsumer_)
         return;
 
@@ -134,6 +136,7 @@ void Gd22CollisionPhaseAdapter::processCollisions(
             TriggerDispatcher::markActivated(dispatch.candidate, activationRecords_);
     }
     output_ = std::move(next);
+    lastStepValid_ = true;
 }
 
 } // namespace falkana::gameplay

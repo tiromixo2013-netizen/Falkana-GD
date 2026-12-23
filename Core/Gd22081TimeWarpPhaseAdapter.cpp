@@ -19,6 +19,7 @@ bool Gd22081TimeWarpPhaseAdapter::bind(
 
 void Gd22081TimeWarpPhaseAdapter::update(
     const core::Gd22PhaseContext& context) {
+    lastStepValid_ = false;
     gd22081::abi::GJBaseGameLayerMutableBytes layer;
     float requestedTimewarp = 0.0f;
     if (!inputProvider_(context, layer, requestedTimewarp))
@@ -34,6 +35,7 @@ void Gd22081TimeWarpPhaseAdapter::update(
     if (!outputConsumer_(context, candidate))
         return;
     lastResult_ = candidate;
+    lastStepValid_ = true;
 }
 
 } // namespace falkana::gameplay

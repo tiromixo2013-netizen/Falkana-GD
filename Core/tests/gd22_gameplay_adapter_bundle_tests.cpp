@@ -1,6 +1,7 @@
 #include "Gd22GameplayAdapterBundle.h"
 
 #include <cstddef>
+#include <stdexcept>
 
 int main() {
     using namespace falkana;
@@ -22,6 +23,7 @@ int main() {
     providers.collisionOutput = [](const auto&, const auto&) { return false; };
     providers.playerInput = [](const auto&, auto&) { return false; };
     providers.playerOutput = [](const auto&, const auto&) { return false; };
+    providers.currentTimewarp = [] { return 1.0; };
 
     if (!bundle.bind(callbacks, providers) || !bundle.isBound()) return 1;
     if (Pipeline::hasAllCallbacks(callbacks)) return 2;
@@ -41,5 +43,19 @@ int main() {
     Pipeline::PhaseCallbacks untouched{};
     if (bundle.bind(untouched, incomplete)) return 5;
     if (Pipeline::hasAllCallbacks(untouched)) return 6;
+
+    // Complete only the unrelated test slots; the adapter-owned provider still
+    // fails at its first phase and must abort the frame rather than report success.
+    for (std::size_t i = 0; i < Pipeline::phaseCount; ++i) {
+        if (!callbacks[i]) callbacks[i] = [](const auto&) {};
+    }
+    bool providerFailurePropagated = false;
+    try {
+        Pipeline::runCompleteAdaptive(1.0 / 60.0, 1.0,
+            [] { return 1.0; }, callbacks);
+    } catch (const std::runtime_error&) {
+        providerFailurePropagated = true;
+    }
+    if (!providerFailurePropagated) return 7;
     return 0;
 }

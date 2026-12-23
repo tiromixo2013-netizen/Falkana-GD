@@ -186,8 +186,7 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         auto* state = static_cast<ax::ProgramState*>(artifact.get());
         if (!state || !state->getProgram() || !state->getProgram()->isValid())
             return false;
-        activeProgramState_ = std::shared_ptr<ax::ProgramState>(
-            std::move(artifact), state);
+        activeProgramState_ = std::shared_ptr<ax::ProgramState>(artifact, state);
         return true;
     }
 

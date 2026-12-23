@@ -75,6 +75,10 @@ add_executable(level_section_window_tests tests/level_section_window_tests.cpp)
 target_link_libraries(level_section_window_tests PRIVATE falkana_core)
 add_test(NAME level_section_window_tests COMMAND level_section_window_tests)
 
+add_executable(core_work_distributor_tests tests/core_work_distributor_tests.cpp)
+target_include_directories(core_work_distributor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME core_work_distributor_tests COMMAND core_work_distributor_tests)
+
 add_executable(gd_level_spatial_index_tests tests/gd_level_spatial_index_tests.cpp)
 target_link_libraries(gd_level_spatial_index_tests PRIVATE falkana_core)
 add_test(NAME gd_level_spatial_index_tests COMMAND gd_level_spatial_index_tests)

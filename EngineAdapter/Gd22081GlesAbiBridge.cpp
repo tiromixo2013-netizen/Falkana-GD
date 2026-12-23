@@ -138,14 +138,14 @@ bool Gd22081GlesAbiBridge::drawElements(std::uint32_t mode, std::int32_t count,
     if (count < 0) { setError(0x0501); return false; }
     if (mode == 0x0006) { setError(0x0502); return false; }
     if (mode > 0x0006) { setError(0x0500); return false; }
-    if (indexType != GL_UNSIGNED_SHORT_VALUE) {
-        setError(indexType == 0x1401 ? 0x0502 : 0x0500); return false;
+    if (indexType != GL_UNSIGNED_SHORT_VALUE && indexType != 0x1401) {
+        setError(0x0500); return false;
     }
     if (shaderPrograms_.currentProgram() == 0 || buffers_.boundElementBuffer() == 0) {
         setError(0x0502); return false;
     }
     const auto offset = reinterpret_cast<std::uintptr_t>(indices);
-    if ((offset % sizeof(std::uint16_t)) != 0) { setError(0x0501); return false; }
+    if (indexType == GL_UNSIGNED_SHORT_VALUE && (offset % sizeof(std::uint16_t)) != 0) { setError(0x0501); return false; }
     falkana::gd22081::GraphicsCommand command{};
     command.type = falkana::gd22081::GraphicsCommandType::DrawElements;
     command.object = buffers_.boundElementBuffer();
@@ -159,6 +159,9 @@ bool Gd22081GlesAbiBridge::drawElements(std::uint32_t mode, std::int32_t count,
         command.vertexAttributes[i] = {state.buffer, state.size, state.type, state.stride,
             state.byteOffset, state.normalized, state.enabled, state.defined};
     }
+    command.textureUnitCount = textures_.maxTextureUnits();
+    for (std::uint32_t i = 0; i < command.textureUnitCount; ++i)
+        command.textureBindings[i] = textures_.boundTexture2D(i);
     if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
     return true;
 }

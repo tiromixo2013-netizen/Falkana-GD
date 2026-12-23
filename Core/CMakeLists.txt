@@ -238,3 +238,10 @@ add_test(NAME gd22081_gles_vertex_input_translator_tests COMMAND gd22081_gles_ve
 add_executable(gd22081_player_object_state_mutator_tests tests/gd22081_player_object_state_mutator_tests.cpp)
 target_include_directories(gd22081_player_object_state_mutator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_player_object_state_mutator_tests COMMAND gd22081_player_object_state_mutator_tests)
+
+add_executable(gd22081_player_object_collision_bridge_tests
+    tests/gd22081_player_object_collision_bridge_tests.cpp)
+target_include_directories(gd22081_player_object_collision_bridge_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_player_object_collision_bridge_tests
+    COMMAND gd22081_player_object_collision_bridge_tests)

@@ -125,6 +125,9 @@ bool Gd22081GlesAbiBridge::drawArrays(std::uint32_t mode, std::int32_t first,
         command.vertexAttributes[i] = {state.buffer, state.size, state.type, state.stride,
             state.byteOffset, state.normalized, state.enabled, state.defined};
     }
+    command.textureUnitCount = textures_.maxTextureUnits();
+    for (std::uint32_t i = 0; i < command.textureUnitCount; ++i)
+        command.textureBindings[i] = textures_.boundTexture2D(i);
     if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
     return true;
 }
@@ -175,10 +178,31 @@ bool Gd22081GlesAbiBridge::setUniform(std::int32_t location, const void* data,
         (void)key;
         if (info.location != location) continue;
         found = true;
-        if (info.offset < 0 || info.cpuOffset < 0 || size > info.sizeBytes) {
+        if (info.offset < 0 || info.cpuOffset < 0) {
+            if (size != sizeof(std::int32_t)) { setError(0x0502); return false; }
+            for (const auto& sampler : state->getProgram()->getActiveSamplerInfos()) {
+                const auto samplerLocation = state->getUniformLocation(sampler.name);
+                if (samplerLocation.location != location) continue;
+                std::int32_t unit = -1;
+                std::memcpy(&unit, data, sizeof(unit));
+                if (unit < 0 || static_cast<std::uint32_t>(unit) >= textures_.maxTextureUnits()) {
+                    setError(0x0501);
+                    return false;
+                }
+                falkana::gd22081::GraphicsCommand command{};
+                command.type = falkana::gd22081::GraphicsCommandType::SetUniform;
+                command.object = program;
+                command.first = static_cast<std::uint32_t>(location);
+                command.args[0] = 1; // sampler-unit assignment
+                command.args[1] = static_cast<std::uint32_t>(unit);
+                command.payload.assign(sampler.name.begin(), sampler.name.end());
+                if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
+                return true;
+            }
             setError(0x0502);
             return false;
         }
+        if (size > info.sizeBytes) { setError(0x0502); return false; }
         break;
     }
     if (!found) { setError(0x0501); return false; }

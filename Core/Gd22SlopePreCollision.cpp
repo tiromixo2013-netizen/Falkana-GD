@@ -15,6 +15,13 @@ bool overlaps(const Rect& a, const Rect& b) noexcept {
 Gd22SlopePreCollisionResult Gd22SlopePreCollision::evaluate(
     const Gd22SlopePreCollisionInput& in) noexcept {
     Gd22SlopePreCollisionResult out{};
+    // PlayerObject::preSlopeCollision immediately returns false for the
+    // already-colliding slope ID, bypassing all side/floor gates and allowing
+    // collidedWithSlopeInternal to continue.
+    if (in.sameSlopeCollisionId) {
+        out.allowSlopeResponse = true;
+        return out;
+    }
     if (!in.slopeBounds.valid() || !in.playerBounds.valid() ||
         !std::isfinite(in.deltaTime) || !std::isfinite(in.playerSpeed) ||
         !std::isfinite(in.speedMultiplier))

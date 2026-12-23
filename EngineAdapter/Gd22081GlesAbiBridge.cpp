@@ -797,6 +797,19 @@ void glReadPixels(int, int, int width, int height, unsigned int format,
     Bridge::instance().setError(0x0502);
 }
 
+void glCompressedTexImage2D(unsigned int target, int level, unsigned int internalFormat,
+                           int width, int height, int border, int imageSize, const void* data) {
+    // The imported binary uses the GLES2 compressed-upload ABI. Falkana does
+    // not yet have a verified block-layout/format upload path for this call;
+    // keep the import resolvable and fail explicitly instead of falling
+    // through to the system GLES driver or pretending the texture was uploaded.
+    if (target != 0x0DE1) { Bridge::instance().setError(0x0500); return; }
+    if (level < 0 || width < 0 || height < 0 || border != 0 || imageSize < 0 ||
+        (imageSize > 0 && !data)) { Bridge::instance().setError(0x0501); return; }
+    (void)internalFormat;
+    Bridge::instance().setError(0x0502);
+}
+
 void glLineWidth(float width) {
     if (width != 1.f) { Bridge::instance().setError(0x0501); return; }
 }
@@ -1209,6 +1222,7 @@ void* falkanaGetGlesProcAddress(const char* name) {
     FALKANA_GLES_PROC(glPixelStorei);
     FALKANA_GLES_PROC(glGenerateMipmap);
     FALKANA_GLES_PROC(glTexImage2D);
+    FALKANA_GLES_PROC(glCompressedTexImage2D);
     FALKANA_GLES_PROC(glVertexAttribPointer);
     FALKANA_GLES_PROC(glEnableVertexAttribArray);
     FALKANA_GLES_PROC(glDisableVertexAttribArray);

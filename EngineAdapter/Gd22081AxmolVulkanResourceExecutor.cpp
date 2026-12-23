@@ -219,7 +219,10 @@ bool Gd22081AxmolVulkanResourceExecutor::rebuildFramebuffer(std::uint32_t name) 
         (state.color->getWidth() != state.depthStencil->getWidth() ||
          state.color->getHeight() != state.depthStencil->getHeight()))
         return true; // Keep the FBO incomplete; the GLES front-end rejects draws.
-    if (state.color && state.color->getPixelFormat() == ax::rhi::PixelFormat::D24S8)
+    if (state.color && (state.color->getPixelFormat() == ax::rhi::PixelFormat::D24S8 ||
+        state.color->getPixelFormat() == ax::rhi::PixelFormat::ETC1 ||
+        state.color->getPixelFormat() == ax::rhi::PixelFormat::ETC2_RGB ||
+        state.color->getPixelFormat() == ax::rhi::PixelFormat::ETC2_RGBA))
         return true;
     if (state.depthStencil && state.depthStencil->getPixelFormat() != ax::rhi::PixelFormat::D24S8)
         return true;

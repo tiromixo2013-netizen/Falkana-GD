@@ -84,7 +84,7 @@ Gd22081GlesAbiBridge::Gd22081GlesAbiBridge()
           return falkana::gd22081::GlesCompileResult{
               true, {}, std::move(retainedProgramState)};
       }),
-      executor_(resources_, shaderPrograms_) {}
+      executor_(resources_, shaderPrograms_, vertexInput_) {}
 
 Gd22081GlesAbiBridge& Gd22081GlesAbiBridge::instance() {
     static Gd22081GlesAbiBridge bridge;
@@ -97,10 +97,50 @@ bool Gd22081GlesAbiBridge::useProgram(std::uint32_t program) {
     falkana::gd22081::GraphicsCommand command{};
     command.type = falkana::gd22081::GraphicsCommandType::UseProgram;
     command.object = program;
+    if (program != 0) {
+        command.retainedObject = shaderPrograms_.linkedProgramArtifact(program);
+        if (!command.retainedObject) return false;
+    }
     if (!commands_.submit(std::move(command))) {
         setError(0x0505);
         return false;
     }
+    return true;
+}
+
+bool Gd22081GlesAbiBridge::drawArrays(std::uint32_t mode, std::int32_t first,
+                                               std::int32_t count) {
+    if (first < 0 || count < 0 || shaderPrograms_.currentProgram() == 0) {
+        setError(0x0502);
+        return false;
+    }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::DrawArrays;
+    command.target = mode;
+    command.first = static_cast<std::uint32_t>(first);
+    command.count = static_cast<std::uint32_t>(count);
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
+    return true;
+}
+
+bool Gd22081GlesAbiBridge::drawElements(std::uint32_t mode, std::int32_t count,
+                                         std::uint32_t indexType, const void* indices) {
+    constexpr std::uint32_t GL_UNSIGNED_SHORT_VALUE = 0x1403;
+    if (count < 0 || shaderPrograms_.currentProgram() == 0 ||
+        buffers_.boundElementBuffer() == 0 || indexType != GL_UNSIGNED_SHORT_VALUE) {
+        setError(indexType == GL_UNSIGNED_SHORT_VALUE ? 0x0502 : 0x0500);
+        return false;
+    }
+    const auto offset = reinterpret_cast<std::uintptr_t>(indices);
+    if ((offset % sizeof(std::uint16_t)) != 0) { setError(0x0501); return false; }
+    falkana::gd22081::GraphicsCommand command{};
+    command.type = falkana::gd22081::GraphicsCommandType::DrawElements;
+    command.object = buffers_.boundElementBuffer();
+    command.target = mode;
+    command.count = static_cast<std::uint32_t>(count);
+    command.indexType = indexType;
+    command.byteOffset = static_cast<std::size_t>(offset);
+    if (!commands_.submit(std::move(command))) { setError(0x0505); return false; }
     return true;
 }
 
@@ -458,6 +498,13 @@ int glGetUniformLocation(unsigned int program, const char* name) {
     });
 }
 
+
+void glDrawArrays(unsigned int mode, int first, int count) {
+    guarded([&] { if (!Bridge::instance().drawArrays(mode, first, count)) Bridge::instance().setError(0x0502); });
+}
+void glDrawElements(unsigned int mode, int count, unsigned int type, const void* indices) {
+    guarded([&] { if (!Bridge::instance().drawElements(mode, count, type, indices)) Bridge::instance().setError(0x0502); });
+}
 
 void glViewport(int x, int y, int width, int height) {
     guarded([&] { Bridge::instance().viewport(x, y, width, height); });

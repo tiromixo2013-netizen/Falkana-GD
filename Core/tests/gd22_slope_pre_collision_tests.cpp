@@ -32,6 +32,7 @@ int main() {
     in.hasCurrentPotentialSlope = true;
     in.currentPotentialSlopeUphill = false;
     in.currentPotentialSlopeFloorTop = true;
+    in.slopePositionX = 10;
     in.currentPotentialSlopeX = 15;
     in.slopeUphill = false;
     in.floorTop = true;

@@ -3,21 +3,21 @@
 #include "Gd22081GraphicsBridgeRenderHook.h"
 #include "Gd22081VulkanResourceStore.h"
 #include "Gd22081GlesShaderProgramState.h"
+#include "Gd22081GlesVertexInputTranslator.h"
 #include "axmol/rhi/ProgramState.h"
 #include "axmol/rhi/DepthStencilState.h"
 
 namespace falkana::engine {
 
-// First concrete bridge executor. It owns only resource lifecycle and RHI
-// buffer binding. Shader/pipeline, framebuffer, blend/depth/stencil state, draw and
-// synchronous query commands remain deliberately unsupported until their
-// full GLES semantics are translated. Viewport and scissor are supported.
+// Vulkan RHI executor for the supported GLES2 resource, shader binding and draw slice.
+// Unsupported framebuffer, uniform and query operations remain explicit failures.
 class Gd22081AxmolVulkanResourceExecutor final : public Gd22081AxmolVulkanExecutor {
 public:
     explicit Gd22081AxmolVulkanResourceExecutor(
         Gd22081VulkanResourceStore& store,
-        falkana::gd22081::Gd22081GlesShaderProgramState& programs)
-        : store_(store), programs_(programs) {
+        falkana::gd22081::Gd22081GlesShaderProgramState& programs,
+        falkana::gd22081::Gd22081GlesVertexInputTranslator& vertexInput)
+        : store_(store), programs_(programs), vertexInput_(vertexInput) {
             depthStencilDesc_.flags = ax::rhi::DepthStencilFlags::DEPTH_WRITE;
             depthStencilDesc_.frontFaceStencil.readMask = ~0u;
             depthStencilDesc_.frontFaceStencil.writeMask = ~0u;
@@ -35,6 +35,7 @@ private:
 
     Gd22081VulkanResourceStore& store_;
     falkana::gd22081::Gd22081GlesShaderProgramState& programs_;
+    falkana::gd22081::Gd22081GlesVertexInputTranslator& vertexInput_;
     std::shared_ptr<ax::ProgramState> activeProgramState_;
     std::uint32_t boundArrayBuffer_{0};
     std::uint32_t boundElementBuffer_{0};

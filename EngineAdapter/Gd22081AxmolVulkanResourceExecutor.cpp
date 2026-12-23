@@ -340,8 +340,8 @@ bool Gd22081AxmolVulkanResourceExecutor::encodeVulkan(
         context.setVertexBuffer(vertexBuffer);
 
         const auto samplerIt = samplerUnitsByProgram_.find(activeProgramId_);
-        for (const auto& sampler : activeProgramState_->getProgram()->getActiveSamplerInfos()) {
-            const auto location = activeProgramState_->getUniformLocation(sampler.name);
+        for (const auto& textureInfo : activeProgramState_->getProgram()->getActiveTextureInfos()) {
+            const auto location = activeProgramState_->getUniformLocation(textureInfo.first);
             if (!location) continue;
             std::uint32_t unit = 0; // GLES sampler uniforms default to texture unit zero.
             if (samplerIt != samplerUnitsByProgram_.end()) {

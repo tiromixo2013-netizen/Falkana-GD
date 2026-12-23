@@ -80,7 +80,6 @@ inline constexpr std::array<DispatchSite, 38> kCollisionCheckObjectsSites{{
     {0x88c630, GameObjectVSlot::ActivatedByPlayer},
     {0x88c6ac, GameObjectVSlot::GetPosition},
     {0x88c70c, GameObjectVSlot::ActivatedByPlayer},
-    {0x88c748, GameObjectVSlot::GetPosition}
 }};
 
 // Three gravity-portal response calls use the GJBaseGameLayer receiver,

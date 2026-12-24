@@ -172,27 +172,49 @@ jobs:
 
       - name: Analyze every ARM64 shared library with Ghidra
         env:
-          DECOMPILE_ALL: ${{ inputs.decompile_all }}
+          DECOMPILE_ALL: ${{ github.event.inputs.decompile_all || 'true' }}
         run: |
           set -euo pipefail
           GHIDRA_HOME="$(cat /tmp/ghidra-home)"
+          ANALYZE="$GHIDRA_HOME/support/analyzeHeadless"
+          test -f "$ANALYZE" || { echo "Ghidra analyzeHeadless script is missing."; exit 1; }
+          chmod u+x "$ANALYZE"
+          test -x "$ANALYZE" || { echo "Could not make analyzeHeadless executable."; exit 1; }
+          echo "Ghidra executable permissions:"
+          ls -l "$ANALYZE"
+          echo "Full decompilation enabled: $DECOMPILE_ALL"
           mkdir -p /tmp/ghidra-project
+          library_count=0
           while IFS= read -r library; do
+            [ -n "$library" ] || continue
             name="$(basename "$library" .so)"
             out="$GITHUB_WORKSPACE/analysis-output/Ghidra-Decompilation/$name"
             mkdir -p "$out"
             echo "Analyzing $library"
-            "$GHIDRA_HOME/support/analyzeHeadless" /tmp/ghidra-project "$name" \
+            "$ANALYZE" /tmp/ghidra-project "$name" \
               -import "$library" -overwrite -analysisTimeoutPerFile 3600 \
               -postScript "$GITHUB_WORKSPACE/tools/ghidra/ExportFunctionInventory.java" \
-              "$out" "$DECOMPILE_ALL" || echo "Ghidra failed for $name" >> "$GITHUB_WORKSPACE/analysis-output/Ghidra-Decompilation/FAILED_LIBRARIES.txt"
+              "$out" "$DECOMPILE_ALL"
+            test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
+            if [ "$DECOMPILE_ALL" = "true" ]; then
+              test -d "$out/decompiled" || { echo "Missing decompiled output directory for $name."; exit 1; }
+              decompiled_count="$(find "$out/decompiled" -type f -name '*.c' | wc -l)"
+              echo "$name: $decompiled_count decompiled C files"
+              [ "$decompiled_count" -gt 0 ] || { echo "No C decompilation files produced for $name."; exit 1; }
+            fi
+            library_count=$((library_count+1))
           done < "$GITHUB_WORKSPACE/analysis-output/ELF-Analysis/ARM64_NATIVE_LIBRARIES.txt"
+          [ "$library_count" -gt 0 ] || { echo "No ARM64 libraries were analyzed."; exit 1; }
+          if [ -f "$GITHUB_WORKSPACE/analysis-output/Ghidra-Decompilation/FAILED_LIBRARIES.txt" ]; then
+            echo "One or more Ghidra libraries failed."
+            exit 1
+          fi
           {
             echo "## APK analysis"
             echo "- Original APK downloaded and SHA-256 verified (Dropbox preferred; GitHub mirror fallback)."
             echo "- APK fully extracted; manifest, resources and assets inventoried."
-            echo "- ARM64 native libraries discovered: $(wc -l < analysis-output/ELF-Analysis/ARM64_NATIVE_LIBRARIES.txt)"
-            echo "- Ghidra per-library imports/decompilation attempted."
+            echo "- ARM64 native libraries discovered: $library_count"
+            echo "- Ghidra function inventories and decompilation outputs verified."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Package analysis results

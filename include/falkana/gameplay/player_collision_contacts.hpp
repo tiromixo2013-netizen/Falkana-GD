@@ -16,6 +16,11 @@ enum class PlayerCollisionDirection : std::uint8_t {
     Right = 3
 };
 
+struct PlayerCollisionContact {
+    double coordinate{};
+    std::uint32_t objectId{};
+};
+
 struct PlayerCollisionContactState {
     Vec2 position{};
     Vec2 collisionBoxSize{};
@@ -35,17 +40,13 @@ struct PlayerCollisionContactCallbacks {
 
 class PlayerCollisionContacts {
 public:
-    static void updateTop(PlayerCollisionContactState&, double coordinate,
-                          std::uint32_t objectId,
+    static void updateTop(PlayerCollisionContactState&, const PlayerCollisionContact&,
                           const PlayerCollisionContactCallbacks& = {});
-    static void updateBottom(PlayerCollisionContactState&, double coordinate,
-                             std::uint32_t objectId,
+    static void updateBottom(PlayerCollisionContactState&, const PlayerCollisionContact&,
                              const PlayerCollisionContactCallbacks& = {});
-    static void updateLeft(PlayerCollisionContactState&, double coordinate,
-                           std::uint32_t objectId,
+    static void updateLeft(PlayerCollisionContactState&, const PlayerCollisionContact&,
                            const PlayerCollisionContactCallbacks& = {});
-    static void updateRight(PlayerCollisionContactState&, double coordinate,
-                            std::uint32_t objectId,
+    static void updateRight(PlayerCollisionContactState&, const PlayerCollisionContact&,
                             const PlayerCollisionContactCallbacks& = {});
 
     // Numeric direction values 0..3 match the recovered PlayerCollisionDirection ABI.

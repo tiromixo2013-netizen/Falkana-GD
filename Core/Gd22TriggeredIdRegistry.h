@@ -23,7 +23,8 @@ public:
         return entries_.insert(Key{first, second}).second;
     }
 
-    // Mirrors removeTriggeredID(pair): removing an absent pair is a no-op.
+    // Local container utility only; original manager removal semantics have
+    // not yet been audited as part of this port.
     bool erase(int first, int second) {
         return entries_.erase(Key{first, second}) != 0;
     }

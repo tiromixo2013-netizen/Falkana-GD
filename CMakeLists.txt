@@ -4,6 +4,7 @@ project(FalkanaGameplayCore LANGUAGES CXX)
 add_library(falkana_gameplay STATIC
   src/gameplay/physics.cpp
   src/gameplay/collision_pipeline.cpp
+  src/gameplay/player_update.cpp
 )
 target_include_directories(falkana_gameplay PUBLIC include)
 target_compile_features(falkana_gameplay PUBLIC cxx_std_17)
@@ -20,4 +21,8 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_collision_tests tests/gameplay/collision_pipeline_tests.cpp)
   target_link_libraries(falkana_collision_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_collision_tests COMMAND falkana_collision_tests)
+
+  add_executable(falkana_player_update_tests tests/gameplay/player_update_tests.cpp)
+  target_link_libraries(falkana_player_update_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_update_tests COMMAND falkana_player_update_tests)
 endif()

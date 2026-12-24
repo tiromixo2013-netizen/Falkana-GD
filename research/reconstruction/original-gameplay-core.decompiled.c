@@ -7395,3 +7395,494 @@ LAB_0099e270:
 
 
 /* END FUNCTION 0099d808 */
+
+
+/* SOURCE: Dropbox extraction part-00036.c */
+/* ===== 0073f4d8 update ===== */
+/* ABI signature: undefined __thiscall update(PlayerObject * this, float param_1) */
+
+/* PlayerObject::update(float) */
+
+void __thiscall PlayerObject::update(PlayerObject *this,float param_1)
+
+{
+  PlayerObject PVar1;
+  bool bVar2;
+  float fVar3;
+  char cVar4;
+  undefined4 uVar5;
+  int iVar6;
+  CCPoint *pCVar7;
+  CCPoint *pCVar8;
+  long lVar9;
+  long *plVar10;
+  CCTextureCache *this_00;
+  undefined8 uVar11;
+  CCFiniteTimeAction *pCVar12;
+  CCAction *pCVar13;
+  undefined8 uVar14;
+  undefined8 uVar15;
+  undefined8 uVar16;
+  int *piVar17;
+  HardStreak *pHVar18;
+  code *pcVar19;
+  float fVar20;
+  double dVar21;
+  float fVar22;
+  float fVar23;
+  float fVar24;
+  double dVar25;
+  double dVar26;
+  double dVar27;
+  CCPoint aCStack_18 [8];
+  CCPoint local_10;
+  undefined1 uStack_f;
+  undefined1 uStack_e;
+  undefined1 uStack_d;
+  undefined4 uStack_c;
+  long local_8;
+  
+  local_8 = *(long *)PTR___stack_chk_guard_0132a970;
+  if (0.0 <= *(double *)(this + 0x7e8)) {
+    dVar25 = (*(double *)(this + 0xa70) - *(double *)(this + 0x7e8)) -
+             (double)*(float *)(this + 0x7f4);
+    if ((double)*(float *)(this + 0x7f0) <= dVar25) {
+      pcVar19 = *(code **)(*(long *)this + 0x3b0);
+      *(undefined8 *)(this + 0x7e8) = 0xbff0000000000000;
+      (*pcVar19)(this,this + 0x952);
+      setSecondColor(this,this + 0x955);
+    }
+    else if (0.0 < dVar25) {
+      pcVar19 = *(code **)(*(long *)this + 0x3b0);
+      uVar5 = GameToolbox::multipliedColorValue
+                        ((float)(dVar25 / (double)*(float *)(this + 0x7f0)),
+                         *(undefined8 *)(this + 0x7f8),*(undefined8 *)(this + 0x952));
+      local_10 = SUB41(uVar5,0);
+      uStack_f = (undefined1)((uint)uVar5 >> 8);
+      uStack_e = (undefined1)((uint)uVar5 >> 0x10);
+      (*pcVar19)(this,&local_10);
+      uVar5 = GameToolbox::multipliedColorValue
+                        ((float)(dVar25 / (double)*(float *)(this + 0x7f0)),
+                         *(undefined8 *)(this + 0x7fb),*(undefined8 *)(this + 0x955));
+      uStack_f = (undefined1)((uint)uVar5 >> 8);
+      uStack_e = (undefined1)((uint)uVar5 >> 0x10);
+      local_10 = SUB41(uVar5,0);
+      setSecondColor(this,&local_10);
+    }
+  }
+  dVar25 = DAT_00740200;
+  if (*(double *)(this + 0x978) <= DAT_00740200) {
+    if (*(double *)(this + 0x978) < DAT_00740208) {
+      *(double *)(this + 0x978) = DAT_00740208;
+    }
+  }
+  else {
+    *(double *)(this + 0x978) = DAT_00740200;
+  }
+  if (this[0xb40] != (PlayerObject)0x0) {
+    if (*(double *)(this + 0xac8) <= dVar25) {
+      if (*(double *)(this + 0xac8) < DAT_00740208) {
+        *(double *)(this + 0xac8) = DAT_00740208;
+      }
+    }
+    else {
+      *(double *)(this + 0xac8) = dVar25;
+    }
+  }
+  if (this[0x998] != (PlayerObject)0x0) goto LAB_0073f60c;
+  pCVar7 = (CCPoint *)GameObject::getLastPosition((GameObject *)this);
+  pCVar8 = (CCPoint *)(**(code **)(*(long *)this + 0xc0))(this);
+  cocos2d::ccpDistance(pCVar7,pCVar8);
+  pCVar7 = (CCPoint *)(**(code **)(*(long *)this + 0xc0))(this);
+  cocos2d::CCPoint::operator=((CCPoint *)(this + 0x4b8),pCVar7);
+  *(undefined4 *)(this + 0xa84) = 0;
+  fVar22 = DAT_007401f8;
+  if (this[0xa02] == (PlayerObject)0x0) {
+    fVar23 = param_1 * DAT_007401f8;
+    updateJump(this,fVar23);
+    fVar24 = DAT_007401f4;
+    if (*(int *)(this + 0xb58) < 1) {
+      fVar22 = DAT_00740218;
+LAB_0073fba0:
+      if (this[0x9bc] != (PlayerObject)0x0) {
+LAB_0073ffa4:
+        setYVelocity(0.0,(int)this);
+      }
+      dVar25 = (double)fVar23 * *(double *)(this + 0x978);
+      if (this[0xb40] != (PlayerObject)0x0) {
+        updateMove(this,fVar23);
+      }
+    }
+    else {
+      if (this[0x991] == (PlayerObject)0x0) {
+        if (this[0x992] == (PlayerObject)0x0) {
+          if (this[0x99c] == (PlayerObject)0x0) {
+            if ((this[0x993] == (PlayerObject)0x0) && (this[0x996] == (PlayerObject)0x0)) {
+              if (this[0x995] == (PlayerObject)0x0) {
+                fVar22 = 1.0;
+              }
+            }
+            else {
+              fVar22 = DAT_007401f0;
+            }
+          }
+          else {
+            fVar22 = DAT_007401f4;
+          }
+          if ((*(float *)(this + 0x9c8) != 1.0) && (this[0x99c] != (PlayerObject)0x0)) {
+            fVar22 = DAT_007401e0;
+          }
+        }
+        else if (*(float *)(this + 0x9c8) == 1.0) {
+          fVar22 = DAT_007401e4;
+        }
+        else {
+          fVar22 = DAT_007401d8;
+        }
+      }
+      else if (*(float *)(this + 0x9c8) == 1.0) {
+        fVar22 = DAT_007401d4;
+      }
+      else {
+        fVar22 = DAT_007401dc;
+      }
+      dVar25 = (double)(fVar23 * *(float *)(this + 0xb60) * fVar22);
+      addToYVelocity(dVar25,(int)this);
+      if (dVar25 != 0.0) {
+        this[0x92a] = (PlayerObject)0x1;
+      }
+      if (this[0x997] == (PlayerObject)0x0) {
+        if (0.0 < dVar25) goto LAB_0073fff4;
+      }
+      else if (dVar25 < 0.0) {
+LAB_0073fff4:
+        *(double *)(this + 0x810) = *(double *)(this + 0x810) + (dVar25 / DAT_00740210) * 1.5;
+      }
+      if (this[0xb40] != (PlayerObject)0x0) {
+        *(double *)(this + 0xac8) =
+             *(double *)(this + 0xac8) + (double)(*(float *)(this + 0xb5c) * fVar23);
+        if (*(float *)(this + 0xb5c) != 0.0) {
+          this[0xb64] = (PlayerObject)0x1;
+        }
+        cVar4 = isInNormalMode(this);
+        fVar22 = DAT_00740218;
+        if ((cVar4 == '\0') || (this[0x708] != (PlayerObject)0x0)) {
+        }
+        else if (DAT_00740218 < ABS(*(float *)(this + 0xb5c))) {
+          runNormalRotation(this,true,1.0);
+        }
+        goto LAB_0073fba0;
+      }
+      fVar22 = DAT_00740218;
+      if (this[0x9bc] != (PlayerObject)0x0) goto LAB_0073ffa4;
+      dVar25 = (double)fVar23 * *(double *)(this + 0x978);
+    }
+    dVar21 = (double)getCurrentXVelocity(this);
+    dVar21 = (double)param_1 * dVar21;
+    dVar26 = dVar21;
+    if (this[0x994] == (PlayerObject)0x0) {
+      if (this[0x9bc] != (PlayerObject)0x0) goto LAB_0073fbdc;
+    }
+    else if (this[0x9bc] == (PlayerObject)0x0) {
+      iVar6 = flipMod(this);
+      if (this[0x95d] == (PlayerObject)0x0) {
+        dVar25 = -1.0;
+      }
+      else {
+        dVar25 = 1.0;
+      }
+      dVar25 = ABS(dVar21) * (double)iVar6 * dVar25;
+      if (*(float *)(this + 0x9c8) != 1.0) {
+        dVar25 = dVar25 + dVar25;
+      }
+    }
+    else {
+LAB_0073fbdc:
+      if (this[0xb40] == (PlayerObject)0x0) {
+        dVar25 = dVar21 * *(double *)(this + 0x560);
+      }
+      else {
+        dVar25 = (double)fVar23 * *(double *)(this + 0x560);
+        *(double *)(this + 0xac8) = *(double *)(this + 0x558);
+        *(double *)(this + 0x978) = *(double *)(this + 0x560);
+        dVar26 = (double)fVar23 * *(double *)(this + 0x558);
+      }
+    }
+    fVar23 = (float)dVar25;
+    *(float *)(this + 0xa84) = fVar23;
+    if ((this[0x99a] != (PlayerObject)0x0) && (this[0xb40] == (PlayerObject)0x0)) {
+      dVar26 = -dVar26;
+    }
+    dVar27 = dVar26 + *(double *)(this + 0x9b0);
+    if (this[0x99b] != (PlayerObject)0x0) {
+      fVar23 = (float)(dVar26 + *(double *)(this + 0x9b0));
+      dVar27 = dVar25;
+    }
+    pcVar19 = *(code **)(*(long *)this + 0xb8);
+    pCVar7 = (CCPoint *)(**(code **)(*(long *)this + 0xc0))(this);
+    cocos2d::CCPoint::CCPoint(aCStack_18,(float)dVar27,fVar23);
+    cocos2d::CCPoint::operator+(pCVar7,aCStack_18);
+    (*pcVar19)(this,&local_10);
+    dVar25 = *(double *)(this + 0x9a8);
+    *(undefined8 *)(this + 0x9b0) = 0;
+    if (dVar25 != 0.0) {
+      dVar26 = dVar21 * DAT_00740220;
+      if (ABS(dVar25) < dVar21 * DAT_00740220) {
+        dVar26 = ABS(dVar25);
+      }
+      if (dVar25 <= 0.0) {
+        dVar26 = -dVar26;
+      }
+      *(double *)(this + 0x9b0) = dVar26;
+      *(double *)(this + 0x9a8) = dVar25 - dVar26;
+    }
+  }
+  else {
+    fVar22 = DAT_00740218;
+    fVar24 = DAT_007401f4;
+  }
+  cVar4 = isFlying(this);
+  if (cVar4 == '\0') {
+    if (((((this[0x9e4] == (PlayerObject)0x0) || (cVar4 = levelFlipping(this), cVar4 != '\0')) ||
+         (this[0xa02] != (PlayerObject)0x0)) || (this[0x70b] != (PlayerObject)0x0)) ||
+       ((this[0xb40] != (PlayerObject)0x0 && (ABS(*(double *)(this + 0xac8)) <= 2.5)))) {
+      if ((this[0x7c6] != (PlayerObject)0x0) &&
+         (lVar9 = cocos2d::CCNode::getActionByTag((CCNode *)this,3), lVar9 == 0)) {
+        pCVar12 = (CCFiniteTimeAction *)cocos2d::CCDelayTime::create(DAT_00740228);
+        uVar11 = cocos2d::CCCallFunc::create
+                           ((CCCallFunc *)this,(CCObject *)PTR_deactivateParticle_0132c9a0,
+                            (_func_void *)0x0);
+        pCVar13 = (CCAction *)cocos2d::CCSequence::create(pCVar12,uVar11,0);
+        (**(code **)(*(long *)pCVar13 + 0x48))(pCVar13,3);
+        cocos2d::CCNode::runAction((CCNode *)this,pCVar13);
+      }
+    }
+    else {
+      if (this[0x7c6] == (PlayerObject)0x0) {
+        cocos2d::CCParticleSystem::resumeSystem(*(CCParticleSystem **)(this + 0x890));
+      }
+      this[0x7c6] = (PlayerObject)0x1;
+      cocos2d::CCNode::stopActionByTag((CCNode *)this,3);
+    }
+  }
+  else {
+    if (this[0x991] != (PlayerObject)0x0) {
+      if (((this[0x95d] == (PlayerObject)0x0) || (cVar4 = levelFlipping(this), cVar4 != '\0')) ||
+         (this[0x70b] != (PlayerObject)0x0)) {
+        if (this[0x7c7] == (PlayerObject)0x0) {
+          this[0x7c7] = (PlayerObject)0x0;
+        }
+        else {
+          cocos2d::CCParticleSystem::stopSystem(*(CCParticleSystem **)(this + 0x8a0));
+          this[0x7c7] = (PlayerObject)0x0;
+        }
+      }
+      else {
+        if (this[0x7c7] == (PlayerObject)0x0) {
+          cocos2d::CCParticleSystem::resumeSystem(*(CCParticleSystem **)(this + 0x8a0));
+        }
+        this[0x7c7] = (PlayerObject)0x1;
+      }
+    }
+    if ((this[0x994] == (PlayerObject)0x0) && (this[0x9e4] != (PlayerObject)0x0)) {
+      if (this[0x997] == (PlayerObject)0x0) {
+        if (-1.0 < *(double *)(this + 0x978)) goto LAB_0073f944;
+      }
+      else if (*(double *)(this + 0x978) < 1.0) {
+LAB_0073f944:
+        if (((this[0xa02] == (PlayerObject)0x0) && (this[0x70b] == (PlayerObject)0x0)) &&
+           (((this[0xb40] == (PlayerObject)0x0 ||
+             (((this[0xad1] != (PlayerObject)0x0 || (this[0xad0] != (PlayerObject)0x0)) ||
+              (this[0xb29] != (PlayerObject)0x0)))) || (this[0xb2a] != (PlayerObject)0x0)))) {
+          cocos2d::CCParticleSystem::resumeSystem(*(CCParticleSystem **)(this + 0x8a8));
+          goto LAB_0073f6e4;
+        }
+      }
+    }
+    cocos2d::CCParticleSystem::stopSystem(*(CCParticleSystem **)(this + 0x8a8));
+  }
+LAB_0073f6e4:
+  pHVar18 = *(HardStreak **)(this + 0x790);
+  PVar1 = this[0x7c4];
+  *(float *)(pHVar18 + 0x1b4) = fVar24 + DAT_0074022c * (*(float *)(this + 0xa7c) - fVar22);
+  if (PVar1 != (PlayerObject)0x0) {
+    if (this[0x99a] == (PlayerObject)0x0) {
+      lVar9 = GameManager::sharedState();
+      HardStreak::clearBehindXPos(pHVar18,*(float *)(*(long *)(lVar9 + 0x1d8) + 0x50c));
+    }
+    else {
+      cocos2d::CCDirector::sharedDirector();
+      cocos2d::CCDirector::getWinSize();
+      pHVar18 = *(HardStreak **)(this + 0x790);
+      fVar23 = (float)CONCAT13(uStack_d,CONCAT12(uStack_e,CONCAT11(uStack_f,local_10)));
+      lVar9 = GameManager::sharedState();
+      fVar20 = *(float *)(*(long *)(lVar9 + 0x1d8) + 0x50c);
+      lVar9 = GameManager::sharedState();
+      HardStreak::clearAboveXPos
+                (pHVar18,fVar20 + fVar23 / *(float *)(*(long *)(lVar9 + 0x1d8) + 0x1a8));
+    }
+  }
+  plVar10 = *(long **)(this + 0xc08);
+  if (plVar10 != (long *)0x0) {
+    if ((((this[0x995] == (PlayerObject)0x0) || (this[0x95d] == (PlayerObject)0x0)) ||
+        ((this[0x974] != (PlayerObject)0x0 ||
+         ((this[0x9f4] == (PlayerObject)0x0 || (*(double *)(this + 0x810) <= DAT_00740230)))))) ||
+       (1.5 <= *(double *)(this + 0x810))) {
+      cVar4 = (**(code **)(*plVar10 + 0x150))();
+      if ((cVar4 != '\0') &&
+         (lVar9 = cocos2d::CCNode::getActionByTag(*(CCNode **)(this + 0xc08),9), lVar9 == 0)) {
+        cocos2d::CCNode::stopAllActions(*(CCNode **)(this + 0xc08));
+        pCVar12 = (CCFiniteTimeAction *)cocos2d::CCScaleTo::create(DAT_00740260,DAT_00740238,fVar22)
+        ;
+        uVar11 = cocos2d::CCHide::create();
+        pCVar13 = (CCAction *)cocos2d::CCSequence::create(pCVar12,uVar11,0);
+        (**(code **)(*(long *)pCVar13 + 0x48))(pCVar13,9);
+        cocos2d::CCNode::runAction(*(CCNode **)(this + 0xc08),pCVar13);
+        cocos2d::CCParticleSystem::stopSystem(*(CCParticleSystem **)(this + 0x8b8));
+      }
+    }
+    else {
+      cVar4 = (**(code **)(*plVar10 + 0x150))();
+      if (cVar4 == '\0') {
+        cocos2d::CCNode::stopAllActions(*(CCNode **)(this + 0xc08));
+        (**(code **)(**(long **)(this + 0xc08) + 0xa0))(fVar22,*(long **)(this + 0xc08));
+        (**(code **)(**(long **)(this + 0xc08) + 0x148))(*(long **)(this + 0xc08),1);
+        fVar23 = DAT_00740238;
+        fVar22 = DAT_007401f8;
+        pCVar12 = (CCFiniteTimeAction *)
+                  cocos2d::CCScaleTo::create(DAT_00740238,DAT_0074023c,DAT_007401f8);
+        fVar20 = DAT_00740244;
+        uVar11 = cocos2d::CCScaleTo::create(fVar23,DAT_00740240,DAT_00740244);
+        fVar3 = DAT_00740248;
+        uVar14 = cocos2d::CCScaleTo::create(fVar23,DAT_00740248,fVar22);
+        uVar15 = cocos2d::CCScaleTo::create(fVar23,fVar22,fVar20);
+        uVar16 = cocos2d::CCScaleTo::create(fVar23,fVar3,fVar22);
+        pCVar13 = (CCAction *)cocos2d::CCSequence::create(pCVar12,uVar11,uVar14,uVar15,uVar16,0);
+        cocos2d::CCNode::runAction(*(CCNode **)(this + 0xc08),pCVar13);
+        cocos2d::CCParticleSystem::resumeSystem(*(CCParticleSystem **)(this + 0x8b8));
+      }
+    }
+  }
+  if ((((this[0x995] == (PlayerObject)0x0) || (this[0x95d] == (PlayerObject)0x0)) ||
+      (this[0x974] != (PlayerObject)0x0)) ||
+     (((this[0x9f4] == (PlayerObject)0x0 || (*(double *)(this + 0x810) <= DAT_00740250)) ||
+      ((1.5 <= *(double *)(this + 0x810) || (this[0x70b] != (PlayerObject)0x0)))))) {
+    cVar4 = (**(code **)(**(long **)(this + 0x8b8) + 0x4e0))(*(long **)(this + 0x8b8));
+    if (cVar4 != '\0') {
+      cocos2d::CCParticleSystem::stopSystem(*(CCParticleSystem **)(this + 0x8b8));
+    }
+  }
+  else {
+    cVar4 = (**(code **)(**(long **)(this + 0x8b8) + 0x4e0))(*(long **)(this + 0x8b8));
+    if (cVar4 == '\0') {
+      cocos2d::CCParticleSystem::resumeSystem(*(CCParticleSystem **)(this + 0x8b8));
+    }
+  }
+  lVar9 = *(long *)(this + 0x710);
+  this[0x888] = (PlayerObject)0x0;
+  if (lVar9 == 0) {
+LAB_0073f80c:
+    if (this[0x9bc] == (PlayerObject)0x0) goto LAB_0073f814;
+LAB_0073f9c8:
+    updateDashAnimation(this);
+    PVar1 = this[0x99c];
+  }
+  else {
+    if (this[0x995] != (PlayerObject)0x0) {
+      lVar9 = (**(code **)(**(long **)(*(long *)(this + 0x878) + 0x2d0) + 0xc0))
+                        (*(long **)(*(long *)(this + 0x878) + 0x2d0));
+      fVar23 = *(float *)(lVar9 + 4);
+      fVar22 = 7.0;
+LAB_0073f7e8:
+      cocos2d::CCPoint::CCPoint(aCStack_18,0.0,fVar22 + fVar24 * fVar23);
+      lVar9 = *(long *)(this + 0x710);
+      cocos2d::CCPoint::CCPoint(&local_10,aCStack_18);
+      cocos2d::CCPoint::operator=((CCPoint *)(lVar9 + 0x184),&local_10);
+      goto LAB_0073f80c;
+    }
+    if (this[0x996] != (PlayerObject)0x0) {
+      lVar9 = (**(code **)(**(long **)(*(long *)(this + 0x880) + 0x2d0) + 0xc0))
+                        (*(long **)(*(long *)(this + 0x880) + 0x2d0));
+      fVar23 = *(float *)(lVar9 + 4);
+      fVar22 = 2.0;
+      goto LAB_0073f7e8;
+    }
+    cocos2d::CCPoint::CCPoint(&local_10,(CCPoint *)&DAT_01342030);
+    cocos2d::CCPoint::operator=((CCPoint *)(lVar9 + 0x184),&local_10);
+    if (this[0x9bc] != (PlayerObject)0x0) goto LAB_0073f9c8;
+LAB_0073f814:
+    PVar1 = this[0x99c];
+  }
+  if (PVar1 != (PlayerObject)0x0) {
+    plVar10 = *(long **)(this + 0x8c8);
+    pcVar19 = *(code **)(*plVar10 + 0x3e0);
+    fVar20 = (float)(**(code **)(*(long *)this + 0x160))(this);
+    fVar24 = DAT_0074025c;
+    fVar22 = DAT_00740258;
+    fVar23 = 0.0;
+    if (this[0x99a] != (PlayerObject)0x0) {
+      fVar23 = DAT_007401e8;
+    }
+    (*pcVar19)(((DAT_00740258 - fVar20) - DAT_0074025c) + fVar23,plVar10);
+    plVar10 = *(long **)(this + 0x8d0);
+    pcVar19 = *(code **)(*plVar10 + 0x3e0);
+    fVar20 = (float)(**(code **)(*(long *)this + 0x160))(this);
+    fVar23 = 0.0;
+    if (this[0x99a] != (PlayerObject)0x0) {
+      fVar23 = DAT_007401ec;
+    }
+    (*pcVar19)(((-fVar20 - fVar22) - fVar24) + fVar23,plVar10);
+  }
+  updateJumpVariables(this);
+  updateStateVariables(this);
+  plVar10 = *(long **)(this + 0x788);
+  if (plVar10 != (long *)0x0) {
+    pcVar19 = *(code **)(*plVar10 + 1000);
+    this_00 = (CCTextureCache *)cocos2d::CCTextureCache::sharedTextureCache();
+    getFrameForStreak(&local_10,(float)*(double *)(this + 0xa70),*(undefined4 *)(this + 0x904));
+                    /* try { // try from 0073f864 to 0073f873 has its CatchHandler @ 007401a8 */
+    uVar11 = cocos2d::CCTextureCache::addImage
+                       (this_00,(char *)CONCAT44(uStack_c,CONCAT13(uStack_d,CONCAT12(uStack_e,
+                                                  CONCAT11(uStack_f,local_10)))),false);
+    (*pcVar19)(plVar10,uVar11);
+    lVar9 = CONCAT44(uStack_c,CONCAT13(uStack_d,CONCAT12(uStack_e,CONCAT11(uStack_f,local_10))));
+    if ((undefined *)(lVar9 + -0x18) != PTR_DAT_0132efe8) {
+      if (PTR_pthread_create_0132c8e8 == (undefined *)0x0) {
+        iVar6 = *(int *)(lVar9 + -8);
+        *(int *)(lVar9 + -8) = iVar6 + -1;
+      }
+      else {
+        piVar17 = (int *)(lVar9 + -8);
+        do {
+          iVar6 = *piVar17;
+          cVar4 = '\x01';
+          bVar2 = (bool)ExclusiveMonitorPass(piVar17,0x10);
+          if (bVar2) {
+            *piVar17 = iVar6 + -1;
+            cVar4 = ExclusiveMonitorsStatus();
+          }
+        } while (cVar4 != '\0');
+      }
+      if (iVar6 < 1) {
+        operator_delete((undefined *)(lVar9 + -0x18));
+      }
+    }
+  }
+  if (((this[0xb40] != (PlayerObject)0x0) && (this[0x9bc] != (PlayerObject)0x0)) &&
+     ((*(long *)(this + 0x578) != 0 &&
+      ((fVar22 = *(float *)(*(long *)(this + 0x578) + 0x728), 0.0 < fVar22 &&
+       ((double)fVar22 < *(double *)(this + 0xa70) - *(double *)(this + 0x570))))))) {
+    stopDashing(this);
+    this[0x95d] = (PlayerObject)0x0;
+  }
+LAB_0073f60c:
+  if (local_8 != *(long *)PTR___stack_chk_guard_0132a970) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+
+/* END FUNCTION 0073f4d8 */
+

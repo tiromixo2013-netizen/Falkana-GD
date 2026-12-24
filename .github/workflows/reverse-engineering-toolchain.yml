@@ -67,7 +67,12 @@ jobs:
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: |\n            platform-tools\n            platforms;android-35\n            build-tools;35.0.0\n            ndk;27.2.12479018\n            cmake;3.22.1
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            ndk;27.2.12479018
+            cmake;3.22.1
 
       - name: Verify Android tools
         run: |
@@ -131,7 +136,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p analysis-output/Original-APK analysis-output/Resources-and-Assets analysis-output/ELF-Analysis analysis-output/Ghidra-Decompilation
-          cp /tmp/Geometry_Dash_2.2081.apk analysis-output/Original-APK/
           sha256sum /tmp/Geometry_Dash_2.2081.apk > analysis-output/Original-APK/SHA256SUMS.txt
           unzip -l /tmp/Geometry_Dash_2.2081.apk > analysis-output/Original-APK/APK_FILE_INVENTORY.txt
           unzip -q /tmp/Geometry_Dash_2.2081.apk -d /tmp/gd-apk

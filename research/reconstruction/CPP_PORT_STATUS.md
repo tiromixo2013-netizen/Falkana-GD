@@ -102,4 +102,4 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - A direct `llvm-objdump` inspection of the original ELF at VA 0x00622AD0 showed that `PlayerObject::setYVelocity` uses `FCVTZS w1,d0` (signed 32-bit truncation/saturation), then `FRINTA` on the fractional remainder multiplied by a double literal at ELF VA 0x00622B00.
 - The literal is exactly 1000.0. `FRINTA` means nearest integer with halfway cases away from zero; the earlier C++ truncation of fractional thousandths was incorrect and has now been corrected.
 - `gameplay_constants.hpp` now defines `kPlayerVelocityPrecisionScale = 1000.0`; the API uses it by default while retaining an explicit override for isolated tests.
-- Regression tests now expect 3.14159 -> 3.142 and -3.14159 -> -3.142, plus positive and negative half-way cases. The updated code is awaiting CI verification.
+- Regression tests now expect 3.14159 -> 3.142 and -3.14159 -> -3.142, plus positive and negative half-way cases. CI run #109 (ID 51688144171) succeeded: Clang-Tidy analyzed 28 translation units, all targets built, and CTest passed 14/14.

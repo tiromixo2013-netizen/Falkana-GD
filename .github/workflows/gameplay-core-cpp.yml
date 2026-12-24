@@ -1,4 +1,5 @@
 name: Build standalone gameplay C++ core
+# Revalidate the latest collision API declarations on every source update.
 
 on:
   push:

@@ -52,13 +52,15 @@ This routine obtains the object's rectangle through vtable slot `0x520`, then us
 
 Observed piecewise arithmetic (expressed mathematically; native code uses mixed single- and double-precision conversions):
 
-For `x <= minX`:
-- if `+0x428 == 0`: `y = minY + (minX - x) * slope`
+For `x >= minX`:
+- if `+0x428 == 0`: `y = maxY + (minX - x) * slope`
 - otherwise: `y = minY - (minX - x) * slope`
 
-For `x > minX`:
+For `x < minX`:
 - if `+0x428 == 0`: `y = minY - (x - maxX) * slope`
-- otherwise: `y = minY + (x - maxX) * slope`
+- otherwise: `y = maxY + (x - maxX) * slope`
+
+The Falkana `ObjectCollision::slopeY` helper already expresses this same piecewise line using an `uphill` boolean, where `uphill=true` corresponds to native byte `+0x428 != 0`. The equivalence follows by substituting `maxY = minY + height` and `slope = height / width`; do not change the existing formula based on a superficial difference in the chosen rectangle edge.
 
 When `+0x430` is set, the result is adjusted by 4 units:
 - subtract 4 when `slopeFloorTop()` is true;

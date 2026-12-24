@@ -35,6 +35,10 @@ void Gd22AxmolRuntime::update(float renderDelta) {
     if (!std::isfinite(renderDelta) || renderDelta < 0.0f)
         return;
 
+    // Falkana is a standalone Axmol/Vulkan runtime. It never dispatches
+    // into the original libcocos2dcpp.so; only the ported phase callbacks below
+    // may advance gameplay.
+
     // Do not report a successful simulation frame when the RobTop/gameplay
     // phase callbacks have not been connected yet. Rendering may continue,
     // but frameIndex and lastUpdateValid remain unchanged until a real phase
@@ -86,6 +90,19 @@ void Gd22AxmolRuntime::setPhaseCallback(
 void Gd22AxmolRuntime::clearPhaseCallbacks() {
     for (auto& callback : _callbacks)
         callback = {};
+}
+
+bool Gd22AxmolRuntime::installGameplayAdapters(
+    gameplay::Gd22GameplayAdapterBundle::Providers providers) {
+    if (!providers.currentTimewarp)
+        return false;
+    auto callbacks = _callbacks;
+    auto readTimewarp = providers.currentTimewarp;
+    if (!_gameplayAdapters.bind(callbacks, std::move(providers)))
+        return false;
+    _callbacks = std::move(callbacks);
+    _timewarpProvider = std::move(readTimewarp);
+    return true;
 }
 
 

@@ -44,6 +44,36 @@ if(_falkana_etc2_existing EQUAL -1)
     string(REPLACE "    case FeatureType::ASTC:\n" "${_falkana_etc2_case}    case FeatureType::ASTC:\n" _falkana_vk_source "${_falkana_vk_source}")
 endif()
 
+# Map Axmol's compressed ETC PixelFormats to Vulkan's ETC2 formats.
+# ETC2 RGB is bitstream-compatible with ETC1 RGB; ETC2 RGBA maps to EAC alpha.
+set(_falkana_vk_utils "${axmol_SOURCE_DIR}/axmol/rhi/vulkan/UtilsVK.cpp")
+if(NOT EXISTS "${_falkana_vk_utils}")
+    message(FATAL_ERROR "Pinned Axmol Vulkan format table was not found")
+endif()
+file(READ "${_falkana_vk_utils}" _falkana_vk_utils_text)
+set(_falkana_etc_old [=[
+    {VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED},  // ETC1
+    {VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED},  // ETC2
+    {VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED},  // ETC2A
+]=])
+set(_falkana_etc_new [=[
+    {VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK, VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK, VK_FORMAT_UNDEFINED,
+     VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK},  // ETC1 (ETC2-compatible bitstream)
+    {VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK, VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK, VK_FORMAT_UNDEFINED,
+     VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK},  // ETC2
+    {VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK, VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK, VK_FORMAT_UNDEFINED,
+     VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK},  // ETC2A
+]=])
+string(FIND "${_falkana_vk_utils_text}" "VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK" _falkana_etc_already_mapped)
+if(_falkana_etc_already_mapped EQUAL -1)
+    string(FIND "${_falkana_vk_utils_text}" "${_falkana_etc_old}" _falkana_etc_anchor)
+    if(_falkana_etc_anchor EQUAL -1)
+        message(FATAL_ERROR "Axmol ETC PixelFormat table changed; compressed ETC mapping needs review")
+    endif()
+    string(REPLACE "${_falkana_etc_old}" "${_falkana_etc_new}" _falkana_vk_utils_text "${_falkana_vk_utils_text}")
+    file(WRITE "${_falkana_vk_utils}" "${_falkana_vk_utils_text}")
+endif()
+
 # Query the exact ASTC block size selected by Falkana's asset policy.
 string(FIND "${_falkana_vk_source}" "VK_FORMAT_ASTC_4x4_UNORM_BLOCK" _falkana_astc4x4)
 if(NOT _falkana_astc4x4 EQUAL -1)

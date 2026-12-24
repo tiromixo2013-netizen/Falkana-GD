@@ -1,26 +1,39 @@
 # Falkana texture compression path
 
-Falkana asks the active Axmol RHI for actual device format support after the graphics
-device is created. It does not infer ASTC support from the Vulkan API version.
+Falkana emits one compressed asset variant: ASTC LDR 6x6 in a PVR v3 container.
+The converter uses Arm ASTC Encoder 5.4.0 (Apache-2.0), the same codec used by the
+existing ASTC Live Converter work. Source PNG/JPEG files remain intact as fallback assets.
 
-Selection order:
-1. ASTC LDR 6x6 when the active backend reports that exact format.
-2. ETC2 RGBA8 when ASTC 6x6 is unavailable and ETC2 RGBA8 is supported.
-3. RGBA8 otherwise.
+## Build-time conversion
 
-The pinned Axmol Vulkan backend originally queried ASTC 4x4 but did not implement
-the ETC2 feature case. The CMake patch in `cmake/PatchAxmolVulkanTextureFeatures.cmake`
-adds a Vulkan sampled-image format-properties query for ETC2 RGBA8 and aligns the
-ASTC probe to ASTC 6x6. GLES continues to use Axmol's native feature detection.
+After verified Geometry Dash 2.2081 assets are staged, Android CI downloads the pinned
+Linux x64 Arm ASTC Encoder release and runs:
 
-The runtime probe reports the selected format. `AxmolTextureAssetLoader` then tries only
-variants supported by the active device, in priority order, checks that each file exists,
-and calls Axmol's `TextureCache::addImage` for the first successfully loaded asset.
-`TextureAssetVariantResolver` maps the base path to `.astc.pvr`, `.etc2.pvr`, or `.png`.
-Axmol's pinned Image loader supports PVR v3 ASTC/ETC2 data and KTX v1; it does not provide
-a KTX2 loader in this pinned revision. PVR v3 is therefore the current compressed-asset
-container. The loader is integrated, but the full Geometry Dash asset pack has not yet
-been converted into these variants. PNG remains the safe fallback.
+```sh
+python3 tools/convert_textures_to_astc.py --input-dir Content \
+  --encoder "$ASTCENC_BIN" --block 6x6 --quality=-fastest
+```
 
-No frame-buffer compression is implemented here: UBWC/AFBC remain GPU/driver-managed
-memory-layout features, not an app-side image codec.
+Each source image is encoded with the ASTC sRGB LDR profile, validated against the ASTC
+file header and exact 6x6 block payload size, then wrapped in a 52-byte PVR v3 header
+(PixelFormat ASTC_6x6 = 31, sRGB colour space). Output names are
+`<asset-base>.astc.pvr`, matching `TextureAssetVariantResolver`. The converter writes
+per-file byte savings to `.astc-conversion.json`.
+
+## Runtime selection
+
+After Axmol creates its Vulkan device, Falkana probes ASTC support. If ASTC is supported
+and a PVR variant exists, `AxmolTextureAssetLoader` loads it and the sprite-frame cache
+binds the plist to that texture. Otherwise it loads the original PNG. No ETC2 or other
+compressed asset variant is selected.
+
+ASTC 6x6 stores 16 bytes per 36 texels (about 3.56 bits per pixel), reducing GPU texture
+storage and memory bandwidth versus RGBA8. APK size is measured separately: the PNG
+fallback is retained, so packaging both variants can increase APK bytes even when GPU
+memory use falls. The conversion report records the actual asset-set savings.
+
+## Validation boundary
+
+Android CI validates ASTC header/PVR wrapper logic and compiles the engine. A physical
+device image comparison and runtime atlas-load test are still required before claiming
+visual equivalence or measured performance gains.

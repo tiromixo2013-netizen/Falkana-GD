@@ -1,7 +1,12 @@
 #include "AxmolGdLevelScene.h"
 
+#include "Gd22081GlesAbiBridge.h"
+
 #include "AxmolGdLevelLoader.h"
+#include "AxmolTextureAssetLoader.h"
+#include "AxmolTextureCompressionProbe.h"
 #include "Gd22AxmolRuntime.h"
+#include "Gd22SimulationPipeline.h"
 #include "GdObjectSpriteCatalog.h"
 #include "LevelSectionWindow.h"
 #include "GdLevelSpatialIndex.h"
@@ -74,6 +79,23 @@ PreparedRenderObject prepareRenderObject(const gameplay::GdLevelObject& object,
 } // namespace
 
 
+bool AxmolGdLevelScene::installGameplayPhaseCallbacks(
+    core::Gd22SimulationPipeline::PhaseCallbacks callbacks) {
+    if (!_runtime || !core::Gd22SimulationPipeline::hasAllCallbacks(callbacks))
+        return false;
+    _runtime->setPhaseCallbacks(std::move(callbacks));
+    return _runtime->hasSimulationCallbacks();
+}
+
+bool AxmolGdLevelScene::hasCompleteGameplayAdapter() const noexcept {
+    return _runtime && _runtime->hasSimulationCallbacks();
+}
+
+bool AxmolGdLevelScene::installGameplayAdapters(
+    gameplay::Gd22GameplayAdapterBundle::Providers providers) {
+    return _runtime && _runtime->installGameplayAdapters(std::move(providers));
+}
+
 bool AxmolGdLevelScene::init() {
     if (!ax::Scene::init())
         return false;
@@ -95,9 +117,40 @@ bool AxmolGdLevelScene::init() {
     if (!frames)
         return false;
 
-    // These are the exact original atlas/plist pairs from the 2.2081 APK.
-    frames->addSpriteFramesWithFile("GJ_GameSheet.plist");
-    frames->addSpriteFramesWithFile("GJ_GameSheet02.plist");
+    // The package contains ASTC-only texture assets. Refuse to continue on a
+    // device/driver that cannot sample ASTC rather than silently trying files
+    // that were intentionally removed from the package.
+    const auto textureStatus = AxmolTextureCompressionProbe::query();
+    if (!textureStatus.capabilities.astcLdr) {
+        auto error = ax::Label::createWithSystemFont(
+            "Falkana requires Vulkan ASTC LDR texture support.",
+            "sans-serif", 18.0f);
+        if (error) {
+            error->setPosition(director->getVisibleSize() * 0.5f);
+            addChild(error);
+        }
+        return true;
+    }
+    const AxmolTextureAssetLoader textureLoader(textureStatus.capabilities);
+    const auto loadAtlas = [&](std::string_view plist, std::string_view base) {
+        std::string loadedPath;
+        auto* texture = textureLoader.load(base, &loadedPath);
+        if (!texture)
+            return false;
+        frames->addSpriteFramesWithFile(plist, texture);
+        return true;
+    };
+    if (!loadAtlas("GJ_GameSheet.plist", "GJ_GameSheet") ||
+        !loadAtlas("GJ_GameSheet02.plist", "GJ_GameSheet02")) {
+        auto error = ax::Label::createWithSystemFont(
+            "Could not load required ASTC sprite atlases.",
+            "sans-serif", 18.0f);
+        if (error) {
+            error->setPosition(director->getVisibleSize() * 0.5f);
+            addChild(error);
+        }
+        return true;
+    }
 
     auto level = AxmolGdLevelLoader::loadBuiltIn(1);
     if (!level) {
@@ -411,16 +464,38 @@ bool AxmolGdLevelScene::init() {
     }
 
     _renderedSpriteCount = rendered;
+
+    // Keep the decoded source objects alive for live gameplay providers.
+    // The spatial index stores source indices, so both structures must share
+    // this immutable document for the entire PlayLayer lifetime.
+    _levelDocument = std::make_unique<gameplay::GdLevelDocument>(
+        std::move(level.document));
     return true;
 }
 
 void AxmolGdLevelScene::update(float delta) {
     ax::Scene::update(delta);
-    if (!_renderStatsLabel)
-        return;
     auto* director = ax::Director::getInstance();
     auto* renderer = director ? director->getRenderer() : nullptr;
     if (!renderer)
+        return;
+
+    // If the original game shared object is loaded by the Android host,
+    // redirect its supported GLES PLT/GOT imports to Falkana's ABI thunks.
+    // Retry until the loader has actually brought that SONAME into the process.
+    static bool originalGlesImportsBound = false;
+    if (!originalGlesImportsBound) {
+        unsigned int patchedImports = 0;
+        if (falkanaBindGlesImportsForLibrary("libcocos2dcpp.so", &patchedImports)) {
+            originalGlesImportsBound = true;
+            AXLOGI("Falkana redirected {} original GD GLES imports to Vulkan ABI thunks.",
+                   patchedImports);
+        }
+    }
+
+    // Drain original-GD ABI commands through Axmol's active Vulkan frame.
+    (void)Gd22081GlesAbiBridge::instance().scheduleFrame(*renderer);
+    if (!_renderStatsLabel)
         return;
 
     _renderStatsLabel->setString(
@@ -436,6 +511,16 @@ bool AxmolGdLevelScene::queryCollisionCandidates(
         return false;
     return _levelSpatialIndex->queryCollisionCandidates(
         playerWorldX, collisionBehind, collisionAhead, output);
+}
+
+bool AxmolGdLevelScene::queryCollisionCandidates(
+    const gameplay::Rect& playerBounds, double sweepDeltaX,
+    double broadPhasePadding, double maxObjectReach,
+    std::vector<std::size_t>& output) const {
+    if (!_levelSpatialIndex)
+        return false;
+    return _levelSpatialIndex->queryCollisionCandidates(
+        playerBounds, sweepDeltaX, broadPhasePadding, maxObjectReach, output);
 }
 
 } // namespace falkana::engine

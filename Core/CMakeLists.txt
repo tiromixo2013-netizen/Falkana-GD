@@ -5,12 +5,13 @@ project(FalkanaCore LANGUAGES CXX)
 enable_testing()
 
 find_package(ZLIB REQUIRED)
+find_package(Threads REQUIRED)
 
 option(FALKANA_ENABLE_EXPERIMENTAL_PLAYER_MOTION_PROTOTYPE
     "Build the unverified legacy motion prototype (never used by production gameplay)" OFF)
 
-add_library(falkana_core STATIC Gd22081CCArrayStorageOps.cpp Gd22081AutoreleasePoolAdapter.cpp ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp Gd22CollisionCandidateFilter.cpp SimulationClock.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
-target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB)
+add_library(falkana_core STATIC Gd22GameplayAdapterBundle.cpp Gd22PlayerMotionPhaseAdapter.cpp Gd22CollisionPhaseAdapter.cpp Gd22SpawnTriggerPhaseAdapter.cpp Gd22081TimeWarpStateAdapter.cpp Gd22081TimeWarpPhaseAdapter.cpp Gd22081CCArrayStorageOps.cpp Gd22081AutoreleasePoolAdapter.cpp ../Mods/Runtime/ModRegistry.cpp Gd22SimulationPipeline.cpp Gd22StepPlan.cpp Gd22VerifiedPhysics.cpp Gd22CollisionCandidateFilter.cpp Gd22SlopePreCollision.cpp SimulationClock.cpp Gd22SlopeVelocity.cpp Gd22GroundJumpEligibility.cpp ObjectCollision.cpp CollisionPass.cpp TriggerDispatcher.cpp PortalTransition.cpp ObjectSectionIndex.cpp Gd22VelocityQuantization.cpp MotionDepthProvider.cpp TemporalAuxiliaryEncoding.cpp GdLevelObjectStream.cpp GdLevelCodec.cpp GdLevelDocument.cpp GdObjectSpriteCatalog.cpp LevelSectionWindow.cpp GdLevelSpatialIndex.cpp)
+target_link_libraries(falkana_core PUBLIC ZLIB::ZLIB Threads::Threads)
 target_include_directories(falkana_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter
@@ -43,6 +44,10 @@ add_executable(gd22_pipeline_tests tests/gd22_pipeline_tests.cpp)
 target_link_libraries(gd22_pipeline_tests PRIVATE falkana_core)
 add_test(NAME gd22_pipeline_tests COMMAND gd22_pipeline_tests)
 
+add_executable(gd22_gameplay_adapter_bundle_tests tests/gd22_gameplay_adapter_bundle_tests.cpp)
+target_link_libraries(gd22_gameplay_adapter_bundle_tests PRIVATE falkana_core)
+add_test(NAME gd22_gameplay_adapter_bundle_tests COMMAND gd22_gameplay_adapter_bundle_tests)
+
 add_executable(gd22_ground_jump_tests tests/gd22_ground_jump_tests.cpp)
 target_link_libraries(gd22_ground_jump_tests PRIVATE falkana_core)
 add_test(NAME gd22_ground_jump_tests COMMAND gd22_ground_jump_tests)
@@ -55,9 +60,21 @@ add_executable(gd22_velocity_quantization_tests tests/gd22_velocity_quantization
 target_link_libraries(gd22_velocity_quantization_tests PRIVATE falkana_core)
 add_test(NAME gd22_velocity_quantization_tests COMMAND gd22_velocity_quantization_tests)
 
+add_executable(gd22_slope_pre_collision_tests tests/gd22_slope_pre_collision_tests.cpp)
+target_link_libraries(gd22_slope_pre_collision_tests PRIVATE falkana_core)
+add_test(NAME gd22_slope_pre_collision_tests COMMAND gd22_slope_pre_collision_tests)
+
 add_executable(gd22_slope_velocity_tests tests/gd22_slope_velocity_tests.cpp)
 target_link_libraries(gd22_slope_velocity_tests PRIVATE falkana_core)
 add_test(NAME gd22_slope_velocity_tests COMMAND gd22_slope_velocity_tests)
+
+add_executable(gd22_slope_classification_tests tests/gd22_slope_classification_tests.cpp)
+target_link_libraries(gd22_slope_classification_tests PRIVATE falkana_core)
+add_test(NAME gd22_slope_classification_tests COMMAND gd22_slope_classification_tests)
+
+add_executable(gd22_slope_y_reference_tests tests/gd22_slope_y_reference_tests.cpp)
+target_link_libraries(gd22_slope_y_reference_tests PRIVATE falkana_core)
+add_test(NAME gd22_slope_y_reference_tests COMMAND gd22_slope_y_reference_tests)
 
 add_executable(motion_depth_provider_tests tests/motion_depth_provider_tests.cpp)
 target_link_libraries(motion_depth_provider_tests PRIVATE falkana_core)
@@ -75,9 +92,18 @@ add_executable(level_section_window_tests tests/level_section_window_tests.cpp)
 target_link_libraries(level_section_window_tests PRIVATE falkana_core)
 add_test(NAME level_section_window_tests COMMAND level_section_window_tests)
 
+add_executable(core_work_distributor_tests tests/core_work_distributor_tests.cpp)
+target_include_directories(core_work_distributor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(core_work_distributor_tests PRIVATE Threads::Threads)
+add_test(NAME core_work_distributor_tests COMMAND core_work_distributor_tests)
+
 add_executable(gd_level_spatial_index_tests tests/gd_level_spatial_index_tests.cpp)
 target_link_libraries(gd_level_spatial_index_tests PRIVATE falkana_core)
 add_test(NAME gd_level_spatial_index_tests COMMAND gd_level_spatial_index_tests)
+
+add_executable(gd_parallel_render_cull_tests tests/gd_parallel_render_cull_tests.cpp)
+target_link_libraries(gd_parallel_render_cull_tests PRIVATE falkana_core)
+add_test(NAME gd_parallel_render_cull_tests COMMAND gd_parallel_render_cull_tests)
 
 add_executable(gd_render_batch_planner_tests tests/gd_render_batch_planner_tests.cpp)
 target_link_libraries(gd_render_batch_planner_tests PRIVATE falkana_core)
@@ -142,6 +168,10 @@ add_executable(gd22_ring_touch_dispatch_tests tests/gd22_ring_touch_dispatch_tes
 target_link_libraries(gd22_ring_touch_dispatch_tests PRIVATE falkana_core)
 add_test(NAME gd22_ring_touch_dispatch_tests COMMAND gd22_ring_touch_dispatch_tests)
 
+add_executable(gd22_toggle_group_triggered_tests tests/gd22_toggle_group_triggered_tests.cpp)
+target_link_libraries(gd22_toggle_group_triggered_tests PRIVATE falkana_core)
+add_test(NAME gd22_toggle_group_triggered_tests COMMAND gd22_toggle_group_triggered_tests)
+
 add_executable(gd22_obb_candidate_tests tests/gd22_obb_candidate_tests.cpp)
 target_link_libraries(gd22_obb_candidate_tests PRIVATE falkana_core)
 add_test(NAME gd22_obb_candidate_tests COMMAND gd22_obb_candidate_tests)
@@ -204,6 +234,11 @@ add_test(NAME cocos_node_array_compat_tests COMMAND cocos_node_array_compat_test
 
 
 # Imported GLES semantic translation slice: object names, buffers and RGBA textures.
+# Manifest lookup/uniqueness contract for the exact imported GLES surface.
+add_executable(gd22081_gles_import_manifest_tests tests/gd22081_gles_import_manifest_tests.cpp)
+target_include_directories(gd22081_gles_import_manifest_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_import_manifest_tests COMMAND gd22081_gles_import_manifest_tests)
+
 add_executable(gd22081_gl_object_name_registry_tests tests/gd22081_gl_object_name_registry_tests.cpp)
 target_include_directories(gd22081_gl_object_name_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_gl_object_name_registry_tests COMMAND gd22081_gl_object_name_registry_tests)
@@ -219,3 +254,68 @@ add_test(NAME gd22081_gles_buffer_translator_tests COMMAND gd22081_gles_buffer_t
 add_executable(gd22081_gles_texture_translator_tests tests/gd22081_gles_texture_translator_tests.cpp ../EngineAdapter/Gd22081GlesTextureTranslator.cpp)
 target_include_directories(gd22081_gles_texture_translator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
 add_test(NAME gd22081_gles_texture_translator_tests COMMAND gd22081_gles_texture_translator_tests)
+
+# GLES shader/program object semantics (compiler callback remains supplied by the SPIR-V bridge).
+add_executable(gd22081_gles_shader_program_state_tests tests/gd22081_gles_shader_program_state_tests.cpp)
+target_include_directories(gd22081_gles_shader_program_state_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_shader_program_state_tests COMMAND gd22081_gles_shader_program_state_tests)
+
+# GLES vertex attribute state translation (VBO-backed pointer semantics).
+add_executable(gd22081_gles_vertex_input_translator_tests tests/gd22081_gles_vertex_input_translator_tests.cpp ../EngineAdapter/Gd22081GlesVertexInputTranslator.cpp)
+target_include_directories(gd22081_gles_vertex_input_translator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_gles_vertex_input_translator_tests COMMAND gd22081_gles_vertex_input_translator_tests)
+
+add_executable(gd22081_player_object_state_mutator_tests tests/gd22081_player_object_state_mutator_tests.cpp)
+target_include_directories(gd22081_player_object_state_mutator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_player_object_state_mutator_tests COMMAND gd22081_player_object_state_mutator_tests)
+
+add_executable(gd22081_game_object_collision_snapshot_tests
+    tests/gd22081_game_object_collision_snapshot_tests.cpp)
+target_include_directories(gd22081_game_object_collision_snapshot_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_game_object_collision_snapshot_tests
+    COMMAND gd22081_game_object_collision_snapshot_tests)
+
+add_executable(gd22081_player_object_collision_bridge_tests
+    tests/gd22081_player_object_collision_bridge_tests.cpp)
+target_include_directories(gd22081_player_object_collision_bridge_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+add_test(NAME gd22081_player_object_collision_bridge_tests
+    COMMAND gd22081_player_object_collision_bridge_tests)
+
+add_executable(gd22081_spawn_trigger_queue_array_view_tests
+    tests/gd22081_spawn_trigger_queue_array_view_tests.cpp)
+target_include_directories(gd22081_spawn_trigger_queue_array_view_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_spawn_trigger_queue_array_view_tests PRIVATE falkana_core)
+add_test(NAME gd22081_spawn_trigger_queue_array_view_tests
+    COMMAND gd22081_spawn_trigger_queue_array_view_tests)
+
+add_executable(gd22081_spawn_trigger_action_abi_tests tests/gd22081_spawn_trigger_action_abi_tests.cpp)
+target_include_directories(gd22081_spawn_trigger_action_abi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../EngineAdapter)
+target_link_libraries(gd22081_spawn_trigger_action_abi_tests PRIVATE falkana_core)
+add_test(NAME gd22081_spawn_trigger_action_abi_tests COMMAND gd22081_spawn_trigger_action_abi_tests)
+
+add_executable(gd22_spawn_trigger_phase_adapter_tests tests/gd22_spawn_trigger_phase_adapter_tests.cpp)
+target_link_libraries(gd22_spawn_trigger_phase_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22_spawn_trigger_phase_adapter_tests COMMAND gd22_spawn_trigger_phase_adapter_tests)
+
+add_executable(gd22_collision_phase_adapter_tests tests/gd22_collision_phase_adapter_tests.cpp)
+target_link_libraries(gd22_collision_phase_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22_collision_phase_adapter_tests COMMAND gd22_collision_phase_adapter_tests)
+
+add_executable(gd22_movement_mode_rules_tests tests/gd22_movement_mode_rules_tests.cpp)
+target_include_directories(gd22_movement_mode_rules_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME gd22_movement_mode_rules_tests COMMAND gd22_movement_mode_rules_tests)
+
+add_executable(gd22_player_motion_phase_adapter_tests tests/gd22_player_motion_phase_adapter_tests.cpp)
+target_link_libraries(gd22_player_motion_phase_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22_player_motion_phase_adapter_tests COMMAND gd22_player_motion_phase_adapter_tests)
+
+add_executable(gd22081_timewarp_state_adapter_tests tests/gd22081_timewarp_state_adapter_tests.cpp)
+target_link_libraries(gd22081_timewarp_state_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22081_timewarp_state_adapter_tests COMMAND gd22081_timewarp_state_adapter_tests)
+
+add_executable(gd22081_timewarp_phase_adapter_tests tests/gd22081_timewarp_phase_adapter_tests.cpp)
+target_link_libraries(gd22081_timewarp_phase_adapter_tests PRIVATE falkana_core)
+add_test(NAME gd22081_timewarp_phase_adapter_tests COMMAND gd22081_timewarp_phase_adapter_tests)

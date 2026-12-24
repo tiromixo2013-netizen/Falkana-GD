@@ -4,6 +4,7 @@
 #include <limits>
 #include <new>
 #include <vector>
+#include <unordered_set>
 
 namespace falkana::gd22081 {
 
@@ -56,28 +57,36 @@ void Gd22081GlesBufferTranslator::deleteBuffers(std::int32_t count,
         setError(InvalidValue);
         return;
     }
-
-    for (std::int32_t i = 0; i < count; ++i) {
-        const Name name = buffers[i];
-        if (name == 0)
-            continue;
-
-        const auto state = buffers_.find(name);
-        if (state != buffers_.end() && state->second.allocated) {
-            GraphicsCommand command{};
-            command.type = GraphicsCommandType::DeleteBuffer;
-            command.object = name;
-            if (!bridge_.submit(std::move(command))) {
-                setError(OutOfMemory);
-                return;
+    std::vector<GraphicsCommand> batch;
+    std::unordered_set<Name> unique;
+    try {
+        batch.reserve(static_cast<std::size_t>(count));
+        unique.reserve(static_cast<std::size_t>(count));
+        for (std::int32_t i = 0; i < count; ++i) {
+            const Name name = buffers[i];
+            if (name == 0 || !unique.insert(name).second)
+                continue;
+            const auto state = buffers_.find(name);
+            if (state != buffers_.end() && state->second.allocated) {
+                GraphicsCommand command{};
+                command.type = GraphicsCommandType::DeleteBuffer;
+                command.object = name;
+                batch.emplace_back(std::move(command));
             }
         }
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return;
+    }
+    if (!bridge_.submitBatch(std::move(batch))) {
+        setError(OutOfMemory);
+        return;
+    }
+    for (Name name : unique) {
         buffers_.erase(name);
         names_.erase(GlObjectNamespace::Buffer, name);
-        if (arrayBuffer_ == name)
-            arrayBuffer_ = 0;
-        if (elementBuffer_ == name)
-            elementBuffer_ = 0;
+        if (arrayBuffer_ == name) arrayBuffer_ = 0;
+        if (elementBuffer_ == name) elementBuffer_ = 0;
     }
 }
 
@@ -87,37 +96,35 @@ void Gd22081GlesBufferTranslator::bindBuffer(std::uint32_t target, Name buffer) 
         setError(InvalidEnum);
         return;
     }
-    // GLES 2 requires non-zero names to originate from glGenBuffers.
-    // glGenBuffers reserves a name; the first bind creates its logical object.
     if (buffer != 0 && !names_.contains(GlObjectNamespace::Buffer, buffer)) {
         setError(InvalidOperation);
         return;
     }
 
-    if (buffer != 0)
-        buffers_.try_emplace(buffer);
-    bindingFor(target) = buffer;
-
-    // Binding is recorded in the translator. The Vulkan bind is emitted only
-    // after storage exists, because GLES permits binding a name before data.
-    const auto it = buffers_.find(buffer);
-    if (buffer != 0 && it != buffers_.end() && it->second.allocated) {
+    auto it = buffers_.end();
+    if (buffer != 0) {
+        try {
+            it = buffers_.try_emplace(buffer).first;
+        } catch (const std::bad_alloc&) {
+            setError(OutOfMemory);
+            return;
+        }
+    }
+    // Binding a generated name without storage is purely logical. For an
+    // allocated object (or zero), enqueue the RHI binding before committing
+    // translator state so queue OOM cannot split the two views.
+    if (buffer == 0 || (it != buffers_.end() && it->second.allocated)) {
         GraphicsCommand command{};
         command.type = target == ArrayBuffer
             ? GraphicsCommandType::BindArrayBuffer
             : GraphicsCommandType::BindElementBuffer;
         command.object = buffer;
-        if (!bridge_.submit(std::move(command)))
+        if (!bridge_.submit(std::move(command))) {
             setError(OutOfMemory);
-    } else if (buffer == 0) {
-        GraphicsCommand command{};
-        command.type = target == ArrayBuffer
-            ? GraphicsCommandType::BindArrayBuffer
-            : GraphicsCommandType::BindElementBuffer;
-        command.object = 0;
-        if (!bridge_.submit(std::move(command)))
-            setError(OutOfMemory);
+            return;
+        }
     }
+    bindingFor(target) = buffer;
 }
 
 bool Gd22081GlesBufferTranslator::submitBufferAllocation(
@@ -140,17 +147,22 @@ bool Gd22081GlesBufferTranslator::submitBufferAllocation(
         std::memcpy(create.payload.data(), data, size);
     }
 
-    if (!bridge_.submit(std::move(create))) {
-        setError(OutOfMemory);
-        return false;
-    }
-
     GraphicsCommand bind{};
     bind.type = target == ArrayBuffer
         ? GraphicsCommandType::BindArrayBuffer
         : GraphicsCommandType::BindElementBuffer;
     bind.object = name;
-    if (!bridge_.submit(std::move(bind))) {
+
+    std::vector<GraphicsCommand> batch;
+    try {
+        batch.reserve(2);
+        batch.emplace_back(std::move(create));
+        batch.emplace_back(std::move(bind));
+    } catch (const std::bad_alloc&) {
+        setError(OutOfMemory);
+        return false;
+    }
+    if (!bridge_.submitBatch(std::move(batch))) {
         setError(OutOfMemory);
         return false;
     }

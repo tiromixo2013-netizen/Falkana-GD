@@ -22,8 +22,11 @@ void TemporalHistoryBuffer::releaseTargets() noexcept {
     _height = 0;
     _readIndex = 0;
     _writeIndex = 0;
+    _previousReadIndex = 0;
     _hasFrameId = false;
     _historyValid = false;
+    _writeHasPrevious = false;
+    _previousValid = false;
     _active = false;
     _lastFrameId = 0;
     _activeFrameId = 0;
@@ -66,9 +69,13 @@ bool TemporalHistoryBuffer::beginWrite(std::uint64_t frameId, const ax::Camera* 
 
     // A skipped/duplicated frame invalidates temporal reuse; callers must not
     // interpolate across a discontinuity such as pause, resize, or scene reset.
-    if (_hasFrameId && frameId != _lastFrameId + 1)
+    if (_hasFrameId && frameId != _lastFrameId + 1) {
         _historyValid = false;
+        _previousValid = false;
+    }
 
+    _writeHasPrevious = _historyValid;
+    _previousReadIndex = _readIndex;
     _writeIndex = _historyValid ? (1u - _readIndex) : 0u;
     _activeFrameId = frameId;
     _passes[_writeIndex]->begin(camera);
@@ -91,6 +98,8 @@ bool TemporalHistoryBuffer::endWrite() {
     _lastFrameId = _activeFrameId;
     _hasFrameId = true;
     _historyValid = true;
+    _previousValid = _writeHasPrevious;
+    _writeHasPrevious = false;
     return true;
 }
 
@@ -99,6 +108,8 @@ void TemporalHistoryBuffer::invalidate() noexcept {
         _passes[_writeIndex]->end();
     _active = false;
     _historyValid = false;
+    _writeHasPrevious = false;
+    _previousValid = false;
     _hasFrameId = false;
     _lastFrameId = 0;
     _activeFrameId = 0;
@@ -106,6 +117,10 @@ void TemporalHistoryBuffer::invalidate() noexcept {
 
 ax::Texture2D* TemporalHistoryBuffer::lastCompletedTexture() const noexcept {
     return _historyValid ? _targets[_readIndex] : nullptr;
+}
+
+ax::Texture2D* TemporalHistoryBuffer::previousCompletedTexture() const noexcept {
+    return _previousValid ? _targets[_previousReadIndex] : nullptr;
 }
 
 ax::Texture2D* TemporalHistoryBuffer::currentWriteTexture() const noexcept {

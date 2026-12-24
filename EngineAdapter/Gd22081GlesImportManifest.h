@@ -119,4 +119,31 @@ inline constexpr std::array<GlesImport, 84> kGd22081GlesImports{{
 
 static_assert(kGd22081GlesImports.size() == 84);
 
+// Manifest-driven lookup is shared by symbol resolution, diagnostics and tests.
+// It deliberately describes imports only; it does not claim that a symbol is
+// exported or that its Vulkan implementation exists.
+constexpr const GlesImport* findGlesImport(std::string_view name) noexcept {
+    for (const auto& entry : kGd22081GlesImports)
+        if (entry.name == name)
+            return &entry;
+    return nullptr;
+}
+
+constexpr std::size_t countGlesImports(GlesImportGroup group) noexcept {
+    std::size_t count = 0;
+    for (const auto& entry : kGd22081GlesImports)
+        if (entry.group == group)
+            ++count;
+    return count;
+}
+
+constexpr bool hasUniqueGlesImportNames() noexcept {
+    for (std::size_t i = 0; i < kGd22081GlesImports.size(); ++i)
+        for (std::size_t j = i + 1; j < kGd22081GlesImports.size(); ++j)
+            if (kGd22081GlesImports[i].name == kGd22081GlesImports[j].name)
+                return false;
+    return true;
+}
+static_assert(hasUniqueGlesImportNames(), "Duplicate GLES import in manifest");
+
 } // namespace falkana::gd22081

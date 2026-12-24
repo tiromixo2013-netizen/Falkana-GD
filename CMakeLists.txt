@@ -8,6 +8,14 @@ set(FALKANA_AXMOL_COMMIT "e0e8181770ff914e54ae33be61dab2595430303c" CACHE STRING
 option(FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING
     "Use Axmol JobSystem for CPU-only level object coordinate preprocessing" ON)
 
+# Optional import of the actual RobTop-decompiled source tree. The source tree
+# is supplied by the developer; it is not silently replaced with hand-written
+# gameplay adapters or the original libcocos2dcpp binary.
+set(FALKANA_GD_DECOMPILED_SOURCE_DIR "" CACHE PATH
+    "Path to GD-2.2081-Decompiled repository root (contains src/)")
+option(FALKANA_PREPARE_DECOMPILED_GAMEPLAY_TARGET
+    "Expose the pinned decompiled RobTop C++ sources as a separate object target" OFF)
+
 # Falkana intentionally uses Axmol as its only engine.
 # Lock the Android renderer to Vulkan. Do not let Axmol profile defaults
 # silently enable its GLES backend or select a fallback renderer.
@@ -55,6 +63,7 @@ FetchContent_MakeAvailable(axmol)
 
 # Correct ETC2 capability reporting in the pinned Axmol Vulkan backend.
 include(cmake/PatchAxmolVulkanTextureFeatures.cmake)
+include(cmake/PatchAxmolGlesStencilClamp.cmake)
 
 if(ANDROID AND NOT AX_ENABLE_VK)
     message(FATAL_ERROR "Falkana requires Axmol Vulkan backend (AX_ENABLE_VK=1); refusing a non-Vulkan build")
@@ -64,6 +73,92 @@ if(ANDROID AND AX_ENABLE_GL)
 endif()
 
 add_subdirectory(Core)
+
+# Keep the original decompiled RobTop sources distinct from Axmol shadow nodes.
+# This target is opt-in and excluded from the default build until the complete
+# Cocos API facade and missing native routines have been supplied. It does not
+# link libcocos2dcpp and must never be linked into Falkana as-is.
+if(FALKANA_PREPARE_DECOMPILED_GAMEPLAY_TARGET)
+    if(NOT FALKANA_GD_DECOMPILED_SOURCE_DIR)
+        message(FATAL_ERROR
+            "Set FALKANA_GD_DECOMPILED_SOURCE_DIR to the GD-2.2081-Decompiled checkout")
+    endif()
+    set(_falkana_gd_src "${FALKANA_GD_DECOMPILED_SOURCE_DIR}/src")
+    foreach(_required
+            "${_falkana_gd_src}/Objects/PlayerObject.cpp"
+            "${_falkana_gd_src}/Objects/GameObject.cpp"
+            "${_falkana_gd_src}/Layers/GJBaseGameLayer.cpp"
+            "${_falkana_gd_src}/Platform/cocos2d.h")
+        if(NOT EXISTS "${_required}")
+            message(FATAL_ERROR "Incomplete GD decompiled source tree: missing ${_required}")
+        endif()
+    endforeach()
+    file(GLOB_RECURSE FALKANA_GD_DECOMPILED_CPP CONFIGURE_DEPENDS
+        "${_falkana_gd_src}/*.cpp")
+    if(NOT FALKANA_GD_DECOMPILED_CPP)
+        message(FATAL_ERROR "No C++ sources found under ${_falkana_gd_src}")
+    endif()
+    add_library(falkana_robtop_decompiled OBJECT EXCLUDE_FROM_ALL
+        ${FALKANA_GD_DECOMPILED_CPP})
+    target_include_directories(falkana_robtop_decompiled PRIVATE "${_falkana_gd_src}")
+    target_compile_features(falkana_robtop_decompiled PRIVATE cxx_std_20)
+    target_compile_definitions(falkana_robtop_decompiled PRIVATE
+        FALKANA_DECOMPILED_SOURCE_IMPORT=1)
+endif()
+
+
+if(ANDROID)
+    # Reproducible Khronos shader toolchain. These are build-time dependencies
+    # of the Vulkan-only Android renderer; no GLES runtime library is linked.
+    set(SPIRV_HEADERS_SKIP_EXAMPLES ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        spirv_headers
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Headers.git
+        GIT_TAG fb1379425b16e58dcbdda7be0f8604a7f5cdce78
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(spirv_headers)
+    set(SPIRV-Headers_SOURCE_DIR "${spirv_headers_SOURCE_DIR}")
+
+    set(SPIRV_SKIP_TESTS ON CACHE BOOL "" FORCE)
+    set(SKIP_SPIRV_TOOLS_INSTALL ON CACHE BOOL "" FORCE)
+    set(SPIRV_TOOLS_BUILD_STATIC ON CACHE BOOL "" FORCE)
+    set(SPIRV_WERROR OFF CACHE BOOL "" FORCE)
+    set(SPIRV_BUILD_FUZZER OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        spirv_tools
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Tools.git
+        GIT_TAG v2026.5
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(spirv_tools)
+
+    set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
+    set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+    set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+    set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        glslang
+        GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+        GIT_TAG 16.6.0
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(glslang)
+
+    set(SPIRV_REFLECT_EXECUTABLE OFF CACHE BOOL "" FORCE)
+    set(SPIRV_REFLECT_STATIC_LIB ON CACHE BOOL "" FORCE)
+    set(SPIRV_REFLECT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(SPIRV_REFLECT_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        spirv_reflect
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Reflect.git
+        GIT_TAG add6af02277f4dbe88319e90612cdc1721bf9815
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(spirv_reflect)
+endif()
 
 # The first Android app milestone is a native Axmol boot scene. Gradle packaging
 # and the Java Activity are added as a separate integration layer.
@@ -85,6 +180,13 @@ if(ANDROID)
         EngineAdapter/Gd22PointerCompat.cpp
         EngineAdapter/Gd22081VulkanResourceStore.cpp
         EngineAdapter/Gd22081AxmolVulkanResourceExecutor.cpp
+        EngineAdapter/Gd22081GlesBufferTranslator.cpp
+        EngineAdapter/Gd22081GlesTextureTranslator.cpp
+        EngineAdapter/Gd22081GlesVertexInputTranslator.cpp
+        EngineAdapter/Gd22081GlesAbiBridge.cpp
+        EngineAdapter/Gd22081GlesElfImportBinder.cpp
+        EngineAdapter/Gd22081SpirvAxslcWriter.cpp
+        EngineAdapter/Gd22081EsslToSpirv.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp
@@ -100,7 +202,15 @@ if(ANDROID)
     target_compile_definitions(Falkana PRIVATE
         FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING=$<BOOL:${FALKANA_ENABLE_PARALLEL_LEVEL_PREPROCESSING}>
     )
-    target_link_libraries(Falkana PRIVATE axmol)
+    target_link_libraries(Falkana PRIVATE
+        axmol
+        glslang
+        SPIRV
+        glslang-default-resource-limits
+        SPIRV-Tools-static
+        spirv-reflect-static
+        dl
+    )
 
     # Axmol's shader compiler needs the built-in sampler declarations (base.hlsli).
     # With Axmol embedded through FetchContent, _AX_ROOT can resolve relative to a

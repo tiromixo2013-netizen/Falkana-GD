@@ -27,6 +27,7 @@ bool TemporalFramePipeline::captureFrame(
         return false;
 
     _capturing = true;
+    _auxiliaryValid = false;
 
     if (!_objectHistory.beginFrame(frameId)) {
         _capturing = false;
@@ -70,7 +71,18 @@ bool TemporalFramePipeline::captureFrame(
         return false;
     }
 
+    _lastCompletedFrameId = frameId;
+    _hasCompletedFrame = true;
+    _auxiliaryValid = true;
     _capturing = false;
+
+    // Deliver GPU-resident inputs only after all passes and history commits
+    // succeeded. Consumers can enqueue their own Vulkan reconstruction pass.
+    if (_temporalInputConsumer) {
+        const auto inputs = frameInputs();
+        if (inputs.currentColor && inputs.linearDepthValid)
+            _temporalInputConsumer(inputs);
+    }
     return true;
 }
 
@@ -107,6 +119,9 @@ void TemporalFramePipeline::invalidate() noexcept {
     _activeAuxiliaryShader = nullptr;
     _colorHistory.invalidate();
     _objectHistory.invalidate();
+    _lastCompletedFrameId = 0;
+    _hasCompletedFrame = false;
+    _auxiliaryValid = false;
 }
 
 ax::Texture2D* TemporalFramePipeline::motionTexture() const noexcept {
@@ -115,6 +130,27 @@ ax::Texture2D* TemporalFramePipeline::motionTexture() const noexcept {
 
 ax::Texture2D* TemporalFramePipeline::linearDepthTexture() const noexcept {
     return _auxiliaryTarget.depthTexture();
+}
+
+TemporalFrameInputs TemporalFramePipeline::frameInputs() const noexcept {
+    TemporalFrameInputs inputs{};
+    if (!_hasCompletedFrame || _capturing)
+        return inputs;
+
+    inputs.currentColor = _colorHistory.lastCompletedTexture();
+    inputs.previousColor = _colorHistory.previousCompletedTexture();
+    inputs.motionVectors = _auxiliaryValid ? _auxiliaryTarget.motionTexture() : nullptr;
+    inputs.linearDepth = _auxiliaryValid ? _auxiliaryTarget.depthTexture() : nullptr;
+    inputs.frameId = _lastCompletedFrameId;
+    inputs.width = _colorHistory.width();
+    inputs.height = _colorHistory.height();
+    inputs.previousColorValid = inputs.previousColor != nullptr;
+    // Motion is meaningful only when both the image and per-object histories
+    // span consecutive completed frames. First-frame pixels are explicitly invalid.
+    inputs.motionVectorsValid = _auxiliaryValid &&
+        _colorHistory.previousFrameValid() && _objectHistory.historyValid();
+    inputs.linearDepthValid = _auxiliaryValid && inputs.linearDepth != nullptr;
+    return inputs;
 }
 
 } // namespace falkana::engine

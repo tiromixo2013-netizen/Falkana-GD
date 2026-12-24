@@ -1,0 +1,1266 @@
+# Geometry Dash 2.2081 gameplay logic extraction inventory
+
+Generated from the full Ghidra `functions.tsv` inventory for the original ARM64 `libcocos2dcpp.so`.
+
+## Extraction coverage (do not confuse with a port)
+
+- Functions enumerated: 26604
+- Functions whose recovered ABI signature references one or more gameplay/runtime classes below: 1914
+- Counts overlap when a signature contains multiple classes.
+- The extraction archive reports 26,449 successful C decompilations, 155 failed decompilations, 267 C source chunks, 16 executable blocks, and 2,469,591 decoded instructions.
+- Decompiled output is analysis material, not a standalone replacement library. Object layouts, vtables, Cocos calls, globals, resource loading, and runtime semantics still require reconstruction.
+
+## Class signature coverage
+
+| Class/type | Referenced function signatures | OK | failed |
+|---|---:|---:|---:|
+| PlayerObject | 256 | 236 | 20 |
+| PlayLayer | 121 | 118 | 3 |
+| GJBaseGameLayer | 437 | 433 | 4 |
+| GameObject | 981 | 921 | 60 |
+| EffectGameObject | 188 | 159 | 29 |
+| GameManager | 121 | 120 | 1 |
+| GameStatsManager | 115 | 115 | 0 |
+| GJGameState | 11 | 11 | 0 |
+| CheckpointObject | 6 | 6 | 0 |
+| EndPortalObject | 7 | 7 | 0 |
+| RingObject | 22 | 19 | 3 |
+| UILayer | 34 | 34 | 0 |
+
+## Key gameplay function sample
+
+The following is a focused index of named methods related to gameplay state, motion, collision, triggers, death, and lifecycle. It is not the complete set of all 26,604 functions; the full raw index remains in Dropbox at `full-library/functions.tsv`.
+
+## PlayerObject
+- `006c855c` playerTookDamage — 4 B, OK, chunk 25 — `undefined __cdecl playerTookDamage(PlayerObject * param_1)`
+- `006d1ae8` destroyPlayer — 2124 B, OK, chunk 26 — `undefined __thiscall destroyPlayer(PlayLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `007207e4` activatedByPlayer — 4 B, OK, chunk 33 — `undefined __cdecl activatedByPlayer(PlayerObject * param_1)`
+- `007207e8` hasBeenActivatedByPlayer — 8 B, OK, chunk 33 — `undefined __cdecl hasBeenActivatedByPlayer(PlayerObject * param_1)`
+- `007208a4` getOrientedBox — 44 B, OK, chunk 33 — `undefined __thiscall getOrientedBox(PlayerObject * this)`
+- `007208d0` getObjectRotation — 28 B, OK, chunk 33 — `undefined __thiscall getObjectRotation(PlayerObject * this)`
+- `00720a9c` deactivateParticle — 48 B, OK, chunk 33 — `undefined __thiscall deactivateParticle(PlayerObject * this)`
+- `00720acc` stopBurstEffect — 8 B, OK, chunk 33 — `undefined __thiscall stopBurstEffect(PlayerObject * this)`
+- `00720c30` setColor — 104 B, OK, chunk 33 — `undefined __thiscall setColor(PlayerObject * this, _ccColor3B * param_1)`
+- `00720c98` setColor — 8 B, OK, chunk 33 — `undefined __thiscall setColor(PlayerObject * this, _ccColor3B * param_1)`
+- `00720ca0` setOpacity — 304 B, OK, chunk 33 — `undefined __thiscall setOpacity(PlayerObject * this, uchar param_1)`
+- `00720dd0` setOpacity — 8 B, OK, chunk 33 — `undefined __thiscall setOpacity(PlayerObject * this, uchar param_1)`
+- `00720dd8` setRotation — 4 B, OK, chunk 33 — `undefined __thiscall setRotation(PlayerObject * this, float param_1)`
+- `00720ddc` setFlipX — 108 B, OK, chunk 33 — `undefined __thiscall setFlipX(PlayerObject * this, bool param_1)`
+- `00720e48` setFlipY — 4 B, OK, chunk 33 — `undefined __thiscall setFlipY(PlayerObject * this, bool param_1)`
+- `00720e4c` setScaleX — 4 B, OK, chunk 33 — `undefined __thiscall setScaleX(PlayerObject * this, float param_1)`
+- `00720e50` setScaleY — 4 B, OK, chunk 33 — `undefined __thiscall setScaleY(PlayerObject * this, float param_1)`
+- `00720e54` setScale — 4 B, OK, chunk 33 — `undefined __thiscall setScale(PlayerObject * this, float param_1)`
+- `00720e58` setVisible — 20 B, OK, chunk 33 — `undefined __thiscall setVisible(PlayerObject * this, bool param_1)`
+- `00720fac` spawnCircle — 248 B, OK, chunk 33 — `undefined __thiscall spawnCircle(PlayerObject * this)`
+- `00721240` animationFinished — 1628 B, OK, chunk 34 — `undefined __thiscall animationFinished(PlayerObject * this, char * param_1)`
+- `00721928` animationFinished — 8 B, OK, chunk 34 — `undefined __thiscall animationFinished(PlayerObject * this, char * param_1)`
+- `00721fb0` getSettingsForStreak — 24 B, OK, chunk 34 — `undefined __cdecl getSettingsForStreak(ShipStreak param_1, PlayerObject * param_2, float * param_3, float * param_4)`
+- `00721fc8` updateStreakSettings — 120 B, OK, chunk 34 — `undefined __cdecl updateStreakSettings(CCMotionStreak * param_1, ShipStreak param_2, PlayerObject * param_3)`
+- `00722134` togglePlatformerMode — 8 B, OK, chunk 34 — `undefined __thiscall togglePlatformerMode(PlayerObject * this, bool param_1)`
+- `0072213c` createRobot — 768 B, OK, chunk 34 — `undefined __thiscall createRobot(PlayerObject * this, int param_1)`
+- `007224ac` createSpider — 804 B, OK, chunk 34 — `undefined __thiscall createSpider(PlayerObject * this, int param_1)`
+- `00722844` addAllParticles — 336 B, OK, chunk 34 — `undefined __thiscall addAllParticles(PlayerObject * this)`
+- `00722994` removeAllParticles — 112 B, OK, chunk 34 — `undefined __thiscall removeAllParticles(PlayerObject * this)`
+- `00722a04` updateStreakBlend — 164 B, OK, chunk 34 — `undefined __thiscall updateStreakBlend(PlayerObject * this, bool param_1)`
+- `00722b08` getYVelocity — 8 B, OK, chunk 34 — `undefined __thiscall getYVelocity(PlayerObject * this)`
+- `00722b1c` getCurrentXVelocity — 36 B, OK, chunk 34 — `undefined __thiscall getCurrentXVelocity(PlayerObject * this)`
+- `00722b40` updateSpecial — 132 B, OK, chunk 34 — `undefined __thiscall updateSpecial(PlayerObject * this, float param_1)`
+- `00722bd0` getOldPosition — 112 B, OK, chunk 34 — `undefined __thiscall getOldPosition(PlayerObject * this, float param_1)`
+- `00722c44` resetAllParticles — 92 B, OK, chunk 34 — `undefined __thiscall resetAllParticles(PlayerObject * this)`
+- `00722ca0` stopParticles — 60 B, OK, chunk 34 — `undefined __thiscall stopParticles(PlayerObject * this)`
+- `00722cdc` incrementJumps — 56 B, OK, chunk 34 — `undefined __thiscall incrementJumps(PlayerObject * this)`
+- `00722d14` exitPlatformerAnimateJump — 264 B, OK, chunk 34 — `undefined __thiscall exitPlatformerAnimateJump(PlayerObject * this)`
+- `00722e20` stopPlatformerJumpAnimation — 172 B, OK, chunk 34 — `undefined __thiscall stopPlatformerJumpAnimation(PlayerObject * this)`
+- `00722ee4` handlePlayerCommand — 20 B, OK, chunk 34 — `undefined __thiscall handlePlayerCommand(PlayerObject * this, int param_1)`
+- `00722ef8` resetCollisionLog — 116 B, OK, chunk 34 — `undefined __thiscall resetCollisionLog(PlayerObject * this, bool param_1)`
+- `00722f6c` storeCollision — 148 B, OK, chunk 34 — `undefined __thiscall storeCollision(PlayerObject * this, PlayerCollisionDirection param_1, int param_2)`
+- `00723000` testForMoving — 328 B, OK, chunk 34 — `undefined __thiscall testForMoving(PlayerObject * this, float param_1, GameObject * param_2)`
+- `00723148` isBoostValid — 80 B, OK, chunk 34 — `undefined __thiscall isBoostValid(PlayerObject * this, float param_1)`
+- `00723198` getModifiedSlopeYVel — 112 B, OK, chunk 34 — `undefined __thiscall getModifiedSlopeYVel(PlayerObject * this)`
+- `00723218` performSlideCheck — 192 B, OK, chunk 34 — `undefined __thiscall performSlideCheck(PlayerObject * this)`
+- `007232e4` resetCollisionValues — 24 B, OK, chunk 34 — `undefined __thiscall resetCollisionValues(PlayerObject * this)`
+- `007232fc` updateLastGroundObject — 48 B, OK, chunk 34 — `undefined __thiscall updateLastGroundObject(PlayerObject * this, GameObject * param_1)`
+- `0072332c` updateCollideBottom — 96 B, OK, chunk 34 — `undefined __thiscall updateCollideBottom(PlayerObject * this, float param_1, GameObject * param_2)`
+- `0072338c` updateCollideTop — 96 B, OK, chunk 34 — `undefined __thiscall updateCollideTop(PlayerObject * this, float param_1, GameObject * param_2)`
+- `007233ec` updateCollideLeft — 104 B, OK, chunk 34 — `undefined __thiscall updateCollideLeft(PlayerObject * this, float param_1, GameObject * param_2)`
+- `00723454` updateCollideRight — 104 B, OK, chunk 34 — `undefined __thiscall updateCollideRight(PlayerObject * this, float param_1, GameObject * param_2)`
+- `00723504` limitDashRotation — 316 B, OK, chunk 34 — `undefined __thiscall limitDashRotation(PlayerObject * this, float * param_1)`
+- `00723658` updateDashAnimation — 488 B, OK, chunk 34 — `undefined __thiscall updateDashAnimation(PlayerObject * this)`
+- `00723858` playSpawnEffect — 244 B, OK, chunk 34 — `undefined __thiscall playSpawnEffect(PlayerObject * this)`
+- `00723954` spawnCircle2 — 156 B, OK, chunk 34 — `undefined __thiscall spawnCircle2(PlayerObject * this)`
+- `007239f8` spawnPortalCircle — 308 B, OK, chunk 34 — `undefined __thiscall spawnPortalCircle(PlayerObject * this, _ccColor3B param_1, float param_2)`
+- `00723b30` spawnScaleCircle — 308 B, OK, chunk 34 — `undefined __thiscall spawnScaleCircle(PlayerObject * this)`
+- `00723c70` spawnDualCircle — 256 B, OK, chunk 34 — `undefined __thiscall spawnDualCircle(PlayerObject * this)`
+- `00723d74` removePlacedCheckpoint — 56 B, OK, chunk 34 — `undefined __thiscall removePlacedCheckpoint(PlayerObject * this)`
+- `00723dac` buttonDown — 24 B, OK, chunk 34 — `undefined __thiscall buttonDown(PlayerObject * this, PlayerButton param_1)`
+- `00723dc4` resetTouchedRings — 208 B, OK, chunk 34 — `undefined __thiscall resetTouchedRings(PlayerObject * this, bool param_1)`
+- `00723e94` createFadeOutDartStreak — 228 B, OK, chunk 34 — `undefined __thiscall createFadeOutDartStreak(PlayerObject * this)`
+- `00723f78` gameEventTriggered — 24 B, OK, chunk 34 — `undefined __thiscall gameEventTriggered(PlayerObject * this, int param_1, int param_2)`
+- `00723f90` flipMod — 20 B, OK, chunk 34 — `undefined __thiscall flipMod(PlayerObject * this)`
+- `00723fa4` checkSnapJumpToObject — 828 B, OK, chunk 34 — `undefined __thiscall checkSnapJumpToObject(PlayerObject * this, GameObject * param_1)`
+- `00724310` updateCollide — 364 B, OK, chunk 34 — `undefined __thiscall updateCollide(PlayerObject * this, PlayerCollisionDirection param_1, GameObject * param_2)`
+- `0072447c` reverseMod — 20 B, OK, chunk 34 — `undefined __thiscall reverseMod(PlayerObject * this)`
+- `00724490` runBallRotation — 268 B, OK, chunk 34 — `undefined __thiscall runBallRotation(PlayerObject * this, float param_1)`
+- `007245c8` runBallRotation2 — 256 B, OK, chunk 34 — `undefined __thiscall runBallRotation2(PlayerObject * this)`
+- `007246f8` setPosition — 3016 B, OK, chunk 34 — `undefined __thiscall setPosition(PlayerObject * this, CCPoint * param_1)`
+- `007252d0` playerIsFalling — 52 B, OK, chunk 34 — `undefined __thiscall playerIsFalling(PlayerObject * this, float param_1)`
+- `00725304` playerIsFallingBugged — 120 B, OK, chunk 34 — `undefined __thiscall playerIsFallingBugged(PlayerObject * this)`
+- `0072537c` playerIsMovingUp — 28 B, OK, chunk 34 — `undefined __thiscall playerIsMovingUp(PlayerObject * this)`
+- `00725398` canStickToGround — 36 B, OK, chunk 34 — `undefined __thiscall canStickToGround(PlayerObject * this)`
+- `007253bc` isFlying — 36 B, OK, chunk 34 — `undefined __thiscall isFlying(PlayerObject * this)`
+- `007253e0` convertToClosestRotation — 252 B, OK, chunk 34 — `undefined __thiscall convertToClosestRotation(PlayerObject * this, float param_1)`
+- `007254e0` runNormalRotation — 260 B, OK, chunk 34 — `undefined __thiscall runNormalRotation(PlayerObject * this, bool param_1, float param_2)`
+- `007255ec` runNormalRotation — 12 B, OK, chunk 34 — `undefined __thiscall runNormalRotation(PlayerObject * this)`
+- `00725660` updateShipRotation — 908 B, OK, chunk 34 — `undefined __thiscall updateShipRotation(PlayerObject * this, float param_1)`
+- `00725a28` updateRotation — 344 B, OK, chunk 34 — `undefined __thiscall updateRotation(PlayerObject * this, float param_1, float param_2)`
+- `00725b90` updateSlopeRotation — 124 B, OK, chunk 34 — `undefined __thiscall updateSlopeRotation(PlayerObject * this, float param_1)`
+- `00725c20` updateRotation — 412 B, OK, chunk 34 — `undefined __thiscall updateRotation(PlayerObject * this, float param_1)`
+- `00725dc0` updateDashArt — 1372 B, OK, chunk 34 — `undefined __thiscall updateDashArt(PlayerObject * this)`
+- `00726380` getActiveMode — 76 B, OK, chunk 34 — `undefined __thiscall getActiveMode(PlayerObject * this)`
+- `007263cc` disableSwingFire — 136 B, OK, chunk 34 — `undefined __thiscall disableSwingFire(PlayerObject * this)`
+- `00726454` levelFlipping — 44 B, OK, chunk 34 — `undefined __thiscall levelFlipping(PlayerObject * this)`
+- `00726480` resetStreak — 280 B, OK, chunk 34 — `undefined __thiscall resetStreak(PlayerObject * this)`
+- `00726598` playBurstEffect — 156 B, OK, chunk 34 — `undefined __thiscall playBurstEffect(PlayerObject * this)`
+- `00726638` isInNormalMode — 80 B, OK, chunk 34 — `undefined __thiscall isInNormalMode(PlayerObject * this)`
+- `00726688` animatePlatformerJump — 412 B, OK, chunk 34 — `undefined __thiscall animatePlatformerJump(PlayerObject * this, float param_1)`
+- `0072683c` updatePlayerArt — 936 B, OK, chunk 34 — `undefined __thiscall updatePlayerArt(PlayerObject * this)`
+- `00726bf4` rotateGameplayOnly — 8 B, OK, chunk 34 — `undefined __thiscall rotateGameplayOnly(PlayerObject * this, bool param_1)`
+- `00726bfc` modeDidChange — 36 B, OK, chunk 34 — `undefined __thiscall modeDidChange(PlayerObject * this)`
+- `00726c20` isInBasicMode — 72 B, OK, chunk 34 — `undefined __thiscall isInBasicMode(PlayerObject * this)`
+- `00726c68` destroyFromHitHead — 84 B, OK, chunk 34 — `undefined __thiscall destroyFromHitHead(PlayerObject * this)`
+- `00726cbc` setSecondColor — 96 B, OK, chunk 34 — `undefined __thiscall setSecondColor(PlayerObject * this, _ccColor3B * param_1)`
+- `00726d1c` flashPlayer — 128 B, OK, chunk 34 — `undefined __thiscall flashPlayer(PlayerObject * this, float param_1, float param_2, _ccColor3B param_3, _ccColor3B param_4)`
+- `00726d9c` playSpiderDashEffect — 1468 B, FAILED, chunk 34 — `undefined __thiscall playSpiderDashEffect(PlayerObject * this, CCPoint param_1, CCPoint param_2)`
+- `0072738c` getSecondColor — 72 B, OK, chunk 34 — `undefined __thiscall getSecondColor(PlayerObject * this)`
+- `007273d4` enableCustomGlowColor — 32 B, OK, chunk 34 — `undefined __thiscall enableCustomGlowColor(PlayerObject * this, _ccColor3B * param_1)`
+- `007273f4` disableCustomGlowColor — 8 B, OK, chunk 34 — `undefined __thiscall disableCustomGlowColor(PlayerObject * this)`
+- `007273fc` updateGlowColor — 1312 B, OK, chunk 34 — `undefined __thiscall updateGlowColor(PlayerObject * this)`
+- `00727920` updatePlayerRobotFrame — 32 B, OK, chunk 34 — `undefined __thiscall updatePlayerRobotFrame(PlayerObject * this, int param_1)`
+- `00727940` updatePlayerSpiderFrame — 32 B, OK, chunk 35 — `undefined __thiscall updatePlayerSpiderFrame(PlayerObject * this, int param_1)`
+- `00727960` updatePlayerSpriteExtra — 264 B, OK, chunk 35 — `undefined __thiscall updatePlayerSpriteExtra(PlayerObject * this, string param_1)`
+- `00727a68` updatePlayerFrame — 560 B, OK, chunk 35 — `undefined __thiscall updatePlayerFrame(PlayerObject * this, int param_1)`
+- `00727cc4` updatePlayerRollFrame — 548 B, OK, chunk 35 — `undefined __thiscall updatePlayerRollFrame(PlayerObject * this, int param_1)`
+- `00727f14` updatePlayerSwingFrame — 556 B, OK, chunk 35 — `undefined __thiscall updatePlayerSwingFrame(PlayerObject * this, int param_1)`
+- `0072816c` updatePlayerDartFrame — 556 B, OK, chunk 35 — `undefined __thiscall updatePlayerDartFrame(PlayerObject * this, int param_1)`
+- `007283c4` updateShipSpriteExtra — 264 B, OK, chunk 35 — `undefined __thiscall updateShipSpriteExtra(PlayerObject * this, string param_1)`
+- `007284cc` updatePlayerShipFrame — 556 B, OK, chunk 35 — `undefined __thiscall updatePlayerShipFrame(PlayerObject * this, int param_1)`
+- `00728724` updatePlayerJetpackFrame — 556 B, OK, chunk 35 — `undefined __thiscall updatePlayerJetpackFrame(PlayerObject * this, int param_1)`
+- `0072897c` updatePlayerBirdFrame — 660 B, OK, chunk 35 — `undefined __thiscall updatePlayerBirdFrame(PlayerObject * this, int param_1)`
+- `00728c3c` toggleGhostEffect — 356 B, OK, chunk 35 — `undefined __thiscall toggleGhostEffect(PlayerObject * this, GhostType param_1)`
+- `00728db0` playingEndEffect — 216 B, FAILED, chunk 35 — `undefined __thiscall playingEndEffect(PlayerObject * this)`
+- `0072901c` pushPlayer — 12 B, OK, chunk 35 — `undefined __thiscall pushPlayer(PlayerObject * this, float param_1)`
+- `00729028` updatePlayerForce — 120 B, OK, chunk 35 — `undefined __thiscall updatePlayerForce(PlayerObject * this, CCPoint param_1, bool param_2)`
+- `007290a0` updateStaticForce — 304 B, OK, chunk 35 — `undefined __thiscall updateStaticForce(PlayerObject * this, float param_1, float param_2, bool param_3)`
+- `007291d4` redirectPlayerForce — 504 B, OK, chunk 35 — `undefined __thiscall redirectPlayerForce(PlayerObject * this, float param_1, float param_2, float param_3, float param_4)`
+- `007293d4` boostPlayer — 420 B, FAILED, chunk 35 — `undefined __thiscall boostPlayer(PlayerObject * this, float param_1)`
+- `007295b0` activateStreak — 224 B, OK, chunk 35 — `undefined __thiscall activateStreak(PlayerObject * this)`
+- `00729690` propellPlayer — 584 B, OK, chunk 35 — `undefined __thiscall propellPlayer(PlayerObject * this, float param_1, bool param_2, int param_3)`
+- `00729918` fadeOutStreak2 — 136 B, OK, chunk 35 — `undefined __thiscall fadeOutStreak2(PlayerObject * this, float param_1)`
+- `007299a0` deactivateStreak — 108 B, OK, chunk 35 — `undefined __thiscall deactivateStreak(PlayerObject * this, bool param_1)`
+- `00729a14` levelWillFlip — 68 B, OK, chunk 35 — `undefined __thiscall levelWillFlip(PlayerObject * this)`
+- `00729a5c` stopStreak2 — 68 B, OK, chunk 35 — `undefined __thiscall stopStreak2(PlayerObject * this)`
+- `00729aa0` isSafeFlip — 44 B, OK, chunk 35 — `undefined __thiscall isSafeFlip(PlayerObject * this, float param_1)`
+- `00729acc` isSafeSpiderFlip — 44 B, OK, chunk 35 — `undefined __thiscall isSafeSpiderFlip(PlayerObject * this, float param_1)`
+- `00729af8` isSafeMode — 44 B, OK, chunk 35 — `undefined __thiscall isSafeMode(PlayerObject * this, float param_1)`
+- `00729b24` isSafeHeadTest — 108 B, OK, chunk 35 — `undefined __thiscall isSafeHeadTest(PlayerObject * this)`
+- `00729b94` pushDown — 48 B, OK, chunk 35 — `undefined __thiscall pushDown(PlayerObject * this)`
+- `00729bc4` specialGroundHit — 124 B, OK, chunk 35 — `undefined __thiscall specialGroundHit(PlayerObject * this)`
+- `00729c40` updatePlayerScale — 80 B, OK, chunk 35 — `undefined __thiscall updatePlayerScale(PlayerObject * this)`
+- `00729c90` updatePlayerGlow — 520 B, OK, chunk 35 — `undefined __thiscall updatePlayerGlow(PlayerObject * this)`
+- `00729e98` resetPlayerIcon — 452 B, OK, chunk 35 — `undefined __thiscall resetPlayerIcon(PlayerObject * this)`
+- `0072a060` placeStreakPoint — 176 B, OK, chunk 35 — `undefined __thiscall placeStreakPoint(PlayerObject * this)`
+- `0072a110` toggleVisibility — 296 B, OK, chunk 35 — `undefined __thiscall toggleVisibility(PlayerObject * this, bool param_1)`
+- `0072a238` levelFlipFinished — 140 B, OK, chunk 35 — `undefined __thiscall levelFlipFinished(PlayerObject * this)`
+- `0072a2c4` doReversePlayer — 328 B, OK, chunk 35 — `undefined __thiscall doReversePlayer(PlayerObject * this, bool param_1)`
+- `0072a40c` reversePlayer — 276 B, OK, chunk 35 — `undefined __thiscall reversePlayer(PlayerObject * this, EffectGameObject * param_1)`
+- `0072a520` redirectDash — 492 B, OK, chunk 35 — `undefined __thiscall redirectDash(PlayerObject * this, float param_1)`
+- `0072a718` startDashing — 1600 B, FAILED, chunk 35 — `undefined __thiscall startDashing(PlayerObject * this, DashRingObject * param_1)`
+- `0072ad90` playerTeleported — 52 B, OK, chunk 35 — `undefined __thiscall playerTeleported(PlayerObject * this)`
+- `0072adc4` usingWallLimitedMode — 52 B, OK, chunk 35 — `undefined __thiscall usingWallLimitedMode(PlayerObject * this)`
+- `0072adf8` playDynamicSpiderRun — 1020 B, OK, chunk 35 — `undefined __thiscall playDynamicSpiderRun(PlayerObject * this)`
+- `0072b290` updateMove — 5224 B, FAILED, chunk 35 — `undefined __thiscall updateMove(PlayerObject * this, float param_1)`
+- `0072c8d8` stopDashing — 1492 B, OK, chunk 35 — `undefined __thiscall stopDashing(PlayerObject * this)`
+- `0072cee0` playerDestroyed — 232 B, OK, chunk 35 — `undefined __thiscall playerDestroyed(PlayerObject * this, bool param_1)`
+- `0072cfd0` hitGround — 1620 B, OK, chunk 35 — `undefined __thiscall hitGround(PlayerObject * this, GameObject * param_1, bool param_2)`
+- `0072d670` hitGroundNoJump — 68 B, OK, chunk 35 — `undefined __thiscall hitGroundNoJump(PlayerObject * this, GameObject * param_1, bool param_2)`
+- `0072d6b4` updateRobotAnimationSpeed — 1336 B, OK, chunk 35 — `undefined __thiscall updateRobotAnimationSpeed(PlayerObject * this)`
+- `0072dcc4` togglePlayerScale — 884 B, FAILED, chunk 35 — `undefined __thiscall togglePlayerScale(PlayerObject * this, bool param_1, bool param_2)`
+- `0072e048` updateTimeMod — 364 B, OK, chunk 35 — `undefined __thiscall updateTimeMod(PlayerObject * this, float param_1, bool param_2)`
+- `0072e238` updateCheckpointMode — 8 B, OK, chunk 35 — `undefined __thiscall updateCheckpointMode(PlayerObject * this, bool param_1)`
+- `0072e240` removePendingCheckpoint — 80 B, OK, chunk 35 — `undefined __thiscall removePendingCheckpoint(PlayerObject * this)`
+- `0072e290` tryPlaceCheckpoint — 488 B, OK, chunk 35 — `undefined __thiscall tryPlaceCheckpoint(PlayerObject * this)`
+- `0072e478` updateCheckpointTest — 168 B, OK, chunk 35 — `undefined __thiscall updateCheckpointTest(PlayerObject * this)`
+- `0072e528` updateJumpVariables — 36 B, OK, chunk 35 — `undefined __thiscall updateJumpVariables(PlayerObject * this)`
+- `0072e550` gravityUp — 20 B, OK, chunk 35 — `undefined __thiscall gravityUp(PlayerObject * this)`
+- `0072e570` gravityDown — 20 B, OK, chunk 35 — `undefined __thiscall gravityDown(PlayerObject * this)`
+- `0072e590` speedUp — 20 B, OK, chunk 35 — `undefined __thiscall speedUp(PlayerObject * this)`
+- `0072e5b0` speedDown — 20 B, OK, chunk 35 — `undefined __thiscall speedDown(PlayerObject * this)`
+- `0072e5d0` yStartUp — 20 B, OK, chunk 35 — `undefined __thiscall yStartUp(PlayerObject * this)`
+- `0072e5f0` yStartDown — 20 B, OK, chunk 35 — `undefined __thiscall yStartDown(PlayerObject * this)`
+- `0072e768` updateSwingFire — 112 B, OK, chunk 35 — `undefined __thiscall updateSwingFire(PlayerObject * this)`
+- `0072e7d8` flipGravity — 520 B, FAILED, chunk 35 — `undefined __thiscall flipGravity(PlayerObject * this, bool param_1, bool param_2)`
+- `0072e9e4` hardFlipGravity — 68 B, OK, chunk 35 — `undefined __thiscall hardFlipGravity(PlayerObject * this)`
+- `0072ea28` didHitHead — 80 B, OK, chunk 35 — `undefined __thiscall didHitHead(PlayerObject * this)`
+- `0072ea78` collidedWithObjectInternal — 6728 B, OK, chunk 35 — `undefined __thiscall collidedWithObjectInternal(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4)`
+- `00730508` rotateGameplay — 772 B, OK, chunk 35 — `undefined __thiscall rotateGameplay(PlayerObject * this, int param_1, int param_2, bool param_3, float param_4, float param_5, bool param_6, bool param_7)`
+- `00730828` toggleSwingMode — 568 B, FAILED, chunk 35 — `undefined __thiscall toggleSwingMode(PlayerObject * this, bool param_1, bool param_2)`
+- `00730a6c` switchedToMode — 328 B, OK, chunk 35 — `undefined __thiscall switchedToMode(PlayerObject * this, GameObjectType param_1)`
+- `00730bb4` toggleSpiderMode — 840 B, FAILED, chunk 35 — `undefined __thiscall toggleSpiderMode(PlayerObject * this, bool param_1, bool param_2)`
+- `00730f50` toggleFlyMode — 696 B, FAILED, chunk 35 — `undefined __thiscall toggleFlyMode(PlayerObject * this, bool param_1, bool param_2)`
+- `00731214` toggleBirdMode — 648 B, FAILED, chunk 35 — `undefined __thiscall toggleBirdMode(PlayerObject * this, bool param_1, bool param_2)`
+- `007314a8` toggleDartMode — 644 B, FAILED, chunk 35 — `undefined __thiscall toggleDartMode(PlayerObject * this, bool param_1, bool param_2)`
+- `0073173c` toggleRollMode — 340 B, FAILED, chunk 35 — `undefined __thiscall toggleRollMode(PlayerObject * this, bool param_1, bool param_2)`
+- `00731898` toggleRobotMode — 928 B, FAILED, chunk 35 — `undefined __thiscall toggleRobotMode(PlayerObject * this, bool param_1, bool param_2)`
+- `00731cb4` copyAttributes — 416 B, OK, chunk 35 — `undefined __thiscall copyAttributes(PlayerObject * this, PlayerObject * param_1)`
+- `00731e54` spawnFromPlayer — 248 B, OK, chunk 35 — `undefined __thiscall spawnFromPlayer(PlayerObject * this, PlayerObject * param_1, bool param_2)`
+- `00731f4c` updateInternalActions — 12 B, OK, chunk 35 — `undefined __thiscall updateInternalActions(PlayerObject * this, float param_1)`
+- `00732174` updateStateVariables — 236 B, OK, chunk 35 — `undefined __thiscall updateStateVariables(PlayerObject * this)`
+- `00732260` resetStateVariables — 156 B, OK, chunk 35 — `undefined __thiscall resetStateVariables(PlayerObject * this)`
+- `007322fc` resetObject — 976 B, OK, chunk 35 — `undefined __thiscall resetObject(PlayerObject * this)`
+- `007326d4` ~PlayerObject — 528 B, OK, chunk 35 — `undefined __thiscall ~PlayerObject(PlayerObject * this)`
+- `007328e4` ~PlayerObject — 36 B, OK, chunk 35 — `undefined __thiscall ~PlayerObject(PlayerObject * this)`
+- `00733130` preCollision — 320 B, OK, chunk 35 — `undefined __thiscall preCollision(PlayerObject * this)`
+- `00733270` preSlopeCollision — 1252 B, OK, chunk 35 — `undefined __thiscall preSlopeCollision(PlayerObject * this, float param_1, GameObject * param_2)`
+- `0073393c` rotateGameplayObject — 604 B, OK, chunk 35 — `undefined __thiscall rotateGameplayObject(PlayerObject * this, GameObject * param_1)`
+- `00733ba0` rotatePreSlopeObjects — 56 B, OK, chunk 36 — `undefined __thiscall rotatePreSlopeObjects(PlayerObject * this)`
+- `00733c78` unrotateGameplayObject — 576 B, OK, chunk 36 — `undefined __thiscall unrotateGameplayObject(PlayerObject * this, GameObject * param_1)`
+- `00733ebc` unrotatePreSlopeObjects — 56 B, OK, chunk 36 — `undefined __thiscall unrotatePreSlopeObjects(PlayerObject * this)`
+- `00733ef4` spiderTestJumpInternal — 3208 B, OK, chunk 36 — `undefined __thiscall spiderTestJumpInternal(PlayerObject * this, bool param_1)`
+- `00734b88` spiderTestJump — 168 B, OK, chunk 36 — `undefined __thiscall spiderTestJump(PlayerObject * this, bool param_1)`
+- `00734c40` updateJump — 4224 B, FAILED, chunk 36 — `undefined __thiscall updateJump(PlayerObject * this, float param_1)`
+- `00735d68` spiderTestJumpY — 2756 B, FAILED, chunk 36 — `undefined __thiscall spiderTestJumpY(PlayerObject * this, bool param_1)`
+- `00736864` spiderTestJumpX — 2756 B, FAILED, chunk 36 — `undefined __thiscall spiderTestJumpX(PlayerObject * this, bool param_1)`
+- `00737360` bumpPlayer — 324 B, OK, chunk 36 — `undefined __thiscall bumpPlayer(PlayerObject * this, float param_1, int param_2, bool param_3, GameObject * param_4)`
+- `007374a8` collidedWithSlopeInternal — 4328 B, OK, chunk 36 — `undefined __thiscall collidedWithSlopeInternal(PlayerObject * this, float param_1, GameObject * param_2, bool param_3)`
+- `007385c0` handleRotatedCollisionInternal — 376 B, OK, chunk 36 — `undefined __thiscall handleRotatedCollisionInternal(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4, bool param_5, bool param_6)`
+- `00738738` handleRotatedObjectCollision — 140 B, OK, chunk 36 — `undefined __thiscall handleRotatedObjectCollision(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4)`
+- `007387c4` collidedWithObject — 188 B, OK, chunk 36 — `undefined __thiscall collidedWithObject(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4)`
+- `00738880` collidedWithObject — 132 B, OK, chunk 36 — `undefined __thiscall collidedWithObject(PlayerObject * this, float param_1, GameObject * param_2)`
+- `00738904` handleRotatedSlopeCollision — 148 B, OK, chunk 36 — `undefined __thiscall handleRotatedSlopeCollision(PlayerObject * this, float param_1, GameObject * param_2, bool param_3)`
+- `00738998` collidedWithSlope — 20 B, OK, chunk 36 — `undefined __thiscall collidedWithSlope(PlayerObject * this, float param_1, GameObject * param_2, bool param_3)`
+- `007389b0` postCollision — 5716 B, OK, chunk 36 — `undefined __thiscall postCollision(PlayerObject * this, float param_1, bool param_2)`
+- `0073a210` saveToCheckpoint — 1712 B, OK, chunk 36 — `undefined __thiscall saveToCheckpoint(PlayerObject * this, PlayerCheckpoint * param_1)`
+- `0073a9e8` touchedObject — 896 B, OK, chunk 36 — `undefined __thiscall touchedObject(PlayerObject * this, GameObject * param_1)`
+- `0073ad6c` releaseButton — 464 B, OK, chunk 36 — `undefined __thiscall releaseButton(PlayerObject * this, PlayerButton param_1)`
+- `0073af3c` releaseAllButtons — 68 B, OK, chunk 36 — `undefined __thiscall releaseAllButtons(PlayerObject * this)`
+- `0073af80` loadFromCheckpoint — 2172 B, OK, chunk 36 — `undefined __thiscall loadFromCheckpoint(PlayerObject * this, PlayerCheckpoint * param_1)`
+- `0073b7fc` lockPlayer — 120 B, OK, chunk 36 — `undefined __thiscall lockPlayer(PlayerObject * this)`
+- `0073b878` disablePlayerControls — 92 B, OK, chunk 36 — `undefined __thiscall disablePlayerControls(PlayerObject * this)`
+- `0073b8d4` switchedDirTo — 672 B, OK, chunk 36 — `undefined __thiscall switchedDirTo(PlayerObject * this, PlayerButton param_1)`
+- `0073bb74` addToTouchedRings — 144 B, OK, chunk 36 — `undefined __thiscall addToTouchedRings(PlayerObject * this, RingObject * param_1)`
+- `0073bc08` ringJump — 2924 B, FAILED, chunk 36 — `undefined __thiscall ringJump(PlayerObject * this, RingObject * param_1, bool param_2)`
+- `0073c800` pushButton — 872 B, OK, chunk 36 — `undefined __thiscall pushButton(PlayerObject * this, PlayerButton param_1)`
+- `0073cb68` enablePlayerControls — 780 B, OK, chunk 36 — `undefined __thiscall enablePlayerControls(PlayerObject * this)`
+- `0073d0f8` setupStreak — 964 B, OK, chunk 36 — `undefined __thiscall setupStreak(PlayerObject * this)`
+- `0073d500` init — 4700 B, OK, chunk 36 — `undefined __thiscall init(PlayerObject * this, int param_1, int param_2, GJBaseGameLayer * param_3, CCLayer * param_4, bool param_5)`
+- `0073f4d8` update — 3280 B, OK, chunk 36 — `undefined __thiscall update(PlayerObject * this, float param_1)`
+- `00741c10` activatedByPlayer — 108 B, OK, chunk 36 — `undefined __thiscall activatedByPlayer(EnhancedGameObject * this, PlayerObject * param_1)`
+- `00741c7c` hasBeenActivatedByPlayer — 92 B, OK, chunk 36 — `undefined __thiscall hasBeenActivatedByPlayer(EnhancedGameObject * this, PlayerObject * param_1)`
+- `0075b1f4` destroyPlayer — 4 B, OK, chunk 39 — `undefined __cdecl destroyPlayer(PlayerObject * param_1, GameObject * param_2)`
+- `0075b36c` playerTookDamage — 20 B, OK, chunk 39 — `undefined __thiscall playerTookDamage(LevelEditorLayer * this, PlayerObject * param_1)`
+- `009588f0` getPortalTargetPos — 188 B, OK, chunk 80 — `undefined __cdecl getPortalTargetPos(TeleportPortalObject * param_1, GameObject * param_2, PlayerObject * param_3)`
+- `009590d4` playerIntersectsCircle — 208 B, OK, chunk 80 — `undefined __thiscall playerIntersectsCircle(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `009591a4` playerCircleCollision — 20 B, OK, chunk 80 — `undefined __thiscall playerCircleCollision(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `009599fc` processCameraObject — 196 B, OK, chunk 80 — `undefined __thiscall processCameraObject(GJBaseGameLayer * this, GameObject * param_1, PlayerObject * param_2)`
+- `00959b0c` flipGravity — 256 B, OK, chunk 80 — `undefined __thiscall flipGravity(GJBaseGameLayer * this, PlayerObject * param_1, bool param_2, bool param_3)`
+- `00959c0c` switchToFlyMode — 328 B, OK, chunk 80 — `undefined __thiscall switchToFlyMode(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2, bool param_3, int param_4)`
+- `00959d54` switchToRobotMode — 108 B, OK, chunk 80 — `undefined __cdecl switchToRobotMode(PlayerObject * param_1, GameObject * param_2, bool param_3)`
+- `00959dc0` switchToSpiderMode — 108 B, OK, chunk 80 — `undefined __cdecl switchToSpiderMode(PlayerObject * param_1, GameObject * param_2, bool param_3)`
+- `00959e2c` switchToRollMode — 108 B, OK, chunk 80 — `undefined __cdecl switchToRollMode(PlayerObject * param_1, GameObject * param_2, bool param_3)`
+- `0095a0fc` getOtherPlayer — 36 B, OK, chunk 80 — `undefined __thiscall getOtherPlayer(GJBaseGameLayer * this, PlayerObject * param_1)`
+- `0095a120` getGroundHeight — 172 B, OK, chunk 80 — `undefined __thiscall getGroundHeight(GJBaseGameLayer * this, PlayerObject * param_1, int param_2)`
+- `0095a958` playExitDualEffect — 1228 B, OK, chunk 80 — `undefined __thiscall playExitDualEffect(GJBaseGameLayer * this, PlayerObject * param_1)`
+- `0095b008` getBumpMod — 176 B, OK, chunk 80 — `undefined __thiscall getBumpMod(GJBaseGameLayer * this, PlayerObject * param_1, int param_2)`
+- `009641c0` isRelevantForPlayer — 112 B, OK, chunk 81 — `undefined __cdecl isRelevantForPlayer(PlayerObject * param_1, PlayerButtonCommand * param_2)`
+- `009746e4` playerWasTouchingObject — 104 B, OK, chunk 83 — `undefined __thiscall playerWasTouchingObject(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `0097f874` checkCameraLimitAfterTeleport — 236 B, OK, chunk 83 — `undefined __thiscall checkCameraLimitAfterTeleport(GJBaseGameLayer * this, PlayerObject * param_1, float param_2)`
+- `0097fe8c` updateDualGround — 188 B, OK, chunk 83 — `undefined __cdecl updateDualGround(PlayerObject * param_1, int param_2, bool param_3, float param_4)`
+- `00987514` playerTouchedTrigger — 688 B, OK, chunk 84 — `undefined __thiscall playerTouchedTrigger(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `009877e0` playerTouchedObject — 360 B, OK, chunk 84 — `undefined __thiscall playerTouchedObject(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `00987948` canBeActivatedByPlayer — 176 B, OK, chunk 84 — `undefined __thiscall canBeActivatedByPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `00989b64` teleportPlayer — 1524 B, FAILED, chunk 84 — `undefined __thiscall teleportPlayer(GJBaseGameLayer * this, TeleportPortalObject * param_1, PlayerObject * param_2)`
+- `0098a16c` playerWillSwitchMode — 476 B, OK, chunk 84 — `undefined __thiscall playerWillSwitchMode(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `0098a348` toggleDualMode — 648 B, FAILED, chunk 84 — `undefined __thiscall toggleDualMode(GJBaseGameLayer * this, GameObject * param_1, bool param_2, PlayerObject * param_3, bool param_4)`
+- `0098b368` bumpPlayer — 392 B, OK, chunk 84 — `undefined __thiscall bumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098b4f0` gravBumpPlayer — 408 B, OK, chunk 84 — `undefined __thiscall gravBumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098b68c` playerTouchedRing — 168 B, OK, chunk 84 — `undefined __thiscall playerTouchedRing(GJBaseGameLayer * this, PlayerObject * param_1, RingObject * param_2)`
+- `0098b734` collisionCheckObjects — 4104 B, OK, chunk 84 — `undefined __thiscall collisionCheckObjects(GJBaseGameLayer * this, PlayerObject * param_1, vector * param_2, int param_3, float param_4)`
+- `00994970` checkCollisions — 3956 B, OK, chunk 85 — `undefined __thiscall checkCollisions(GJBaseGameLayer * this, PlayerObject * param_1, float param_2, bool param_3)`
+- `00b26a44` playCompleteEffect — 1212 B, OK, chunk 119 — `undefined __thiscall playCompleteEffect(PlayerObject * this, bool param_1, bool param_2)`
+- `00b27a50` playDeathEffect — 21768 B, OK, chunk 119 — `undefined __thiscall playDeathEffect(PlayerObject * this)`
+
+## PlayLayer
+- `006c85d0` gravityEffectFinished — 20 B, OK, chunk 25 — `undefined __thiscall gravityEffectFinished(PlayLayer * this)`
+- `006c8620` resetSPTriggered — 72 B, OK, chunk 25 — `undefined __thiscall resetSPTriggered(PlayLayer * this)`
+- `006c866c` startRecording — 12 B, OK, chunk 25 — `undefined __thiscall startRecording(PlayLayer * this)`
+- `006c867c` updateVerifyDamage — 236 B, OK, chunk 25 — `undefined __thiscall updateVerifyDamage(PlayLayer * this)`
+- `006c8768` showTwoPlayerGuide — 1048 B, OK, chunk 25 — `undefined __thiscall showTwoPlayerGuide(PlayLayer * this)`
+- `006c8b90` updateTimeWarp — 20 B, OK, chunk 25 — `undefined __thiscall updateTimeWarp(PlayLayer * this, float param_1)`
+- `006c8f60` circleWaveWillBeRemoved — 12 B, OK, chunk 25 — `undefined __thiscall circleWaveWillBeRemoved(PlayLayer * this, CCCircleWave * param_1)`
+- `006c8f6c` circleWaveWillBeRemoved — 16 B, OK, chunk 25 — `undefined __thiscall circleWaveWillBeRemoved(PlayLayer * this, CCCircleWave * param_1)`
+- `006c8f84` manualUpdateObjectColors — 108 B, OK, chunk 25 — `undefined __thiscall manualUpdateObjectColors(PlayLayer * this, GameObject * param_1)`
+- `006c9150` toggleGroundVisibility — 52 B, OK, chunk 25 — `undefined __thiscall toggleGroundVisibility(PlayLayer * this, bool param_1)`
+- `006c92b8` checkpointActivated — 20 B, OK, chunk 25 — `undefined __thiscall checkpointActivated(PlayLayer * this, CheckpointGameObject * param_1)`
+- `006c92cc` onEnterTransitionDidFinish — 52 B, OK, chunk 25 — `undefined __thiscall onEnterTransitionDidFinish(PlayLayer * this)`
+- `006c9368` delayedResetLevel — 40 B, OK, chunk 25 — `undefined __thiscall delayedResetLevel(PlayLayer * this)`
+- `006c9aa4` updateTimeLabel — 556 B, OK, chunk 26 — `undefined __thiscall updateTimeLabel(PlayLayer * this, int param_1, int param_2, bool param_3)`
+- `006c9e50` updateDebugDrawSettings — 96 B, OK, chunk 26 — `undefined __thiscall updateDebugDrawSettings(PlayLayer * this)`
+- `006c9eb0` updateTestModeLabel — 232 B, OK, chunk 26 — `undefined __thiscall updateTestModeLabel(PlayLayer * this)`
+- `006ca03c` showCompleteText — 1336 B, OK, chunk 26 — `undefined __thiscall showCompleteText(PlayLayer * this)`
+- `006ca684` showCompleteEffect — 1004 B, OK, chunk 26 — `undefined __thiscall showCompleteEffect(PlayLayer * this)`
+- `006cbfc4` updateScreenRotation — 192 B, OK, chunk 26 — `undefined __thiscall updateScreenRotation(PlayLayer * this, int param_1, bool param_2, bool param_3, float param_4, int param_5, float param_6, int param_7, int param_8)`
+- `006cd100` removeFromGroupOld — 108 B, OK, chunk 26 — `undefined __thiscall removeFromGroupOld(PlayLayer * this, GameObject * param_1)`
+- `006cd1c4` updateAttemptTime — 76 B, OK, chunk 26 — `undefined __thiscall updateAttemptTime(PlayLayer * this, float param_1)`
+- `006ce0a0` updateVisibility — 3664 B, FAILED, chunk 26 — `undefined __thiscall updateVisibility(PlayLayer * this, float param_1)`
+- `006cefd8` updateProgressbar — 516 B, OK, chunk 26 — `undefined __thiscall updateProgressbar(PlayLayer * this)`
+- `006cf578` addCircle — 8 B, OK, chunk 26 — `undefined __thiscall addCircle(PlayLayer * this, CCCircleWave * param_1)`
+- `006cf580` updateEffectPositions — 232 B, OK, chunk 26 — `undefined __thiscall updateEffectPositions(PlayLayer * this)`
+- `006cf668` queueCheckpoint — 16 B, OK, chunk 26 — `undefined __thiscall queueCheckpoint(PlayLayer * this)`
+- `006cf678` checkpointWithID — 96 B, OK, chunk 26 — `undefined __thiscall checkpointWithID(PlayLayer * this, int param_1)`
+- `006cf6d8` getLastCheckpoint — 60 B, OK, chunk 26 — `undefined __thiscall getLastCheckpoint(PlayLayer * this)`
+- `006d0624` delayedFullReset — 108 B, OK, chunk 26 — `undefined __thiscall delayedFullReset(PlayLayer * this)`
+- `006d0690` resetLevelFromStart — 144 B, OK, chunk 26 — `undefined __thiscall resetLevelFromStart(PlayLayer * this)`
+- `006d0798` tryStartRecord — 40 B, OK, chunk 26 — `undefined __thiscall tryStartRecord(PlayLayer * this)`
+- `006d07c0` startRecordingDelayed — 112 B, OK, chunk 26 — `undefined __thiscall startRecordingDelayed(PlayLayer * this)`
+- `006d08c0` updateAttempts — 476 B, OK, chunk 26 — `undefined __thiscall updateAttempts(PlayLayer * this)`
+- `006d0aa4` incrementJumps — 124 B, OK, chunk 26 — `undefined __thiscall incrementJumps(PlayLayer * this)`
+- `006d0b28` commitJumps — 52 B, OK, chunk 26 — `undefined __thiscall commitJumps(PlayLayer * this)`
+- `006d0b5c` levelComplete — 2708 B, OK, chunk 26 — `undefined __thiscall levelComplete(PlayLayer * this)`
+- `006d19c0` activatePlatformerEndTrigger — 296 B, OK, chunk 26 — `undefined __thiscall activatePlatformerEndTrigger(PlayLayer * this, EndTriggerGameObject * param_1, vector * param_2)`
+- `006d1ae8` destroyPlayer — 2124 B, OK, chunk 26 — `undefined __thiscall destroyPlayer(PlayLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `006d2528` fullReset — 252 B, OK, chunk 26 — `undefined __thiscall fullReset(PlayLayer * this)`
+- `006d275c` resumeAndRestart — 336 B, OK, chunk 26 — `undefined __thiscall resumeAndRestart(PlayLayer * this, bool param_1)`
+- `006d2bc4` removeAllObjects — 288 B, OK, chunk 26 — `undefined __thiscall removeAllObjects(PlayLayer * this)`
+- `006d2d38` removeCheckpoint — 248 B, OK, chunk 26 — `undefined __thiscall removeCheckpoint(PlayLayer * this, bool param_1)`
+- `006d2e30` removeAllCheckpoints — 56 B, OK, chunk 26 — `undefined __thiscall removeAllCheckpoints(PlayLayer * this)`
+- `006d2e68` storeCheckpoint — 104 B, OK, chunk 26 — `undefined __thiscall storeCheckpoint(PlayLayer * this, CheckpointObject * param_1)`
+- `006d2f54` playGravityEffect — 748 B, OK, chunk 26 — `undefined __thiscall playGravityEffect(PlayLayer * this, bool param_1)`
+- `006d3d28` processLoadedMoveActions — 480 B, OK, chunk 27 — `undefined __thiscall processLoadedMoveActions(PlayLayer * this)`
+- `006d7cb0` createObjectsFromSetupFinished — 988 B, OK, chunk 27 — `undefined __thiscall createObjectsFromSetupFinished(PlayLayer * this)`
+- `006da978` updateInfoLabel — 6068 B, OK, chunk 27 — `undefined __thiscall updateInfoLabel(PlayLayer * this)`
+- `006dc1b0` postUpdate — 212 B, OK, chunk 27 — `undefined __thiscall postUpdate(PlayLayer * this, float param_1)`
+- `006dc284` setupHasCompleted — 3352 B, OK, chunk 27 — `undefined __thiscall setupHasCompleted(PlayLayer * this)`
+- `006e307c` createCheckpoint — 4100 B, OK, chunk 27 — `undefined __thiscall createCheckpoint(PlayLayer * this)`
+- `006e4220` markCheckpoint — 188 B, OK, chunk 27 — `undefined __thiscall markCheckpoint(PlayLayer * this)`
+- `006e42dc` processCheckpoints — 528 B, OK, chunk 27 — `undefined __thiscall processCheckpoints(PlayLayer * this)`
+- `006e4508` startMusic — 224 B, OK, chunk 27 — `undefined __thiscall startMusic(PlayLayer * this)`
+- `006e45e8` startGame — 100 B, OK, chunk 27 — `undefined __thiscall startGame(PlayLayer * this)`
+- `006e464c` startGameDelayed — 16 B, OK, chunk 27 — `undefined __thiscall startGameDelayed(PlayLayer * this)`
+- `006e465c` loadFromCheckpoint — 2588 B, OK, chunk 27 — `undefined __thiscall loadFromCheckpoint(PlayLayer * this, CheckpointObject * param_1)`
+- `006e5104` loadLastCheckpoint — 84 B, OK, chunk 27 — `undefined __thiscall loadLastCheckpoint(PlayLayer * this)`
+- `006e5158` resetLevel — 2736 B, OK, chunk 27 — `undefined __thiscall resetLevel(PlayLayer * this)`
+- `006e5fd0` init — 2228 B, OK, chunk 27 — `undefined __thiscall init(PlayLayer * this, GJGameLevel * param_1, bool param_2, bool param_3)`
+- `007c6698` init — 12 B, OK, chunk 46 — `undefined __thiscall init(GameEffectsManager * this, PlayLayer * param_1)`
+- `008d3754` init — 24 B, OK, chunk 68 — `undefined __thiscall init(EndLevelLayer * this, PlayLayer * param_1)`
+
+## GJBaseGameLayer
+- `006c7eb8` init — 1320 B, OK, chunk 25 — `undefined __thiscall init(UILayer * this, GJBaseGameLayer * param_1)`
+- `007207d4` triggerObject — 4 B, OK, chunk 33 — `undefined __cdecl triggerObject(GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `0073d500` init — 4700 B, OK, chunk 36 — `undefined __thiscall init(PlayerObject * this, int param_1, int param_2, GJBaseGameLayer * param_3, CCLayer * param_4, bool param_5)`
+- `0084992c` triggerObject — 40 B, OK, chunk 57 — `undefined __cdecl triggerObject(GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `0084b244` triggerObject — 180 B, OK, chunk 58 — `undefined __cdecl triggerObject(GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `0084b2f8` triggerObject — 72 B, OK, chunk 58 — `undefined __cdecl triggerObject(GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `0084b340` triggerObject — 40 B, OK, chunk 58 — `undefined __cdecl triggerObject(GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00851298` triggerObject — 276 B, OK, chunk 59 — `undefined __thiscall triggerObject(EventLinkTrigger * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008513c8` triggerObject — 284 B, OK, chunk 59 — `undefined __thiscall triggerObject(EndTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00863a94` updateShadowObjects — 628 B, OK, chunk 60 — `undefined __thiscall updateShadowObjects(KeyframeGameObject * this, GJBaseGameLayer * param_1, EditorUI * param_2)`
+- `0086f498` triggerObject — 3760 B, OK, chunk 61 — `undefined __thiscall triggerObject(EffectGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008703a4` triggerObject — 32 B, OK, chunk 61 — `undefined __thiscall triggerObject(TransformTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008703c4` triggerObject — 432 B, OK, chunk 61 — `undefined __thiscall triggerObject(CameraTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00870574` triggerObject — 316 B, OK, chunk 61 — `undefined __thiscall triggerObject(RandTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008706cc` triggerObject — 696 B, OK, chunk 61 — `undefined __thiscall triggerObject(CountTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008709b0` triggerObject — 320 B, OK, chunk 61 — `undefined __thiscall triggerObject(TimerTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00870b0c` triggerObject — 340 B, OK, chunk 61 — `undefined __thiscall triggerObject(ItemTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00871d18` triggerObject — 912 B, OK, chunk 61 — `undefined __thiscall triggerObject(SequenceTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00877e80` getSaveString — 236 B, OK, chunk 61 — `undefined __thiscall getSaveString(StartPosObject * this, GJBaseGameLayer * param_1)`
+- `00879a40` getSaveString — 1540 B, OK, chunk 61 — `undefined __thiscall getSaveString(GradientTriggerObject * this, GJBaseGameLayer * param_1)`
+- `0087b34c` getSaveString — 9368 B, FAILED, chunk 61 — `undefined __thiscall getSaveString(AdvancedFollowTriggerObject * this, GJBaseGameLayer * param_1)`
+- `0087dccc` getSaveString — 1864 B, OK, chunk 61 — `undefined __thiscall getSaveString(GameOptionsTrigger * this, GJBaseGameLayer * param_1)`
+- `0087eba4` getSaveString — 1176 B, OK, chunk 61 — `undefined __thiscall getSaveString(KeyframeAnimTriggerObject * this, GJBaseGameLayer * param_1)`
+- `0087f088` getSaveString — 748 B, OK, chunk 61 — `undefined __thiscall getSaveString(EnhancedTriggerObject * this, GJBaseGameLayer * param_1)`
+- `0087f3c0` getSaveString — 2384 B, OK, chunk 61 — `undefined __thiscall getSaveString(TeleportPortalObject * this, GJBaseGameLayer * param_1)`
+- `0088041c` getSaveString — 672 B, OK, chunk 61 — `undefined __thiscall getSaveString(RandTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00880708` getSaveString — 1192 B, OK, chunk 61 — `undefined __thiscall getSaveString(SequenceTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008815ac` getSaveString — 5300 B, OK, chunk 61 — `undefined __thiscall getSaveString(SFXTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00882d78` getSaveString — 928 B, OK, chunk 61 — `undefined __thiscall getSaveString(EventLinkTrigger * this, GJBaseGameLayer * param_1)`
+- `00883164` getSaveString — 1304 B, OK, chunk 61 — `undefined __thiscall getSaveString(SpawnTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008836c8` getSaveString — 748 B, OK, chunk 61 — `undefined __thiscall getSaveString(CheckpointGameObject * this, GJBaseGameLayer * param_1)`
+- `00883a00` getSaveString — 1940 B, OK, chunk 61 — `undefined __thiscall getSaveString(CountTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008841e0` getSaveString — 2060 B, OK, chunk 61 — `undefined __thiscall getSaveString(TransformTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00884a38` getSaveString — 856 B, OK, chunk 61 — `undefined __thiscall getSaveString(EndTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008851ec` getSaveString — 3864 B, OK, chunk 61 — `undefined __thiscall getSaveString(CameraTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00886150` getSaveString — 1824 B, OK, chunk 61 — `undefined __thiscall getSaveString(TimerTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008868bc` getSaveString — 4116 B, OK, chunk 61 — `undefined __thiscall getSaveString(ItemTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `0088815c` getSaveString — 580 B, OK, chunk 61 — `undefined __thiscall getSaveString(ArtTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008883ec` getSaveString — 964 B, OK, chunk 61 — `undefined __thiscall getSaveString(PlayerControlGameObject * this, GJBaseGameLayer * param_1)`
+- `00888a8c` getSaveString — 640 B, OK, chunk 61 — `undefined __thiscall getSaveString(TriggerControlGameObject * this, GJBaseGameLayer * param_1)`
+- `008894a4` getSaveString — 1576 B, OK, chunk 61 — `undefined __thiscall getSaveString(RotateGameplayGameObject * this, GJBaseGameLayer * param_1)`
+- `0088a618` triggerObject — 160 B, OK, chunk 61 — `undefined __cdecl triggerObject(GJBaseGameLayer * param_1)`
+- `00954904` updateTimeWarp — 136 B, OK, chunk 79 — `undefined __thiscall updateTimeWarp(GJBaseGameLayer * this, float param_1)`
+- `00954a2c` updateDebugDraw — 2792 B, OK, chunk 79 — `undefined __thiscall updateDebugDraw(GJBaseGameLayer * this)`
+- `0095552c` objectsCollided — 8 B, OK, chunk 79 — `undefined __thiscall objectsCollided(GJBaseGameLayer * this, int param_1, int param_2)`
+- `00956bc8` createPlayer — 968 B, OK, chunk 80 — `undefined __thiscall createPlayer(GJBaseGameLayer * this)`
+- `00956f90` removeBackground — 56 B, OK, chunk 80 — `undefined __thiscall removeBackground(GJBaseGameLayer * this)`
+- `00956fc8` createBackground — 580 B, OK, chunk 80 — `undefined __thiscall createBackground(GJBaseGameLayer * this, int param_1)`
+- `0095720c` swapGround — 80 B, OK, chunk 80 — `undefined __thiscall swapGround(GJBaseGameLayer * this, int param_1)`
+- `0095725c` removeMiddleground — 56 B, OK, chunk 80 — `undefined __thiscall removeMiddleground(GJBaseGameLayer * this)`
+- `00957294` createMiddleground — 128 B, OK, chunk 80 — `undefined __thiscall createMiddleground(GJBaseGameLayer * this, int param_1)`
+- `00957314` removeGroundLayer — 76 B, OK, chunk 80 — `undefined __thiscall removeGroundLayer(GJBaseGameLayer * this)`
+- `00957360` createGroundLayer — 200 B, OK, chunk 80 — `undefined __thiscall createGroundLayer(GJBaseGameLayer * this, int param_1, int param_2)`
+- `00957428` updateGroundShadows — 2304 B, OK, chunk 80 — `undefined __thiscall updateGroundShadows(GJBaseGameLayer * this)`
+- `00957d34` updateLevelColors — 764 B, OK, chunk 80 — `undefined __thiscall updateLevelColors(GJBaseGameLayer * this)`
+- `00958058` swapBackground — 104 B, OK, chunk 80 — `undefined __thiscall swapBackground(GJBaseGameLayer * this, int param_1)`
+- `0095810c` swapMiddleground — 164 B, OK, chunk 80 — `undefined __thiscall swapMiddleground(GJBaseGameLayer * this, int param_1)`
+- `00958258` updateLegacyLayerCapacity — 228 B, OK, chunk 80 — `undefined __thiscall updateLegacyLayerCapacity(GJBaseGameLayer * this, int param_1, int param_2, int param_3, int param_4)`
+- `00958374` updateEnterEffects — 168 B, OK, chunk 80 — `undefined __thiscall updateEnterEffects(GJBaseGameLayer * this, float param_1)`
+- `00958ea4` getGroundHeightForMode — 84 B, OK, chunk 80 — `undefined __thiscall getGroundHeightForMode(GJBaseGameLayer * this, int param_1)`
+- `009590d4` playerIntersectsCircle — 208 B, OK, chunk 80 — `undefined __thiscall playerIntersectsCircle(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `009591a4` playerCircleCollision — 20 B, OK, chunk 80 — `undefined __thiscall playerCircleCollision(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `009593a4` updateOBB2 — 156 B, OK, chunk 80 — `undefined __thiscall updateOBB2(GJBaseGameLayer * this, CCRect param_1)`
+- `009599fc` processCameraObject — 196 B, OK, chunk 80 — `undefined __thiscall processCameraObject(GJBaseGameLayer * this, GameObject * param_1, PlayerObject * param_2)`
+- `00959ac0` setStartPosObject — 76 B, OK, chunk 80 — `undefined __thiscall setStartPosObject(GJBaseGameLayer * this, StartPosObject * param_1)`
+- `00959b0c` flipGravity — 256 B, OK, chunk 80 — `undefined __thiscall flipGravity(GJBaseGameLayer * this, PlayerObject * param_1, bool param_2, bool param_3)`
+- `00959c0c` switchToFlyMode — 328 B, OK, chunk 80 — `undefined __thiscall switchToFlyMode(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2, bool param_3, int param_4)`
+- `00959f58` stopAllGroundActions — 40 B, OK, chunk 80 — `undefined __thiscall stopAllGroundActions(GJBaseGameLayer * this)`
+- `00959f80` getMinPortalY — 232 B, OK, chunk 80 — `undefined __thiscall getMinPortalY(GJBaseGameLayer * this)`
+- `0095a06c` getMaxPortalY — 144 B, OK, chunk 80 — `undefined __thiscall getMaxPortalY(GJBaseGameLayer * this)`
+- `0095a0fc` getOtherPlayer — 36 B, OK, chunk 80 — `undefined __thiscall getOtherPlayer(GJBaseGameLayer * this, PlayerObject * param_1)`
+- `0095a120` getGroundHeight — 172 B, OK, chunk 80 — `undefined __thiscall getGroundHeight(GJBaseGameLayer * this, PlayerObject * param_1, int param_2)`
+- `0095a7d8` spawnPlayer2 — 132 B, OK, chunk 80 — `undefined __thiscall spawnPlayer2(GJBaseGameLayer * this)`
+- `0095a85c` removePlayer2 — 100 B, OK, chunk 80 — `undefined __thiscall removePlayer2(GJBaseGameLayer * this)`
+- `0095a958` playExitDualEffect — 1228 B, OK, chunk 80 — `undefined __thiscall playExitDualEffect(GJBaseGameLayer * this, PlayerObject * param_1)`
+- `0095ae3c` activatePlayerControlTrigger — 400 B, OK, chunk 80 — `undefined __thiscall activatePlayerControlTrigger(GJBaseGameLayer * this, PlayerControlGameObject * param_1)`
+- `0095afd0` canTouchObject — 56 B, OK, chunk 80 — `undefined __thiscall canTouchObject(GJBaseGameLayer * this, GameObject * param_1)`
+- `0095b008` getBumpMod — 176 B, OK, chunk 80 — `undefined __thiscall getBumpMod(GJBaseGameLayer * this, PlayerObject * param_1, int param_2)`
+- `0095b220` updateTimeMod — 120 B, OK, chunk 80 — `undefined __thiscall updateTimeMod(GJBaseGameLayer * this, float param_1, bool param_2, bool param_3)`
+- `0095b298` getScaledGroundHeight — 40 B, OK, chunk 80 — `undefined __thiscall getScaledGroundHeight(GJBaseGameLayer * this, float param_1)`
+- `0095b2c0` createPlayerCollisionBlock — 656 B, OK, chunk 80 — `undefined __thiscall createPlayerCollisionBlock(GJBaseGameLayer * this)`
+- `0095b57c` checkCollisionBlocks — 472 B, OK, chunk 80 — `undefined __thiscall checkCollisionBlocks(GJBaseGameLayer * this, EffectGameObject * param_1, vector * param_2, int param_3)`
+- `0095b754` checkCollision — 40 B, OK, chunk 80 — `undefined __thiscall checkCollision(GJBaseGameLayer * this, int param_1, int param_2)`
+- `0095b77c` spawnGroupTriggered — 72 B, OK, chunk 80 — `undefined __thiscall spawnGroupTriggered(GJBaseGameLayer * this, int param_1, float param_2, bool param_3, vector * param_4, int param_5, int param_6)`
+- `0095c508` triggerAdvancedFollowCommand — 636 B, OK, chunk 80 — `undefined __thiscall triggerAdvancedFollowCommand(GJBaseGameLayer * this, AdvancedFollowTriggerObject * param_1)`
+- `0095c784` controlAdvancedFollowCommand — 140 B, OK, chunk 80 — `undefined __thiscall controlAdvancedFollowCommand(GJBaseGameLayer * this, AdvancedFollowTriggerObject * param_1, int param_2, GJActionCommand param_3)`
+- `0095c810` resetGradientLayers — 112 B, OK, chunk 80 — `undefined __thiscall resetGradientLayers(GJBaseGameLayer * this)`
+- `0095c880` triggerShaderCommand — 1688 B, OK, chunk 80 — `undefined __thiscall triggerShaderCommand(GJBaseGameLayer * this, ShaderGameObject * param_1)`
+- `0095cfb0` updateExtraGameLayers — 284 B, OK, chunk 80 — `undefined __thiscall updateExtraGameLayers(GJBaseGameLayer * this)`
+- `0095d184` triggerGravityChange — 88 B, OK, chunk 80 — `undefined __thiscall triggerGravityChange(GJBaseGameLayer * this, EffectGameObject * param_1, int param_2)`
+- `0095d250` removeFromGroups — 108 B, OK, chunk 81 — `undefined __thiscall removeFromGroups(GJBaseGameLayer * this, GameObject * param_1)`
+- `0095d340` getPortalTarget — 176 B, OK, chunk 81 — `undefined __thiscall getPortalTarget(GJBaseGameLayer * this, TeleportPortalObject * param_1)`
+- `0095d5a4` toggleGroupTriggered — 108 B, OK, chunk 81 — `undefined __thiscall toggleGroupTriggered(GJBaseGameLayer * this, int param_1, bool param_2, vector * param_3, int param_4, int param_5)`
+- `0095d610` toggleGroupTriggered — 8 B, OK, chunk 81 — `undefined __thiscall toggleGroupTriggered(GJBaseGameLayer * this, int param_1, bool param_2, vector * param_3, int param_4, int param_5)`
+- `0095d9d4` triggerTransformCommand — 312 B, OK, chunk 81 — `undefined __thiscall triggerTransformCommand(GJBaseGameLayer * this, TransformTriggerGameObject * param_1)`
+- `0095db0c` updateGradientLayers — 5192 B, OK, chunk 81 — `undefined __thiscall updateGradientLayers(GJBaseGameLayer * this)`
+- `0095f1d8` updateShaderLayer — 2644 B, OK, chunk 81 — `undefined __thiscall updateShaderLayer(GJBaseGameLayer * this, float param_1)`
+- `0095fcc8` resetPlayer — 380 B, OK, chunk 81 — `undefined __thiscall resetPlayer(GJBaseGameLayer * this)`
+- `0095ff8c` getRotateCommandTargets — 184 B, OK, chunk 81 — `undefined __thiscall getRotateCommandTargets(GJBaseGameLayer * this, EnhancedTriggerObject * param_1, GameObject * * param_2, GameObject * * param_3, GameObject * * param_4)`
+- `00960044` removeGroupParent — 208 B, OK, chunk 81 — `undefined __thiscall removeGroupParent(GJBaseGameLayer * this, int param_1)`
+- `00960240` removeFromGroup — 180 B, OK, chunk 81 — `undefined __thiscall removeFromGroup(GJBaseGameLayer * this, GameObject * param_1, int param_2)`
+- `009602f4` removeFromGroupParents — 160 B, OK, chunk 81 — `undefined __thiscall removeFromGroupParents(GJBaseGameLayer * this, GameObject * param_1)`
+- `00960b54` removeObjectFromSection — 436 B, OK, chunk 81 — `undefined __thiscall removeObjectFromSection(GJBaseGameLayer * this, GameObject * param_1)`
+- `00960d40` updatePlayerCollisionBlocks — 268 B, OK, chunk 81 — `undefined __thiscall updatePlayerCollisionBlocks(GJBaseGameLayer * this)`
+- `00960e4c` updateCollisionBlocks — 1656 B, OK, chunk 81 — `undefined __thiscall updateCollisionBlocks(GJBaseGameLayer * this)`
+- `009614c8` updateObjectSection — 308 B, OK, chunk 81 — `undefined __thiscall updateObjectSection(GJBaseGameLayer * this, GameObject * param_1)`
+- `00961610` updateExtendedCollision — 84 B, OK, chunk 81 — `undefined __thiscall updateExtendedCollision(GJBaseGameLayer * this, GameObject * param_1, bool param_2)`
+- `00961664` triggerAreaEffectAnimation — 492 B, OK, chunk 81 — `undefined __thiscall triggerAreaEffectAnimation(GJBaseGameLayer * this, EnterEffectObject * param_1)`
+- `00961874` resetStoppedAreaObjects — 584 B, OK, chunk 81 — `undefined __thiscall resetStoppedAreaObjects(GJBaseGameLayer * this)`
+- `00962808` rotateObject — 124 B, OK, chunk 81 — `undefined __thiscall rotateObject(GJBaseGameLayer * this, GameObject * param_1, float param_2)`
+- `00963088` processMoveActions — 280 B, OK, chunk 81 — `undefined __thiscall processMoveActions(GJBaseGameLayer * this)`
+- `009631a0` moveObjectsSilent — 236 B, OK, chunk 81 — `undefined __thiscall moveObjectsSilent(GJBaseGameLayer * this, int param_1, double param_2, double param_3)`
+- `0096328c` processPlayerFollowActions — 568 B, OK, chunk 81 — `undefined __thiscall processPlayerFollowActions(GJBaseGameLayer * this, float param_1)`
+- `00963de8` resetMoveOptimizedValue — 76 B, OK, chunk 81 — `undefined __thiscall resetMoveOptimizedValue(GJBaseGameLayer * this)`
+- `00963e34` moveObjectToStaticGroup — 220 B, OK, chunk 81 — `undefined __thiscall moveObjectToStaticGroup(GJBaseGameLayer * this, GameObject * param_1)`
+- `00963f10` removeReleasedButtons — 324 B, OK, chunk 81 — `undefined __thiscall removeReleasedButtons(GJBaseGameLayer * this)`
+- `00964230` buttonIsRelevant — 320 B, OK, chunk 81 — `undefined __thiscall buttonIsRelevant(GJBaseGameLayer * this, PlayerButtonCommand * param_1)`
+- `00964f18` updateKeyframeOrder — 176 B, OK, chunk 81 — `undefined __thiscall updateKeyframeOrder(GJBaseGameLayer * this, int param_1)`
+- `00965068` removeKeyframe — 80 B, OK, chunk 81 — `undefined __thiscall removeKeyframe(GJBaseGameLayer * this, KeyframeGameObject * param_1)`
+- `0096528c` activateResetTrigger — 252 B, OK, chunk 81 — `undefined __thiscall activateResetTrigger(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00965388` testInstantCountTrigger — 184 B, OK, chunk 81 — `undefined __thiscall testInstantCountTrigger(GJBaseGameLayer * this, int param_1, int param_2, int param_3, bool param_4, int param_5, vector * param_6, int param_7, int param_8)`
+- `00965588` activateItemCompareTrigger — 644 B, OK, chunk 81 — `undefined __thiscall activateItemCompareTrigger(GJBaseGameLayer * this, ItemTriggerGameObject * param_1, vector * param_2)`
+- `00965810` activateTimerTrigger — 260 B, OK, chunk 81 — `undefined __thiscall activateTimerTrigger(GJBaseGameLayer * this, TimerTriggerGameObject * param_1, vector * param_2)`
+- `00965914` updateQueuedLabels — 156 B, OK, chunk 81 — `undefined __thiscall updateQueuedLabels(GJBaseGameLayer * this)`
+- `009659b0` resetGroupCounters — 564 B, OK, chunk 81 — `undefined __thiscall resetGroupCounters(GJBaseGameLayer * this, bool param_1)`
+- `00965c14` togglePlayerVisibility — 40 B, OK, chunk 81 — `undefined __thiscall togglePlayerVisibility(GJBaseGameLayer * this, bool param_1, bool param_2)`
+- `00965c3c` togglePlayerVisibility — 56 B, OK, chunk 81 — `undefined __thiscall togglePlayerVisibility(GJBaseGameLayer * this, bool param_1)`
+- `00965c74` togglePlayerStreakBlend — 88 B, OK, chunk 81 — `undefined __thiscall togglePlayerStreakBlend(GJBaseGameLayer * this, bool param_1, bool param_2)`
+- `00965ccc` toggleLockPlayer — 52 B, OK, chunk 81 — `undefined __thiscall toggleLockPlayer(GJBaseGameLayer * this, bool param_1, bool param_2)`
+- `00965d00` processOptionsTrigger — 460 B, OK, chunk 81 — `undefined __thiscall processOptionsTrigger(GJBaseGameLayer * this, GameOptionsTrigger * param_1)`
+- `00965ecc` updateCameraEdge — 68 B, OK, chunk 81 — `undefined __thiscall updateCameraEdge(GJBaseGameLayer * this, int param_1, int param_2)`
+- `0096606c` updateGameplayOffsetX — 12 B, OK, chunk 81 — `undefined __thiscall updateGameplayOffsetX(GJBaseGameLayer * this, int param_1, bool param_2)`
+- `00966084` updateGameplayOffsetY — 12 B, OK, chunk 82 — `undefined __thiscall updateGameplayOffsetY(GJBaseGameLayer * this, int param_1, bool param_2)`
+- `00966264` checkRepellPlayer — 524 B, OK, chunk 82 — `undefined __thiscall checkRepellPlayer(GJBaseGameLayer * this)`
+- `00966474` isPlayer2Button — 12 B, OK, chunk 82 — `undefined __thiscall isPlayer2Button(GJBaseGameLayer * this, int param_1)`
+- `00966480` getPlayerButtonID — 96 B, OK, chunk 82 — `undefined __thiscall getPlayerButtonID(GJBaseGameLayer * this, int param_1, bool param_2)`
+- `00966534` resetRecordFull — 280 B, OK, chunk 82 — `undefined __thiscall resetRecordFull(GJBaseGameLayer * this)`
+- `00966850` updateMaxGameplayY — 252 B, OK, chunk 82 — `undefined __thiscall updateMaxGameplayY(GJBaseGameLayer * this)`
+- `00966960` updateAllObjectSection — 124 B, OK, chunk 82 — `undefined __thiscall updateAllObjectSection(GJBaseGameLayer * this)`
+- `00966d10` updateBGArtSpeed — 48 B, OK, chunk 82 — `undefined __thiscall updateBGArtSpeed(GJBaseGameLayer * this, float param_1, float param_2)`
+- `00966d48` updateMGArtSpeed — 48 B, OK, chunk 82 — `undefined __thiscall updateMGArtSpeed(GJBaseGameLayer * this, float param_1, float param_2)`
+- `00966d80` updateCameraBGArt — 1836 B, OK, chunk 82 — `undefined __thiscall updateCameraBGArt(GJBaseGameLayer * this, CCPoint param_1, float param_2)`
+- `00967610` spawnParticleTrigger — 936 B, OK, chunk 82 — `undefined __thiscall spawnParticleTrigger(GJBaseGameLayer * this, int param_1, CCPoint param_2, float param_3, float param_4)`
+- `009679e4` spawnParticleTrigger — 440 B, OK, chunk 82 — `undefined __thiscall spawnParticleTrigger(GJBaseGameLayer * this, SpawnParticleGameObject * param_1)`
+- `0096846c` applySFXEditTrigger — 236 B, OK, chunk 82 — `undefined __thiscall applySFXEditTrigger(GJBaseGameLayer * this, int param_1, int param_2, SFXTriggerGameObject * param_3)`
+- `00968a58` volumeForProximityEffect — 848 B, OK, chunk 82 — `undefined __thiscall volumeForProximityEffect(GJBaseGameLayer * this, SFXTriggerInstance * param_1)`
+- `00968dac` updateProximityVolumeEffects — 192 B, OK, chunk 82 — `undefined __thiscall updateProximityVolumeEffects(GJBaseGameLayer * this)`
+- `00968e6c` clearActivatedAudioTriggers — 168 B, OK, chunk 82 — `undefined __thiscall clearActivatedAudioTriggers(GJBaseGameLayer * this)`
+- `00968f14` processSFXState — 1016 B, OK, chunk 82 — `undefined __thiscall processSFXState(GJBaseGameLayer * this, SFXTriggerState * param_1, SFXTriggerState * param_2, int param_3, float param_4)`
+- `00969310` processSongState — 1180 B, OK, chunk 82 — `undefined __thiscall processSongState(GJBaseGameLayer * this, int param_1, float param_2, float param_3, int param_4, float param_5, float param_6, vector * param_7, SongTriggerGameObject * param_8)`
+- `0096a348` updateGuideArt — 252 B, OK, chunk 82 — `undefined __thiscall updateGuideArt(GJBaseGameLayer * this)`
+- `0096a448` flipFinished — 60 B, OK, chunk 82 — `undefined __thiscall flipFinished(GJBaseGameLayer * this)`
+- `0096a734` checkpointActivated — 352 B, OK, chunk 82 — `undefined __thiscall checkpointActivated(GJBaseGameLayer * this, CheckpointGameObject * param_1)`
+- `0096bdac` updateAudioVisualizer — 188 B, OK, chunk 82 — `undefined __thiscall updateAudioVisualizer(GJBaseGameLayer * this)`
+- `0096c1c4` triggerGradientCommand — 836 B, OK, chunk 82 — `undefined __thiscall triggerGradientCommand(GJBaseGameLayer * this, GradientTriggerObject * param_1)`
+- `0096c508` controlGradientTrigger — 100 B, OK, chunk 82 — `undefined __thiscall controlGradientTrigger(GJBaseGameLayer * this, GradientTriggerObject * param_1, GJActionCommand param_2)`
+- `0096cce4` triggerDynamicRotateCommand — 276 B, OK, chunk 82 — `undefined __thiscall triggerDynamicRotateCommand(GJBaseGameLayer * this, EnhancedTriggerObject * param_1)`
+- `0096cdf8` triggerRotateCommand — 400 B, OK, chunk 82 — `undefined __thiscall triggerRotateCommand(GJBaseGameLayer * this, EnhancedTriggerObject * param_1)`
+- `0096d06c` updateLayerCapacity — 3816 B, OK, chunk 82 — `undefined __thiscall updateLayerCapacity(GJBaseGameLayer * this, string param_1)`
+- `0096f690` resetActiveEnterEffects — 380 B, OK, chunk 82 — `undefined __thiscall resetActiveEnterEffects(GJBaseGameLayer * this)`
+- `0096f984` removeCustomEnterEffects — 68 B, OK, chunk 82 — `undefined __thiscall removeCustomEnterEffects(GJBaseGameLayer * this, int param_1, bool param_2)`
+- `0096fa7c` resetSongTriggerValues — 108 B, OK, chunk 82 — `undefined __thiscall resetSongTriggerValues(GJBaseGameLayer * this)`
+- `00971a90` rotateAreaObjects — 2616 B, OK, chunk 82 — `undefined __thiscall rotateAreaObjects(GJBaseGameLayer * this, GameObject * param_1, CCArray * param_2, float param_3, bool param_4)`
+- `009724c8` processAreaRotateGroupAction — 1924 B, OK, chunk 82 — `undefined __thiscall processAreaRotateGroupAction(GJBaseGameLayer * this, CCArray * param_1, EnterEffectInstance * param_2, CCPoint param_3, int param_4, int param_5, int param_6, int param_7, int param_8, bool param_9, bool param_10)`
+- `009746e4` playerWasTouchingObject — 104 B, OK, chunk 83 — `undefined __thiscall playerWasTouchingObject(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `00974d20` triggerDynamicMoveCommand — 356 B, OK, chunk 83 — `undefined __thiscall triggerDynamicMoveCommand(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00974e84` triggerMoveCommand — 648 B, OK, chunk 83 — `undefined __thiscall triggerMoveCommand(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00977264` triggerAdvancedFollowEditCommand — 652 B, OK, chunk 83 — `undefined __thiscall triggerAdvancedFollowEditCommand(GJBaseGameLayer * this, AdvancedFollowEditObject * param_1)`
+- `00977a60` rotateGameplay — 348 B, OK, chunk 83 — `undefined __thiscall rotateGameplay(GJBaseGameLayer * this, RotateGameplayGameObject * param_1)`
+- `0097a594` updatePlatformerTime — 644 B, OK, chunk 83 — `undefined __thiscall updatePlatformerTime(GJBaseGameLayer * this)`
+- `0097a890` updateSpecialLabels — 908 B, OK, chunk 83 — `undefined __thiscall updateSpecialLabels(GJBaseGameLayer * this)`
+- `0097aec8` resetRecord — 1380 B, OK, chunk 83 — `undefined __thiscall resetRecord(GJBaseGameLayer * this, int param_1, bool param_2)`
+- `0097b914` activateSongTrigger — 456 B, OK, chunk 83 — `undefined __thiscall activateSongTrigger(GJBaseGameLayer * this, SongTriggerGameObject * param_1)`
+- `0097c56c` activatedAudioTrigger — 1112 B, OK, chunk 83 — `undefined __thiscall activatedAudioTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1, float param_2)`
+- `0097c9c8` activatedAudioTrigger — 12 B, OK, chunk 83 — `undefined __thiscall activatedAudioTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `0097d114` resetStaticCamera — 160 B, OK, chunk 83 — `undefined __thiscall resetStaticCamera(GJBaseGameLayer * this, bool param_1, bool param_2)`
+- `0097d384` cameraMoveY — 96 B, OK, chunk 83 — `undefined __thiscall cameraMoveY(GJBaseGameLayer * this, float param_1, float param_2, float param_3, bool param_4)`
+- `0097d3e4` moveCameraToPos — 88 B, OK, chunk 83 — `undefined __thiscall moveCameraToPos(GJBaseGameLayer * this, CCPoint param_1)`
+- `0097d444` animatePortalY — 104 B, OK, chunk 83 — `undefined __thiscall animatePortalY(GJBaseGameLayer * this, float param_1, float param_2, float param_3, float param_4)`
+- `0097d650` updateScreenRotation — 232 B, OK, chunk 83 — `undefined __thiscall updateScreenRotation(GJBaseGameLayer * this, float param_1, bool param_2, bool param_3, float param_4, int param_5, float param_6, int param_7, int param_8)`
+- `0097d73c` updateCameraOffsetX — 120 B, OK, chunk 83 — `undefined __thiscall updateCameraOffsetX(GJBaseGameLayer * this, float param_1, float param_2, int param_3, float param_4, int param_5, int param_6)`
+- `0097d7b4` updateCameraOffsetY — 120 B, OK, chunk 83 — `undefined __thiscall updateCameraOffsetY(GJBaseGameLayer * this, float param_1, float param_2, int param_3, float param_4, int param_5, int param_6)`
+- `0097d82c` updateMGOffsetY — 124 B, OK, chunk 83 — `undefined __thiscall updateMGOffsetY(GJBaseGameLayer * this, float param_1, float param_2, int param_3, float param_4, int param_5, int param_6)`
+- `0097d8a8` updateCamera — 8092 B, OK, chunk 83 — `undefined __thiscall updateCamera(GJBaseGameLayer * this, float param_1)`
+- `0097f874` checkCameraLimitAfterTeleport — 236 B, OK, chunk 83 — `undefined __thiscall checkCameraLimitAfterTeleport(GJBaseGameLayer * this, PlayerObject * param_1, float param_2)`
+- `0097f960` updateInternalCamOffsetX — 112 B, OK, chunk 83 — `undefined __thiscall updateInternalCamOffsetX(GJBaseGameLayer * this, float param_1, float param_2, float param_3)`
+- `0097f9d0` updateInternalCamOffsetY — 112 B, OK, chunk 83 — `undefined __thiscall updateInternalCamOffsetY(GJBaseGameLayer * this, float param_1, float param_2, float param_3)`
+- `0097fa40` updateStaticCameraPos — 576 B, OK, chunk 83 — `undefined __thiscall updateStaticCameraPos(GJBaseGameLayer * this, CCPoint param_1, bool param_2, bool param_3, bool param_4, float param_5, int param_6, float param_7)`
+- `0097ff4c` updateCameraMode — 168 B, OK, chunk 84 — `undefined __thiscall updateCameraMode(GJBaseGameLayer * this, EffectGameObject * param_1, bool param_2)`
+- `0097fff8` updateZoom — 264 B, OK, chunk 84 — `undefined __thiscall updateZoom(GJBaseGameLayer * this, float param_1, float param_2, int param_3, float param_4, int param_5, int param_6)`
+- `00980104` resetCamera — 528 B, OK, chunk 84 — `undefined __thiscall resetCamera(GJBaseGameLayer * this)`
+- `00980534` updateStaticCameraPosToGroup — 608 B, OK, chunk 84 — `undefined __thiscall updateStaticCameraPosToGroup(GJBaseGameLayer * this, int param_1, bool param_2, bool param_3, bool param_4, float param_5, float param_6, int param_7, float param_8, bool param_9, float param_10)`
+- `00980d20` playKeyframeAnimation — 432 B, OK, chunk 84 — `undefined __thiscall playKeyframeAnimation(GJBaseGameLayer * this, KeyframeAnimTriggerObject * param_1, vector * param_2)`
+- `009816c0` optimizeMoveGroups — 836 B, OK, chunk 84 — `undefined __thiscall optimizeMoveGroups(GJBaseGameLayer * this)`
+- `00984d90` resetSpawnChannelIndex — 192 B, OK, chunk 84 — `undefined __thiscall resetSpawnChannelIndex(GJBaseGameLayer * this)`
+- `00984e50` canProcessSFX — 624 B, OK, chunk 84 — `undefined __thiscall canProcessSFX(GJBaseGameLayer * this, SFXTriggerState * param_1, unordered_map * param_2, unordered_map * param_3, vector * param_4)`
+- `00986a4c` removeFromStickyGroup — 148 B, OK, chunk 84 — `undefined __thiscall removeFromStickyGroup(GJBaseGameLayer * this, GameObject * param_1)`
+- `00987514` playerTouchedTrigger — 688 B, OK, chunk 84 — `undefined __thiscall playerTouchedTrigger(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `009877e0` playerTouchedObject — 360 B, OK, chunk 84 — `undefined __thiscall playerTouchedObject(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `00987948` canBeActivatedByPlayer — 176 B, OK, chunk 84 — `undefined __thiscall canBeActivatedByPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `009888b4` removeTemporaryParticles — 224 B, OK, chunk 84 — `undefined __thiscall removeTemporaryParticles(GJBaseGameLayer * this)`
+- `00988994` updateParticles — 624 B, OK, chunk 84 — `undefined __thiscall updateParticles(GJBaseGameLayer * this, float param_1)`
+- `00989104` activateEventTrigger — 1296 B, OK, chunk 84 — `undefined __thiscall activateEventTrigger(GJBaseGameLayer * this, EventLinkTrigger * param_1, vector * param_2)`
+- `00989614` gameEventTriggered — 1332 B, OK, chunk 84 — `undefined __thiscall gameEventTriggered(GJBaseGameLayer * this, GJGameEvent param_1, int param_2, int param_3)`
+- `00989b64` teleportPlayer — 1524 B, FAILED, chunk 84 — `undefined __thiscall teleportPlayer(GJBaseGameLayer * this, TeleportPortalObject * param_1, PlayerObject * param_2)`
+- `0098a16c` playerWillSwitchMode — 476 B, OK, chunk 84 — `undefined __thiscall playerWillSwitchMode(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `0098a348` toggleDualMode — 648 B, FAILED, chunk 84 — `undefined __thiscall toggleDualMode(GJBaseGameLayer * this, GameObject * param_1, bool param_2, PlayerObject * param_3, bool param_4)`
+- `0098a5d4` setupLevelStart — 844 B, OK, chunk 84 — `undefined __thiscall setupLevelStart(GJBaseGameLayer * this, LevelSettingsObject * param_1)`
+- `0098a930` resetLevelVariables — 2316 B, OK, chunk 84 — `undefined __thiscall resetLevelVariables(GJBaseGameLayer * this)`
+- `0098b248` destroyObject — 288 B, OK, chunk 84 — `undefined __thiscall destroyObject(GJBaseGameLayer * this, GameObject * param_1)`
+- `0098b368` bumpPlayer — 392 B, OK, chunk 84 — `undefined __thiscall bumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098b4f0` gravBumpPlayer — 408 B, OK, chunk 84 — `undefined __thiscall gravBumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098b68c` playerTouchedRing — 168 B, OK, chunk 84 — `undefined __thiscall playerTouchedRing(GJBaseGameLayer * this, PlayerObject * param_1, RingObject * param_2)`
+- `0098b734` collisionCheckObjects — 4104 B, OK, chunk 84 — `undefined __thiscall collisionCheckObjects(GJBaseGameLayer * this, PlayerObject * param_1, vector * param_2, int param_3, float param_4)`
+- `0098cd10` addProximityVolumeEffect — 376 B, OK, chunk 84 — `undefined __thiscall addProximityVolumeEffect(GJBaseGameLayer * this, int param_1, int param_2, SFXTriggerGameObject * param_3)`
+- `0098ce88` activateSongEditTrigger — 252 B, OK, chunk 84 — `undefined __thiscall activateSongEditTrigger(GJBaseGameLayer * this, SongTriggerGameObject * param_1)`
+- `0098cf84` activateSFXTrigger — 492 B, OK, chunk 84 — `undefined __thiscall activateSFXTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `0098d170` activateSFXEditTrigger — 720 B, OK, chunk 84 — `undefined __thiscall activateSFXEditTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `0098d474` processQueuedAudioTriggers — 176 B, OK, chunk 84 — `undefined __thiscall processQueuedAudioTriggers(GJBaseGameLayer * this)`
+- `0098d524` processActivatedAudioTriggers — 3804 B, OK, chunk 84 — `undefined __thiscall processActivatedAudioTriggers(GJBaseGameLayer * this, float param_1)`
+- `0098e4e8` stopSFXTrigger — 248 B, OK, chunk 84 — `undefined __thiscall stopSFXTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `0098fd88` updateTimerLabels — 996 B, OK, chunk 84 — `undefined __thiscall updateTimerLabels(GJBaseGameLayer * this)`
+- `00990bc8` updateCounters — 580 B, OK, chunk 84 — `undefined __thiscall updateCounters(GJBaseGameLayer * this, int param_1, int param_2)`
+- `00990ee0` addPickupTrigger — 228 B, OK, chunk 84 — `undefined __thiscall addPickupTrigger(GJBaseGameLayer * this, CountTriggerGameObject * param_1)`
+- `00990fc4` activateItemEditTrigger — 868 B, OK, chunk 84 — `undefined __thiscall activateItemEditTrigger(GJBaseGameLayer * this, ItemTriggerGameObject * param_1)`
+- `0099132c` activatePersistentItemTrigger — 864 B, OK, chunk 84 — `undefined __thiscall activatePersistentItemTrigger(GJBaseGameLayer * this, ItemTriggerGameObject * param_1)`
+- `00992ebc` init — 5120 B, OK, chunk 84 — `undefined __thiscall init(GJBaseGameLayer * this)`
+- `00994970` checkCollisions — 3956 B, OK, chunk 85 — `undefined __thiscall checkCollisions(GJBaseGameLayer * this, PlayerObject * param_1, float param_2, bool param_3)`
+- `00997f6c` updateSpecialGroupData — 108 B, OK, chunk 85 — `undefined __thiscall updateSpecialGroupData(GJBaseGameLayer * this)`
+- `009985ec` updateActiveEnterEffect — 428 B, OK, chunk 85 — `undefined __thiscall updateActiveEnterEffect(GJBaseGameLayer * this, EnterEffectObject * param_1)`
+- `00998c48` triggerAreaEffect — 108 B, OK, chunk 85 — `undefined __thiscall triggerAreaEffect(GJBaseGameLayer * this, EnterEffectObject * param_1)`
+- `00998e64` controlTriggersWithControlID — 612 B, OK, chunk 85 — `undefined __thiscall controlTriggersWithControlID(GJBaseGameLayer * this, int param_1, GJActionCommand param_2)`
+- `009991b0` controlTriggersInGroup — 696 B, OK, chunk 85 — `undefined __thiscall controlTriggersInGroup(GJBaseGameLayer * this, int param_1, GJActionCommand param_2)`
+- `0099d1b4` processMoveActionsStep — 304 B, OK, chunk 85 — `undefined __thiscall processMoveActionsStep(GJBaseGameLayer * this, float param_1, bool param_2)`
+- `0099d6c0` loadStartPosObject — 328 B, OK, chunk 85 — `undefined __thiscall loadStartPosObject(GJBaseGameLayer * this)`
+- `0099d808` update — 4392 B, OK, chunk 85 — `undefined __thiscall update(GJBaseGameLayer * this, float param_1)`
+- `0099ea34` setupLayers — 8516 B, OK, chunk 85 — `undefined __thiscall setupLayers(GJBaseGameLayer * this)`
+- `009d5518` init — 88 B, OK, chunk 91 — `undefined __thiscall init(GameOptionsLayer * this, GJBaseGameLayer * param_1)`
+- `00ab2ce4` playDestroyObjectAnim — 3724 B, OK, chunk 110 — `undefined __thiscall playDestroyObjectAnim(GameObject * this, GJBaseGameLayer * param_1)`
+- `00b6bd78` updateTransitions — 272 B, OK, chunk 125 — `undefined __thiscall updateTransitions(EnterEffectInstance * this, float param_1, GJBaseGameLayer * param_2)`
+
+## GameObject
+- `006c8f84` manualUpdateObjectColors — 108 B, OK, chunk 25 — `undefined __thiscall manualUpdateObjectColors(PlayLayer * this, GameObject * param_1)`
+- `006c92b8` checkpointActivated — 20 B, OK, chunk 25 — `undefined __thiscall checkpointActivated(PlayLayer * this, CheckpointGameObject * param_1)`
+- `006cd100` removeFromGroupOld — 108 B, OK, chunk 26 — `undefined __thiscall removeFromGroupOld(PlayLayer * this, GameObject * param_1)`
+- `006d19c0` activatePlatformerEndTrigger — 296 B, OK, chunk 26 — `undefined __thiscall activatePlatformerEndTrigger(PlayLayer * this, EndTriggerGameObject * param_1, vector * param_2)`
+- `006d1ae8` destroyPlayer — 2124 B, OK, chunk 26 — `undefined __thiscall destroyPlayer(PlayLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `006d2ce4` setObject — 76 B, OK, chunk 26 — `undefined __thiscall setObject(CheckpointObject * this, GameObject * param_1)`
+- `006da5a8` updateColor — 196 B, OK, chunk 27 — `undefined __cdecl updateColor(_ccColor3B * param_1, float param_2, int param_3, bool param_4, float param_5, _ccHSVValue * param_6, int param_7, bool param_8, EffectGameObject * param_9, int param_10, int param_11)`
+- `006e8e0c` playSFXTrigger — 1148 B, OK, chunk 28 — `undefined __thiscall playSFXTrigger(GameManager * this, SFXTriggerGameObject * param_1)`
+- `00723000` testForMoving — 328 B, OK, chunk 34 — `undefined __thiscall testForMoving(PlayerObject * this, float param_1, GameObject * param_2)`
+- `007232fc` updateLastGroundObject — 48 B, OK, chunk 34 — `undefined __thiscall updateLastGroundObject(PlayerObject * this, GameObject * param_1)`
+- `0072332c` updateCollideBottom — 96 B, OK, chunk 34 — `undefined __thiscall updateCollideBottom(PlayerObject * this, float param_1, GameObject * param_2)`
+- `0072338c` updateCollideTop — 96 B, OK, chunk 34 — `undefined __thiscall updateCollideTop(PlayerObject * this, float param_1, GameObject * param_2)`
+- `007233ec` updateCollideLeft — 104 B, OK, chunk 34 — `undefined __thiscall updateCollideLeft(PlayerObject * this, float param_1, GameObject * param_2)`
+- `00723454` updateCollideRight — 104 B, OK, chunk 34 — `undefined __thiscall updateCollideRight(PlayerObject * this, float param_1, GameObject * param_2)`
+- `00723fa4` checkSnapJumpToObject — 828 B, OK, chunk 34 — `undefined __thiscall checkSnapJumpToObject(PlayerObject * this, GameObject * param_1)`
+- `00724310` updateCollide — 364 B, OK, chunk 34 — `undefined __thiscall updateCollide(PlayerObject * this, PlayerCollisionDirection param_1, GameObject * param_2)`
+- `0072a40c` reversePlayer — 276 B, OK, chunk 35 — `undefined __thiscall reversePlayer(PlayerObject * this, EffectGameObject * param_1)`
+- `0072cfd0` hitGround — 1620 B, OK, chunk 35 — `undefined __thiscall hitGround(PlayerObject * this, GameObject * param_1, bool param_2)`
+- `0072d670` hitGroundNoJump — 68 B, OK, chunk 35 — `undefined __thiscall hitGroundNoJump(PlayerObject * this, GameObject * param_1, bool param_2)`
+- `0072ea78` collidedWithObjectInternal — 6728 B, OK, chunk 35 — `undefined __thiscall collidedWithObjectInternal(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4)`
+- `00730a6c` switchedToMode — 328 B, OK, chunk 35 — `undefined __thiscall switchedToMode(PlayerObject * this, GameObjectType param_1)`
+- `00733270` preSlopeCollision — 1252 B, OK, chunk 35 — `undefined __thiscall preSlopeCollision(PlayerObject * this, float param_1, GameObject * param_2)`
+- `0073393c` rotateGameplayObject — 604 B, OK, chunk 35 — `undefined __thiscall rotateGameplayObject(PlayerObject * this, GameObject * param_1)`
+- `00733c78` unrotateGameplayObject — 576 B, OK, chunk 36 — `undefined __thiscall unrotateGameplayObject(PlayerObject * this, GameObject * param_1)`
+- `00737360` bumpPlayer — 324 B, OK, chunk 36 — `undefined __thiscall bumpPlayer(PlayerObject * this, float param_1, int param_2, bool param_3, GameObject * param_4)`
+- `007374a8` collidedWithSlopeInternal — 4328 B, OK, chunk 36 — `undefined __thiscall collidedWithSlopeInternal(PlayerObject * this, float param_1, GameObject * param_2, bool param_3)`
+- `007385c0` handleRotatedCollisionInternal — 376 B, OK, chunk 36 — `undefined __thiscall handleRotatedCollisionInternal(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4, bool param_5, bool param_6)`
+- `00738738` handleRotatedObjectCollision — 140 B, OK, chunk 36 — `undefined __thiscall handleRotatedObjectCollision(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4)`
+- `007387c4` collidedWithObject — 188 B, OK, chunk 36 — `undefined __thiscall collidedWithObject(PlayerObject * this, float param_1, GameObject * param_2, CCRect param_3, bool param_4)`
+- `00738880` collidedWithObject — 132 B, OK, chunk 36 — `undefined __thiscall collidedWithObject(PlayerObject * this, float param_1, GameObject * param_2)`
+- `00738904` handleRotatedSlopeCollision — 148 B, OK, chunk 36 — `undefined __thiscall handleRotatedSlopeCollision(PlayerObject * this, float param_1, GameObject * param_2, bool param_3)`
+- `00738998` collidedWithSlope — 20 B, OK, chunk 36 — `undefined __thiscall collidedWithSlope(PlayerObject * this, float param_1, GameObject * param_2, bool param_3)`
+- `0073a9e8` touchedObject — 896 B, OK, chunk 36 — `undefined __thiscall touchedObject(PlayerObject * this, GameObject * param_1)`
+- `00740274` getHasRotateAction — 8 B, OK, chunk 36 — `undefined __thiscall getHasRotateAction(EnhancedGameObject * this)`
+- `00740540` removeFromGroup — 148 B, OK, chunk 36 — `undefined __thiscall removeFromGroup(GameObject * this, int param_1)`
+- `007405d4` updateParticleColor — 260 B, OK, chunk 36 — `undefined __thiscall updateParticleColor(GameObject * this, _ccColor3B * param_1)`
+- `00740ba4` updateTextKerning — 8 B, OK, chunk 36 — `undefined __thiscall updateTextKerning(TextGameObject * this, int param_1)`
+- `00740bac` setStartPos — 144 B, OK, chunk 36 — `undefined __thiscall setStartPos(GameObject * this, CCPoint param_1)`
+- `007414d8` animationTriggered — 16 B, OK, chunk 36 — `undefined __thiscall animationTriggered(EnhancedGameObject * this)`
+- `00741b10` updateParticleOpacity — 152 B, OK, chunk 36 — `undefined __thiscall updateParticleOpacity(GameObject * this, uchar param_1)`
+- `00741c10` activatedByPlayer — 108 B, OK, chunk 36 — `undefined __thiscall activatedByPlayer(EnhancedGameObject * this, PlayerObject * param_1)`
+- `00741c7c` hasBeenActivatedByPlayer — 92 B, OK, chunk 36 — `undefined __thiscall hasBeenActivatedByPlayer(EnhancedGameObject * this, PlayerObject * param_1)`
+- `00742b28` removeGlow — 68 B, OK, chunk 37 — `undefined __thiscall removeGlow(GameObject * this)`
+- `00742b6c` removeColorSprite — 48 B, OK, chunk 37 — `undefined __thiscall removeColorSprite(GameObject * this)`
+- `00742dac` updateStartPos — 248 B, OK, chunk 37 — `undefined __thiscall updateStartPos(GameObject * this)`
+- `00742ea4` updateStartValues — 252 B, OK, chunk 37 — `undefined __thiscall updateStartValues(GameObject * this)`
+- `00742fa0` resetMoveOffset — 28 B, OK, chunk 37 — `undefined __thiscall resetMoveOffset(GameObject * this)`
+- `0074347c` init — 64 B, OK, chunk 37 — `undefined __thiscall init(GameObject * this, char * param_1)`
+- `00743994` initWithTexture — 56 B, OK, chunk 37 — `undefined __thiscall initWithTexture(GameObject * this, CCTexture2D * param_1)`
+- `00744128` updateUnmodifiedPositions — 64 B, OK, chunk 37 — `undefined __thiscall updateUnmodifiedPositions(GameObject * this)`
+- `00744168` quickUpdatePosition2 — 28 B, OK, chunk 37 — `undefined __thiscall quickUpdatePosition2(GameObject * this)`
+- `0074428c` resetRScaleForced — 88 B, OK, chunk 37 — `undefined __thiscall resetRScaleForced(GameObject * this)`
+- `00744334` updateCustomScaleX — 92 B, OK, chunk 37 — `undefined __thiscall updateCustomScaleX(GameObject * this, float param_1)`
+- `00744394` updateCustomScaleY — 92 B, OK, chunk 37 — `undefined __thiscall updateCustomScaleY(GameObject * this, float param_1)`
+- `007448f4` destroyObject — 44 B, OK, chunk 37 — `undefined __thiscall destroyObject(GameObject * this)`
+- `00745a24` updateBlendMode — 144 B, OK, chunk 37 — `undefined __thiscall updateBlendMode(GameObject * this)`
+- `00746068` canRotateFree — 40 B, OK, chunk 37 — `undefined __thiscall canRotateFree(GameObject * this)`
+- `00746b80` resetGroups — 8 B, OK, chunk 37 — `undefined __thiscall resetGroups(GameObject * this)`
+- `00746e10` resetColorGroups — 48 B, OK, chunk 37 — `undefined __thiscall resetColorGroups(GameObject * this)`
+- `00747028` resetGroupDisabled — 12 B, OK, chunk 37 — `undefined __thiscall resetGroupDisabled(GameObject * this)`
+- `00747034` resetObject — 576 B, OK, chunk 37 — `undefined __thiscall resetObject(GameObject * this)`
+- `0074727c` resetObject — 136 B, OK, chunk 37 — `undefined __thiscall resetObject(EnhancedGameObject * this)`
+- `007475c0` updateHSVState — 180 B, OK, chunk 37 — `undefined __thiscall updateHSVState(GameObject * this)`
+- `0074786c` updateObjectEditorColor — 316 B, OK, chunk 37 — `undefined __thiscall updateObjectEditorColor(GameObject * this)`
+- `00747c78` updateIsOriented — 144 B, OK, chunk 38 — `undefined __thiscall updateIsOriented(GameObject * this)`
+- `00747d08` fastRotateObject — 92 B, OK, chunk 38 — `undefined __thiscall fastRotateObject(GameObject * this, float param_1)`
+- `00747fdc` updateOrientedBox — 428 B, OK, chunk 38 — `undefined __thiscall updateOrientedBox(GameObject * this)`
+- `0074a080` resetMainColorMode — 60 B, OK, chunk 38 — `undefined __thiscall resetMainColorMode(GameObject * this)`
+- `0074a0bc` resetSecondaryColorMode — 60 B, OK, chunk 38 — `undefined __thiscall resetSecondaryColorMode(GameObject * this)`
+- `0074a5ac` updateMainOpacity — 44 B, OK, chunk 38 — `undefined __thiscall updateMainOpacity(GameObject * this)`
+- `0074a5d8` updateSecondaryOpacity — 44 B, OK, chunk 38 — `undefined __thiscall updateSecondaryOpacity(GameObject * this)`
+- `0074a604` updateCustomColorType — 52 B, OK, chunk 38 — `undefined __thiscall updateCustomColorType(GameObject * this, short param_1)`
+- `0074a918` updateMainColor — 64 B, OK, chunk 38 — `undefined __thiscall updateMainColor(GameObject * this)`
+- `0074a958` updateMainColorOnly — 92 B, OK, chunk 38 — `undefined __thiscall updateMainColorOnly(GameObject * this)`
+- `0074a9b4` updateSecondaryColor — 104 B, OK, chunk 38 — `undefined __thiscall updateSecondaryColor(GameObject * this)`
+- `0074aa1c` updateSecondaryColorOnly — 88 B, OK, chunk 38 — `undefined __thiscall updateSecondaryColorOnly(GameObject * this)`
+- `0074ac70` isTrigger — 632 B, OK, chunk 38 — `undefined __thiscall isTrigger(GameObject * this)`
+- `0074aee8` isEditorSpawnableTrigger — 632 B, OK, chunk 38 — `undefined __thiscall isEditorSpawnableTrigger(GameObject * this)`
+- `0074b160` isSpawnableTrigger — 664 B, OK, chunk 38 — `undefined __thiscall isSpawnableTrigger(GameObject * this)`
+- `0074b3f8` isStoppableTrigger — 352 B, OK, chunk 38 — `undefined __thiscall isStoppableTrigger(GameObject * this)`
+- `0074b558` isColorTrigger — 80 B, OK, chunk 38 — `undefined __thiscall isColorTrigger(GameObject * this)`
+- `0074c1b0` isBasicTrigger — 140 B, OK, chunk 38 — `undefined __thiscall isBasicTrigger(GameObject * this)`
+- `0074c23c` isConfigurablePortal — 120 B, OK, chunk 38 — `undefined __thiscall isConfigurablePortal(GameObject * this)`
+- `00752100` init — 52 B, OK, chunk 38 — `undefined __thiscall init(EnhancedGameObject * this, char * param_1)`
+- `007526cc` updateState — 60 B, OK, chunk 38 — `undefined __thiscall updateState(EnhancedGameObject * this, int param_1)`
+- `00752708` updateUserCoin — 320 B, OK, chunk 38 — `undefined __thiscall updateUserCoin(EnhancedGameObject * this)`
+- `00752848` createRotateAction — 160 B, OK, chunk 38 — `undefined __thiscall createRotateAction(EnhancedGameObject * this, float param_1, int param_2)`
+- `007528ec` refreshRotateAction — 12 B, OK, chunk 38 — `undefined __thiscall refreshRotateAction(EnhancedGameObject * this)`
+- `00753c8c` updateRotateAction — 268 B, OK, chunk 38 — `undefined __thiscall updateRotateAction(EnhancedGameObject * this, float param_1)`
+- `00756210` updateTextObject — 796 B, OK, chunk 38 — `undefined __thiscall updateTextObject(TextGameObject * this, string param_1, bool param_2)`
+- `0075b144` quickUpdatePosition — 148 B, OK, chunk 38 — `undefined __thiscall quickUpdatePosition(GameObject * this)`
+- `0075b1ec` activatePlatformerEndTrigger — 4 B, OK, chunk 38 — `undefined __cdecl activatePlatformerEndTrigger(EndTriggerGameObject * param_1, vector * param_2)`
+- `0075b1f4` destroyPlayer — 4 B, OK, chunk 39 — `undefined __cdecl destroyPlayer(PlayerObject * param_1, GameObject * param_2)`
+- `0075b4d4` updateObjectSection — 32 B, OK, chunk 39 — `undefined __thiscall updateObjectSection(LevelEditorLayer * this, GameObject * param_1)`
+- `0075b4f4` activatedAudioTrigger — 24 B, OK, chunk 39 — `undefined __thiscall activatedAudioTrigger(LevelEditorLayer * this, SFXTriggerGameObject * param_1)`
+- `0075b50c` checkpointActivated — 180 B, OK, chunk 39 — `undefined __thiscall checkpointActivated(LevelEditorLayer * this, CheckpointGameObject * param_1)`
+- `0075c71c` updateColor — 316 B, OK, chunk 39 — `undefined __cdecl updateColor(_ccColor3B * param_1, float param_2, int param_3, bool param_4, float param_5, _ccHSVValue * param_6, int param_7, bool param_8, EffectGameObject * param_9, int param_10, int param_11)`
+- `0075ee94` updateObjectLabel — 1136 B, OK, chunk 39 — `undefined __cdecl updateObjectLabel(GameObject * param_1)`
+- `0075f350` objectMoved — 548 B, OK, chunk 39 — `undefined __thiscall objectMoved(LevelEditorLayer * this, GameObject * param_1)`
+- `0075fc90` manualUpdateObjectColors — 60 B, OK, chunk 39 — `undefined __thiscall manualUpdateObjectColors(LevelEditorLayer * this, GameObject * param_1)`
+- `00760840` removeFromGroup — 92 B, OK, chunk 40 — `undefined __thiscall removeFromGroup(LevelEditorLayer * this, GameObject * param_1, int param_2)`
+- `0076115c` resetEffectTriggerOptim — 180 B, OK, chunk 40 — `undefined __thiscall resetEffectTriggerOptim(LevelEditorLayer * this, GameObject * param_1, CCArray * param_2)`
+- `007612cc` triggerRotateCommand — 112 B, OK, chunk 40 — `undefined __thiscall triggerRotateCommand(LevelEditorLayer * this, EffectGameObject * param_1)`
+- `0076133c` triggerFollowCommand — 44 B, OK, chunk 40 — `undefined __thiscall triggerFollowCommand(LevelEditorLayer * this, EffectGameObject * param_1)`
+- `00761368` triggerPlayerFollowCommand — 48 B, OK, chunk 40 — `undefined __thiscall triggerPlayerFollowCommand(LevelEditorLayer * this, EffectGameObject * param_1)`
+- `0076237c` updatePreviewParticle — 208 B, OK, chunk 40 — `undefined __thiscall updatePreviewParticle(LevelEditorLayer * this, ParticleGameObject * param_1)`
+- `007647a4` init — 192 B, OK, chunk 40 — `undefined __thiscall init(GameObjectCopy * this, GameObject * param_1)`
+- `00764928` init — 64 B, OK, chunk 40 — `undefined __thiscall init(UndoObject * this, GameObject * param_1, UndoCommand param_2)`
+- `00764c38` resetObject — 216 B, OK, chunk 40 — `undefined __thiscall resetObject(GameObjectCopy * this)`
+- `007650b4` removeFromEffects — 48 B, OK, chunk 40 — `undefined __thiscall removeFromEffects(DrawGridLayer * this, EffectGameObject * param_1)`
+- `00765128` removeFromGuides — 12 B, OK, chunk 40 — `undefined __thiscall removeFromGuides(DrawGridLayer * this, GameObject * param_1)`
+- `00765188` removeFromSpeedObjects — 72 B, OK, chunk 40 — `undefined __thiscall removeFromSpeedObjects(DrawGridLayer * this, EffectGameObject * param_1)`
+- `007651d0` tryUpdateSpeedObject — 336 B, OK, chunk 40 — `undefined __thiscall tryUpdateSpeedObject(LevelEditorLayer * this, EffectGameObject * param_1, bool param_2)`
+- `00765344` removeAudioLineObject — 312 B, OK, chunk 40 — `undefined __thiscall removeAudioLineObject(DrawGridLayer * this, AudioLineGuideGameObject * param_1)`
+- `0076547c` removeSpecial — 1048 B, OK, chunk 40 — `undefined __thiscall removeSpecial(LevelEditorLayer * this, GameObject * param_1)`
+- `0076589c` removeObject — 140 B, OK, chunk 40 — `undefined __thiscall removeObject(LevelEditorLayer * this, GameObject * param_1, bool param_2)`
+- `00765b9c` getPortalMinMax — 192 B, OK, chunk 40 — `undefined __cdecl getPortalMinMax(GameObject * param_1)`
+- `0076d254` activateTriggerEffect — 1420 B, OK, chunk 41 — `undefined __thiscall activateTriggerEffect(LevelEditorLayer * this, EffectGameObject * param_1, float param_2, float param_3, float param_4, bool param_5)`
+- `00774648` nextRemapStateForTrigger — 536 B, OK, chunk 41 — `undefined __cdecl nextRemapStateForTrigger(EffectGameObject * param_1, RemapState * param_2, RemapState * param_3)`
+- `0077b348` updateGameObjects — 2756 B, OK, chunk 42 — `undefined __thiscall updateGameObjects(LevelEditorLayer * this)`
+- `0077f864` addTargetIDsFromTrigger — 720 B, OK, chunk 42 — `undefined __cdecl addTargetIDsFromTrigger(EffectGameObject * param_1, vector * param_2)`
+- `0078aa9c` isLiveColorSelectTrigger — 48 B, OK, chunk 43 — `undefined __thiscall isLiveColorSelectTrigger(EditorUI * this, GameObject * param_1)`
+- `0078ef28` moveObject — 296 B, OK, chunk 44 — `undefined __thiscall moveObject(EditorUI * this, GameObject * param_1, CCPoint param_2)`
+- `00793000` removeOffset — 160 B, OK, chunk 44 — `undefined __thiscall removeOffset(EditorUI * this, GameObject * param_1)`
+- `0083d208` init — 9908 B, FAILED, chunk 56 — `undefined __thiscall init(ColorSelectPopup * this, EffectGameObject * param_1, CCArray * param_2, ColorAction * param_3)`
+- `00849708` updateMainParticleOpacity — 84 B, OK, chunk 57 — `undefined __thiscall updateMainParticleOpacity(ParticleGameObject * this, uchar param_1)`
+- `00849760` updateSecondaryParticleOpacity — 68 B, OK, chunk 57 — `undefined __thiscall updateSecondaryParticleOpacity(ParticleGameObject * this, uchar param_1)`
+- `008497d4` triggerEffectFinished — 8 B, OK, chunk 57 — `undefined __thiscall triggerEffectFinished(EffectGameObject * this)`
+- `00849918` updateTextKerning — 20 B, OK, chunk 57 — `undefined __thiscall updateTextKerning(LabelGameObject * this, int param_1)`
+- `00849bcc` ~CheckpointGameObject — 36 B, OK, chunk 57 — `undefined __thiscall ~CheckpointGameObject(CheckpointGameObject * this)`
+- `00849bf0` ~CheckpointGameObject — 36 B, OK, chunk 57 — `undefined __thiscall ~CheckpointGameObject(CheckpointGameObject * this)`
+- `00849c14` ~RotateGameplayGameObject — 36 B, OK, chunk 57 — `undefined __thiscall ~RotateGameplayGameObject(RotateGameplayGameObject * this)`
+- `00849c38` ~RotateGameplayGameObject — 68 B, OK, chunk 57 — `undefined __thiscall ~RotateGameplayGameObject(RotateGameplayGameObject * this)`
+- `00849d4c` ~PlayerControlGameObject — 36 B, OK, chunk 57 — `undefined __thiscall ~PlayerControlGameObject(PlayerControlGameObject * this)`
+- `00849d70` ~PlayerControlGameObject — 68 B, OK, chunk 57 — `undefined __thiscall ~PlayerControlGameObject(PlayerControlGameObject * this)`
+- `00849db4` ~ArtTriggerGameObject — 36 B, OK, chunk 57 — `undefined __thiscall ~ArtTriggerGameObject(ArtTriggerGameObject * this)`
+- `00849dd8` ~ArtTriggerGameObject — 68 B, OK, chunk 57 — `undefined __thiscall ~ArtTriggerGameObject(ArtTriggerGameObject * this)`
+- `00849eec` ~ItemTriggerGameObject — 36 B, OK, chunk 58 — `undefined __thiscall ~ItemTriggerGameObject(ItemTriggerGameObject * this)`
+- `00849f10` ~ItemTriggerGameObject — 68 B, OK, chunk 58 — `undefined __thiscall ~ItemTriggerGameObject(ItemTriggerGameObject * this)`
+- `00849f54` ~TimerTriggerGameObject — 36 B, OK, chunk 58 — `undefined __thiscall ~TimerTriggerGameObject(TimerTriggerGameObject * this)`
+- `00849f78` ~TimerTriggerGameObject — 68 B, OK, chunk 58 — `undefined __thiscall ~TimerTriggerGameObject(TimerTriggerGameObject * this)`
+- `00849fbc` ~CameraTriggerGameObject — 36 B, OK, chunk 58 — `undefined __thiscall ~CameraTriggerGameObject(CameraTriggerGameObject * this)`
+- `00849fe0` ~CameraTriggerGameObject — 68 B, OK, chunk 58 — `undefined __thiscall ~CameraTriggerGameObject(CameraTriggerGameObject * this)`
+- `0084a08c` ~EndTriggerGameObject — 36 B, OK, chunk 58 — `undefined __thiscall ~EndTriggerGameObject(EndTriggerGameObject * this)`
+- `0084a0b0` ~EndTriggerGameObject — 68 B, OK, chunk 58 — `undefined __thiscall ~EndTriggerGameObject(EndTriggerGameObject * this)`
+- `0084a0f4` ~TransformTriggerGameObject — 36 B, OK, chunk 58 — `undefined __thiscall ~TransformTriggerGameObject(TransformTriggerGameObject * this)`
+- `0084a118` ~TransformTriggerGameObject — 68 B, OK, chunk 58 — `undefined __thiscall ~TransformTriggerGameObject(TransformTriggerGameObject * this)`
+- `0084a15c` ~CountTriggerGameObject — 36 B, OK, chunk 58 — `undefined __thiscall ~CountTriggerGameObject(CountTriggerGameObject * this)`
+- `0084a180` ~CountTriggerGameObject — 68 B, OK, chunk 58 — `undefined __thiscall ~CountTriggerGameObject(CountTriggerGameObject * this)`
+- `0084a49c` ~ChanceTriggerGameObject — 76 B, OK, chunk 58 — `undefined __thiscall ~ChanceTriggerGameObject(ChanceTriggerGameObject * this)`
+- `0084a4e8` ~ChanceTriggerGameObject — 84 B, OK, chunk 58 — `undefined __thiscall ~ChanceTriggerGameObject(ChanceTriggerGameObject * this)`
+- `0084a53c` ~RandTriggerGameObject — 76 B, OK, chunk 58 — `undefined __thiscall ~RandTriggerGameObject(RandTriggerGameObject * this)`
+- `0084a588` ~RandTriggerGameObject — 84 B, OK, chunk 58 — `undefined __thiscall ~RandTriggerGameObject(RandTriggerGameObject * this)`
+- `0084a5dc` ~SpawnTriggerGameObject — 88 B, OK, chunk 58 — `undefined __thiscall ~SpawnTriggerGameObject(SpawnTriggerGameObject * this)`
+- `0084a634` ~SpawnTriggerGameObject — 36 B, OK, chunk 58 — `undefined __thiscall ~SpawnTriggerGameObject(SpawnTriggerGameObject * this)`
+- `0084a6c0` init — 52 B, OK, chunk 58 — `undefined __thiscall init(LabelGameObject * this)`
+- `0084a6f4` init — 60 B, OK, chunk 58 — `undefined __thiscall init(ParticleGameObject * this)`
+- `0084ac1c` resetObject — 12 B, OK, chunk 58 — `undefined __thiscall resetObject(SpecialAnimGameObject * this)`
+- `0084ac58` resetObject — 8 B, OK, chunk 58 — `undefined __thiscall resetObject(LabelGameObject * this)`
+- `0084ac60` resetObject — 136 B, OK, chunk 58 — `undefined __thiscall resetObject(SequenceTriggerGameObject * this)`
+- `0084b204` triggerActivated — 56 B, OK, chunk 58 — `undefined __thiscall triggerActivated(EffectGameObject * this, float param_1)`
+- `0084e290` customObjectSetup — 668 B, OK, chunk 58 — `undefined __thiscall customObjectSetup(CountTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0084e52c` customObjectSetup — 1384 B, OK, chunk 58 — `undefined __thiscall customObjectSetup(CameraTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0084ea94` customObjectSetup — 572 B, OK, chunk 58 — `undefined __thiscall customObjectSetup(TimerTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0084ecd0` customObjectSetup — 1192 B, OK, chunk 58 — `undefined __thiscall customObjectSetup(ItemTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0084f3cc` customObjectSetup — 100 B, OK, chunk 58 — `undefined __thiscall customObjectSetup(ArtTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0084f430` customObjectSetup — 348 B, OK, chunk 58 — `undefined __thiscall customObjectSetup(PlayerControlGameObject * this, vector * param_1, vector * param_2)`
+- `0084f58c` customObjectSetup — 556 B, OK, chunk 58 — `undefined __thiscall customObjectSetup(RotateGameplayGameObject * this, vector * param_1, vector * param_2)`
+- `008507b4` resetObject — 100 B, OK, chunk 59 — `undefined __thiscall resetObject(ParticleGameObject * this)`
+- `00851004` customObjectSetup — 564 B, OK, chunk 59 — `undefined __thiscall customObjectSetup(TransformTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `008513c8` triggerObject — 284 B, OK, chunk 59 — `undefined __thiscall triggerObject(EndTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00851500` ~TriggerControlGameObject — 200 B, OK, chunk 59 — `undefined __thiscall ~TriggerControlGameObject(TriggerControlGameObject * this)`
+- `008515c8` ~SFXTriggerGameObject — 200 B, OK, chunk 59 — `undefined __thiscall ~SFXTriggerGameObject(SFXTriggerGameObject * this)`
+- `00851690` ~SFXTriggerGameObject — 36 B, OK, chunk 59 — `undefined __thiscall ~SFXTriggerGameObject(SFXTriggerGameObject * this)`
+- `008516b4` ~SongTriggerGameObject — 36 B, OK, chunk 59 — `undefined __thiscall ~SongTriggerGameObject(SongTriggerGameObject * this)`
+- `008516d8` ~SongTriggerGameObject — 36 B, OK, chunk 59 — `undefined __thiscall ~SongTriggerGameObject(SongTriggerGameObject * this)`
+- `00851a58` ~TriggerControlGameObject — 208 B, OK, chunk 59 — `undefined __thiscall ~TriggerControlGameObject(TriggerControlGameObject * this)`
+- `00851ed0` animationFinished — 3220 B, OK, chunk 59 — `undefined __thiscall animationFinished(AnimatedGameObject * this, char * param_1)`
+- `00852d74` animationFinished — 8 B, OK, chunk 59 — `undefined __thiscall animationFinished(AnimatedGameObject * this, char * param_1)`
+- `00853b3c` init — 96 B, OK, chunk 59 — `undefined __thiscall init(SmartGameObject * this, char * param_1)`
+- `008540a8` updateSmartFrame — 452 B, OK, chunk 59 — `undefined __thiscall updateSmartFrame(SmartGameObject * this)`
+- `00854a3c` updateParticleStruct — 32 B, OK, chunk 59 — `undefined __thiscall updateParticleStruct(ParticleGameObject * this)`
+- `00854e14` updateParticlePreviewArtOpacity — 120 B, OK, chunk 59 — `undefined __thiscall updateParticlePreviewArtOpacity(ParticleGameObject * this, float param_1)`
+- `00854e8c` updateParticleAngle — 344 B, OK, chunk 59 — `undefined __thiscall updateParticleAngle(ParticleGameObject * this, float param_1, CCParticleSystemQuad * param_2)`
+- `00855564` updateParticleScale — 96 B, OK, chunk 59 — `undefined __thiscall updateParticleScale(ParticleGameObject * this, float param_1)`
+- `008555c4` updateParticle — 244 B, OK, chunk 59 — `undefined __thiscall updateParticle(ParticleGameObject * this)`
+- `0085579c` init — 44 B, OK, chunk 59 — `undefined __thiscall init(SpecialAnimGameObject * this, char * param_1)`
+- `00856644` updateChildSpriteColor — 120 B, OK, chunk 59 — `undefined __thiscall updateChildSpriteColor(AnimatedGameObject * this, _ccColor3B param_1)`
+- `008566bc` updateObjectAnimation — 400 B, OK, chunk 59 — `undefined __thiscall updateObjectAnimation(AnimatedGameObject * this)`
+- `008568c0` resetObject — 84 B, OK, chunk 59 — `undefined __thiscall resetObject(AnimatedGameObject * this)`
+- `00856af0` init — 472 B, OK, chunk 59 — `undefined __thiscall init(AnimatedGameObject * this, int param_1)`
+- `008577b0` init — 76 B, OK, chunk 59 — `undefined __thiscall init(EffectGameObject * this, char * param_1)`
+- `0085b504` init — 68 B, OK, chunk 59 — `undefined __thiscall init(KeyframeGameObject * this)`
+- `0085b554` init — 12 B, OK, chunk 60 — `undefined __thiscall init(SpawnTriggerGameObject * this)`
+- `0085b560` init — 64 B, OK, chunk 60 — `undefined __thiscall init(CheckpointGameObject * this)`
+- `0085b5a0` init — 12 B, OK, chunk 60 — `undefined __thiscall init(EndTriggerGameObject * this)`
+- `0085b5ac` init — 12 B, OK, chunk 60 — `undefined __thiscall init(UISettingsGameObject * this)`
+- `0085b5b8` init — 56 B, OK, chunk 60 — `undefined __thiscall init(AudioLineGuideGameObject * this)`
+- `0085b5f4` init — 12 B, OK, chunk 60 — `undefined __thiscall init(PlayerControlGameObject * this)`
+- `0085b600` init — 12 B, OK, chunk 60 — `undefined __thiscall init(ObjectControlGameObject * this)`
+- `0085b60c` init — 12 B, OK, chunk 60 — `undefined __thiscall init(SpawnParticleGameObject * this)`
+- `0085b618` init — 12 B, OK, chunk 60 — `undefined __thiscall init(RotateGameplayGameObject * this)`
+- `0085bdf4` playTriggerEffect — 580 B, OK, chunk 60 — `undefined __thiscall playTriggerEffect(EffectGameObject * this)`
+- `0085d62c` customObjectSetup — 2068 B, OK, chunk 60 — `undefined __thiscall customObjectSetup(SFXTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0085de40` customObjectSetup — 196 B, OK, chunk 60 — `undefined __thiscall customObjectSetup(SongTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0085df04` customObjectSetup — 268 B, OK, chunk 60 — `undefined __thiscall customObjectSetup(CheckpointGameObject * this, vector * param_1, vector * param_2)`
+- `0085e010` customObjectSetup — 324 B, OK, chunk 60 — `undefined __thiscall customObjectSetup(EndTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `0085e598` updateSpecialColor — 172 B, OK, chunk 60 — `undefined __thiscall updateSpecialColor(EffectGameObject * this)`
+- `0085e644` updateInteractiveHover — 304 B, OK, chunk 60 — `undefined __thiscall updateInteractiveHover(EffectGameObject * this, float param_1)`
+- `0085e774` resetSpawnTrigger — 56 B, OK, chunk 60 — `undefined __thiscall resetSpawnTrigger(EffectGameObject * this)`
+- `0085e7ac` updateSpeedModType — 264 B, OK, chunk 60 — `undefined __thiscall updateSpeedModType(EffectGameObject * this)`
+- `0085e8b4` canSpawnTriggers — 200 B, OK, chunk 60 — `undefined __thiscall canSpawnTriggers(EffectGameObject * this)`
+- `0085ecb8` customSetup — 60 B, OK, chunk 60 — `undefined __thiscall customSetup(ItemTriggerGameObject * this)`
+- `008619e4` updateLabelAlign — 200 B, OK, chunk 60 — `undefined __thiscall updateLabelAlign(LabelGameObject * this, int param_1)`
+- `00861c1c` updateLabel — 76 B, OK, chunk 60 — `undefined __thiscall updateLabel(LabelGameObject * this, string param_1)`
+- `00861c68` updateLabel — 192 B, OK, chunk 60 — `undefined __thiscall updateLabel(LabelGameObject * this, float param_1)`
+- `00861d88` removeLabel — 244 B, OK, chunk 60 — `undefined __thiscall removeLabel(LabelGameObject * this)`
+- `0086212c` updateLabelIfDirty — 204 B, OK, chunk 60 — `undefined __thiscall updateLabelIfDirty(LabelGameObject * this)`
+- `00862230` init — 12 B, OK, chunk 60 — `undefined __thiscall init(RandTriggerGameObject * this)`
+- `0086223c` init — 12 B, OK, chunk 60 — `undefined __thiscall init(SequenceTriggerGameObject * this)`
+- `00862248` remapChanceObjects — 112 B, OK, chunk 60 — `undefined __thiscall remapChanceObjects(ChanceTriggerGameObject * this, unordered_map * param_1)`
+- `008622b8` revertChanceRemap — 36 B, OK, chunk 60 — `undefined __thiscall revertChanceRemap(ChanceTriggerGameObject * this)`
+- `008622dc` editChanceObject — 64 B, OK, chunk 60 — `undefined __thiscall editChanceObject(ChanceTriggerGameObject * this, int param_1, int param_2)`
+- `0086231c` containsTargetID — 72 B, OK, chunk 60 — `undefined __thiscall containsTargetID(ChanceTriggerGameObject * this, int param_1)`
+- `00862c94` getTotalChance — 320 B, OK, chunk 60 — `undefined __thiscall getTotalChance(RandTriggerGameObject * this)`
+- `00862dd4` getRandomGroupID — 144 B, OK, chunk 60 — `undefined __thiscall getRandomGroupID(RandTriggerGameObject * this)`
+- `00862e64` updateSequenceTotalCount — 320 B, OK, chunk 60 — `undefined __thiscall updateSequenceTotalCount(SequenceTriggerGameObject * this)`
+- `00862fa4` addTarget — 336 B, OK, chunk 60 — `undefined __thiscall addTarget(SequenceTriggerGameObject * this, int param_1, int param_2)`
+- `008630f4` reorderTarget — 164 B, OK, chunk 60 — `undefined __thiscall reorderTarget(SequenceTriggerGameObject * this, int param_1, bool param_2)`
+- `00863198` deleteTarget — 124 B, OK, chunk 60 — `undefined __thiscall deleteTarget(SequenceTriggerGameObject * this, int param_1)`
+- `00863214` addCount — 80 B, OK, chunk 60 — `undefined __thiscall addCount(SequenceTriggerGameObject * this, int param_1, int param_2)`
+- `00863a94` updateShadowObjects — 628 B, OK, chunk 60 — `undefined __thiscall updateShadowObjects(KeyframeGameObject * this, GJBaseGameLayer * param_1, EditorUI * param_2)`
+- `00864608` getSFXRefID — 32 B, OK, chunk 60 — `undefined __thiscall getSFXRefID(SFXTriggerGameObject * this)`
+- `00864628` getUniqueSFXID — 20 B, OK, chunk 60 — `undefined __thiscall getUniqueSFXID(SFXTriggerGameObject * this)`
+- `00865f20` getRemapWithSource — 76 B, OK, chunk 60 — `undefined __thiscall getRemapWithSource(SpawnTriggerGameObject * this, int param_1)`
+- `00865f6c` getRemapWithTarget — 80 B, OK, chunk 60 — `undefined __thiscall getRemapWithTarget(SpawnTriggerGameObject * this, int param_1)`
+- `00865fbc` removeRemap — 144 B, OK, chunk 60 — `undefined __thiscall removeRemap(SpawnTriggerGameObject * this, int param_1, int param_2)`
+- `0086683c` updateCheckpointSpriteVisibility — 408 B, OK, chunk 60 — `undefined __thiscall updateCheckpointSpriteVisibility(CheckpointGameObject * this)`
+- `008669d4` triggerActivated — 604 B, OK, chunk 60 — `undefined __thiscall triggerActivated(CheckpointGameObject * this, float param_1)`
+- `00867008` resetCheckpoint — 8 B, OK, chunk 60 — `undefined __thiscall resetCheckpoint(CheckpointGameObject * this)`
+- `00867010` resetObject — 80 B, OK, chunk 60 — `undefined __thiscall resetObject(CheckpointGameObject * this)`
+- `00867060` restoreObject — 56 B, OK, chunk 60 — `undefined __thiscall restoreObject(CheckpointGameObject * this)`
+- `0086d408` init — 64 B, OK, chunk 61 — `undefined __thiscall init(TriggerControlGameObject * this, char * param_1)`
+- `0086dc48` updateTriggerControlFrame — 412 B, OK, chunk 61 — `undefined __thiscall updateTriggerControlFrame(TriggerControlGameObject * this)`
+- `0086de10` customObjectSetup — 216 B, OK, chunk 61 — `undefined __thiscall customObjectSetup(TriggerControlGameObject * this, vector * param_1, vector * param_2)`
+- `0086ef2c` updateGameplayRotation — 280 B, OK, chunk 61 — `undefined __thiscall updateGameplayRotation(RotateGameplayGameObject * this)`
+- `0086f044` updateStartValues — 36 B, OK, chunk 61 — `undefined __thiscall updateStartValues(RotateGameplayGameObject * this)`
+- `0086f068` ~SequenceTriggerGameObject — 192 B, OK, chunk 61 — `undefined __thiscall ~SequenceTriggerGameObject(SequenceTriggerGameObject * this)`
+- `0086f328` ~SequenceTriggerGameObject — 200 B, OK, chunk 61 — `undefined __thiscall ~SequenceTriggerGameObject(SequenceTriggerGameObject * this)`
+- `0086f498` triggerObject — 3760 B, OK, chunk 61 — `undefined __thiscall triggerObject(EffectGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008703a4` triggerObject — 32 B, OK, chunk 61 — `undefined __thiscall triggerObject(TransformTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008703c4` triggerObject — 432 B, OK, chunk 61 — `undefined __thiscall triggerObject(CameraTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00870574` triggerObject — 316 B, OK, chunk 61 — `undefined __thiscall triggerObject(RandTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008706cc` triggerObject — 696 B, OK, chunk 61 — `undefined __thiscall triggerObject(CountTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `008709b0` triggerObject — 320 B, OK, chunk 61 — `undefined __thiscall triggerObject(TimerTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00870b0c` triggerObject — 340 B, OK, chunk 61 — `undefined __thiscall triggerObject(ItemTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00870dc8` customObjectSetup — 348 B, OK, chunk 61 — `undefined __thiscall customObjectSetup(RandTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `00870f54` customObjectSetup — 540 B, OK, chunk 61 — `undefined __thiscall customObjectSetup(SequenceTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `008711a0` addRemap — 120 B, OK, chunk 61 — `undefined __thiscall addRemap(SpawnTriggerGameObject * this, int param_1, int param_2)`
+- `00871218` customObjectSetup — 612 B, OK, chunk 61 — `undefined __thiscall customObjectSetup(SpawnTriggerGameObject * this, vector * param_1, vector * param_2)`
+- `00871544` changeRemap — 748 B, OK, chunk 61 — `undefined __thiscall changeRemap(SpawnTriggerGameObject * this, int param_1, int param_2, bool param_3)`
+- `00871864` getTargetIDs — 116 B, OK, chunk 61 — `undefined __thiscall getTargetIDs(ChanceTriggerGameObject * this, vector * param_1)`
+- `00871d18` triggerObject — 912 B, OK, chunk 61 — `undefined __thiscall triggerObject(SequenceTriggerGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00872344` updateRemapKeys — 664 B, OK, chunk 61 — `undefined __thiscall updateRemapKeys(SpawnTriggerGameObject * this, vector * param_1)`
+- `0087fd5c` updatePreviewLabel — 560 B, OK, chunk 61 — `undefined __thiscall updatePreviewLabel(LabelGameObject * this)`
+- `0088041c` getSaveString — 672 B, OK, chunk 61 — `undefined __thiscall getSaveString(RandTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00880708` getSaveString — 1192 B, OK, chunk 61 — `undefined __thiscall getSaveString(SequenceTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008815ac` getSaveString — 5300 B, OK, chunk 61 — `undefined __thiscall getSaveString(SFXTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00883164` getSaveString — 1304 B, OK, chunk 61 — `undefined __thiscall getSaveString(SpawnTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008836c8` getSaveString — 748 B, OK, chunk 61 — `undefined __thiscall getSaveString(CheckpointGameObject * this, GJBaseGameLayer * param_1)`
+- `00883a00` getSaveString — 1940 B, OK, chunk 61 — `undefined __thiscall getSaveString(CountTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008841e0` getSaveString — 2060 B, OK, chunk 61 — `undefined __thiscall getSaveString(TransformTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00884a38` getSaveString — 856 B, OK, chunk 61 — `undefined __thiscall getSaveString(EndTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008851ec` getSaveString — 3864 B, OK, chunk 61 — `undefined __thiscall getSaveString(CameraTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `00886150` getSaveString — 1824 B, OK, chunk 61 — `undefined __thiscall getSaveString(TimerTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008868bc` getSaveString — 4116 B, OK, chunk 61 — `undefined __thiscall getSaveString(ItemTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `0088815c` getSaveString — 580 B, OK, chunk 61 — `undefined __thiscall getSaveString(ArtTriggerGameObject * this, GJBaseGameLayer * param_1)`
+- `008883ec` getSaveString — 964 B, OK, chunk 61 — `undefined __thiscall getSaveString(PlayerControlGameObject * this, GJBaseGameLayer * param_1)`
+- `00888a8c` getSaveString — 640 B, OK, chunk 61 — `undefined __thiscall getSaveString(TriggerControlGameObject * this, GJBaseGameLayer * param_1)`
+- `008894a4` getSaveString — 1576 B, OK, chunk 61 — `undefined __thiscall getSaveString(RotateGameplayGameObject * this, GJBaseGameLayer * param_1)`
+- `00941d2c` init — 8352 B, OK, chunk 77 — `undefined __thiscall init(CustomizeObjectLayer * this, GameObject * param_1, CCArray * param_2)`
+- `009441f0` init — 1328 B, OK, chunk 77 — `undefined __thiscall init(CustomizeObjectSettingsPopup * this, GameObject * param_1, CCArray * param_2, CustomizeObjectLayer * param_3)`
+- `009547d8` manualUpdateObjectColors — 4 B, OK, chunk 79 — `undefined __cdecl manualUpdateObjectColors(GameObject * param_1)`
+- `00955534` updateColor — 476 B, OK, chunk 79 — `undefined __cdecl updateColor(_ccColor3B * param_1, float param_2, int param_3, bool param_4, float param_5, _ccHSVValue * param_6, int param_7, bool param_8, EffectGameObject * param_9, int param_10, int param_11)`
+- `009588f0` getPortalTargetPos — 188 B, OK, chunk 80 — `undefined __cdecl getPortalTargetPos(TeleportPortalObject * param_1, GameObject * param_2, PlayerObject * param_3)`
+- `009590d4` playerIntersectsCircle — 208 B, OK, chunk 80 — `undefined __thiscall playerIntersectsCircle(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `009591a4` playerCircleCollision — 20 B, OK, chunk 80 — `undefined __thiscall playerCircleCollision(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `009599fc` processCameraObject — 196 B, OK, chunk 80 — `undefined __thiscall processCameraObject(GJBaseGameLayer * this, GameObject * param_1, PlayerObject * param_2)`
+- `00959c0c` switchToFlyMode — 328 B, OK, chunk 80 — `undefined __thiscall switchToFlyMode(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2, bool param_3, int param_4)`
+- `00959d54` switchToRobotMode — 108 B, OK, chunk 80 — `undefined __cdecl switchToRobotMode(PlayerObject * param_1, GameObject * param_2, bool param_3)`
+- `00959dc0` switchToSpiderMode — 108 B, OK, chunk 80 — `undefined __cdecl switchToSpiderMode(PlayerObject * param_1, GameObject * param_2, bool param_3)`
+- `00959e2c` switchToRollMode — 108 B, OK, chunk 80 — `undefined __cdecl switchToRollMode(PlayerObject * param_1, GameObject * param_2, bool param_3)`
+- `0095ae3c` activatePlayerControlTrigger — 400 B, OK, chunk 80 — `undefined __thiscall activatePlayerControlTrigger(GJBaseGameLayer * this, PlayerControlGameObject * param_1)`
+- `0095afcc` activateObjectControlTrigger — 4 B, OK, chunk 80 — `undefined __cdecl activateObjectControlTrigger(ObjectControlGameObject * param_1)`
+- `0095afd0` canTouchObject — 56 B, OK, chunk 80 — `undefined __thiscall canTouchObject(GJBaseGameLayer * this, GameObject * param_1)`
+- `0095b57c` checkCollisionBlocks — 472 B, OK, chunk 80 — `undefined __thiscall checkCollisionBlocks(GJBaseGameLayer * this, EffectGameObject * param_1, vector * param_2, int param_3)`
+- `0095c4f0` controlDynamicRotateCommand — 12 B, OK, chunk 80 — `undefined __cdecl controlDynamicRotateCommand(EffectGameObject * param_1, int param_2, GJActionCommand param_3)`
+- `0095c4fc` controlDynamicMoveCommand — 12 B, OK, chunk 80 — `undefined __cdecl controlDynamicMoveCommand(EffectGameObject * param_1, int param_2, GJActionCommand param_3)`
+- `0095c880` triggerShaderCommand — 1688 B, OK, chunk 80 — `undefined __thiscall triggerShaderCommand(GJBaseGameLayer * this, ShaderGameObject * param_1)`
+- `0095d184` triggerGravityChange — 88 B, OK, chunk 80 — `undefined __thiscall triggerGravityChange(GJBaseGameLayer * this, EffectGameObject * param_1, int param_2)`
+- `0095d250` removeFromGroups — 108 B, OK, chunk 81 — `undefined __thiscall removeFromGroups(GJBaseGameLayer * this, GameObject * param_1)`
+- `0095d9d4` triggerTransformCommand — 312 B, OK, chunk 81 — `undefined __thiscall triggerTransformCommand(GJBaseGameLayer * this, TransformTriggerGameObject * param_1)`
+- `0095fe48` getMoveTargetDelta — 324 B, OK, chunk 81 — `undefined __cdecl getMoveTargetDelta(EffectGameObject * param_1, bool param_2)`
+- `0095ff8c` getRotateCommandTargets — 184 B, OK, chunk 81 — `undefined __thiscall getRotateCommandTargets(GJBaseGameLayer * this, EnhancedTriggerObject * param_1, GameObject * * param_2, GameObject * * param_3, GameObject * * param_4)`
+- `00960240` removeFromGroup — 180 B, OK, chunk 81 — `undefined __thiscall removeFromGroup(GJBaseGameLayer * this, GameObject * param_1, int param_2)`
+- `009602f4` removeFromGroupParents — 160 B, OK, chunk 81 — `undefined __thiscall removeFromGroupParents(GJBaseGameLayer * this, GameObject * param_1)`
+- `00960b54` removeObjectFromSection — 436 B, OK, chunk 81 — `undefined __thiscall removeObjectFromSection(GJBaseGameLayer * this, GameObject * param_1)`
+- `009614c8` updateObjectSection — 308 B, OK, chunk 81 — `undefined __thiscall updateObjectSection(GJBaseGameLayer * this, GameObject * param_1)`
+- `00961610` updateExtendedCollision — 84 B, OK, chunk 81 — `undefined __thiscall updateExtendedCollision(GJBaseGameLayer * this, GameObject * param_1, bool param_2)`
+- `00962808` rotateObject — 124 B, OK, chunk 81 — `undefined __thiscall rotateObject(GJBaseGameLayer * this, GameObject * param_1, float param_2)`
+- `00963034` moveObject — 84 B, OK, chunk 81 — `undefined __cdecl moveObject(GameObject * param_1, double param_2, double param_3, bool param_4)`
+- `00963528` getRotateCommandAngleDelta — 552 B, OK, chunk 81 — `undefined __cdecl getRotateCommandAngleDelta(EnhancedTriggerObject * param_1, GameObject * param_2, GameObject * param_3, GameObject * param_4, GameObject * param_5, GameObject * param_6, GameObject * param_7, GameObject * param_8)`
+- `00963e34` moveObjectToStaticGroup — 220 B, OK, chunk 81 — `undefined __thiscall moveObjectToStaticGroup(GJBaseGameLayer * this, GameObject * param_1)`
+- `00965068` removeKeyframe — 80 B, OK, chunk 81 — `undefined __thiscall removeKeyframe(GJBaseGameLayer * this, KeyframeGameObject * param_1)`
+- `0096528c` activateResetTrigger — 252 B, OK, chunk 81 — `undefined __thiscall activateResetTrigger(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00965588` activateItemCompareTrigger — 644 B, OK, chunk 81 — `undefined __thiscall activateItemCompareTrigger(GJBaseGameLayer * this, ItemTriggerGameObject * param_1, vector * param_2)`
+- `00965810` activateTimerTrigger — 260 B, OK, chunk 81 — `undefined __thiscall activateTimerTrigger(GJBaseGameLayer * this, TimerTriggerGameObject * param_1, vector * param_2)`
+- `009679e4` spawnParticleTrigger — 440 B, OK, chunk 82 — `undefined __thiscall spawnParticleTrigger(GJBaseGameLayer * this, SpawnParticleGameObject * param_1)`
+- `0096846c` applySFXEditTrigger — 236 B, OK, chunk 82 — `undefined __thiscall applySFXEditTrigger(GJBaseGameLayer * this, int param_1, int param_2, SFXTriggerGameObject * param_3)`
+- `00969310` processSongState — 1180 B, OK, chunk 82 — `undefined __thiscall processSongState(GJBaseGameLayer * this, int param_1, float param_2, float param_3, int param_4, float param_5, float param_6, vector * param_7, SongTriggerGameObject * param_8)`
+- `0096a734` checkpointActivated — 352 B, OK, chunk 82 — `undefined __thiscall checkpointActivated(GJBaseGameLayer * this, CheckpointGameObject * param_1)`
+- `0096ca30` emplace_back<EnhancedTriggerObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&> — 692 B, OK, chunk 82 — `void __thiscall emplace_back<EnhancedTriggerObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&,GameObject*&>(vector<DynamicObjectAction,std::allocator<DynamicObjectAction>> * this, EnhancedTriggerObject * * param_1, GameObject * * param_2, GameObject * * param_3, GameObject * * param_4, GameObject * * param_5, GameObject * * param_6, GameObject * * param_7, GameObject * * param_8)`
+- `00971a90` rotateAreaObjects — 2616 B, OK, chunk 82 — `undefined __thiscall rotateAreaObjects(GJBaseGameLayer * this, GameObject * param_1, CCArray * param_2, float param_3, bool param_4)`
+- `009746e4` playerWasTouchingObject — 104 B, OK, chunk 83 — `undefined __thiscall playerWasTouchingObject(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `00974d20` triggerDynamicMoveCommand — 356 B, OK, chunk 83 — `undefined __thiscall triggerDynamicMoveCommand(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00974e84` triggerMoveCommand — 648 B, OK, chunk 83 — `undefined __thiscall triggerMoveCommand(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00976aa4` _M_emplace_back_aux<SFXTriggerGameObject*const&> — 228 B, OK, chunk 83 — `void __thiscall _M_emplace_back_aux<SFXTriggerGameObject*const&>(vector<SFXTriggerGameObject*,std::allocator<SFXTriggerGameObject*>> * this, SFXTriggerGameObject * * param_1)`
+- `00977a60` rotateGameplay — 348 B, OK, chunk 83 — `undefined __thiscall rotateGameplay(GJBaseGameLayer * this, RotateGameplayGameObject * param_1)`
+- `0097b830` _M_emplace_back_aux<SFXTriggerGameObject*> — 228 B, OK, chunk 83 — `void __thiscall _M_emplace_back_aux<SFXTriggerGameObject*>(vector<SFXTriggerGameObject*,std::allocator<SFXTriggerGameObject*>> * this, SFXTriggerGameObject * * param_1)`
+- `0097b914` activateSongTrigger — 456 B, OK, chunk 83 — `undefined __thiscall activateSongTrigger(GJBaseGameLayer * this, SongTriggerGameObject * param_1)`
+- `0097c56c` activatedAudioTrigger — 1112 B, OK, chunk 83 — `undefined __thiscall activatedAudioTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1, float param_2)`
+- `0097c9c8` activatedAudioTrigger — 12 B, OK, chunk 83 — `undefined __thiscall activatedAudioTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `0097fc88` animateInDualGroundNew — 508 B, FAILED, chunk 83 — `undefined __cdecl animateInDualGroundNew(GameObject * param_1, float param_2, bool param_3, float param_4)`
+- `0097ff4c` updateCameraMode — 168 B, OK, chunk 84 — `undefined __thiscall updateCameraMode(GJBaseGameLayer * this, EffectGameObject * param_1, bool param_2)`
+- `00986a4c` removeFromStickyGroup — 148 B, OK, chunk 84 — `undefined __thiscall removeFromStickyGroup(GJBaseGameLayer * this, GameObject * param_1)`
+- `00987514` playerTouchedTrigger — 688 B, OK, chunk 84 — `undefined __thiscall playerTouchedTrigger(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `009877e0` playerTouchedObject — 360 B, OK, chunk 84 — `undefined __thiscall playerTouchedObject(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `00987948` canBeActivatedByPlayer — 176 B, OK, chunk 84 — `undefined __thiscall canBeActivatedByPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098a16c` playerWillSwitchMode — 476 B, OK, chunk 84 — `undefined __thiscall playerWillSwitchMode(GJBaseGameLayer * this, PlayerObject * param_1, GameObject * param_2)`
+- `0098a348` toggleDualMode — 648 B, FAILED, chunk 84 — `undefined __thiscall toggleDualMode(GJBaseGameLayer * this, GameObject * param_1, bool param_2, PlayerObject * param_3, bool param_4)`
+- `0098b248` destroyObject — 288 B, OK, chunk 84 — `undefined __thiscall destroyObject(GJBaseGameLayer * this, GameObject * param_1)`
+- `0098b368` bumpPlayer — 392 B, OK, chunk 84 — `undefined __thiscall bumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098b4f0` gravBumpPlayer — 408 B, OK, chunk 84 — `undefined __thiscall gravBumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098cd10` addProximityVolumeEffect — 376 B, OK, chunk 84 — `undefined __thiscall addProximityVolumeEffect(GJBaseGameLayer * this, int param_1, int param_2, SFXTriggerGameObject * param_3)`
+- `0098ce88` activateSongEditTrigger — 252 B, OK, chunk 84 — `undefined __thiscall activateSongEditTrigger(GJBaseGameLayer * this, SongTriggerGameObject * param_1)`
+- `0098cf84` activateSFXTrigger — 492 B, OK, chunk 84 — `undefined __thiscall activateSFXTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `0098d170` activateSFXEditTrigger — 720 B, OK, chunk 84 — `undefined __thiscall activateSFXEditTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `0098e4e8` stopSFXTrigger — 248 B, OK, chunk 84 — `undefined __thiscall stopSFXTrigger(GJBaseGameLayer * this, SFXTriggerGameObject * param_1)`
+- `00990ee0` addPickupTrigger — 228 B, OK, chunk 84 — `undefined __thiscall addPickupTrigger(GJBaseGameLayer * this, CountTriggerGameObject * param_1)`
+- `00990fc4` activateItemEditTrigger — 868 B, OK, chunk 84 — `undefined __thiscall activateItemEditTrigger(GJBaseGameLayer * this, ItemTriggerGameObject * param_1)`
+- `0099132c` activatePersistentItemTrigger — 864 B, OK, chunk 84 — `undefined __thiscall activatePersistentItemTrigger(GJBaseGameLayer * this, ItemTriggerGameObject * param_1)`
+- `009aa5e0` addMoveCalculation — 208 B, OK, chunk 87 — `undefined __thiscall addMoveCalculation(GJEffectManager * this, CCMoveCNode * param_1, CCPoint param_2, GameObject * param_3)`
+- `009aae44` _M_emplace_back_aux<GameObject*&,float&,std::vector<int,std::allocator<int>>const&,int&,int&> — 672 B, OK, chunk 87 — `void __thiscall _M_emplace_back_aux<GameObject*&,float&,std::vector<int,std::allocator<int>>const&,int&,int&>(vector<SpawnTriggerAction,std::allocator<SpawnTriggerAction>> * this, GameObject * * param_1, float * param_2, vector * param_3, int * param_4, int * param_5)`
+- `009bfde0` controlActionsForTrigger — 2264 B, OK, chunk 88 — `undefined __thiscall controlActionsForTrigger(GJEffectManager * this, EffectGameObject * param_1, GJActionCommand param_2)`
+- `009c7374` init — 764 B, OK, chunk 90 — `undefined __thiscall init(EditTriggersPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009d12a0` init — 732 B, OK, chunk 91 — `undefined __thiscall init(EditGameObjectPopup * this, EffectGameObject * param_1, CCArray * param_2, bool param_3)`
+- `009e45e8` init — 5620 B, FAILED, chunk 93 — `undefined __thiscall init(SetupMoveCommandPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009e7cec` init — 3284 B, OK, chunk 93 — `undefined __thiscall init(SetupOpacityPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009e92d8` init — 2816 B, FAILED, chunk 93 — `undefined __thiscall init(SetupObjectTogglePopup * this, EffectGameObject * param_1, CCArray * param_2, bool param_3)`
+- `009eae30` init — 3296 B, FAILED, chunk 93 — `undefined __thiscall init(SetupSpawnPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009ee998` init — 12196 B, FAILED, chunk 94 — `undefined __thiscall init(SetupPulsePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a09710` init — 2728 B, FAILED, chunk 97 — `undefined __thiscall init(CollisionBlockPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a0b308` init — 3508 B, OK, chunk 97 — `undefined __thiscall init(ColorSelectLiveOverlay * this, ColorAction * param_1, ColorAction * param_2, EffectGameObject * param_3)`
+- `00a20840` init — 4336 B, OK, chunk 99 — `undefined __thiscall init(GJFollowCommandLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a2302c` init — 5576 B, OK, chunk 99 — `undefined __thiscall init(GJPFollowCommandLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a26604` init — 6364 B, FAILED, chunk 100 — `undefined __thiscall init(GJRotateCommandLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a28e24` init — 4792 B, FAILED, chunk 100 — `undefined __thiscall init(SetupRotateCommandPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4b8fc` init — 2304 B, FAILED, chunk 103 — `undefined __thiscall init(SetItemIDLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4c668` init — 1120 B, OK, chunk 103 — `undefined __thiscall init(SetTargetIDLayer * this, EffectGameObject * param_1, CCArray * param_2, string param_3, string param_4, int param_5, int param_6, int param_7)`
+- `00a4d358` init — 3084 B, OK, chunk 103 — `undefined __thiscall init(SetupAnimationPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4e6c4` init — 2436 B, FAILED, chunk 103 — `undefined __thiscall init(SetupAnimSettingsPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4ff14` init — 3312 B, OK, chunk 103 — `undefined __thiscall init(SetupCollisionTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a51430` init — 2060 B, FAILED, chunk 103 — `undefined __thiscall init(SetupInstantCollisionTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a52428` init — 1128 B, FAILED, chunk 104 — `undefined __thiscall init(SetupCollisionStateTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a53214` init — 3732 B, FAILED, chunk 104 — `undefined __thiscall init(SetupCountTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a54aa0` init — 2584 B, FAILED, chunk 104 — `undefined __thiscall init(SetupInteractObjectPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a56000` init — 3456 B, OK, chunk 104 — `undefined __thiscall init(SetupInstantCountPopup * this, CountTriggerGameObject * param_1, CCArray * param_2)`
+- `00a56ef8` create — 508 B, OK, chunk 104 — `undefined __cdecl create(CountTriggerGameObject * param_1, CCArray * param_2)`
+- `00a577dc` init — 2148 B, FAILED, chunk 104 — `undefined __thiscall init(SetupPickupTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a586d0` init — 1596 B, FAILED, chunk 104 — `undefined __thiscall init(SetupRotatePopup * this, EnhancedGameObject * param_1, CCArray * param_2)`
+- `00a59798` init — 2280 B, OK, chunk 104 — `undefined __thiscall init(SetupShakePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a5ad98` init — 3328 B, OK, chunk 105 — `undefined __thiscall init(SetupTouchTogglePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a67ce4` init — 4644 B, FAILED, chunk 106 — `undefined __thiscall init(SetupCameraOffsetTrigger * this, CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00a69048` create — 488 B, OK, chunk 106 — `undefined __cdecl create(CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00a69eb8` init — 2320 B, FAILED, chunk 106 — `undefined __thiscall init(SetupPortalPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a6ad98` init — 2808 B, FAILED, chunk 106 — `undefined __thiscall init(SetupStaticCameraPopup * this, CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00a6b990` create — 480 B, OK, chunk 106 — `undefined __cdecl create(CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00a6bc24` init — 1212 B, FAILED, chunk 106 — `undefined __thiscall init(SetupZoomTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a6cb84` init — 3192 B, OK, chunk 107 — `undefined __thiscall init(SetupRandTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a6e3e4` init — 2596 B, OK, chunk 107 — `undefined __thiscall init(SetupEndPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a6f2a0` init — 1700 B, FAILED, chunk 107 — `undefined __thiscall init(SetupPlatformerEndPopup * this, EndTriggerGameObject * param_1, CCArray * param_2)`
+- `00a6fa60` create — 480 B, OK, chunk 107 — `undefined __cdecl create(EndTriggerGameObject * param_1, CCArray * param_2)`
+- `00a775c4` init — 8240 B, FAILED, chunk 108 — `undefined __thiscall init(SetGroupIDLayer * this, GameObject * param_1, CCArray * param_2)`
+- `00a7a1bc` init — 7568 B, FAILED, chunk 108 — `undefined __thiscall init(SetupObjectOptionsPopup * this, GameObject * param_1, CCArray * param_2, SetGroupIDLayer * param_3)`
+- `00a7c23c` init — 1560 B, FAILED, chunk 108 — `undefined __thiscall init(SetupObjectOptions2Popup * this, GameObject * param_1, CCArray * param_2)`
+- `00aa891c` init — 2804 B, FAILED, chunk 109 — `undefined __thiscall init(SetupTransformPopup * this, TransformTriggerGameObject * param_1, CCArray * param_2)`
+- `00aa9558` create — 480 B, OK, chunk 109 — `undefined __cdecl create(TransformTriggerGameObject * param_1, CCArray * param_2)`
+- `00aa9fb0` init — 2928 B, FAILED, chunk 109 — `undefined __thiscall init(SetupSongTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aab00c` init — 1048 B, OK, chunk 109 — `undefined __thiscall init(SetupTimeWarpPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aac3c0` init — 4100 B, OK, chunk 109 — `undefined __thiscall init(SetupCameraRotatePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aadc10` init — 1580 B, FAILED, chunk 110 — `undefined __thiscall init(SetupCameraRotatePopup2 * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aae738` addChanceToObject — 420 B, OK, chunk 110 — `undefined __thiscall addChanceToObject(SetupRandAdvTriggerPopup * this, RandTriggerGameObject * param_1, int param_2, int param_3)`
+- `00aae8dc` removeGroupIDFromObject — 160 B, OK, chunk 110 — `undefined __thiscall removeGroupIDFromObject(SetupRandAdvTriggerPopup * this, RandTriggerGameObject * param_1, int param_2)`
+- `00aaf9f4` init — 2440 B, OK, chunk 110 — `undefined __thiscall init(SetupRandAdvTriggerPopup * this, RandTriggerGameObject * param_1, CCArray * param_2)`
+- `00ab044c` create — 504 B, OK, chunk 110 — `undefined __cdecl create(RandTriggerGameObject * param_1, CCArray * param_2)`
+- `00ab0c30` triggerAnimation — 92 B, OK, chunk 110 — `undefined __thiscall triggerAnimation(EnhancedGameObject * this)`
+- `00ab0c8c` waitForAnimationTrigger — 64 B, OK, chunk 110 — `undefined __thiscall waitForAnimationTrigger(EnhancedGameObject * this)`
+- `00ab0ccc` updateSyncedAnimation — 5884 B, OK, chunk 110 — `undefined __thiscall updateSyncedAnimation(EnhancedGameObject * this, float param_1, int param_2)`
+- `00ab2534` previewAnimateOnTrigger — 64 B, OK, chunk 110 — `undefined __thiscall previewAnimateOnTrigger(EnhancedGameObject * this)`
+- `00ab2574` resetSyncedAnimation — 80 B, OK, chunk 110 — `undefined __thiscall resetSyncedAnimation(EnhancedGameObject * this)`
+- `00ab2ce4` playDestroyObjectAnim — 3724 B, OK, chunk 110 — `undefined __thiscall playDestroyObjectAnim(GameObject * this, GJBaseGameLayer * param_1)`
+- `00abece8` updateAnimateOnTrigger — 140 B, OK, chunk 110 — `undefined __thiscall updateAnimateOnTrigger(EnhancedGameObject * this, bool param_1)`
+- `00abf254` init — 2836 B, OK, chunk 110 — `undefined __thiscall init(SetupGravityModPopup * this, EffectGameObject * param_1, CCArray * param_2, bool param_3)`
+- `00ac540c` init — 15792 B, FAILED, chunk 111 — `undefined __thiscall init(CreateParticlePopup * this, ParticleGameObject * param_1, CCArray * param_2, string param_3)`
+- `00adcd3c` init — 3432 B, FAILED, chunk 113 — `undefined __thiscall init(SetupSmartBlockLayer * this, SmartGameObject * param_1, CCArray * param_2)`
+- `00ae3f54` init — 724 B, OK, chunk 114 — `undefined __thiscall init(SetupTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2, float param_3, float param_4, int param_5)`
+- `00ae7160` getTriggerValue — 4632 B, OK, chunk 114 — `undefined __thiscall getTriggerValue(SetupTriggerPopup * this, int param_1, GameObject * param_2)`
+- `00aee020` init — 3456 B, FAILED, chunk 115 — `undefined __thiscall init(SetupCameraEdgePopup * this, CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00aeee8c` create — 496 B, OK, chunk 115 — `undefined __cdecl create(CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00aef538` init — 2824 B, FAILED, chunk 115 — `undefined __thiscall init(SetupRotateGameplayPopup * this, RotateGameplayGameObject * param_1, CCArray * param_2)`
+- `00af01b0` create — 480 B, OK, chunk 115 — `undefined __cdecl create(RotateGameplayGameObject * param_1, CCArray * param_2)`
+- `00af03a4` init — 2116 B, FAILED, chunk 115 — `undefined __thiscall init(SetupGameplayOffsetPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b08444` init — 772 B, FAILED, chunk 117 — `undefined __thiscall init(SetupShaderEffectPopup * this, EffectGameObject * param_1, CCArray * param_2, int param_3)`
+- `00b1643c` init — 2320 B, FAILED, chunk 118 — `undefined __thiscall init(SetupCameraModePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b1fc8c` init — 4072 B, OK, chunk 118 — `undefined __thiscall init(SetupMGTrigger * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b21538` init — 1424 B, FAILED, chunk 119 — `undefined __thiscall init(SetupBGSpeedTrigger * this, EffectGameObject * param_1, CCArray * param_2, int param_3)`
+- `00b21f30` init — 1504 B, FAILED, chunk 119 — `undefined __thiscall init(SetupGravityTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b23d04` init — 1116 B, OK, chunk 119 — `undefined __thiscall init(HSVLiveOverlay * this, GameObject * param_1, CCArray * param_2)`
+- `00b3a3bc` init — 2756 B, FAILED, chunk 121 — `undefined __thiscall init(SetupKeyframeAnimPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b3b2f4` init — 5732 B, FAILED, chunk 121 — `undefined __thiscall init(SetupKeyframePopup * this, KeyframeGameObject * param_1, CCArray * param_2, LevelEditorLayer * param_3)`
+- `00b3f3b0` init — 1660 B, OK, chunk 121 — `undefined __thiscall init(SetupReverbPopup * this, SFXTriggerGameObject * param_1, CCArray * param_2)`
+- `00b3fb10` create — 480 B, OK, chunk 121 — `undefined __cdecl create(SFXTriggerGameObject * param_1, CCArray * param_2)`
+- `00b40234` init — 5080 B, FAILED, chunk 121 — `undefined __thiscall init(SetupSFXPopup * this, SFXTriggerGameObject * param_1, CCArray * param_2)`
+- `00b41798` create — 508 B, OK, chunk 122 — `undefined __cdecl create(SFXTriggerGameObject * param_1, CCArray * param_2)`
+- `00b419a8` init — 3304 B, FAILED, chunk 122 — `undefined __thiscall init(SetupSFXEditPopup * this, SFXTriggerGameObject * param_1, CCArray * param_2, bool param_3)`
+- `00b428c8` create — 492 B, OK, chunk 122 — `undefined __cdecl create(SFXTriggerGameObject * param_1, CCArray * param_2, bool param_3)`
+- `00b44bb4` init — 1816 B, OK, chunk 122 — `undefined __thiscall init(SetupPlayerControlPopup * this, PlayerControlGameObject * param_1, CCArray * param_2)`
+- `00b453e4` create — 480 B, OK, chunk 122 — `undefined __cdecl create(PlayerControlGameObject * param_1, CCArray * param_2)`
+- `00b455d8` init — 3096 B, FAILED, chunk 122 — `undefined __thiscall init(SetupSpawnParticlePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b46538` init — 1564 B, FAILED, chunk 122 — `undefined __thiscall init(SetupCheckpointPopup * this, CheckpointGameObject * param_1, CCArray * param_2)`
+- `00b46c64` create — 480 B, OK, chunk 122 — `undefined __cdecl create(CheckpointGameObject * param_1, CCArray * param_2)`
+- `00b46e58` init — 860 B, OK, chunk 122 — `undefined __thiscall init(MultiTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b47468` init — 3524 B, FAILED, chunk 122 — `undefined __thiscall init(UIObjectSettingsPopup * this, UISettingsGameObject * param_1, CCArray * param_2)`
+- `00b48568` init — 904 B, FAILED, chunk 122 — `undefined __thiscall init(SetupResetTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b4a4d4` init — 5084 B, FAILED, chunk 123 — `undefined __thiscall init(SetupItemEditTriggerPopup * this, ItemTriggerGameObject * param_1, CCArray * param_2)`
+- `00b4b9f8` create — 484 B, OK, chunk 123 — `undefined __cdecl create(ItemTriggerGameObject * param_1, CCArray * param_2)`
+- `00b4cc10` init — 5280 B, FAILED, chunk 123 — `undefined __thiscall init(SetupItemCompareTriggerPopup * this, ItemTriggerGameObject * param_1, CCArray * param_2)`
+- `00b4e21c` create — 484 B, OK, chunk 123 — `undefined __cdecl create(ItemTriggerGameObject * param_1, CCArray * param_2)`
+- `00b4e514` init — 1164 B, FAILED, chunk 123 — `undefined __thiscall init(SetupCoinLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b4ec5c` init — 1684 B, FAILED, chunk 123 — `undefined __thiscall init(SetupPersistentItemTriggerPopup * this, ItemTriggerGameObject * param_1, CCArray * param_2)`
+- `00b4f408` create — 480 B, OK, chunk 123 — `undefined __cdecl create(ItemTriggerGameObject * param_1, CCArray * param_2)`
+- `00b4f5fc` init — 2020 B, FAILED, chunk 123 — `undefined __thiscall init(SetupAudioLineGuidePopup * this, AudioLineGuideGameObject * param_1, CCArray * param_2)`
+- `00b500e8` init — 1616 B, FAILED, chunk 123 — `undefined __thiscall init(SetupCameraGuidePopup * this, CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00b5085c` create — 480 B, OK, chunk 123 — `undefined __cdecl create(CameraTriggerGameObject * param_1, CCArray * param_2)`
+- `00b50a50` init — 2008 B, FAILED, chunk 123 — `undefined __thiscall init(SetupForceBlockPopup * this, ForceBlockGameObject * param_1, CCArray * param_2)`
+- `00b5172c` init — 1464 B, OK, chunk 123 — `undefined __thiscall init(SetupArtSwitchPopup * this, ArtTriggerGameObject * param_1, CCArray * param_2, int param_3)`
+- `00b51ddc` create — 504 B, OK, chunk 123 — `undefined __cdecl create(ArtTriggerGameObject * param_1, CCArray * param_2, int param_3)`
+- `00b51fe8` init — 1980 B, FAILED, chunk 123 — `undefined __thiscall init(SetupStopTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b52b24` init — 960 B, FAILED, chunk 123 — `undefined __thiscall init(SetupObjectControlPopup * this, ObjectControlGameObject * param_1, CCArray * param_2)`
+- `00b58a04` init — 3892 B, FAILED, chunk 123 — `undefined __thiscall init(SetupSequenceTriggerPopup * this, SequenceTriggerGameObject * param_1)`
+- `00b59a88` create — 480 B, OK, chunk 123 — `undefined __cdecl create(SequenceTriggerGameObject * param_1)`
+- `00b7b5a8` init — 2532 B, FAILED, chunk 127 — `undefined __thiscall init(SetupTimerTriggerPopup * this, TimerTriggerGameObject * param_1, CCArray * param_2)`
+- `00b7c0d0` create — 480 B, OK, chunk 127 — `undefined __cdecl create(TimerTriggerGameObject * param_1, CCArray * param_2)`
+- `00b7c2c4` init — 1568 B, FAILED, chunk 127 — `undefined __thiscall init(SetupTimerEventTriggerPopup * this, TimerTriggerGameObject * param_1, CCArray * param_2)`
+- `00b7c9f8` create — 480 B, OK, chunk 127 — `undefined __cdecl create(TimerTriggerGameObject * param_1, CCArray * param_2)`
+- `00b7cbec` init — 1336 B, FAILED, chunk 127 — `undefined __thiscall init(SetupTimerControlTriggerPopup * this, TimerTriggerGameObject * param_1, CCArray * param_2)`
+- `00b7d1fc` create — 480 B, OK, chunk 127 — `undefined __cdecl create(TimerTriggerGameObject * param_1, CCArray * param_2)`
+
+## EffectGameObject
+- `006da5a8` updateColor — 196 B, OK, chunk 27 — `undefined __cdecl updateColor(_ccColor3B * param_1, float param_2, int param_3, bool param_4, float param_5, _ccHSVValue * param_6, int param_7, bool param_8, EffectGameObject * param_9, int param_10, int param_11)`
+- `0072a40c` reversePlayer — 276 B, OK, chunk 35 — `undefined __thiscall reversePlayer(PlayerObject * this, EffectGameObject * param_1)`
+- `0075c71c` updateColor — 316 B, OK, chunk 39 — `undefined __cdecl updateColor(_ccColor3B * param_1, float param_2, int param_3, bool param_4, float param_5, _ccHSVValue * param_6, int param_7, bool param_8, EffectGameObject * param_9, int param_10, int param_11)`
+- `007612cc` triggerRotateCommand — 112 B, OK, chunk 40 — `undefined __thiscall triggerRotateCommand(LevelEditorLayer * this, EffectGameObject * param_1)`
+- `0076133c` triggerFollowCommand — 44 B, OK, chunk 40 — `undefined __thiscall triggerFollowCommand(LevelEditorLayer * this, EffectGameObject * param_1)`
+- `00761368` triggerPlayerFollowCommand — 48 B, OK, chunk 40 — `undefined __thiscall triggerPlayerFollowCommand(LevelEditorLayer * this, EffectGameObject * param_1)`
+- `007650b4` removeFromEffects — 48 B, OK, chunk 40 — `undefined __thiscall removeFromEffects(DrawGridLayer * this, EffectGameObject * param_1)`
+- `00765188` removeFromSpeedObjects — 72 B, OK, chunk 40 — `undefined __thiscall removeFromSpeedObjects(DrawGridLayer * this, EffectGameObject * param_1)`
+- `007651d0` tryUpdateSpeedObject — 336 B, OK, chunk 40 — `undefined __thiscall tryUpdateSpeedObject(LevelEditorLayer * this, EffectGameObject * param_1, bool param_2)`
+- `0076d254` activateTriggerEffect — 1420 B, OK, chunk 41 — `undefined __thiscall activateTriggerEffect(LevelEditorLayer * this, EffectGameObject * param_1, float param_2, float param_3, float param_4, bool param_5)`
+- `00774648` nextRemapStateForTrigger — 536 B, OK, chunk 41 — `undefined __cdecl nextRemapStateForTrigger(EffectGameObject * param_1, RemapState * param_2, RemapState * param_3)`
+- `0077f864` addTargetIDsFromTrigger — 720 B, OK, chunk 42 — `undefined __cdecl addTargetIDsFromTrigger(EffectGameObject * param_1, vector * param_2)`
+- `0083d208` init — 9908 B, FAILED, chunk 56 — `undefined __thiscall init(ColorSelectPopup * this, EffectGameObject * param_1, CCArray * param_2, ColorAction * param_3)`
+- `008497d4` triggerEffectFinished — 8 B, OK, chunk 57 — `undefined __thiscall triggerEffectFinished(EffectGameObject * this)`
+- `0084b204` triggerActivated — 56 B, OK, chunk 58 — `undefined __thiscall triggerActivated(EffectGameObject * this, float param_1)`
+- `008577b0` init — 76 B, OK, chunk 59 — `undefined __thiscall init(EffectGameObject * this, char * param_1)`
+- `0085bdf4` playTriggerEffect — 580 B, OK, chunk 60 — `undefined __thiscall playTriggerEffect(EffectGameObject * this)`
+- `0085e598` updateSpecialColor — 172 B, OK, chunk 60 — `undefined __thiscall updateSpecialColor(EffectGameObject * this)`
+- `0085e644` updateInteractiveHover — 304 B, OK, chunk 60 — `undefined __thiscall updateInteractiveHover(EffectGameObject * this, float param_1)`
+- `0085e774` resetSpawnTrigger — 56 B, OK, chunk 60 — `undefined __thiscall resetSpawnTrigger(EffectGameObject * this)`
+- `0085e7ac` updateSpeedModType — 264 B, OK, chunk 60 — `undefined __thiscall updateSpeedModType(EffectGameObject * this)`
+- `0085e8b4` canSpawnTriggers — 200 B, OK, chunk 60 — `undefined __thiscall canSpawnTriggers(EffectGameObject * this)`
+- `0086f498` triggerObject — 3760 B, OK, chunk 61 — `undefined __thiscall triggerObject(EffectGameObject * this, GJBaseGameLayer * param_1, int param_2, vector * param_3)`
+- `00955534` updateColor — 476 B, OK, chunk 79 — `undefined __cdecl updateColor(_ccColor3B * param_1, float param_2, int param_3, bool param_4, float param_5, _ccHSVValue * param_6, int param_7, bool param_8, EffectGameObject * param_9, int param_10, int param_11)`
+- `0095b57c` checkCollisionBlocks — 472 B, OK, chunk 80 — `undefined __thiscall checkCollisionBlocks(GJBaseGameLayer * this, EffectGameObject * param_1, vector * param_2, int param_3)`
+- `0095c4f0` controlDynamicRotateCommand — 12 B, OK, chunk 80 — `undefined __cdecl controlDynamicRotateCommand(EffectGameObject * param_1, int param_2, GJActionCommand param_3)`
+- `0095c4fc` controlDynamicMoveCommand — 12 B, OK, chunk 80 — `undefined __cdecl controlDynamicMoveCommand(EffectGameObject * param_1, int param_2, GJActionCommand param_3)`
+- `0095d184` triggerGravityChange — 88 B, OK, chunk 80 — `undefined __thiscall triggerGravityChange(GJBaseGameLayer * this, EffectGameObject * param_1, int param_2)`
+- `0095fe48` getMoveTargetDelta — 324 B, OK, chunk 81 — `undefined __cdecl getMoveTargetDelta(EffectGameObject * param_1, bool param_2)`
+- `0096528c` activateResetTrigger — 252 B, OK, chunk 81 — `undefined __thiscall activateResetTrigger(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00974d20` triggerDynamicMoveCommand — 356 B, OK, chunk 83 — `undefined __thiscall triggerDynamicMoveCommand(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `00974e84` triggerMoveCommand — 648 B, OK, chunk 83 — `undefined __thiscall triggerMoveCommand(GJBaseGameLayer * this, EffectGameObject * param_1)`
+- `0097ff4c` updateCameraMode — 168 B, OK, chunk 84 — `undefined __thiscall updateCameraMode(GJBaseGameLayer * this, EffectGameObject * param_1, bool param_2)`
+- `00987514` playerTouchedTrigger — 688 B, OK, chunk 84 — `undefined __thiscall playerTouchedTrigger(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `00987948` canBeActivatedByPlayer — 176 B, OK, chunk 84 — `undefined __thiscall canBeActivatedByPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098b368` bumpPlayer — 392 B, OK, chunk 84 — `undefined __thiscall bumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `0098b4f0` gravBumpPlayer — 408 B, OK, chunk 84 — `undefined __thiscall gravBumpPlayer(GJBaseGameLayer * this, PlayerObject * param_1, EffectGameObject * param_2)`
+- `009bfde0` controlActionsForTrigger — 2264 B, OK, chunk 88 — `undefined __thiscall controlActionsForTrigger(GJEffectManager * this, EffectGameObject * param_1, GJActionCommand param_2)`
+- `009c7374` init — 764 B, OK, chunk 90 — `undefined __thiscall init(EditTriggersPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009d12a0` init — 732 B, OK, chunk 91 — `undefined __thiscall init(EditGameObjectPopup * this, EffectGameObject * param_1, CCArray * param_2, bool param_3)`
+- `009e45e8` init — 5620 B, FAILED, chunk 93 — `undefined __thiscall init(SetupMoveCommandPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009e7cec` init — 3284 B, OK, chunk 93 — `undefined __thiscall init(SetupOpacityPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009e92d8` init — 2816 B, FAILED, chunk 93 — `undefined __thiscall init(SetupObjectTogglePopup * this, EffectGameObject * param_1, CCArray * param_2, bool param_3)`
+- `009eae30` init — 3296 B, FAILED, chunk 93 — `undefined __thiscall init(SetupSpawnPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `009ee998` init — 12196 B, FAILED, chunk 94 — `undefined __thiscall init(SetupPulsePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a09710` init — 2728 B, FAILED, chunk 97 — `undefined __thiscall init(CollisionBlockPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a0b308` init — 3508 B, OK, chunk 97 — `undefined __thiscall init(ColorSelectLiveOverlay * this, ColorAction * param_1, ColorAction * param_2, EffectGameObject * param_3)`
+- `00a20840` init — 4336 B, OK, chunk 99 — `undefined __thiscall init(GJFollowCommandLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a2302c` init — 5576 B, OK, chunk 99 — `undefined __thiscall init(GJPFollowCommandLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a26604` init — 6364 B, FAILED, chunk 100 — `undefined __thiscall init(GJRotateCommandLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a28e24` init — 4792 B, FAILED, chunk 100 — `undefined __thiscall init(SetupRotateCommandPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4b8fc` init — 2304 B, FAILED, chunk 103 — `undefined __thiscall init(SetItemIDLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4c668` init — 1120 B, OK, chunk 103 — `undefined __thiscall init(SetTargetIDLayer * this, EffectGameObject * param_1, CCArray * param_2, string param_3, string param_4, int param_5, int param_6, int param_7)`
+- `00a4d358` init — 3084 B, OK, chunk 103 — `undefined __thiscall init(SetupAnimationPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4e6c4` init — 2436 B, FAILED, chunk 103 — `undefined __thiscall init(SetupAnimSettingsPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a4ff14` init — 3312 B, OK, chunk 103 — `undefined __thiscall init(SetupCollisionTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a51430` init — 2060 B, FAILED, chunk 103 — `undefined __thiscall init(SetupInstantCollisionTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a52428` init — 1128 B, FAILED, chunk 104 — `undefined __thiscall init(SetupCollisionStateTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a53214` init — 3732 B, FAILED, chunk 104 — `undefined __thiscall init(SetupCountTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a54aa0` init — 2584 B, FAILED, chunk 104 — `undefined __thiscall init(SetupInteractObjectPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a577dc` init — 2148 B, FAILED, chunk 104 — `undefined __thiscall init(SetupPickupTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a59798` init — 2280 B, OK, chunk 104 — `undefined __thiscall init(SetupShakePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a5ad98` init — 3328 B, OK, chunk 105 — `undefined __thiscall init(SetupTouchTogglePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a69eb8` init — 2320 B, FAILED, chunk 106 — `undefined __thiscall init(SetupPortalPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a6bc24` init — 1212 B, FAILED, chunk 106 — `undefined __thiscall init(SetupZoomTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a6cb84` init — 3192 B, OK, chunk 107 — `undefined __thiscall init(SetupRandTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00a6e3e4` init — 2596 B, OK, chunk 107 — `undefined __thiscall init(SetupEndPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aa9fb0` init — 2928 B, FAILED, chunk 109 — `undefined __thiscall init(SetupSongTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aab00c` init — 1048 B, OK, chunk 109 — `undefined __thiscall init(SetupTimeWarpPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aac3c0` init — 4100 B, OK, chunk 109 — `undefined __thiscall init(SetupCameraRotatePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00aadc10` init — 1580 B, FAILED, chunk 110 — `undefined __thiscall init(SetupCameraRotatePopup2 * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00abf254` init — 2836 B, OK, chunk 110 — `undefined __thiscall init(SetupGravityModPopup * this, EffectGameObject * param_1, CCArray * param_2, bool param_3)`
+- `00ae3f54` init — 724 B, OK, chunk 114 — `undefined __thiscall init(SetupTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2, float param_3, float param_4, int param_5)`
+- `00af03a4` init — 2116 B, FAILED, chunk 115 — `undefined __thiscall init(SetupGameplayOffsetPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b08444` init — 772 B, FAILED, chunk 117 — `undefined __thiscall init(SetupShaderEffectPopup * this, EffectGameObject * param_1, CCArray * param_2, int param_3)`
+- `00b1643c` init — 2320 B, FAILED, chunk 118 — `undefined __thiscall init(SetupCameraModePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b1fc8c` init — 4072 B, OK, chunk 118 — `undefined __thiscall init(SetupMGTrigger * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b21538` init — 1424 B, FAILED, chunk 119 — `undefined __thiscall init(SetupBGSpeedTrigger * this, EffectGameObject * param_1, CCArray * param_2, int param_3)`
+- `00b21f30` init — 1504 B, FAILED, chunk 119 — `undefined __thiscall init(SetupGravityTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b3a3bc` init — 2756 B, FAILED, chunk 121 — `undefined __thiscall init(SetupKeyframeAnimPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b455d8` init — 3096 B, FAILED, chunk 122 — `undefined __thiscall init(SetupSpawnParticlePopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b46e58` init — 860 B, OK, chunk 122 — `undefined __thiscall init(MultiTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b48568` init — 904 B, FAILED, chunk 122 — `undefined __thiscall init(SetupResetTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b4e514` init — 1164 B, FAILED, chunk 123 — `undefined __thiscall init(SetupCoinLayer * this, EffectGameObject * param_1, CCArray * param_2)`
+- `00b51fe8` init — 1980 B, FAILED, chunk 123 — `undefined __thiscall init(SetupStopTriggerPopup * this, EffectGameObject * param_1, CCArray * param_2)`
+
+## GameManager
+- `006e7f54` finishedLoadingBGAsync — 148 B, OK, chunk 28 — `undefined __thiscall finishedLoadingBGAsync(GameManager * this, CCObject * param_1)`
+- `006e8988` startUpdate — 68 B, OK, chunk 28 — `undefined __thiscall startUpdate(GameManager * this)`
+- `006e8e0c` playSFXTrigger — 1148 B, OK, chunk 28 — `undefined __thiscall playSFXTrigger(GameManager * this, SFXTriggerGameObject * param_1)`
+- `006eadb8` resetAdTimer — 12 B, OK, chunk 28 — `undefined __thiscall resetAdTimer(GameManager * this)`
+- `006eb1d4` updateMusic — 68 B, OK, chunk 28 — `undefined __thiscall updateMusic(GameManager * this)`
+- `006eb98c` removeIconDelegate — 216 B, OK, chunk 28 — `undefined __thiscall removeIconDelegate(GameManager * this, int param_1)`
+- `006ebc9c` loadDeathEffect — 220 B, OK, chunk 28 — `undefined __thiscall loadDeathEffect(GameManager * this, int param_1)`
+- `006ebd78` unloadBackground — 156 B, OK, chunk 28 — `undefined __thiscall unloadBackground(GameManager * this)`
+- `006ebe14` loadBackground — 160 B, OK, chunk 28 — `undefined __thiscall loadBackground(GameManager * this, int param_1)`
+- `006ebeb4` loadBackgroundAsync — 152 B, OK, chunk 28 — `undefined __thiscall loadBackgroundAsync(GameManager * this, int param_1)`
+- `006ebf4c` loadMiddleground — 248 B, OK, chunk 28 — `undefined __thiscall loadMiddleground(GameManager * this, int param_1)`
+- `006ec044` loadMiddlegroundAsync — 228 B, OK, chunk 28 — `undefined __thiscall loadMiddlegroundAsync(GameManager * this, int param_1)`
+- `006ec128` finishedLoadingMGAsync — 136 B, OK, chunk 28 — `undefined __thiscall finishedLoadingMGAsync(GameManager * this, int param_1)`
+- `006ec1b0` finishedLoadingMGAsync1 — 80 B, OK, chunk 28 — `undefined __thiscall finishedLoadingMGAsync1(GameManager * this, CCObject * param_1)`
+- `006ec200` finishedLoadingMGAsync2 — 80 B, OK, chunk 28 — `undefined __thiscall finishedLoadingMGAsync2(GameManager * this, CCObject * param_1)`
+- `006ec250` groundHasSecondaryColor — 16 B, OK, chunk 28 — `undefined __thiscall groundHasSecondaryColor(GameManager * this, int param_1)`
+- `006ec260` loadGround — 284 B, OK, chunk 28 — `undefined __thiscall loadGround(GameManager * this, int param_1)`
+- `006ec37c` loadGroundAsync — 264 B, OK, chunk 28 — `undefined __thiscall loadGroundAsync(GameManager * this, int param_1)`
+- `006ec484` finishedLoadingGAsync — 136 B, OK, chunk 28 — `undefined __thiscall finishedLoadingGAsync(GameManager * this, int param_1)`
+- `006ec50c` finishedLoadingGAsync1 — 80 B, OK, chunk 28 — `undefined __thiscall finishedLoadingGAsync1(GameManager * this, CCObject * param_1)`
+- `006ec55c` finishedLoadingGAsync2 — 80 B, OK, chunk 28 — `undefined __thiscall finishedLoadingGAsync2(GameManager * this, CCObject * param_1)`
+- `006eda18` resetAllIcons — 600 B, OK, chunk 29 — `undefined __thiscall resetAllIcons(GameManager * this)`
+- `006ee048` resetDPadSettings — 820 B, OK, chunk 29 — `undefined __thiscall resetDPadSettings(GameManager * this, bool param_1)`
+- `006f1340` updateCustomFPS — 132 B, OK, chunk 29 — `undefined __thiscall updateCustomFPS(GameManager * this)`
+- `006f1e20` init — 224 B, OK, chunk 29 — `undefined __thiscall init(GameManager * this)`
+- `006f35f8` completedAchievement — 292 B, OK, chunk 29 — `undefined __thiscall completedAchievement(GameManager * this, string param_1)`
+- `006f3da0` applicationWillEnterForeground — 592 B, OK, chunk 29 — `undefined __thiscall applicationWillEnterForeground(GameManager * this)`
+- `006f42f8` resetAchievement — 320 B, OK, chunk 29 — `undefined __thiscall resetAchievement(GameManager * this, string param_1)`
+- `006f4464` resetCoinUnlocks — 2984 B, OK, chunk 29 — `undefined __thiscall resetCoinUnlocks(GameManager * this)`
+- `006fdd20` finishedLoadingIconAsync — 2140 B, OK, chunk 29 — `undefined __thiscall finishedLoadingIconAsync(GameManager * this, CCObject * param_1)`
+
+## GameStatsManager
+- `008a1de8` updateActivePath — 20 B, OK, chunk 64 — `undefined __thiscall updateActivePath(GameStatsManager * this, StatKey param_1)`
+- `008a1ee4` hasCompletedDemonLevel — 216 B, OK, chunk 64 — `undefined __thiscall hasCompletedDemonLevel(GameStatsManager * this, GJGameLevel * param_1)`
+- `008a1fe8` hasCompletedStarLevel — 216 B, OK, chunk 64 — `undefined __thiscall hasCompletedStarLevel(GameStatsManager * this, GJGameLevel * param_1)`
+- `008a2438` getCompletedMapPacks — 700 B, OK, chunk 65 — `undefined __thiscall getCompletedMapPacks(GameStatsManager * this)`
+- `008a3808` resetChallengeTimer — 12 B, OK, chunk 65 — `undefined __thiscall resetChallengeTimer(GameStatsManager * this)`
+- `008a3d64` removeQueuedSecondaryChallenge — 220 B, OK, chunk 65 — `undefined __thiscall removeQueuedSecondaryChallenge(GameStatsManager * this, int param_1)`
+- `008a4650` hasCompletedDailyLevel — 300 B, OK, chunk 65 — `undefined __thiscall hasCompletedDailyLevel(GameStatsManager * this, int param_1)`
+- `008a6018` resetSpecialChest — 8 B, OK, chunk 65 — `undefined __thiscall resetSpecialChest(GameStatsManager * this, string param_1)`
+- `008b4538` resetUserCoins — 56 B, OK, chunk 66 — `undefined __thiscall resetUserCoins(GameStatsManager * this)`
+- `008b582c` markLevelAsCompletedAndClaimed — 512 B, OK, chunk 66 — `undefined __thiscall markLevelAsCompletedAndClaimed(GameStatsManager * this, GJGameLevel * param_1)`
+- `008b5aa0` uncompleteLevel — 488 B, OK, chunk 66 — `undefined __thiscall uncompleteLevel(GameStatsManager * this, GJGameLevel * param_1)`
+- `008b5cfc` hasCompletedMainLevel — 220 B, OK, chunk 66 — `undefined __thiscall hasCompletedMainLevel(GameStatsManager * this, int param_1)`
+- `008b5e04` hasCompletedOnlineLevel — 220 B, OK, chunk 66 — `undefined __thiscall hasCompletedOnlineLevel(GameStatsManager * this, int param_1)`
+- `008b5f0c` hasCompletedGauntletLevel — 220 B, OK, chunk 66 — `undefined __thiscall hasCompletedGauntletLevel(GameStatsManager * this, int param_1)`
+- `008ba0dc` completedDemonLevel — 308 B, OK, chunk 66 — `undefined __thiscall completedDemonLevel(GameStatsManager * this, GJGameLevel * param_1)`
+- `008ba474` completedStarLevel — 424 B, OK, chunk 66 — `undefined __thiscall completedStarLevel(GameStatsManager * this, GJGameLevel * param_1)`
+- `008ba648` completedLevel — 408 B, OK, chunk 66 — `undefined __thiscall completedLevel(GameStatsManager * this, GJGameLevel * param_1)`
+- `008ba80c` completedMapPack — 368 B, OK, chunk 66 — `undefined __thiscall completedMapPack(GameStatsManager * this, GJMapPack * param_1)`
+- `008bb4b4` completedChallenge — 308 B, OK, chunk 66 — `undefined __thiscall completedChallenge(GameStatsManager * this, GJChallengeItem * param_1)`
+- `008bd43c` removeErrorFromSpecialChests — 332 B, OK, chunk 66 — `undefined __thiscall removeErrorFromSpecialChests(GameStatsManager * this)`
+- `008c585c` init — 156 B, OK, chunk 66 — `undefined __thiscall init(GameStatsManager * this)`
+- `008c5ab8` completedDailyLevel — 1284 B, OK, chunk 66 — `undefined __thiscall completedDailyLevel(GameStatsManager * this, GJGameLevel * param_1)`
+
+## GJGameState
+- `009568e8` updateTweenAction — 180 B, OK, chunk 80 — `undefined __thiscall updateTweenAction(GJGameState * this, float param_1, int param_2)`
+- `0095699c` processStateTriggers — 140 B, OK, chunk 80 — `undefined __thiscall processStateTriggers(GJGameState * this)`
+- `0098086c` updateTweenActions — 172 B, OK, chunk 84 — `undefined __thiscall updateTweenActions(GJGameState * this, float param_1)`
+
+## CheckpointObject
+- `006d2ce4` setObject — 76 B, OK, chunk 26 — `undefined __thiscall setObject(CheckpointObject * this, GameObject * param_1)`
+- `006d2d30` getObject — 8 B, OK, chunk 26 — `undefined __thiscall getObject(CheckpointObject * this)`
+- `006d2e68` storeCheckpoint — 104 B, OK, chunk 26 — `undefined __thiscall storeCheckpoint(PlayLayer * this, CheckpointObject * param_1)`
+- `006d6c0c` ~CheckpointObject — 2360 B, OK, chunk 27 — `undefined __thiscall ~CheckpointObject(CheckpointObject * this)`
+- `006d7544` ~CheckpointObject — 36 B, OK, chunk 27 — `undefined __thiscall ~CheckpointObject(CheckpointObject * this)`
+- `006e465c` loadFromCheckpoint — 2588 B, OK, chunk 27 — `undefined __thiscall loadFromCheckpoint(PlayLayer * this, CheckpointObject * param_1)`
+
+## EndPortalObject
+- `00889b18` init — 764 B, OK, chunk 61 — `undefined __thiscall init(EndPortalObject * this)`
+- `00889e1c` setPosition — 320 B, OK, chunk 61 — `undefined __thiscall setPosition(EndPortalObject * this, CCPoint * param_1)`
+- `00889f5c` ~EndPortalObject — 36 B, OK, chunk 61 — `undefined __thiscall ~EndPortalObject(EndPortalObject * this)`
+- `00889f80` ~EndPortalObject — 68 B, OK, chunk 61 — `undefined __thiscall ~EndPortalObject(EndPortalObject * this)`
+- `0088a4fc` updateColors — 280 B, OK, chunk 61 — `undefined __thiscall updateColors(EndPortalObject * this, _ccColor3B param_1)`
+- `0088a724` updateEndPos — 740 B, OK, chunk 61 — `undefined __thiscall updateEndPos(EndPortalObject * this, bool param_1)`
+- `0088aa0c` setVisible — 100 B, OK, chunk 61 — `undefined __thiscall setVisible(EndPortalObject * this, bool param_1)`
+
+## RingObject
+- `0072a718` startDashing — 1600 B, FAILED, chunk 35 — `undefined __thiscall startDashing(PlayerObject * this, DashRingObject * param_1)`
+- `0073bb74` addToTouchedRings — 144 B, OK, chunk 36 — `undefined __thiscall addToTouchedRings(PlayerObject * this, RingObject * param_1)`
+- `0073bc08` ringJump — 2924 B, FAILED, chunk 36 — `undefined __thiscall ringJump(PlayerObject * this, RingObject * param_1, bool param_2)`
+- `00849b64` ~DashRingObject — 36 B, OK, chunk 57 — `undefined __thiscall ~DashRingObject(DashRingObject * this)`
+- `00849b88` ~DashRingObject — 68 B, OK, chunk 57 — `undefined __thiscall ~DashRingObject(DashRingObject * this)`
+- `0084ac28` resetObject — 48 B, OK, chunk 58 — `undefined __thiscall resetObject(RingObject * this)`
+- `00850bd8` customObjectSetup — 296 B, OK, chunk 59 — `undefined __thiscall customObjectSetup(DashRingObject * this, vector * param_1, vector * param_2)`
+- `0085a4b8` init — 52 B, OK, chunk 59 — `undefined __thiscall init(RingObject * this, char * param_1)`
+- `0098b68c` playerTouchedRing — 168 B, OK, chunk 84 — `undefined __thiscall playerTouchedRing(GJBaseGameLayer * this, PlayerObject * param_1, RingObject * param_2)`
+- `00b531a0` init — 1932 B, FAILED, chunk 123 — `undefined __thiscall init(SetupDashRingPopup * this, DashRingObject * param_1, CCArray * param_2)`
+- `00b53a44` create — 480 B, OK, chunk 123 — `undefined __cdecl create(DashRingObject * param_1, CCArray * param_2)`
+
+## UILayer
+- `006c5af4` ccTouchCancelled — 8 B, OK, chunk 24 — `undefined __thiscall ccTouchCancelled(UILayer * this, CCTouch * param_1, CCEvent * param_2)`
+- `006c5afc` registerWithTouchDispatcher — 56 B, OK, chunk 24 — `undefined __thiscall registerWithTouchDispatcher(UILayer * this)`
+- `006c5f44` updateCheckState — 436 B, OK, chunk 24 — `undefined __thiscall updateCheckState(UILayer * this)`
+- `006c6184` updateUINodeVisibility — 116 B, OK, chunk 24 — `undefined __thiscall updateUINodeVisibility(UILayer * this, bool param_1)`
+- `006c626c` isJumpButtonPressed — 72 B, OK, chunk 24 — `undefined __thiscall isJumpButtonPressed(UILayer * this, bool param_1)`
+- `006c62b4` isJumpButtonPressed — 60 B, OK, chunk 24 — `undefined __thiscall isJumpButtonPressed(UILayer * this)`
+- `006c6b4c` resetUINodeState — 92 B, OK, chunk 25 — `undefined __thiscall resetUINodeState(UILayer * this)`
+- `006c70fc` resetAllButtons — 28 B, OK, chunk 25 — `undefined __thiscall resetAllButtons(UILayer * this)`
+- `006c7288` processUINodeTouch — 752 B, OK, chunk 25 — `undefined __thiscall processUINodeTouch(UILayer * this, GJUITouchEvent param_1, int param_2, CCPoint param_3, GJUINode * param_4, double param_5)`
+- `006c7578` processUINodesTouch — 228 B, OK, chunk 25 — `undefined __thiscall processUINodesTouch(UILayer * this, GJUITouchEvent param_1, CCTouch * param_2)`
+- `006c7808` ccTouchBegan — 8 B, OK, chunk 25 — `undefined __thiscall ccTouchBegan(UILayer * this, CCTouch * param_1, CCEvent * param_2)`
+- `006c7828` ccTouchMoved — 8 B, OK, chunk 25 — `undefined __thiscall ccTouchMoved(UILayer * this, CCTouch * param_1, CCEvent * param_2)`
+- `006c78c0` ccTouchEnded — 8 B, OK, chunk 25 — `undefined __thiscall ccTouchEnded(UILayer * this, CCTouch * param_1, CCEvent * param_2)`
+- `006c7eb8` init — 1320 B, OK, chunk 25 — `undefined __thiscall init(UILayer * this, GJBaseGameLayer * param_1)`
+- `006c8510` updateDualMode — 32 B, OK, chunk 25 — `undefined __thiscall updateDualMode(UILayer * this, bool param_1)`
+
+## Reconstruction boundary
+
+The existing extracted source slices include chunks 26, 27, 35, 36, 84, and 85, but those are not the complete game logic. Other gameplay and trigger methods are distributed across the remaining 267 chunks. The next reconstruction pass must follow cross-references from the frame loop and collision pipeline into their callees, then type fields and compare native behavior against tests.
+
+No statement in this inventory means the methods have been ported into Axmol or that the original game is playable on the new engine.

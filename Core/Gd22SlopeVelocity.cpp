@@ -7,7 +7,7 @@ float Gd22SlopeVelocity::apply(float baseVelocity, double slopeDifference) noexc
     constexpr double threshold = static_cast<double>(0.1f);
     constexpr double minimumMultiplier = static_cast<double>(0.4f);
 
-    if (threshold <= slopeDifference)
+    if (!(slopeDifference < threshold))
         return baseVelocity;
 
     const double scaledDifference = slopeDifference * 10.0;

@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice]
+    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice, shader-spirv-axs-bridge]
     paths:
       - 'Core/**'
       - 'EngineAdapter/**'

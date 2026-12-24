@@ -8,6 +8,7 @@ namespace falkana::gameplay {
 enum class Gd22CollisionCandidateStatus {
     Rejected,
     DeferredToSpecialObjectPass,
+    DeferredToSecondaryObjectPass,
     Accepted,
     IncompleteGeometry
 };

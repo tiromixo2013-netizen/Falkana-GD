@@ -30,6 +30,8 @@ struct Gd22FlyingStateInput {
     bool mode992{false};
     bool mode994{false};
     bool mode99c{false};
+    bool mode993{false};
+    bool mode996{false};
 };
 
 class Gd22OriginalPredicates final {
@@ -71,9 +73,26 @@ public:
         return s.yVelocity > threshold;
     }
 
+    // Exact PlayerObject::playerIsMovingUp() predicate at Ghidra VA 0x62537c.
+    static bool playerIsMovingUp(double yVelocity, bool gravityFlipped) noexcept {
+        return gravityFlipped ? (yVelocity < 0.0) : (yVelocity > 0.0);
+    }
+
     // Exact PlayerObject::isFlying() OR chain at Ghidra VA 0x007253bc.
     static bool isFlying(const Gd22FlyingStateInput& s) noexcept {
         return s.mode991 || s.mode992 || s.mode994 || s.mode99c;
+    }
+
+    // Exact PlayerObject::getActiveMode() return values at VA 0x626380.
+    static int activeMode(const Gd22FlyingStateInput& s) noexcept {
+        if (isFlying(s)) return 5;
+        if (s.mode993) return 16;
+        return s.mode996 ? 33 : 6;
+    }
+
+    // Exact PlayerObject::isInBasicMode() at VA 0x626c20.
+    static bool isInBasicMode(const Gd22FlyingStateInput& s) noexcept {
+        return !isFlying(s) && (s.mode993 || !s.mode996);
     }
 };
 

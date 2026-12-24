@@ -1,6 +1,8 @@
 #include "GdLevelSpatialIndex.h"
 #include "LevelSectionWindow.h"
+#include "CoreWorkDistributor.h"
 #include <cmath>
+#include <algorithm>
 #include <limits>
 #include <vector>
 
@@ -10,11 +12,11 @@ GdLevelSpatialIndex::GdLevelSpatialIndex(double sectionWidth) noexcept
 
 bool GdLevelSpatialIndex::build(std::span<const GdLevelObject> objects) {
     std::vector<double> positions;
-    positions.reserve(objects.size());
-    for (const auto& object : objects) {
-        const auto x = object.x();
-        positions.push_back(x ? *x : std::numeric_limits<double>::quiet_NaN());
-    }
+    positions.resize(objects.size());
+    core::CoreWorkDistributor::parallelFor(objects.size(), [&](std::size_t i) {
+        const auto x = objects[i].x();
+        positions[i] = x ? *x : std::numeric_limits<double>::quiet_NaN();
+    });
     return buildFromXPositions(positions);
 }
 
@@ -44,6 +46,40 @@ bool GdLevelSpatialIndex::queryCollisionCandidates(
     if (!plan.valid)
         return false;
     return LevelSectionWindow::appendCollisionCandidates(plan, index_, output);
+}
+
+bool GdLevelSpatialIndex::queryCollisionCandidates(
+    const Rect& playerBounds, double sweepDeltaX, double broadPhasePadding,
+    double maxObjectReach, std::vector<std::size_t>& output) const {
+    if (!built_ || !playerBounds.valid() ||
+        !std::isfinite(playerBounds.x) || !std::isfinite(playerBounds.width) ||
+        !std::isfinite(sweepDeltaX) || !std::isfinite(broadPhasePadding) ||
+        !std::isfinite(maxObjectReach) || broadPhasePadding < 0.0 ||
+        maxObjectReach < 0.0)
+        return false;
+
+    const double playerLeft = playerBounds.x;
+    const double playerRight = playerBounds.x + playerBounds.width;
+    if (!std::isfinite(playerRight))
+        return false;
+
+    // Object origins may lie outside the player bounds on either side while
+    // their hitboxes still overlap the swept player bounds.
+    const double sweptLeft = playerLeft + std::min(0.0, sweepDeltaX) -
+                             broadPhasePadding - maxObjectReach;
+    const double sweptRight = playerRight + std::max(0.0, sweepDeltaX) +
+                              broadPhasePadding + maxObjectReach;
+    if (!std::isfinite(sweptLeft) || !std::isfinite(sweptRight) ||
+        sweptRight < sweptLeft)
+        return false;
+
+    const double playerCenter = playerLeft + playerBounds.width * 0.5;
+    const double behind = playerCenter - sweptLeft;
+    const double ahead = sweptRight - playerCenter;
+    if (!std::isfinite(playerCenter) || behind < 0.0 || ahead < 0.0)
+        return false;
+
+    return queryCollisionCandidates(playerCenter, behind, ahead, output);
 }
 
 bool GdLevelSpatialIndex::valid() const noexcept {

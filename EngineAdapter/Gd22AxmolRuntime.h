@@ -14,6 +14,7 @@
 #include "Gd22CCNodeGetPositionBridge.h"
 #include "CocosNodeTreeCompat.h"
 #include "Gd22SimulationPipeline.h"
+#include "Gd22GameplayAdapterBundle.h"
 #include "Gd22AudioCompat.h"
 #include "Gd22PointerCompat.h"
 #include "Gd22StepPlan.h"
@@ -45,6 +46,10 @@ public:
     void setPhaseCallback(core::Gd22Phase phase,
                           core::Gd22SimulationPipeline::Callback callback);
     void clearPhaseCallbacks();
+
+    // Owns the adapter bundle for as long as its callbacks are installed.
+    // Providers must reference verified live game objects/state.
+    bool installGameplayAdapters(gameplay::Gd22GameplayAdapterBundle::Providers providers);
 
     // Render adapters submit post-transform NDC positions and positive
     // view-space depth. This bridge deliberately does not infer depth from
@@ -227,6 +232,7 @@ private:
     Gd22PointerCompat _pointerCompat{_nodeBindings};
     compat::CocosNodeTreeCompat<ax::Node> _nodeTree{_nodeBindings};
     core::Gd22SimulationPipeline::PhaseCallbacks _callbacks{};
+    gameplay::Gd22GameplayAdapterBundle _gameplayAdapters{};
     DeltaProvider _deltaProvider;
     TimewarpProvider _timewarpProvider;
     renderdata::MotionDepthProvider _motionDepth;

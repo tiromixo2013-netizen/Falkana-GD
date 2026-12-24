@@ -1,6 +1,8 @@
 #include "Gd22081VulkanResourceStore.h"
 
 #include "axmol/rhi/GraphicsCore.h"
+#include <cstring>
+#include <new>
 
 namespace falkana::engine {
 
@@ -27,6 +29,14 @@ bool Gd22081VulkanResourceStore::createBuffer(
     if (!created)
         return false;
 
+    std::vector<std::byte> shadow;
+    try {
+        shadow.resize(size);
+        if (initialData) std::memcpy(shadow.data(), initialData, size);
+    } catch (const std::bad_alloc&) {
+        created->release();
+        return false;
+    }
     ax::rhi::Buffer* previous = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -39,6 +49,7 @@ bool Gd22081VulkanResourceStore::createBuffer(
         }
         bufferTypes_[name] = type;
         bufferUsages_[name] = usage;
+        bufferShadows_[name] = std::move(shadow);
     }
     if (previous)
         previous->release();
@@ -70,10 +81,13 @@ bool Gd22081VulkanResourceStore::updateBufferSubData(
         return false;
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = buffers_.find(name);
-    if (it == buffers_.end() || offset > it->second->getSize() ||
-        size > it->second->getSize() - offset)
+    const auto shadow = bufferShadows_.find(name);
+    if (it == buffers_.end() || shadow == bufferShadows_.end() ||
+        offset > it->second->getSize() || size > it->second->getSize() - offset ||
+        offset > shadow->second.size() || size > shadow->second.size() - offset)
         return false;
     it->second->updateSubData(data, offset, size);
+    std::memcpy(shadow->second.data() + offset, data, size);
     return true;
 }
 
@@ -90,6 +104,7 @@ bool Gd22081VulkanResourceStore::deleteBuffer(std::uint32_t name) {
         buffers_.erase(it);
         bufferTypes_.erase(name);
         bufferUsages_.erase(name);
+        bufferShadows_.erase(name);
     }
     resource->release();
     return true;
@@ -99,6 +114,23 @@ ax::rhi::Buffer* Gd22081VulkanResourceStore::findBuffer(std::uint32_t name) cons
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = buffers_.find(name);
     return it == buffers_.end() ? nullptr : it->second;
+}
+
+bool Gd22081VulkanResourceStore::copyBufferBytes(
+    std::uint32_t name, std::size_t offset, std::size_t size,
+    std::vector<std::byte>& output) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = bufferShadows_.find(name);
+    if (it == bufferShadows_.end() || offset > it->second.size() ||
+        size > it->second.size() - offset)
+        return false;
+    try {
+        output.assign(it->second.begin() + static_cast<std::ptrdiff_t>(offset),
+                      it->second.begin() + static_cast<std::ptrdiff_t>(offset + size));
+        return true;
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
 }
 
 bool Gd22081VulkanResourceStore::createTexture(
@@ -162,6 +194,16 @@ bool Gd22081VulkanResourceStore::updateCompressedTexture(
         layer >= it->second->getArraySize())
         return false;
     it->second->updateCompressedData(data, width, height, dataSize, level, layer);
+    return true;
+}
+
+bool Gd22081VulkanResourceStore::updateTextureSampler(
+    std::uint32_t name, const ax::rhi::SamplerDesc& desc) {
+    if (name == 0) return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = textures_.find(name);
+    if (it == textures_.end()) return false;
+    it->second->updateSamplerDesc(desc);
     return true;
 }
 
@@ -237,6 +279,7 @@ void Gd22081VulkanResourceStore::clear() {
         textures.swap(textures_);
         bufferTypes_.clear();
         bufferUsages_.clear();
+        bufferShadows_.clear();
     }
     for (auto& [name, resource] : buffers)
         if (resource) resource->release();

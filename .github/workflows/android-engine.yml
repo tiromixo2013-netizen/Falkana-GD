@@ -1,12 +1,12 @@
 name: Falkana Android Engine CI
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 on:
   push:
-    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice, touch-audio-compat]
+    branches: [falkana-core, gd22-original-physics-adapter, compat-object-lifetime-slice, touch-audio-compat, shader-spirv-axs-bridge]
     paths:
       - 'CMakeLists.txt'
       - 'cmake/**'
@@ -16,6 +16,7 @@ on:
       - 'Core/**'
       - 'EngineAdapter/**'
       - 'Mods/API/**'
+      - 'tools/**'
       - 'proj.android/**'
       - '.github/workflows/**'
   pull_request:
@@ -54,16 +55,46 @@ jobs:
           submodules: recursive
 
       - name: Download and verify original Geometry Dash 2.2081 APK assets
+        env:
+          GH_TOKEN: ${{ secrets.FALKANA_ASSETS_TOKEN }}
+          EXPECTED_SHA256: 51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0
         run: |
           set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "Missing repository secret FALKANA_ASSETS_TOKEN"; exit 2; }
           mkdir -p "$RUNNER_TEMP/original"
-          curl --location --retry 4 --retry-all-errors --fail --silent --show-error \
-            'https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1' \
-            -o "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk"
-          echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  $RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" | sha256sum -c -
+          gh release download gd-2.2081-original \
+            --repo "tiromixo2013-netizen/Falkana-GD-Assets" \
+            --pattern "Geometry_Dash_2.2081.apk" \
+            --dir "$RUNNER_TEMP/original"
+          echo "$EXPECTED_SHA256  $RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" | sha256sum -c -
           python3 tools/prepare_original_gd_assets.py \
             --apk "$RUNNER_TEMP/original/Geometry_Dash_2.2081.apk" \
             --destination Content
+
+      - name: Install pinned Arm ASTC Encoder
+        env:
+          ASTCENC_SHA256: c98cb38b979a0d3464d1d445e7b485f7356457cdbc5d9c4bc9450f9ce45ebf73
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/ARM-software/astc-encoder/releases/download/5.4.0/astcenc-5.4.0-linux-x64.zip" -o "$RUNNER_TEMP/astcenc.zip"
+          echo "$ASTCENC_SHA256  $RUNNER_TEMP/astcenc.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/astcenc"
+          unzip -q "$RUNNER_TEMP/astcenc.zip" -d "$RUNNER_TEMP/astcenc"
+          ASTCENC_BIN="$(find "$RUNNER_TEMP/astcenc" -type f -name 'astcenc-sse4.1' -perm -u+x | head -n 1)"
+          test -n "$ASTCENC_BIN"
+          echo "ASTCENC_BIN=$ASTCENC_BIN" >> "$GITHUB_ENV"
+          "$ASTCENC_BIN" -version
+
+      - name: Convert original PNG/JPEG textures to ASTC 6x6 PVR
+        run: |
+          python3 tools/convert_textures_to_astc.py \
+            --input-dir Content \
+            --encoder "$ASTCENC_BIN" \
+            --block 6x6 \
+            --quality=-fastest \
+            --remove-originals \
+            --report Content/.astc-conversion.json
+          python3 tools/test_convert_textures_to_astc.py
 
       - name: Prepare upstream Git object format
         run: git config --global --unset init.defaultObjectFormat
@@ -150,9 +181,9 @@ jobs:
           required = (
               'assets/levels/1.txt',
               'assets/GJ_GameSheet.plist',
-              'assets/GJ_GameSheet.png',
+              'assets/GJ_GameSheet.astc.pvr',
               'assets/GJ_GameSheet02.plist',
-              'assets/GJ_GameSheet02.png',
+              'assets/GJ_GameSheet02.astc.pvr',
           )
           for apk in apks:
               with zipfile.ZipFile(apk) as archive:
@@ -160,7 +191,10 @@ jobs:
                   missing = [name for name in required if name not in names]
                   if missing:
                       raise SystemExit(f'{apk}: missing original GD resources: {missing}')
-                  print(f'{apk}: verified original level and both sprite atlases')
+                  leftovers = [name for name in names if name.startswith('assets/') and name.lower().endswith(('.png', '.jpg', '.jpeg'))]
+              if leftovers:
+                  raise SystemExit(f'{apk}: original uncompressed image assets remain: {leftovers[:20]}')
+              print(f'{apk}: verified original level and ASTC-only sprite atlases; no PNG/JPEG assets remain')
           PY
 
       - name: Verify Vulkan-only ELF and APK native boundary
@@ -191,6 +225,47 @@ jobs:
                           check=True)
               print(f'{apk}: Vulkan-only native ELF boundary verified')
           PY
+
+      - name: Verify exported GLES ABI thunks
+        run: |
+          set -euo pipefail
+          ELF="build/android-vk/Falkana/libFalkana.so"
+          if [ ! -f "$ELF" ]; then ELF="$(find build/android-vk -name libFalkana.so -type f | head -n 1)"; fi
+          test -n "$ELF"
+          python3 tools/verify_gles_abi_exports.py --elf "$ELF"
+
+      - name: Export standalone Falkana ARM64 shared library
+        run: |
+          set -euo pipefail
+          mkdir -p dist/native
+          python3 - <<'PY'
+          import glob, os, zipfile
+          apks = glob.glob('proj.android/app/build/outputs/apk/**/*.apk', recursive=True)
+          if not apks:
+              raise SystemExit('No APKs available to export the native library')
+          exported = False
+          for apk in apks:
+              with zipfile.ZipFile(apk) as archive:
+                  name = 'lib/arm64-v8a/libFalkana.so'
+                  if name not in archive.namelist():
+                      raise SystemExit(f'{apk}: missing {name}')
+                  out = os.path.join('dist/native', os.path.basename(apk) + '.libFalkana.so')
+                  with open(out, 'wb') as target:
+                      target.write(archive.read(name))
+                  print(f'Exported {out}: {os.path.getsize(out)} bytes')
+                  exported = True
+          if not exported:
+              raise SystemExit('No standalone Falkana library was exported')
+          PY
+          sha256sum dist/native/* > dist/native/SHA256SUMS.txt
+
+      - name: Upload standalone Falkana ARM64 library
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-native-library-arm64-vulkan
+          path: dist/native/*
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload Falkana APK
         uses: actions/upload-artifact@v4

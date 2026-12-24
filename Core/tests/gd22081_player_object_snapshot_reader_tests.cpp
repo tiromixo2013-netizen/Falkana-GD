@@ -27,6 +27,10 @@ int main() {
     putFlag(PlayerObjectField::FallingFlagB40, 1);
     putFlag(PlayerObjectField::FallingFlag99c, 0);
     putFlag(PlayerObjectField::FallingFlag549, 1);
+    putFlag(PlayerObjectField::IsShip, 0);
+    putFlag(PlayerObjectField::IsBird, 1);
+    putFlag(PlayerObjectField::IsSwing, 0);
+    putFlag(PlayerObjectField::GroundStickBlocked, 1);
 
     PlayerObjectPhysicsSnapshot snapshot{};
     assert(PlayerObjectSnapshotReader::readPhysics(
@@ -42,6 +46,90 @@ int main() {
     assert(snapshot.fallingFlagB40);
     assert(!snapshot.fallingFlag99c);
     assert(snapshot.fallingFlag549);
+    assert(snapshot.playerIsMovingUp());
+    snapshot.gravityFlipped = false;
+    assert(!snapshot.playerIsMovingUp());
+    snapshot.yVelocity = 3.25;
+    assert(snapshot.playerIsMovingUp());
+    snapshot.yVelocity = 0.0;
+    assert(!snapshot.playerIsMovingUp());
+    snapshot.yVelocity = -3.25;
+    snapshot.gravityFlipped = true;
+
+    PlayerObjectFlyingSnapshot flying{};
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.ship);
+    assert(flying.bird);
+    assert(!flying.swing);
+    assert(!flying.flag99c);
+    assert(flying.isFlying());
+    assert(flying.canStickToGround()); // Non-ship/non-swing modes ignore 0x95e.
+    assert(flying.activeMode() == 5);
+    assert(!flying.isInBasicMode());
+
+    putFlag(PlayerObjectField::IsBird, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.activeMode() == 6);
+    assert(flying.isInBasicMode());
+    assert(flying.isInNormalMode());
+
+    // The native isInNormalMode predicate independently excludes raw flag 0x995.
+    putFlag(PlayerObjectField::ModeFlag995, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.modeFlag995);
+    assert(!flying.isInNormalMode());
+    putFlag(PlayerObjectField::ModeFlag995, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.isInNormalMode());
+    putFlag(PlayerObjectField::ModeFlag993, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.activeMode() == 16);
+    assert(flying.isInBasicMode());
+    assert(!flying.isInNormalMode());
+    putFlag(PlayerObjectField::ModeFlag993, 0);
+    putFlag(PlayerObjectField::ModeFlag996, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.activeMode() == 33);
+    assert(!flying.isInBasicMode());
+    assert(!flying.isInNormalMode());
+    putFlag(PlayerObjectField::ModeFlag996, 0);
+    putFlag(PlayerObjectField::IsBird, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+
+    putFlag(PlayerObjectField::IsShip, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.canStickToGround());
+    putFlag(PlayerObjectField::IsShip, 0);
+    putFlag(PlayerObjectField::IsSwing, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.canStickToGround());
+    putFlag(PlayerObjectField::GroundStickBlocked, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.canStickToGround());
+    putFlag(PlayerObjectField::IsSwing, 0);
+
+    // Each original mode flag is independently represented; all false means
+    // the exact binary predicate is false.
+    putFlag(PlayerObjectField::IsBird, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(!flying.isFlying());
+
+    // Truncated reads preserve the caller's existing snapshot.
+    flying.swing = true;
+    assert(!PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), offsetOf(PlayerObjectField::IsSwing)}, flying));
+    assert(flying.swing);
 
     // A truncated original object must fail closed and preserve caller output.
     PlayerObjectPhysicsSnapshot unchanged{};

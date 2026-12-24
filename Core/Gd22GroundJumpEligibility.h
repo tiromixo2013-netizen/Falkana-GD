@@ -19,6 +19,12 @@ struct Gd22GroundJumpInput {
     bool dashing{false};
     bool platformer{false};
     bool platformerSlideGatePassed{true};
+    // updateJump() clears onGround on these platformer slope angles.
+    bool onSlope{false};
+    float slopeAngleRadians{0.0f};
+    // Required for the 40..80 degree ice-slope branch; unknown fails closed.
+    bool currentSlopeIceStateKnown{false};
+    bool currentSlopeIsIceBlock{false};
     bool spider{false};
 };
 

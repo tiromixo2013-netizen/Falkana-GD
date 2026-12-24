@@ -1,6 +1,21 @@
 #include "Gd22CollisionCandidateFilter.h"
 
 namespace falkana::gameplay {
+namespace {
+
+// Native collisionCheckObjects() uses four inclusive comparisons on CCRect
+// edges. Do not reuse ObjectCollision::intersects(), which intentionally uses
+// strict overlap for other gameplay systems and rejects edge-touch contacts.
+bool gd22OriginalInclusiveAabbOverlap(const Rect& player, const Rect& object) noexcept {
+    const double playerMaxX = player.x + player.width;
+    const double playerMaxY = player.y + player.height;
+    const double objectMaxX = object.x + object.width;
+    const double objectMaxY = object.y + object.height;
+    return object.x <= playerMaxX && player.x <= objectMaxX &&
+           object.y <= playerMaxY && player.y <= objectMaxY;
+}
+
+} // namespace
 
 Gd22CollisionCandidateResult Gd22CollisionCandidateFilter::evaluate(
     const Gd22CollisionCandidateInput& input) noexcept {
@@ -25,7 +40,7 @@ Gd22CollisionCandidateResult Gd22CollisionCandidateFilter::evaluate(
     if (input.objectRadius <= 0.0) {
         const Rect& objectBounds = usesAdjustedBounds
             ? input.adjustedObjectBounds : input.objectBounds;
-        if (!ObjectCollision::intersects(input.playerBounds, objectBounds))
+        if (!gd22OriginalInclusiveAabbOverlap(input.playerBounds, objectBounds))
             return {Status::Rejected, Reason::BoundsMiss, usesAdjustedBounds};
     } else if (!input.circleCollision) {
         return {Status::Rejected, Reason::CircleMiss, false};
@@ -42,6 +57,11 @@ Gd22CollisionCandidateResult Gd22CollisionCandidateFilter::evaluate(
 
     if (!input.canTouchObject)
         return {Status::Rejected, Reason::TouchGate, usesAdjustedBounds};
+
+    // collisionCheckObjects() routes these two types to a distinct secondary
+    // per-frame vector only after all candidate and canTouchObject gates pass.
+    if (input.objectType == 2 || input.objectType == 0x2f)
+        return {Status::DeferredToSecondaryObjectPass, Reason::None, usesAdjustedBounds};
 
     return {Status::Accepted, Reason::None, usesAdjustedBounds};
 }

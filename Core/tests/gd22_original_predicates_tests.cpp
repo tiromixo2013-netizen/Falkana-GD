@@ -25,6 +25,21 @@ int main() {
     assert(!Gd22OriginalPredicates::playerIsFallingBugged(
         {0.4, 0.5, false, true, false, false, false, false}));
 
+    assert(Gd22OriginalPredicates::playerIsMovingUp(1.0, false));
+    assert(!Gd22OriginalPredicates::playerIsMovingUp(-1.0, false));
+    assert(Gd22OriginalPredicates::playerIsMovingUp(-1.0, true));
+    assert(!Gd22OriginalPredicates::playerIsMovingUp(1.0, true));
+    assert(!Gd22OriginalPredicates::playerIsMovingUp(0.0, false));
+    assert(!Gd22OriginalPredicates::playerIsMovingUp(0.0, true));
+
+    assert(Gd22OriginalPredicates::activeMode({true, false, false, false, false, false}) == 5);
+    assert(Gd22OriginalPredicates::activeMode({false, false, false, false, true, false}) == 16);
+    assert(Gd22OriginalPredicates::activeMode({false, false, false, false, false, false}) == 6);
+    assert(Gd22OriginalPredicates::activeMode({false, false, false, false, false, true}) == 33);
+    assert(!Gd22OriginalPredicates::isInBasicMode({true, false, false, false, true, false}));
+    assert(Gd22OriginalPredicates::isInBasicMode({false, false, false, false, true, true}));
+    assert(!Gd22OriginalPredicates::isInBasicMode({false, false, false, false, false, true}));
+
     // Any of the four original mode/state flags routes through the helper.
     assert(Gd22OriginalPredicates::playerIsFallingBugged(
         {0.4, 0.5, true, false, true, false, false, false}));

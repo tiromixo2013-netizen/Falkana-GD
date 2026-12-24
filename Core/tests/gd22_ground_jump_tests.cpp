@@ -50,5 +50,31 @@ int main() {
     if (Gd22GroundJumpEligibility::evaluate(input) !=
         GroundJumpRoute::None) return 9;
 
+    // Decompiled PlayerObject::updateJump: platformer slopes at >=80 degrees
+    // block the ground-jump route; >=40 degrees also blocks on ice slopes.
+    input.jumpBuffered = true;
+    input.onSlope = true;
+    input.slopeAngleRadians = 80.0f / 57.296f;
+    if (Gd22GroundJumpEligibility::evaluate(input) !=
+        GroundJumpRoute::None) return 10;
+
+    input.slopeAngleRadians = 50.0f / 57.296f;
+    input.currentSlopeIceStateKnown = true;
+    input.currentSlopeIsIceBlock = false;
+    if (Gd22GroundJumpEligibility::evaluate(input) !=
+        GroundJumpRoute::StandardJump) return 11;
+
+    input.currentSlopeIsIceBlock = true;
+    if (Gd22GroundJumpEligibility::evaluate(input) !=
+        GroundJumpRoute::None) return 12;
+
+    input.currentSlopeIceStateKnown = false;
+    if (Gd22GroundJumpEligibility::evaluate(input) !=
+        GroundJumpRoute::None) return 13;
+
+    input.platformer = false;
+    if (Gd22GroundJumpEligibility::evaluate(input) !=
+        GroundJumpRoute::StandardJump) return 14;
+
     return 0;
 }

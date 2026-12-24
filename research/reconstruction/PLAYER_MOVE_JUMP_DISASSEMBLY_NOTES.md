@@ -67,3 +67,9 @@ Observed helper calls include:
 ## Reconstruction boundary
 
 This evidence is sufficient to begin typed field mapping and translate the arithmetic/control-flow in slices. It is not a substitute for a complete instruction-by-instruction semantic reconstruction. In particular, do not infer a single generic jump impulse or movement acceleration from the helper list; preserve mode-specific branches and exact constants as each basic block is decoded and tested.
+
+## Small exact helper slice now ported
+
+- PlayerObject::playerIsFalling(float): ELF VA 0x006252d0 (Ghidra 0x007252d0). It compares vertical velocity against the supplied float threshold; gravity-flipped mode reverses the comparison as `-threshold < velocity`.
+- PlayerObject::playerIsFallingBugged(): ELF VA 0x00625304 (Ghidra 0x00725304). It has a collision-aware branch using twice the double field at +0x7a8, and a separate branch that preserves the original float-vs-double precision asymmetry and optional sign inversion from +0xa69.
+- Added typed C++ functions in player_fall_predicates.hpp/.cpp with regression cases for normal gravity, flipped gravity, inverted extent and collision-aware threshold selection. The raw byte flags remain represented as explicit semantic inputs until the complete PlayerObject field map is finished.

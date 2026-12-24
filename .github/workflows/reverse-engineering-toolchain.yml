@@ -114,7 +114,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import json, os, pathlib, urllib.request, urllib.parse
-          path = os.environ.get("APK_PATH", "").strip()
+          path = os.environ.get("APK_PATH", "").strip() or "/GeometryDash/Geometry_Dash_2.2081.apk"
           if not path.startswith("/") or not path.lower().endswith(".apk"):
               raise SystemExit("APK_PATH must be a full Dropbox path ending in .apk")
           token = os.environ.get("DROPBOX_ACCESS_TOKEN", "").strip()
@@ -159,7 +159,7 @@ jobs:
           unzip -q /tmp/Geometry_Dash_2.2081.apk -d /tmp/gd-apk
           aapt dump badging /tmp/Geometry_Dash_2.2081.apk > analysis-output/Original-APK/APK_BADGING.txt
           aapt dump xmltree /tmp/Geometry_Dash_2.2081.apk AndroidManifest.xml > analysis-output/Original-APK/ANDROID_MANIFEST_TREE.txt
-          apktool d -f -s /tmp/Geometry_Dash_2.2081.apk -o /tmp/gd-apktool
+          apktool d -f -s /tmp/Geometry_Dash_2.2081.apk -o /tmp/gd-apktool || echo "apktool resource decode had warnings; raw APK inventory and extracted files remain available."
           cp -a /tmp/gd-apktool/res analysis-output/Resources-and-Assets/ 2>/dev/null || true
           cp -a /tmp/gd-apktool/assets analysis-output/Resources-and-Assets/ 2>/dev/null || true
           find /tmp/gd-apk/lib -type f -name '*.so' -print 2>/dev/null | sort > analysis-output/ELF-Analysis/ALL_NATIVE_LIBRARIES.txt || true

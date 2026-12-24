@@ -9,6 +9,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp
   src/gameplay/player_boundary_collision.cpp
+  src/gameplay/player_object_collision.cpp
 )
 target_include_directories(falkana_gameplay PUBLIC include)
 target_compile_features(falkana_gameplay PUBLIC cxx_std_17)
@@ -45,4 +46,8 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_boundary_collision_tests tests/gameplay/player_boundary_collision_tests.cpp)
   target_link_libraries(falkana_player_boundary_collision_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_boundary_collision_tests COMMAND falkana_player_boundary_collision_tests)
+
+  add_executable(falkana_player_object_collision_tests tests/gameplay/player_object_collision_tests.cpp)
+  target_link_libraries(falkana_player_object_collision_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_object_collision_tests COMMAND falkana_player_object_collision_tests)
 endif()

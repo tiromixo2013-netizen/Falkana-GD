@@ -53,6 +53,7 @@ int main() {
     assert(PlayerCollisionContacts::setYVelocity(-3.14159, 1000.0) == -3.142);
     assert(PlayerCollisionContacts::setYVelocity(3.0005, 1000.0) == 3.001);
     assert(PlayerCollisionContacts::setYVelocity(-3.0005, 1000.0) == -3.001);
+    assert(PlayerCollisionContacts::setYVelocity(3.14159) == 3.142);
     assert(PlayerCollisionContacts::addToYVelocity(1.25, 0.125, 1000.0) == 1.375);
     return 0;
 }

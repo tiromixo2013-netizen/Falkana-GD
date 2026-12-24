@@ -14,6 +14,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/game_layer_frame_step.cpp
   src/gameplay/game_layer_substep_planner.cpp
   src/gameplay/state_trigger_queue.cpp
+  src/gameplay/game_layer_simulation_runner.cpp
 )
 target_include_directories(falkana_gameplay PUBLIC include)
 target_compile_features(falkana_gameplay PUBLIC cxx_std_17)
@@ -71,6 +72,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_state_trigger_queue_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_state_trigger_queue_tests COMMAND falkana_state_trigger_queue_tests)
 
+  add_executable(falkana_game_layer_simulation_runner_tests tests/gameplay/game_layer_simulation_runner_tests.cpp)
+  target_link_libraries(falkana_game_layer_simulation_runner_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_game_layer_simulation_runner_tests COMMAND falkana_game_layer_simulation_runner_tests)
+
   # Release builds define NDEBUG; keep assert-based regression checks active.
   foreach(test_target IN ITEMS
       falkana_gameplay_tests
@@ -84,7 +89,8 @@ if(FALKANA_BUILD_TESTS)
       falkana_game_layer_move_actions_tests
       falkana_game_layer_frame_step_tests
       falkana_game_layer_substep_planner_tests
-      falkana_state_trigger_queue_tests)
+      falkana_state_trigger_queue_tests
+      falkana_game_layer_simulation_runner_tests)
     target_compile_options(${test_target} PRIVATE -UNDEBUG)
   endforeach()
 endif()

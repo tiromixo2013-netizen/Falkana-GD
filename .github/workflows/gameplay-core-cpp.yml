@@ -35,12 +35,12 @@ jobs:
       - name: Clang-Tidy all compiled gameplay translation units
         shell: bash
         run: |
-          mapfile -d '' CPP_FILES < <(find src tests -type f \\( -name '*.cpp' -o -name '*.cc' -o -name '*.cxx' \\) -print0)
+          mapfile -d '' CPP_FILES < <(find src tests -type f \( -name '*.cpp' -o -name '*.cc' -o -name '*.cxx' \) -print0)
           if [ "${#CPP_FILES[@]}" -eq 0 ]; then
             echo "No C++ translation units found."
             exit 1
           fi
-          printf 'Analyzing %s C++ translation units\\n' "${#CPP_FILES[@]}"
+          printf 'Analyzing %s C++ translation units\n' "${#CPP_FILES[@]}"
           clang-tidy -p build "${CPP_FILES[@]}"
 
       - name: Build

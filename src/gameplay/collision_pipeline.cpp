@@ -37,10 +37,29 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
 }
 
 void GroundContactSystem::hit(GroundContactState& state,
-                              const CollisionCandidate* object) noexcept {
-    state.lastGroundObjectId = object ? object->body.id : 0;
+                              const CollisionCandidate* object,
+                              bool param2,
+                              const GroundContactCallbacks& callbacks) noexcept {
+    // The original reads a signed 16-bit GameObject field at +0x3e6.
+    const std::uint32_t objectId = object ? object->body.id : 0;
+    state.lastGroundObjectId = objectId;
     state.hasGroundObject = object != nullptr;
+    state.fieldAf8 = false;
     state.verticalVelocity = 0.0f;
-    state.grounded = true;
+    state.fieldAe9 = false;
+
+    if (callbacks.playerIsFalling && callbacks.gameEventTriggered) {
+        if (callbacks.playerIsFalling(-14.0f)) callbacks.gameEventTriggered(5, objectId);
+        else if (callbacks.playerIsFalling(-8.0f)) callbacks.gameEventTriggered(4, objectId);
+        else if (callbacks.playerIsFalling(-4.0f)) callbacks.gameEventTriggered(3, objectId);
+        else if (callbacks.playerIsFalling(-1.0f))
+            callbacks.gameEventTriggered(state.field9e4 ? 1 : 2, objectId);
+    }
+
+    // Directly observed state writes near the end of PlayerObject::hitGround.
+    state.field9e4 = true;
+    state.fieldA01 = !param2;
+    state.field7c8 = true;
+    state.fieldAac = 2;
 }
 } // namespace falkana::gameplay

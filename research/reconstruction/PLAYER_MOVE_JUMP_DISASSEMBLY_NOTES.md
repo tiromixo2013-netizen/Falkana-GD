@@ -73,3 +73,12 @@ This evidence is sufficient to begin typed field mapping and translate the arith
 - PlayerObject::playerIsFalling(float): ELF VA 0x006252d0 (Ghidra 0x007252d0). It compares vertical velocity against the supplied float threshold; gravity-flipped mode reverses the comparison as `-threshold < velocity`.
 - PlayerObject::playerIsFallingBugged(): ELF VA 0x00625304 (Ghidra 0x00725304). It has a collision-aware branch using twice the double field at +0x7a8, and a separate branch that preserves the original float-vs-double precision asymmetry and optional sign inversion from +0xa69.
 - Added typed C++ functions in player_fall_predicates.hpp/.cpp with regression cases for normal gravity, flipped gravity, inverted extent and collision-aware threshold selection. The raw byte flags remain represented as explicit semantic inputs until the complete PlayerObject field map is finished.
+
+
+## Exact vertical-velocity quantization helper
+
+- `PlayerObject::setYVelocity(double)`: ELF VA 0x00622AD0 (Ghidra 0x00722AD0). Raw ARM64 instructions show `FCVTZS w1,d0`, conversion back to double, fractional subtraction, multiplication by the literal at ELF VA 0x00622B00, `FRINTA`, division by the same literal, addition, and store to `this + 0x978`.
+- The literal at ELF VA 0x00622B00 is a double exactly equal to 1000.0.
+- `FRINTA` rounds to nearest with ties away from zero. Therefore 3.14159 becomes 3.142 and -3.14159 becomes -3.142; truncating fractional thousandths was not faithful.
+- `PlayerObject::addToYVelocity(double)` at ELF VA 0x00622B10 adds to the current double at +0x978 and branches directly to `setYVelocity`.
+- The C++ `PlayerCollisionContacts::setYVelocity/addToYVelocity` implementation now reproduces this quantization, with the recovered 1000.0 scale as its default.

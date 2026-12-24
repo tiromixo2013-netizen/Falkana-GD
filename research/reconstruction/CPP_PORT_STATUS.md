@@ -3,10 +3,13 @@
 ## Implemented and CI-verified
 - `include/falkana/gameplay/physics.hpp` / `src/gameplay/physics.cpp`: typed engine-independent player state, bounded substep motion scaffold, callback seams for jump/move, AABB detection and response, OBB SAT overlap and bounds.
 - `include/falkana/gameplay/collision_pipeline.hpp` / `src/gameplay/collision_pipeline.cpp`: candidate filtering, deferred object queue, AABB/circle/OBB callback gates, touch callback and ground-contact state/event adapter.
+- `include/falkana/gameplay/player_collision_contacts.hpp` / `src/gameplay/player_collision_contacts.cpp`: typed ports of `updateCollideTop/Bottom/Left/Right`, the direction dispatcher `updateCollide`, and the velocity quantization behavior in `setYVelocity` / `addToYVelocity`. The binary precision constant `DAT_00722b00` is injected as `precisionScale`, not guessed.
 - `include/falkana/gameplay/player_update.hpp` / `src/gameplay/player_update.cpp`: typed orchestration port of the confirmed `PlayerObject::update(float)` sequence: capture previous position, clear frame displacement, call jump update, mode-dependent vertical-physics callback, optional move update, position-delta application, jump-variable update, then state-variable update.
-- `tests/gameplay/physics_tests.cpp`, `tests/gameplay/collision_pipeline_tests.cpp`, and `tests/gameplay/player_update_tests.cpp`: separate standalone test executables; the new player test asserts callback ordering and delta scaling.
+- `tests/gameplay/physics_tests.cpp`, `tests/gameplay/collision_pipeline_tests.cpp`, and `tests/gameplay/player_update_tests.cpp`, and `tests/gameplay/player_collision_contacts_tests.cpp`: standalone regression tests; the new player test asserts callback ordering and delta scaling.
 - `.clang-tidy` enables `clang-analyzer-*`, `bugprone-*`, and `performance-*`; CI discovers and analyzes every `.cpp` translation unit under `src/` and `tests/`, while `HeaderFilterRegex` includes project headers under `include/`, `src/`, and `tests/`.
 - No Cocos headers or runtime calls are required by this core.
+
+The player-contact batch adds four more recovered routines plus the dispatcher and velocity helpers; its dedicated test checks gravity-dependent extrema, object tracking, collision callback IDs, and truncation behavior. The original decompiler sources are retained in the APK-analysis artifact.
 
 Latest CI verification: workflow run #24 (tested checkout `f65a63c9`); Clang-Tidy analyzed all 6 compiled C++ translation units with no remaining diagnostics, the static library and test executables built, and CTest passed 3/3. The earlier run #19 also verified the initial Clang-Tidy integration. The test suite covers the current standalone gameplay, collision, and player-update ports.
 

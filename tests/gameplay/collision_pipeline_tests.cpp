@@ -8,7 +8,7 @@ int main() {
     CollisionCandidate special{{4,{{100,100},{110,110}},true,true},0x19};
     special.specialRectType19=true;
     CollisionQuery q{{{1,1},{2,2}},{{1.5f,1.5f},{1,1},0},false};
-    int deferred=0, specialRectCalls=0;
+    int deferred=0, specialRectCalls=0, ordinaryRectCalls=0;
     CollisionCallbacks cb;
     cb.queueDeferred=[&](const CollisionCandidate&){++deferred;};
     cb.collisionBounds=[&](const CollisionCandidate& candidate) {
@@ -16,11 +16,12 @@ int main() {
             ++specialRectCalls;
             return Aabb{{0,0},{3,3}};
         }
+        ++ordinaryRectCalls;
         return candidate.body.bounds;
     };
     auto found=CollisionCandidatePipeline::collect(q,{solid,skipType,defer,special},cb);
     assert(found.size()==2 && found[0]->body.id==1 && found[1]->body.id==4);
-    assert(deferred==1 && specialRectCalls==1);
+    assert(deferred==1 && specialRectCalls==1 && ordinaryRectCalls==0);
 
     GroundContactState state; state.verticalVelocity=-12;
     int eventId=0;

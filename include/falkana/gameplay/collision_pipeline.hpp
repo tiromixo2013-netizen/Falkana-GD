@@ -1,6 +1,7 @@
 #pragma once
 #include "falkana/gameplay/physics.hpp"
 #include <functional>
+#include <cstddef>
 #include <vector>
 
 namespace falkana::gameplay {
@@ -41,6 +42,25 @@ public:
     [[nodiscard]] static std::vector<const CollisionCandidate*> collect(
         const CollisionQuery&, const std::vector<CollisionCandidate>&,
         const CollisionCallbacks&);
+};
+
+// Preserves the original immediate-candidate reverse traversal and bounds refresh seam.
+// Deferred object types (0 and 0x15) remain owned by the separate special-candidate path.
+struct CollisionImmediatePassCallbacks {
+    std::function<bool(const CollisionCandidate&, const CollisionQuery&)> canResolve;
+    std::function<void(const CollisionCandidate&)> resolve;
+    std::function<void(CollisionQuery&)> refreshPlayerBounds;
+};
+struct CollisionImmediatePassResult {
+    std::size_t collected{};
+    std::size_t resolved{};
+};
+class CollisionImmediatePass {
+public:
+    [[nodiscard]] static CollisionImmediatePassResult run(
+        CollisionQuery query, const std::vector<CollisionCandidate>& objects,
+        const CollisionCallbacks& collectionCallbacks,
+        const CollisionImmediatePassCallbacks& passCallbacks);
 };
 
 struct GroundContactState {

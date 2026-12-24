@@ -103,26 +103,39 @@ jobs:
           print("Installed", release["tag_name"], "at", ghidra)
           PY
 
-      - name: Download original APK from Dropbox shared link (verified, GitHub fallback)
+      - name: Download original APK from Dropbox shared link (verified, authenticated GitHub fallback)
+        env:
+          GH_ASSETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
         run: |
           set -euo pipefail
           expected="51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
           dropbox_url="https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&st=3jxld2vf&dl=1"
-          github_url="https://github.com/tiromixo2013-netizen/Falkana-GD-Assets/releases/download/gd-2.2081-original/Geometry_Dash_2.2081.apk"
+          assets_api="https://api.github.com/repos/tiromixo2013-netizen/Falkana-GD-Assets/releases/tags/gd-2.2081-original"
           if curl --fail --location --retry 2 --retry-delay 2 "$dropbox_url" -o /tmp/Geometry_Dash_2.2081.apk; then
             actual="$(sha256sum /tmp/Geometry_Dash_2.2081.apk | cut -d' ' -f1)"
             if [ "$actual" != "$expected" ]; then
-              echo "Dropbox download checksum mismatch; trying verified GitHub mirror."
+              echo "Dropbox download checksum mismatch; trying authenticated GitHub mirror."
               rm -f /tmp/Geometry_Dash_2.2081.apk
             else
               echo "Dropbox APK download SHA-256 verified."
             fi
           else
-            echo "Dropbox download failed; trying verified GitHub mirror."
+            echo "Dropbox download failed; trying authenticated GitHub mirror."
             rm -f /tmp/Geometry_Dash_2.2081.apk
           fi
           if [ ! -s /tmp/Geometry_Dash_2.2081.apk ]; then
-            curl --fail --location --retry 3 --retry-delay 2 "$github_url" -o /tmp/Geometry_Dash_2.2081.apk
+            test -n "${GH_ASSETS_TOKEN:-}" || { echo "GH_SECRETS_TOKEN is missing in Falkana-GD Actions secrets."; exit 1; }
+            asset_id="$(curl --fail --silent --show-error \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_ASSETS_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "$assets_api" | \
+              jq -er '.assets[] | select(.name=="Geometry_Dash_2.2081.apk") | .id')"
+            curl --fail --location --retry 3 --retry-delay 2 \
+              -H "Accept: application/octet-stream" \
+              -H "Authorization: Bearer $GH_ASSETS_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/tiromixo2013-netizen/Falkana-GD-Assets/releases/assets/$asset_id" \
+              -o /tmp/Geometry_Dash_2.2081.apk
           fi
           echo "$expected  /tmp/Geometry_Dash_2.2081.apk" | sha256sum --check
           ls -lh /tmp/Geometry_Dash_2.2081.apk

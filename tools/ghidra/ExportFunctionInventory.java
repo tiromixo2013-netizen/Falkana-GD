@@ -43,7 +43,18 @@ public class ExportFunctionInventory extends ghidra.app.script.GhidraScript {
                 String outputName = "";
                 if (decompileAll) {
                     DecompileResults result = decomp.decompileFunction(fn, 60, monitor);
-                    if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+                    boolean ok = result != null && result.decompileCompleted() && result.getDecompiledFunction() != null;
+                    if (!ok && !monitor.isCancelled()) {
+                        String firstError = result == null ? "null decompile result" : result.getErrorMessage();
+                        println("RETRYING in fresh decompiler at " + entry + " (" + name + "): " + firstError);
+                        decomp.dispose();
+                        decomp = new DecompInterface();
+                        decomp.openProgram(currentProgram);
+                        result = decomp.decompileFunction(fn, 90, monitor);
+                        ok = result != null && result.decompileCompleted() && result.getDecompiledFunction() != null;
+                        if (ok) println("RETRY SUCCEEDED at " + entry + " (" + name + ")");
+                    }
+                    if (ok) {
                         outputName = "0x" + Long.toHexString(fn.getEntryPoint().getOffset()) + ".c";
                         Files.write(cDir.resolve(outputName), result.getDecompiledFunction().getC().getBytes(StandardCharsets.UTF_8));
                         status = "success";

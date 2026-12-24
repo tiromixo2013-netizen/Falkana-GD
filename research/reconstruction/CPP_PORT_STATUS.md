@@ -95,3 +95,11 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Added `PLAYER_UPDATE_JUMP_RECONSTRUCTION.md`: instruction-level branch map for `PlayerObject::updateJump(float)`, exact original ELF literal values, helper call inventory, mode/flying split, gravity-flip path, and jump/event side-effect regions.
 - The updateJump file is an evidence/reconstruction document only. It does not claim a complete C++ translation. The next implementation slice is the non-flying vertical-velocity branch, followed by the flying branch and event/rotation side effects.
 - Current port remains an engine-independent gameplay-core library. No complete updateJump/updateMove parity, Axmol link, Android APK, Vulkan rendering, or device validation is claimed.
+
+
+## Velocity quantizer correction from raw ARM64 (2026-12-25)
+
+- A direct `llvm-objdump` inspection of the original ELF at VA 0x00622AD0 showed that `PlayerObject::setYVelocity` uses `FCVTZS w1,d0` (signed 32-bit truncation/saturation), then `FRINTA` on the fractional remainder multiplied by a double literal at ELF VA 0x00622B00.
+- The literal is exactly 1000.0. `FRINTA` means nearest integer with halfway cases away from zero; the earlier C++ truncation of fractional thousandths was incorrect and has now been corrected.
+- `gameplay_constants.hpp` now defines `kPlayerVelocityPrecisionScale = 1000.0`; the API uses it by default while retaining an explicit override for isolated tests.
+- Regression tests now expect 3.14159 -> 3.142 and -3.14159 -> -3.142, plus positive and negative half-way cases. The updated code is awaiting CI verification.

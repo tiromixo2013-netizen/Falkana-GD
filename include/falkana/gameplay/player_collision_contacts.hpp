@@ -54,8 +54,9 @@ public:
                        std::uint32_t objectId,
                        const PlayerCollisionContactCallbacks& = {});
 
-    // setYVelocity rounds toward zero at the recovered binary's precision scale.
-    // The scale is injected because DAT_00722b00 must be recovered, not guessed.
+    // The original setYVelocity uses FCVTZS for the integer part, then FRINTA
+    // (nearest, ties away from zero) on the fractional part times the scale.
+    // The binary scale is 1000.0; it remains explicit for testability.
     static double setYVelocity(double value, double precisionScale);
     static double addToYVelocity(double current, double amount,
                                  double precisionScale);

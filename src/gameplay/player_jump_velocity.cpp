@@ -6,16 +6,11 @@ namespace falkana::gameplay {
 
 double PlayerJumpVelocityMath::addScaledNegativeDelta(
     double currentVerticalVelocity,
-    float scaleRegisterS8,
-    float frameDeltaS11,
-    int flipMod,
-    float branchScaleS10,
+    const PlayerJumpVelocityStep& step,
     double precisionScale) {
-    // Keep each intermediate as float: the original instructions are FMUL S,
-    // followed by FNEG S and only then FCVT D before addToYVelocity.
-    float scaled = scaleRegisterS8 * frameDeltaS11;
-    scaled = scaled * static_cast<float>(flipMod);
-    scaled = scaled * branchScaleS10;
+    float scaled = step.scaleRegisterS8 * step.frameDeltaS11;
+    scaled = scaled * static_cast<float>(step.flipMod);
+    scaled = scaled * step.branchScaleS10;
     const float negativeDelta = -scaled;
 
     return PlayerCollisionContacts::addToYVelocity(

@@ -218,7 +218,7 @@ jobs:
               -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
               -postScript "ExportFunctionInventory" \
               "$out" "$DECOMPILE_ALL" \
-              -postScript "ExportGameplayDisassembly" "$out/disassembly" \\
+              -postScript "ExportGameplayDisassembly" "$out/disassembly" \
               -postScript "ExportGameplayConstants" "$out/constants"
             test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
             if [ "$DECOMPILE_ALL" = "true" ]; then

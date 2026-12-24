@@ -66,7 +66,7 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 ## Game-layer substep planner (CI pending)
 - Added `GameLayerSubstepPlanner` as a typed utility for the recovered substep-count formula: modified delta × explicit recovered scale constant ÷ `min(baseFrameInterval, 1)` × 4, truncation, and minimum count of one.
 - It divides caller-supplied frame, normalized, and movement deltas by the computed count, with the observed button-sensitive half-step represented explicitly.
-- The original binary scale constant is recovered as a double 60.0 at VA 0x0099e930 and is now the input's default. Exact upstream delta normalization and the per-substep button decision remain caller inputs; invalid values are rejected. This is not yet bit-exact timing parity.
+- The original binary scale constant is recovered as a double 60.0 at ELF VA 0x0089e930 (Ghidra address 0x0099e930) and is now the input's default. Exact upstream delta normalization and the per-substep button decision remain caller inputs; invalid values are rejected. This is not yet bit-exact timing parity.
 - Dedicated tests cover truncation/minimum count, interval clamping, button half-steps, and invalid inputs. CI verification is pending.
 
 
@@ -83,6 +83,6 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 ## Verified original gameplay timing constant and movement disassembly (2026-12-24)
 - Successful full-analysis run: GitHub Actions run 51678545484; artifact ID 17808611257.
-- GJBaseGameLayer::update(float) reads the 64-bit double at VA 0x0099e930; the exported little-endian bytes decode to 60.0. Adjacent values decode as float 75.0 at +8, 0.1 at +12, and 0.9 at +16.
+- GJBaseGameLayer::update(float) reads the 64-bit double at ELF VA 0x0089e930; Ghidra reports the same location as 0x0099e930 because its imported memory map is shifted by +0x100000. The exported little-endian bytes decode to 60.0. Adjacent values decode as float 75.0 at +8, 0.1 at +12, and 0.9 at +16.
 - Added gameplay_constants.hpp with kGameLayerSubstepScaleConstant = 60.0; GameLayerSubstepInputs::recoveredScaleConstant now defaults to it. A regression test verifies that a 0.5 s modified delta and 0.5 s base interval produce 240 substeps under the recovered formula.
-- The same artifact contains raw ARM64 instruction listings for PlayerObject::updateMove(float) at VA 0x0072B290 (5,224-byte body) and PlayerObject::updateJump(float) at VA 0x00734C40 (4,224-byte body), plus gravity, ring and spider helper disassemblies. These functions now await semantic reconstruction and C++ implementation, not export.
+- The same artifact contains raw ARM64 instruction listings for PlayerObject::updateMove(float) at ELF VA 0x0062B290 (Ghidra address 0x0072B290; 5,224-byte body) and PlayerObject::updateJump(float) at ELF VA 0x00634C40 (Ghidra address 0x00734C40; 4,224-byte body), plus gravity, ring and spider helper disassemblies. These functions now await semantic reconstruction and C++ implementation, not export.

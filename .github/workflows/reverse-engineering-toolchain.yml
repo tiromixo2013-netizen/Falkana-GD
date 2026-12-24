@@ -103,51 +103,13 @@ jobs:
           print("Installed", release["tag_name"], "at", ghidra)
           PY
 
-      - name: Download the complete APK from Dropbox using repository secrets
-        env:
-          APK_PATH: ${{ inputs.dropbox_apk_path }}
-          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
-          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
-          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
-          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+      - name: Download original APK from verified GitHub release mirror
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os, pathlib, urllib.request, urllib.parse
-          path = os.environ.get("APK_PATH", "").strip() or "/GeometryDash/Geometry_Dash_2.2081.apk"
-          if not path.startswith("/") or not path.lower().endswith(".apk"):
-              raise SystemExit("APK_PATH must be a full Dropbox path ending in .apk")
-          token = os.environ.get("DROPBOX_ACCESS_TOKEN", "").strip()
-          if not token:
-              refresh = os.environ.get("DROPBOX_REFRESH_TOKEN", "").strip()
-              key = os.environ.get("DROPBOX_APP_KEY", "").strip()
-              secret = os.environ.get("DROPBOX_APP_SECRET", "").strip()
-              if not (refresh and key and secret):
-                  raise SystemExit("Dropbox auth secrets missing: provide DROPBOX_ACCESS_TOKEN, or DROPBOX_REFRESH_TOKEN + DROPBOX_APP_KEY + DROPBOX_APP_SECRET.")
-              data = urllib.parse.urlencode({"grant_type":"refresh_token","refresh_token":refresh}).encode()
-              req = urllib.request.Request("https://api.dropbox.com/oauth2/token", data=data)
-              req.add_header("Authorization", "Basic " + __import__("base64").b64encode((key+":"+secret).encode()).decode())
-              req.add_header("Content-Type", "application/x-www-form-urlencoded")
-              with urllib.request.urlopen(req, timeout=60) as r:
-                  token = json.load(r)["access_token"]
-          req = urllib.request.Request("https://content.dropboxapi.com/2/files/download")
-          req.add_header("Authorization", "Bearer " + token)
-          req.add_header("Dropbox-API-Arg", json.dumps({"path":path}))
-          target = pathlib.Path("/tmp/Geometry_Dash_2.2081.apk")
-          with urllib.request.urlopen(req, timeout=300) as src, target.open("wb") as dst:
-              while True:
-                  block = src.read(1024*1024)
-                  if not block: break
-                  dst.write(block)
-          import hashlib
-          h = hashlib.sha256(target.read_bytes()).hexdigest()
-          expected = "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
-          if h != expected:
-              target.unlink(missing_ok=True)
-              raise SystemExit("APK SHA-256 mismatch; refusing to analyze an unexpected file.")
-          print("APK downloaded and SHA-256 verified:", target.stat().st_size, "bytes")
-          print("SHA-256:", h)
-          PY
+          url="https://github.com/tiromixo2013-netizen/Falkana-GD-Assets/releases/download/gd-2.2081-original/Geometry_Dash_2.2081.apk"
+          curl --fail --location --retry 3 --retry-delay 2 "$url" -o /tmp/Geometry_Dash_2.2081.apk
+          echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  /tmp/Geometry_Dash_2.2081.apk" | sha256sum --check
+          ls -lh /tmp/Geometry_Dash_2.2081.apk
 
       - name: Inventory and extract the complete APK
         run: |
@@ -212,8 +174,9 @@ jobs:
           printf 'Workflow run: %s\nCommit: %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > analysis-output/RUN_INFO.txt
           zip -qr "/tmp/Falkana-GD-APK-Analysis-${GITHUB_RUN_ID}.zip" analysis-output
 
-      - name: Upload analysis archive to Dropbox
+      - name: Upload analysis archive to Dropbox when credentials are valid
         if: always()
+        continue-on-error: true
         env:
           DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
@@ -229,7 +192,7 @@ jobs:
               key=os.environ.get("DROPBOX_APP_KEY","").strip()
               secret=os.environ.get("DROPBOX_APP_SECRET","").strip()
               if not (refresh and key and secret):
-                  raise SystemExit("Dropbox credentials unavailable for results upload.")
+                  raise SystemExit("Dropbox upload skipped: valid access token or refresh-token/app credentials are not configured.")
               data=urllib.parse.urlencode({"grant_type":"refresh_token","refresh_token":refresh}).encode()
               req=urllib.request.Request("https://api.dropbox.com/oauth2/token",data=data)
               req.add_header("Authorization","Basic "+base64.b64encode((key+":"+secret).encode()).decode())

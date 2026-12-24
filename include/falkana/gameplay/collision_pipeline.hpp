@@ -27,6 +27,8 @@ struct CollisionQuery {
 
 struct CollisionCallbacks {
     std::function<bool(const CollisionCandidate&)> canCollide;
+    // Supplies the engine-selected collision rectangle; required for exact type-0x19 handling.
+    std::function<Aabb(const CollisionCandidate&)> collisionBounds;
     std::function<bool(const CollisionCandidate&)> circleOverlap;
     std::function<bool(const CollisionCandidate&)> canTouch;
     std::function<void(const CollisionCandidate&)> queueDeferred;

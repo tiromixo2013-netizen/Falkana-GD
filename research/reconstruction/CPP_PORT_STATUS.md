@@ -49,7 +49,9 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 - `updateLastGroundObject` (`0x007232fc`) now has a typed C++ port. It preserves null-input no-op behavior, records the object handle, and resets each corresponding timer to 2 only when its original object flag is set.
 
-## Latest collision orchestration addition (CI pending)
+## Latest collision and gameplay orchestration additions (CI pending)
 - Added `CollisionImmediatePass` as a narrow adapter around the already recovered candidate collector. It traverses the collected immediate candidates in reverse order, rechecks eligibility against the current player query through an engine callback, resolves the candidate, then requests refreshed player bounds before continuing.
 - Deferred object types 0 and 0x15 remain in the separate deferred queue; this addition does not claim to implement their special-resolution pass or the complete `checkCollisions` routine.
-- Regression coverage asserts reverse order and bounds-refresh sequencing. Latest CI run #61 (run ID 51675627095) is pending; do not treat this addition as verified until that run completes.
+- Regression coverage asserts reverse order and bounds-refresh sequencing. The test suite now explicitly undefines `NDEBUG` for test executables so Release builds execute `assert` checks. A test fixture was corrected to keep candidate storage alive, and ground-event threshold predicates were corrected after assertions exposed the mistakes.
+- Added `GameLayerMoveActionStep` (`include/falkana/gameplay/game_layer_move_actions.hpp` / `src/gameplay/game_layer_move_actions.cpp`) as a callback coordinator preserving the recovered `processMoveActionsStep` order: queued command marking, dynamic-object actions before/after transforms, transforms, rotations, move actions, player/advanced/general follow actions, area actions, then dual-player changed-object quick updates. Its regression test checks order and dual-player gating. This does not port the internals of those subsystems.
+- Workflow checkout is now pinned to the triggering commit SHA for reproducible CI. Latest comprehensive CI run #71 (run ID 51676198903) is pending; it should cover the collision pass, active Release assertions, and move-action coordinator. Do not treat these latest additions as verified until it completes.

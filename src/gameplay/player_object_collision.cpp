@@ -16,6 +16,35 @@ float overlapY(const Aabb& a, const Aabb& b) noexcept {
 }
 }
 
+SlopeSupportProbeResult PlayerObjectCollisionResolver::probeSlopeSupport(
+    const Aabb& playerCurrent, const Aabb& playerPrevious,
+    const std::vector<SlopeSupportCandidate>& candidates,
+    const std::function<float(std::uint32_t, const Aabb&)>& slopeYAtPlayer,
+    float epsilon) noexcept {
+    SlopeSupportProbeResult result{};
+    if (!finiteBox(playerCurrent) || !finiteBox(playerPrevious) ||
+        !std::isfinite(epsilon) || epsilon < 0.0f || !slopeYAtPlayer) return result;
+    for (const auto& candidate : candidates) {
+        if (!candidate.modeEligible || !finiteBox(candidate.currentBounds) ||
+            !finiteBox(candidate.previousBounds)) continue;
+        if (!candidate.currentBounds.overlaps(playerCurrent) ||
+            !candidate.previousBounds.overlaps(playerPrevious)) continue;
+        const float slopeY=slopeYAtPlayer(candidate.objectId,playerCurrent);
+        if (!std::isfinite(slopeY)) continue;
+        const bool belowTop = slopeY-epsilon <= playerCurrent.min.y;
+        const bool aboveBottom = slopeY+epsilon >= playerCurrent.max.y;
+        result.found=true;
+        result.floorTop=candidate.slopeFloorTop;
+        result.trackedCandidate=candidate.trackedObject;
+        result.objectId=candidate.objectId;
+        result.slopeY=slopeY;
+        // Prefer a candidate whose slope surface lies within the player's
+        // vertical span; retain the first source-order candidate otherwise.
+        if (belowTop && aboveBottom) break;
+    }
+    return result;
+}
+
 PlayerObjectCollisionResult PlayerObjectCollisionResolver::resolve(
     PlayerObjectCollisionState& state, const PlayerObjectCollisionFrame& frame,
     std::uint32_t objectId, const PlayerObjectCollisionCallbacks& callbacks) noexcept {

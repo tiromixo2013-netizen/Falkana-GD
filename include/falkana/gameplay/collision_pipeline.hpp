@@ -44,13 +44,23 @@ public:
 struct GroundContactState {
     std::uint32_t lastGroundObjectId{};
     bool hasGroundObject{};
-    bool grounded{};
+    bool fieldAe9{};
+    bool fieldAf8{};
+    bool field9e4{};
+    bool fieldA01{};
+    bool field7c8{};
+    int fieldAac{};
     float verticalVelocity{};
+};
+struct GroundContactCallbacks {
+    // Mirrors the original playerIsFalling(-14/-8/-4/-1) checks and gameEventTriggered.
+    std::function<bool(float)> playerIsFalling;
+    std::function<void(int eventId, std::uint32_t objectId)> gameEventTriggered;
 };
 class GroundContactSystem {
 public:
-    // Recovered hitGround core: records object ID (0 for null), clears Y velocity,
-    // and marks the player grounded. Presentation/events stay in engine adapters.
-    static void hit(GroundContactState&, const CollisionCandidate* object) noexcept;
+    // param2 is the original hitGround bool; it controls the flip/landing state.
+    static void hit(GroundContactState&, const CollisionCandidate* object,
+                    bool param2, const GroundContactCallbacks& callbacks = {}) noexcept;
 };
 } // namespace falkana::gameplay

@@ -46,7 +46,7 @@ PlayerObjectCollisionResult PlayerObjectCollisionResolver::resolve(
     const bool crossedSupport = g < 0.0f
         ? (previousSupport >= o0.max.y && currentSupport <= objectSupport)
         : (previousSupport <= o0.min.y && currentSupport >= objectSupport);
-    const bool movingIntoSupport = g*relativeDy < 0.0f || g*relativeVy < 0.0f;
+    const bool movingIntoSupport = g*relativeDy > 0.0f || g*relativeVy > 0.0f;
 
     const float previousHead = g < 0.0f ? p0.max.y : p0.min.y;
     const float currentHead  = g < 0.0f ? p1.max.y : p1.min.y;

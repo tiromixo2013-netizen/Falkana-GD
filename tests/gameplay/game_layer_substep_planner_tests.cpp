@@ -6,6 +6,18 @@
 using namespace falkana::gameplay;
 
 int main() {
+    // The default must use the original binary's recovered double at 0x0099e930.
+    GameLayerSubstepInputs original;
+    original.modifiedDeltaSeconds = 0.5;
+    original.baseFrameInterval = 0.5;
+    original.frameDelta = 0.5;
+    original.normalizedDelta = 2.0;
+    original.movementDelta = 6.0;
+    auto originalPlan = GameLayerSubstepPlanner::plan(original);
+    assert(original.recoveredScaleConstant == 60.0);
+    assert(originalPlan.valid && originalPlan.count == 240);
+    assert(std::abs(originalPlan.frameDeltaPerStep - (0.5 / 240.0)) < 1e-12);
+
     GameLayerSubstepInputs in;
     in.modifiedDeltaSeconds = 0.5;
     in.baseFrameInterval = 0.5;

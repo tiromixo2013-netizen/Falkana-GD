@@ -6,6 +6,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/collision_pipeline.cpp
   src/gameplay/player_update.cpp
   src/gameplay/player_collision_contacts.cpp
+  src/gameplay/player_modifiers.cpp
 )
 target_include_directories(falkana_gameplay PUBLIC include)
 target_compile_features(falkana_gameplay PUBLIC cxx_std_17)
@@ -30,4 +31,8 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_collision_contacts_tests tests/gameplay/player_collision_contacts_tests.cpp)
   target_link_libraries(falkana_player_collision_contacts_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_collision_contacts_tests COMMAND falkana_player_collision_contacts_tests)
+
+  add_executable(falkana_player_modifiers_tests tests/gameplay/player_modifiers_tests.cpp)
+  target_link_libraries(falkana_player_modifiers_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_modifiers_tests COMMAND falkana_player_modifiers_tests)
 endif()

@@ -77,5 +77,5 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 ## Simulation runner integration (CI pending)
 - Added `GameLayerSimulationRunner` to connect the substep planner to `GameLayerFrameStep`. It rejects invalid plans and executes the recovered frame-step callback sequence once per planned substep, setting `firstSubstep` only for the first iteration.
-- The runner passes the planner's per-step `frameDelta` to the frame-step coordinator. The other planned delta channels remain available in `GameLayerSubstepPlan` but are not yet threaded through callbacks; exact normalization and the binary scale constant remain unresolved.
+- The runner passes per-step `frameDelta` to the frame-step coordinator and exposes `frameDelta`, `normalizedDelta`, and `movementDelta` through `applySubstepDeltas` for the host player/move systems. The original numeric scale constant and exact upstream normalization formulas remain unresolved.
 - Added regression coverage for repeated execution and invalid input rejection.

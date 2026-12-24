@@ -41,6 +41,15 @@ int main() {
     r=PlayerObjectCollisionResolver::resolve(hazard,f,44,cb);
     assert(r.hazardTriggered && hazard.dead && deaths==1);
 
+    const std::vector<SlopeSupportCandidate> slopes{
+        {51,{{0,0},{10,10}},{{0,0},{10,10}},true,true,false},
+        {52,{{20,20},{30,30}},{{20,20},{30,30}},false,true,true}
+    };
+    auto slope=PlayerObjectCollisionResolver::probeSlopeSupport(
+        {{2,2},{8,8}},{{2,2},{8,8}},slopes,
+        [](std::uint32_t id,const Aabb&){ return id==51 ? 5.0f : 25.0f; });
+    assert(slope.found && slope.objectId==51 && slope.floorTop && slope.slopeY==5.0f);
+
     PlayerObjectCollisionFrame invalid=f;
     invalid.gravityDirection=0.0f;
     r=PlayerObjectCollisionResolver::resolve(hazard,invalid,44,cb);

@@ -1,13 +1,23 @@
 cmake_minimum_required(VERSION 3.16)
 project(FalkanaGameplayCore LANGUAGES CXX)
-add_library(falkana_gameplay STATIC src/gameplay/physics.cpp src/gameplay/collision_pipeline.cpp)
+
+add_library(falkana_gameplay STATIC
+  src/gameplay/physics.cpp
+  src/gameplay/collision_pipeline.cpp
+)
 target_include_directories(falkana_gameplay PUBLIC include)
 target_compile_features(falkana_gameplay PUBLIC cxx_std_17)
 target_compile_options(falkana_gameplay PRIVATE -Wall -Wextra -Wpedantic)
+
 option(FALKANA_BUILD_TESTS "Build standalone gameplay-core tests" ON)
 if(FALKANA_BUILD_TESTS)
   enable_testing()
-  add_executable(falkana_gameplay_tests tests/gameplay/physics_tests.cpp tests/gameplay/collision_pipeline_tests.cpp)
+
+  add_executable(falkana_gameplay_tests tests/gameplay/physics_tests.cpp)
   target_link_libraries(falkana_gameplay_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_gameplay_tests COMMAND falkana_gameplay_tests)
+
+  add_executable(falkana_collision_tests tests/gameplay/collision_pipeline_tests.cpp)
+  target_link_libraries(falkana_collision_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_collision_tests COMMAND falkana_collision_tests)
 endif()

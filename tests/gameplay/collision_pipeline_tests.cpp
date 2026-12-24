@@ -23,6 +23,18 @@ int main() {
     assert(found.size()==2 && found[0]->body.id==1 && found[1]->body.id==4);
     assert(deferred==1 && specialRectCalls==1 && ordinaryRectCalls==0);
 
+    CollisionCandidate later{{5,{{0,0},{10,10}},true,true},1};
+    CollisionCandidate earlier{{6,{{0,0},{10,10}},true,true},1};
+    std::vector<int> order;
+    CollisionImmediatePassCallbacks pass;
+    pass.resolve=[&](const CollisionCandidate& candidate) {
+        order.push_back(static_cast<int>(candidate.body.id));
+    };
+    pass.refreshPlayerBounds=[&](CollisionQuery&) { order.push_back(-1); };
+    auto passResult=CollisionImmediatePass::run(q,{later,earlier},cb,pass);
+    assert(passResult.collected==2 && passResult.resolved==2);
+    assert((order==std::vector<int>{6,-1,5,-1}));
+
     GroundContactState state; state.verticalVelocity=-12;
     int eventId=0;
     GroundContactCallbacks callbacks;

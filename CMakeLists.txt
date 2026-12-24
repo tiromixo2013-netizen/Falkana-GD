@@ -50,4 +50,17 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_object_collision_tests tests/gameplay/player_object_collision_tests.cpp)
   target_link_libraries(falkana_player_object_collision_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_object_collision_tests COMMAND falkana_player_object_collision_tests)
+
+  # Release builds define NDEBUG; keep assert-based regression checks active.
+  foreach(test_target IN ITEMS
+      falkana_gameplay_tests
+      falkana_collision_tests
+      falkana_player_update_tests
+      falkana_player_collision_contacts_tests
+      falkana_player_modifiers_tests
+      falkana_ground_object_state_tests
+      falkana_player_boundary_collision_tests
+      falkana_player_object_collision_tests)
+    target_compile_options(${test_target} PRIVATE -UNDEBUG)
+  endforeach()
 endif()

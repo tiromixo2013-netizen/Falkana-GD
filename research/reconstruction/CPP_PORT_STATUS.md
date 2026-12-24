@@ -68,3 +68,8 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - It divides caller-supplied frame, normalized, and movement deltas by the computed count, with the observed button-sensitive half-step represented explicitly.
 - The unresolved binary scale constant and exact upstream delta normalization remain caller inputs; invalid values are rejected. This is not yet bit-exact timing parity.
 - Dedicated tests cover truncation/minimum count, interval clamping, button half-steps, and invalid inputs. CI verification is pending.
+
+
+## State-trigger queue cleanup (CI pending)
+- Added `StateTriggerQueue::removeExpired` to port the ordered-prefix removal in `GJGameState::processStateTriggers` (`0x0095699C`). The comparison is strict: entries are removed only when `entry.triggerIndex < currentStateIndex`; equal-index entries remain queued.
+- The test covers prefix removal, equality retention, empty queues and repeated cleanup. This does not implement trigger execution or insertion semantics.

@@ -6,59 +6,59 @@
 namespace falkana::gameplay {
 
 void PlayerCollisionContacts::updateTop(
-    PlayerCollisionContactState& state, double coordinate, std::uint32_t objectId,
+    PlayerCollisionContactState& state, const PlayerCollisionContact& contact,
     const PlayerCollisionContactCallbacks& callbacks) {
     const double previous = state.topCoordinate;
     if (previous == 0.0) {
-        state.topCoordinate = coordinate;
+        state.topCoordinate = contact.coordinate;
     } else if (state.gravitySign >= 0.0) {
-        state.topCoordinate = std::min(previous, coordinate);
+        state.topCoordinate = std::min(previous, contact.coordinate);
     } else {
-        state.topCoordinate = std::max(previous, coordinate);
+        state.topCoordinate = std::max(previous, contact.coordinate);
     }
-    if (objectId != 0U && callbacks.storeCollision) {
+    if (contact.objectId != 0U && callbacks.storeCollision) {
         callbacks.storeCollision(0U);
     }
 }
 
 void PlayerCollisionContacts::updateBottom(
-    PlayerCollisionContactState& state, double coordinate, std::uint32_t objectId,
+    PlayerCollisionContactState& state, const PlayerCollisionContact& contact,
     const PlayerCollisionContactCallbacks& callbacks) {
     const double previous = state.bottomCoordinate;
     if (previous == 0.0) {
-        state.bottomCoordinate = coordinate;
+        state.bottomCoordinate = contact.coordinate;
     } else if (state.gravitySign >= 0.0) {
-        state.bottomCoordinate = std::max(previous, coordinate);
+        state.bottomCoordinate = std::max(previous, contact.coordinate);
     } else {
-        state.bottomCoordinate = std::min(previous, coordinate);
+        state.bottomCoordinate = std::min(previous, contact.coordinate);
     }
-    if (objectId != 0U && callbacks.storeCollision) {
+    if (contact.objectId != 0U && callbacks.storeCollision) {
         callbacks.storeCollision(1U);
     }
 }
 
 void PlayerCollisionContacts::updateLeft(
-    PlayerCollisionContactState& state, double coordinate, std::uint32_t objectId,
+    PlayerCollisionContactState& state, const PlayerCollisionContact& contact,
     const PlayerCollisionContactCallbacks& callbacks) {
     const double previous = state.leftCoordinate;
-    state.leftCoordinate = previous != 0.0 && coordinate <= previous
-        ? previous : coordinate;
-    if (objectId != 0U) {
+    state.leftCoordinate = previous != 0.0 && contact.coordinate <= previous
+        ? previous : contact.coordinate;
+    if (contact.objectId != 0U) {
         if (callbacks.storeCollision) callbacks.storeCollision(2U);
-        state.leftObjectId = objectId;
+        state.leftObjectId = contact.objectId;
         state.rightObjectId = 0U;
     }
 }
 
 void PlayerCollisionContacts::updateRight(
-    PlayerCollisionContactState& state, double coordinate, std::uint32_t objectId,
+    PlayerCollisionContactState& state, const PlayerCollisionContact& contact,
     const PlayerCollisionContactCallbacks& callbacks) {
     const double previous = state.rightCoordinate;
-    state.rightCoordinate = previous != 0.0 && previous <= coordinate
-        ? previous : coordinate;
-    if (objectId != 0U) {
+    state.rightCoordinate = previous != 0.0 && previous <= contact.coordinate
+        ? previous : contact.coordinate;
+    if (contact.objectId != 0U) {
         if (callbacks.storeCollision) callbacks.storeCollision(3U);
-        state.rightObjectId = objectId;
+        state.rightObjectId = contact.objectId;
         state.leftObjectId = 0U;
     }
 }
@@ -70,18 +70,16 @@ void PlayerCollisionContacts::update(
     const double halfHeight = static_cast<double>(state.collisionBoxSize.y) * 0.5;
     switch (direction) {
     case PlayerCollisionDirection::Top:
-        updateTop(state, state.position.y + halfHeight * state.gravitySign,
-                  objectId, callbacks);
+        updateTop(state, {state.position.y + halfHeight * state.gravitySign, objectId}, callbacks);
         break;
     case PlayerCollisionDirection::Bottom:
-        updateBottom(state, state.position.y - halfHeight * state.gravitySign,
-                     objectId, callbacks);
+        updateBottom(state, {state.position.y - halfHeight * state.gravitySign, objectId}, callbacks);
         break;
     case PlayerCollisionDirection::Left:
-        updateLeft(state, state.position.x - halfWidth, objectId, callbacks);
+        updateLeft(state, {state.position.x - halfWidth, objectId}, callbacks);
         break;
     case PlayerCollisionDirection::Right:
-        updateRight(state, state.position.x + halfWidth, objectId, callbacks);
+        updateRight(state, {state.position.x + halfWidth, objectId}, callbacks);
         break;
     }
 }

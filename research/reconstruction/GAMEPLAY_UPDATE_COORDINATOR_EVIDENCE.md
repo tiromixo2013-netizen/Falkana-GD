@@ -52,3 +52,7 @@ This order can be ported as a typed callback coordinator without inventing the i
 - Keep `updateMove` (`0x0072B290`) and `updateJump` (`0x00734C40`) as separate instruction-level blockers; do not invent their formulas.
 - Do not collapse the update loop into one player update call: preserve substeps, button-sensitive half-steps, pre/post collision effect hooks, both-player ordering, collision checks, spawn updates, state triggers, and checkpoint/camera hooks.
 - Treat this document as reverse-engineering evidence. No bit-exact parity, Axmol integration, Android build, or device validation is claimed.
+
+## Typed substep planner
+
+`GameLayerSubstepPlanner` now represents the recovered count formula as a typed, engine-independent utility. It accepts the modified delta, base interval, unresolved binary scale constant, and the three already-normalized total deltas as explicit inputs. It truncates the count, clamps it to at least one, uses `min(baseInterval, 1.0)`, and divides the supplied deltas across the count. The button-sensitive option halves each resulting per-step delta. Invalid/non-finite inputs and unsafe count conversion are rejected. Because the numeric binary constant and exact upstream delta normalization are still unknown, callers must supply them; this planner does not claim bit-exact frame timing.

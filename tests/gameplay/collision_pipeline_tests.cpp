@@ -19,7 +19,8 @@ int main() {
         ++ordinaryRectCalls;
         return candidate.body.bounds;
     };
-    auto found=CollisionCandidatePipeline::collect(q,{solid,skipType,defer,special},cb);
+    const std::vector<CollisionCandidate> candidates{solid,skipType,defer,special};
+    auto found=CollisionCandidatePipeline::collect(q,candidates,cb);
     assert(found.size()==2);
     assert(found[0]->body.id==1);
     assert(found[1]->body.id==4);

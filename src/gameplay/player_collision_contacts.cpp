@@ -1,6 +1,9 @@
 #include "falkana/gameplay/player_collision_contacts.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <stdexcept>
 
 namespace falkana::gameplay {
@@ -89,10 +92,17 @@ double PlayerCollisionContacts::setYVelocity(double value, double precisionScale
         precisionScale <= 0.0) {
         throw std::invalid_argument("velocity and precision scale must be finite; scale must be positive");
     }
-    const double integerPart = std::trunc(value);
+    // AArch64 FCVTZS wN,dM truncates toward zero and saturates to int32.
+    const double truncated = std::trunc(value);
+    const double integerPart = std::clamp(
+        truncated,
+        static_cast<double>(std::numeric_limits<std::int32_t>::min()),
+        static_cast<double>(std::numeric_limits<std::int32_t>::max()));
     if (integerPart == value) return value;
-    return integerPart +
-        std::trunc((value - integerPart) * precisionScale) / precisionScale;
+
+    // AArch64 FRINTA rounds to nearest with halfway cases away from zero.
+    const double fractionalUnits = std::round((value - integerPart) * precisionScale);
+    return integerPart + fractionalUnits / precisionScale;
 }
 
 double PlayerCollisionContacts::addToYVelocity(

@@ -87,3 +87,19 @@ The following is a branch map, not a replacement implementation. Addresses are G
 - Map raw offsets to named fields only after confirming each field's role from additional routines/call sites.
 - Keep event dispatch, rotation actions, slope handling, and PlayLayer accounting behind typed callbacks until their engine-facing implementations are ported.
 - No complete `updateJump` C++ implementation is claimed yet. The next code slice should be the non-flying vertical-velocity branch, with instruction-by-instruction tests against the literal constants above; flying mode and jump/event side effects follow separately.
+
+
+## Cross-routine field mapping evidence
+
+The following names are evidence-backed enough for the next typed-field pass; they are not inferred from updateJump alone.
+
+| PlayerObject offset | Working semantic name | Cross-check evidence |
+|---|---|---|
+| +0x978 | vertical velocity | updateJump, update, setYVelocity/getYVelocity |
+| +0xAC8 | platformer horizontal velocity | updateMove and getCurrentXVelocity return this field when +0xB40 is set |
+| +0x9CC | time modifier | copyAttributes passes this float to updateTimeMod |
+| +0x9C8 | player scale modifier | copyAttributes passes `(+0x9C8 != 1.0f)` to togglePlayerScale; scale-sensitive routines branch on it |
+| +0xB54 | player speed multiplier | initialized to 1.0f, copied from checkpoint data at +0x1C0, and multiplied into normal/ball rotation speed and movement/jump calculations |
+| +0x7A8 | falling/collision extent | playerIsFallingBugged and player fall predicate helpers |
+
+These are semantic labels for the fields only. The mode flags and the many state bytes in updateJump still need independent mapping and must not be collapsed into one generic mode enum prematurely.

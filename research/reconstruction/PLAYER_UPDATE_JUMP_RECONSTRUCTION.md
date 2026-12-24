@@ -76,7 +76,7 @@ The following is a branch map, not a replacement implementation. Addresses are G
 - `playerIsFallingBugged()`: ELF VA 0x00625304. Has the collision-aware threshold branch and the separate float/double precision-asymmetric branch.
 - `isFlying()`: returns true when any of +0x991, +0x992, +0x994, +0x99C is set.
 - `flipMod()`: returns +1 normally and -1 when +0x997 is set.
-- `addToYVelocity` delegates to `setYVelocity`; the latter quantizes the resulting double using the binary precision scale `DAT_00722B00`. Keep that precision value injected from the existing port; do not replace it with a guessed decimal.
+- `addToYVelocity` adds to the double at +0x978 and tail-branches to `setYVelocity`. The original `setYVelocity` at ELF VA 0x00622AD0 uses `FCVTZS` (signed 32-bit truncation/saturation) for the integer part, multiplies the fractional remainder by the double literal 1000.0 at ELF VA 0x00622B00, applies `FRINTA` (nearest, ties away from zero), divides by 1000.0, and stores the result at +0x978. The C++ quantizer was corrected to this instruction behavior.
 - `incrementJumps()`: only updates PlayLayer jump accounting when +0x7C4 is set, then sets +0xA58.
 
 ## C++ translation plan and boundaries

@@ -41,3 +41,8 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 ## Build
 `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel 2 && ctest --test-dir build --output-on-failure`
+
+
+### Additional recovered PlayerObject helpers
+- `PlayerModeModifiers::flipMod` and `reverseMod` reproduce the exact `+1/-1` results from the original flag checks (`0x00723f90`, `0x0072447c`).
+- `snapRotation360` ports the recovered threshold/wrap branching from `0x007234bc`; all three binary constants are injected as `RotationSnapConstants` pending extraction, rather than guessed. A separate test exercises the branches with explicit test constants.

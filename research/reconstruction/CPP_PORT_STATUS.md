@@ -3,14 +3,16 @@
 ## Implemented and CI-verified
 - `include/falkana/gameplay/physics.hpp` / `src/gameplay/physics.cpp`: typed engine-independent player state, bounded substep motion scaffold, callback seams for jump/move, AABB detection and response, OBB SAT overlap and bounds.
 - `include/falkana/gameplay/collision_pipeline.hpp` / `src/gameplay/collision_pipeline.cpp`: candidate filtering, deferred object queue, AABB/circle/OBB callback gates, touch callback and ground-contact state/event adapter.
-- `tests/gameplay/physics_tests.cpp` and `tests/gameplay/collision_pipeline_tests.cpp`: separate standalone test executables.
+- `include/falkana/gameplay/player_update.hpp` / `src/gameplay/player_update.cpp`: typed orchestration port of the confirmed `PlayerObject::update(float)` sequence: capture previous position, clear frame displacement, call jump update, mode-dependent vertical-physics callback, optional move update, position-delta application, jump-variable update, then state-variable update.
+- `tests/gameplay/physics_tests.cpp`, `tests/gameplay/collision_pipeline_tests.cpp`, and `tests/gameplay/player_update_tests.cpp`: separate standalone test executables; the new player test asserts callback ordering and delta scaling.
 - No Cocos headers or runtime calls are required by this core.
 
-Latest CI verification: workflow run #11, commit `a13d8be0`; SHA-256 checkout, CMake configure, library build, both test executables and CTest all succeeded.
+Previously verified CI: workflow run #13 succeeded for the collision pipeline. A new CI run is required to verify the added PlayerUpdatePort and third test executable.
 
 ## Recovered original behavior represented in the port
 - Player update ordering and substep constraints are documented in `PLAYER_MOTION_AND_COLLISION_EVIDENCE.md`.
 - The collision candidate pipeline represents recovered filters and geometry gates from `GJBaseGameLayer::collisionCheckObjects`.
+- `PlayerUpdatePort` captures the observed ordering from `PlayerObject::update` at VA `0x0073F4D8`; unknown mode-dependent acceleration and horizontal displacement modifiers remain explicit callbacks rather than guessed constants.
 - Ground-contact adapter represents observed state writes and landing-event threshold checks from `PlayerObject::hitGround`.
 - The C++ code deliberately uses callbacks for engine-specific object eligibility, circle checks, touch behavior and event dispatch.
 

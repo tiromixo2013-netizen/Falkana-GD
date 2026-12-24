@@ -216,7 +216,8 @@ jobs:
               -import "$library" -overwrite -analysisTimeoutPerFile 3600 \
               -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
               -postScript "ExportFunctionInventory" \
-              "$out" "$DECOMPILE_ALL"
+              "$out" "$DECOMPILE_ALL" \
+              -postScript "ExportGameplayDisassembly" "$out/disassembly"
             test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
             if [ "$DECOMPILE_ALL" = "true" ]; then
               test -d "$out/decompiled" || { echo "Missing decompiled output directory for $name."; exit 1; }

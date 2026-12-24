@@ -45,6 +45,23 @@ struct PlayerObjectCollisionCallbacks {
     std::function<void(std::uint32_t)> snapToObject;
 };
 
+struct SlopeSupportCandidate {
+    std::uint32_t objectId{};
+    Aabb currentBounds{};
+    Aabb previousBounds{};
+    bool slopeFloorTop{};
+    bool modeEligible{true};
+    bool trackedObject{};
+};
+
+struct SlopeSupportProbeResult {
+    bool found{};
+    bool floorTop{};
+    bool trackedCandidate{};
+    std::uint32_t objectId{};
+    float slopeY{};
+};
+
 struct PlayerObjectCollisionResult {
     ContactSide side{ContactSide::None};
     bool resolved{};

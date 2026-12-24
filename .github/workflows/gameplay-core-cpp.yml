@@ -5,6 +5,7 @@ on:
     branches:
       - toolchain/reverse-engineering-lab
     paths:
+      - '.clang-tidy'
       - 'CMakeLists.txt'
       - 'include/falkana/gameplay/**'
       - 'src/gameplay/**'
@@ -16,15 +17,26 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
+      - name: Install C++ build and analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ clang-tidy
+
       - name: Initialize SHA-256 repository and checkout source
         run: |
           git init --object-format=sha256
           git remote add origin https://github.com/tiromixo2013-netizen/Falkana-GD.git
           git fetch --depth=1 origin toolchain/reverse-engineering-lab
           git checkout --detach FETCH_HEAD
+
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Clang-Tidy static analysis
+        run: clang-tidy -p build src/gameplay/physics.cpp src/gameplay/collision_pipeline.cpp src/gameplay/player_update.cpp
+
       - name: Build
         run: cmake --build build --parallel 2
+
       - name: Test
         run: ctest --test-dir build --output-on-failure

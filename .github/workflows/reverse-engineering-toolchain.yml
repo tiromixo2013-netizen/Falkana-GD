@@ -107,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           expected="51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
-          dropbox_url="https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1"
+          dropbox_url="https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&st=3jxld2vf&dl=1"
           github_url="https://github.com/tiromixo2013-netizen/Falkana-GD-Assets/releases/download/gd-2.2081-original/Geometry_Dash_2.2081.apk"
           if curl --fail --location --retry 2 --retry-delay 2 "$dropbox_url" -o /tmp/Geometry_Dash_2.2081.apk; then
             actual="$(sha256sum /tmp/Geometry_Dash_2.2081.apk | cut -d' ' -f1)"

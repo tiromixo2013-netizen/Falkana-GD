@@ -1,0 +1,54 @@
+# Gameplay update coordinator evidence
+
+## Sources
+- `GJBaseGameLayer::update(float)`, VA `0x0099D808`, Ghidra output `0x99d808.c` (622 lines).
+- `GJBaseGameLayer::processMoveActionsStep(float, bool)`, VA `0x0099D1B4`, output `0x99d1b4.c`.
+- `GJBaseGameLayer::processCommands(float, bool, bool)`, VA `0x0098CAA0`, output `0x98caa0.c`.
+- `GJGameState::processStateTriggers()`, VA `0x0095699C`, output `0x95699c.c`.
+- `GJBaseGameLayer::updateCollisionBlocks()`, VA `0x00960E4C`, output `0x960e4c.c`.
+
+## Confirmed frame/substep planning
+In the active simulation branch, `update` obtains a modified delta, reads the base frame interval at `this+0x330`, and derives a substep count from the modified delta multiplied by binary constant `DAT_0099e930`, divided by `min(baseInterval, 1.0)`, then multiplied by 4. The float is truncated to an integer and clamped to at least one. The function then distributes the frame delta, normalized delta, and scaled movement delta across that count. A button-sensitive branch halves the per-step deltas when `shouldUseSubstepForButton` returns true.
+
+The numeric value of `DAT_0099e930` and the semantic names for several state flags/offsets are not asserted here; they must be extracted/mapped before claiming exact parity. The planner must accept these as explicit inputs.
+
+## Observed per-step ordering
+The decompiled `update` body establishes this broad order within its simulation loop:
+1. Clear per-step event accumulators and advance internal time values.
+2. On the designated first substep, clear movement/action trees and update spawn-trigger scheduling.
+3. Apply time modifiers and call the game-layer virtual update hook.
+4. Process queued commands; reset touched-ring and collision-log state for each active player.
+5. Call effect-manager pre-collision preparation.
+6. Capture player movement deltas/velocities and prepare move actions.
+7. Run `processMoveActionsStep`, then effect-manager post-move actions.
+8. Call the game-layer post-move virtual hook.
+9. Update player internal actions; run each player's update; call `checkCollisions`; then `PlayerObject::updateSpecial`.
+10. Update spawn objects, rotations, saved positions, portal bounds, and collision-block data as required by the substep mode.
+11. Run effect-manager post-collision work, player-repulsion checks, state-object processing, and `GJGameState::processStateTriggers` on the relevant branch.
+12. Update tween actions, camera, game-layer virtual hooks, checkpoint tests, and other presentation/state hooks.
+
+This is a call-order map, not a replacement implementation. Some branches are gated by raw flags at offsets such as `0x32aa`, `0x32b8`, `0x3250`, and `0x412`; their meanings remain unresolved.
+
+## Independently recovered move-action order
+`processMoveActionsStep` first scans queued move commands and marks valid effect-manager command nodes as active. It then calls, in order:
+1. `processDynamicObjectActions(1, delta)`
+2. `processTransformActions(finalStep)`
+3. `processRotationActions()`
+4. `processDynamicObjectActions(0, delta)`
+5. `processMoveActions()`
+6. `processPlayerFollowActions(delta)`
+7. `processAdvancedFollowActions(delta)`
+8. `processFollowActions()`
+9. `processAreaActions(delta, finalStep)`
+10. In dual-player mode, quick-update each changed object position when the changed-object count is positive.
+
+This order can be ported as a typed callback coordinator without inventing the internal transform/follow algorithms.
+
+## Commands and state-trigger queue
+`processCommands` updates command/replay counters, processes queued buttons, records command timing deltas, and updates replay state. Its branches depend on delta, substep/button flags, and raw game-layer state; counter offsets are not yet named.
+`GJGameState::processStateTriggers` walks an ordered trigger list and removes entries whose stored trigger index is less than or equal to the current state index. This establishes queue cleanup ordering, but not the full trigger execution/creation semantics.
+
+## Porting constraints
+- Keep `updateMove` (`0x0072B290`) and `updateJump` (`0x00734C40`) as separate instruction-level blockers; do not invent their formulas.
+- Do not collapse the update loop into one player update call: preserve substeps, button-sensitive half-steps, pre/post collision effect hooks, both-player ordering, collision checks, spawn updates, state triggers, and checkpoint/camera hooks.
+- Treat this document as reverse-engineering evidence. No bit-exact parity, Axmol integration, Android build, or device validation is claimed.

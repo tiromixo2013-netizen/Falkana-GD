@@ -27,7 +27,7 @@ GameLayerSubstepPlan GameLayerSubstepPlanner::plan(
         inputs.modifiedDeltaSeconds * inputs.recoveredScaleConstant /
         denominator * 4.0;
     if (!std::isfinite(rawCount) ||
-        rawCount > static_cast<double>(std::numeric_limits<std::size_t>::max()))
+        rawCount >= static_cast<double>(std::numeric_limits<std::size_t>::max()))
         return result;
 
     const double truncated = std::trunc(rawCount);

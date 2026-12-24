@@ -125,19 +125,21 @@ The narrow export workflow completed successfully:
 
 The above are raw offset/control-flow facts. Do not rename the OBB axis/projection fields or infer a complete `GameObject` layout from these isolated accesses. In particular, correlate every projection-related read/write across `computeAxes`, `overlaps1Way`, constructors, and object update paths before writing the final typed struct.
 
-## Correction from direct artifact re-audit (important)
+## Correction from direct instruction re-audit — +424 is resolved
 
-A direct line-by-line re-read of artifact `15920117930` found that the earlier projection-field summary must not be treated as a final typed layout:
+The earlier interpretation of the `computeAxes()` loop omitted that the loop increments its axis pointer **before** the projection value is stored. The exact sequence is:
 
-- `computeAxes()` starts its two axis records at receiver offsets `+0x17c` (380) and `+0x184` (388), each 8 bytes apart.
-- Its loop stores a double at `axis-record + 28 decimal`, therefore at receiver offsets `+408` and `+416`.
-- `overlaps1Way()` reads double values at receiver offsets `+416` and `+424`.
+- Axis records begin at receiver offsets `+0x17c` (380) and `+0x184` (388).
+- The pointer is incremented by 8 before `stur d0, [x19, #28]`.
+- Iteration one therefore stores the first double at receiver `+416`.
+- Iteration two stores the second double at receiver `+424`.
+- The loop exits after the second store when the incremented pointer reaches `+0x18c` (396).
 
-The first overlap bound is consistent with the second value written by `computeAxes()`; the second read at `+424` is not explained by the two writes in this function. This may be another adjacent cached field or may require revisiting the object base/record interpretation; do not silently normalize the offsets or claim the struct is understood. Resolve the +424 read by tracing every writer and constructor initialization before porting the SAT test.
+This exactly accounts for both loads in `overlaps1Way()`: the two projection bounds are the doubles at +416 and +424. They are not an unexplained/uninitialized field pair.
 
-The direct re-audit also confirms `calculateWithCenter()` stores four corners at `+0x13c`, `+0x144`, `+0x14c`, and `+0x154`, then calls `computeAxes()` followed by `orderCorners()`.
+Constructor evidence is consistent: `create()` allocates 440 bytes and zeroes the full object, initializes the two axis records, then `init()` calls `calculateWithCenter()`; that calls `computeAxes()` and `orderCorners()`. Every normal created/updated OBB therefore receives both projection-cache writes before collision testing.
 
-This correction supersedes any earlier prose that described the OBB's projection cache as a fully understood pair at +416/+424. Exact machine instructions remain the source of truth.
+The earlier +424 blocker is closed. OBB2D's field layout is sufficiently resolved to begin a typed port, but the SAT branch graph, corner ordering, floating-point edge cases, and integration are still not ported or parity-tested.
 
 ## Porting status and boundary
 
@@ -159,3 +161,15 @@ In `GJBaseGameLayer::collisionCheckObjects` (ELF `0x0088b734`, size 4132), the e
 ## Next action
 
 Do not re-extract the function. Inspect the original OBB constructor/update routines and field writers from the already exported exact-range and symbol/relocation artifacts, then create a typed adapter and differential tests before adding the function to `Gd22VerifiedPhysics`.
+
+## Direct port update — OBB2D::orderCorners
+
+The exact `orderCorners()` body at `0x58d44c` (548 bytes) is now represented by `gd22ObbOrderCorners()` in `Core/Gd22ObbProjection.h`. It selects the upper and lower corner pairs and emits clockwise order. It assumes the exact winding produced by `calculateWithCenter`; it is not a generic point-cloud sorter. Tests cover axis-aligned and equal-height pairs. Non-finite/NaN branch parity and live GameObject integration remain open.
+
+## Direct port update — calculateWithCenter and orderCorners
+
+The exact `calculateWithCenter` body at `0x58d670` (460 bytes) is now translated to `gd22ObbCalculateCorners()`: it computes `cosf/sinf`, scales the two perpendicular axes by half-width/half-height, and constructs the four raw corners in the original winding. `gd22ObbBuildGeometry()` then calls `gd22ObbComputeAxes()` followed by `gd22ObbOrderCorners()`, matching the original call order. Both raw and ordered corners are retained. This does not yet implement object allocation/init or the GameObject dirty/cache update path.
+
+## Direct port update — getBoundingRect
+
+`OBB2D::getBoundingRect()` at `0x58dc94` (256 bytes) is now ported as `gd22ObbGetBoundingRect()`. The source initializes all four extrema to 0.0 and updates minima when the current minimum is zero, so all-negative inputs retain zero as the max X/max Y bound. Falkana deliberately preserves this behavior rather than substituting conventional min/max. Tests cover positive and all-negative corner sets.

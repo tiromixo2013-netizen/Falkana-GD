@@ -18,6 +18,7 @@ struct PlayerObjectFlyingSnapshot final {
     bool flag99c{false};
     bool groundStickBlocked{false};
     bool modeFlag993{false};
+    bool modeFlag995{false};
     bool modeFlag996{false};
 
     // Exact PlayerObject::isFlying() predicate from the 2.2081 ARM64 body:
@@ -42,6 +43,12 @@ struct PlayerObjectFlyingSnapshot final {
     // mode 0x993 or the absence of mode 0x996 qualifies.
     bool isInBasicMode() const noexcept {
         return !isFlying() && (modeFlag993 || !modeFlag996);
+    }
+
+    // Exact PlayerObject::isInNormalMode(): flying, 0x993, 0x995, or 0x996
+    // each excludes normal mode. 0x995 remains a raw flag; its meaning is unknown.
+    bool isInNormalMode() const noexcept {
+        return !isFlying() && !modeFlag993 && !modeFlag995 && !modeFlag996;
     }
 };
 
@@ -80,6 +87,7 @@ public:
             !readFlag(bytes, PlayerObjectField::FallingFlag99c, candidate.flag99c) ||
             !readFlag(bytes, PlayerObjectField::GroundStickBlocked, candidate.groundStickBlocked) ||
             !readFlag(bytes, PlayerObjectField::ModeFlag993, candidate.modeFlag993) ||
+            !readFlag(bytes, PlayerObjectField::ModeFlag995, candidate.modeFlag995) ||
             !readFlag(bytes, PlayerObjectField::ModeFlag996, candidate.modeFlag996)) {
             return false;
         }

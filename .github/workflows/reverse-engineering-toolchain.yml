@@ -180,6 +180,19 @@ jobs:
           test -f "$ANALYZE" || { echo "Ghidra analyzeHeadless script is missing."; exit 1; }
           find "$GHIDRA_HOME" -type f -name "*.sh" -exec chmod u+x {} +
           chmod u+x "$ANALYZE"
+          # Ghidra's native helpers are ELF binaries, not shell scripts.
+          DECOMPILER="$GHIDRA_HOME/Ghidra/Features/Decompiler/os/linux_x86_64/decompile"
+          DEMANGLER="$GHIDRA_HOME/GPL/DemanglerGnu/os/linux_x86_64/demangler_gnu_v2_41"
+          for native_tool in "$DECOMPILER" "$DEMANGLER"; do
+            if [ -f "$native_tool" ]; then
+              chmod u+x "$native_tool"
+              test -x "$native_tool" || { echo "Cannot make native Ghidra tool executable: $native_tool"; exit 1; }
+              ls -l "$native_tool"
+            else
+              echo "Expected Ghidra native helper is missing: $native_tool"
+              exit 1
+            fi
+          done
           test -x "$ANALYZE"
           test -x "$GHIDRA_HOME/support/launch.sh" || { echo "Could not make analyzeHeadless executable."; exit 1; }
           echo "Ghidra executable permissions:"

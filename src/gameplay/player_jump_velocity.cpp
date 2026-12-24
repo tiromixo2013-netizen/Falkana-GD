@@ -10,7 +10,7 @@ double PlayerJumpVelocityMath::addScaledNegativeDelta(
     float frameDeltaS11,
     int flipMod,
     float branchScaleS10,
-    double precisionScale) noexcept {
+    double precisionScale) {
     // Keep each intermediate as float: the original instructions are FMUL S,
     // followed by FNEG S and only then FCVT D before addToYVelocity.
     float scaled = scaleRegisterS8 * frameDeltaS11;

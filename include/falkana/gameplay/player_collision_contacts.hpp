@@ -1,6 +1,7 @@
 #pragma once
 
 #include "falkana/gameplay/physics.hpp"
+#include "falkana/gameplay/gameplay_constants.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -57,9 +58,10 @@ public:
     // The original setYVelocity uses FCVTZS for the integer part, then FRINTA
     // (nearest, ties away from zero) on the fractional part times the scale.
     // The binary scale is 1000.0; it remains explicit for testability.
-    static double setYVelocity(double value, double precisionScale);
+    static double setYVelocity(double value,
+                               double precisionScale = kPlayerVelocityPrecisionScale);
     static double addToYVelocity(double current, double amount,
-                                 double precisionScale);
+                                 double precisionScale = kPlayerVelocityPrecisionScale);
 };
 
 } // namespace falkana::gameplay

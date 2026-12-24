@@ -175,6 +175,7 @@ jobs:
           print("ARM64 shared libraries:",len(rows))
           PY
           cp /tmp/gd-apk/AndroidManifest.xml analysis-output/Original-APK/ 2>/dev/null || true
+          cp /tmp/gd-apk/lib/arm64-v8a/libcocos2dcpp.so analysis-output/ELF-Analysis/ 2>/dev/null || true
 
       - name: Analyze every ARM64 shared library with Ghidra
         env:
@@ -217,7 +218,8 @@ jobs:
               -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
               -postScript "ExportFunctionInventory" \
               "$out" "$DECOMPILE_ALL" \
-              -postScript "ExportGameplayDisassembly" "$out/disassembly"
+              -postScript "ExportGameplayDisassembly" "$out/disassembly" \\
+              -postScript "ExportGameplayConstants" "$out/constants"
             test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
             if [ "$DECOMPILE_ALL" = "true" ]; then
               test -d "$out/decompiled" || { echo "Missing decompiled output directory for $name."; exit 1; }

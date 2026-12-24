@@ -39,12 +39,12 @@ int main() {
     assert((stored == std::vector<std::uint8_t>{0U, 1U, 2U, 3U}));
 
     // Directional extrema follow the original gravity-dependent comparisons.
-    PlayerCollisionContacts::updateTop(state, 60.0, 0U);
+    PlayerCollisionContacts::updateTop(state, {60.0, 0U});
     assert(state.topCoordinate == 60.0);
-    PlayerCollisionContacts::updateTop(state, 62.0, 0U);
+    PlayerCollisionContacts::updateTop(state, {62.0, 0U});
     assert(state.topCoordinate == 60.0);
     state.gravitySign = -1.0;
-    PlayerCollisionContacts::updateTop(state, 64.0, 0U);
+    PlayerCollisionContacts::updateTop(state, {64.0, 0U});
     assert(state.topCoordinate == 64.0);
 
     assert(PlayerCollisionContacts::setYVelocity(3.14159, 1000.0) == 3.141);

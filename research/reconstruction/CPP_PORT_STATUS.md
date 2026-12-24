@@ -86,3 +86,12 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - GJBaseGameLayer::update(float) reads the 64-bit double at ELF VA 0x0089e930; Ghidra reports the same location as 0x0099e930 because its imported memory map is shifted by +0x100000. The exported little-endian bytes decode to 60.0. Adjacent values decode as float 75.0 at +8, 0.1 at +12, and 0.9 at +16.
 - Added gameplay_constants.hpp with kGameLayerSubstepScaleConstant = 60.0; GameLayerSubstepInputs::recoveredScaleConstant now defaults to it. A regression test verifies that a 0.5 s modified delta and 0.5 s base interval produce 240 substeps under the recovered formula.
 - The same artifact contains raw ARM64 instruction listings for PlayerObject::updateMove(float) at ELF VA 0x0062B290 (Ghidra address 0x0072B290; 5,224-byte body) and PlayerObject::updateJump(float) at ELF VA 0x00634C40 (Ghidra address 0x00734C40; 4,224-byte body), plus gravity, ring and spider helper disassemblies. These functions now await semantic reconstruction and C++ implementation, not export.
+
+
+## Player fall predicates and updateJump instruction reconstruction (2026-12-25)
+
+- Added `PlayerFallPredicates` as a standalone C++ port of `PlayerObject::playerIsFalling(float)` and `playerIsFallingBugged()`, preserving gravity-flip comparisons and the original float/double precision asymmetry.
+- Latest CI verification: run #103 (ID 51686755797), commit `dda578068c8f5659e8965777f2e4890bb160d1de9f3cfa5580ab8219e355b82c`; Clang-Tidy completed for 28 translation units, all targets built, and CTest passed 14/14 including `player_fall_predicates_tests`.
+- Added `PLAYER_UPDATE_JUMP_RECONSTRUCTION.md`: instruction-level branch map for `PlayerObject::updateJump(float)`, exact original ELF literal values, helper call inventory, mode/flying split, gravity-flip path, and jump/event side-effect regions.
+- The updateJump file is an evidence/reconstruction document only. It does not claim a complete C++ translation. The next implementation slice is the non-flying vertical-velocity branch, followed by the flying branch and event/rotation side effects.
+- Current port remains an engine-independent gameplay-core library. No complete updateJump/updateMove parity, Axmol link, Android APK, Vulkan rendering, or device validation is claimed.

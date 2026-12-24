@@ -71,6 +71,35 @@
 
 These are byte offsets only. Do not assign semantic field names from this list alone. Several flags and doubles need cross-function validation before they can become typed members in the replacement model.
 
+## Cross-check against the current original-object field map
+
+Nine of the 49 accessed offsets already have named entries in `EngineAdapter/Gd22081PlayerObjectFieldOffsets.h`:
+
+| Offset | Existing field-map name |
+|---|---|
+| `+0x978` | `YVelocity` |
+| `+0x991` | `IsShip` |
+| `+0x992` | `IsBird` |
+| `+0x993` | `ModeFlag993` |
+| `+0x996` | `ModeFlag996` |
+| `+0x99b` | `FallingFlag99b` |
+| `+0x99c` | `FallingFlag99c` |
+| `+0xa70` | `CurrentHeight` |
+| `+0xb40` | `FallingFlagB40` |
+
+The remaining 40 offsets are not named by the current field map. This is a concrete integration gap: do not extend the enum with guessed names or types merely to make the movement routine compile.
+
+## Native calls grouped by role
+
+The direct calls include the following symbol-resolved routines:
+
+- Movement/state behavior: `playDynamicSpiderRun`, `isInNormalMode`, `flipMod`, `doReversePlayer`, `exitPlatformerAnimateJump`.
+- Animation/rotation behavior: `tweenToAnimation`, `runAnimation`, `runRotateAction`, `convertToClosestRotation`, `updateRotation`.
+- Numeric helpers: `cosf`, `clampf`, `rand`.
+- Non-gameplay/compiler support observed in the same routine: `memcmp`, `operator.delete`, `FUN_00e153b8`, `FUN_00e18d28`, and `FUN_00720f68`. These are not to be mistaken for movement algorithms.
+
+There are also indirect virtual calls. Their targets must be resolved against the actual receiver/vtable path before a source-level method can be assigned.
+
 ## Direct call destinations
 
 - `0x005d8860 — cosf`

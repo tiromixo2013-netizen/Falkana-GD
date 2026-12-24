@@ -68,4 +68,11 @@ void GroundContactSystem::hit(GroundContactState& state,
     state.field7c8 = true;
     state.fieldAac = 2;
 }
+
+void GroundContactSystem::hitBoundary(
+    GroundContactState& state, bool safeFlip,
+    const GroundContactCallbacks& callbacks) noexcept {
+    hit(state, nullptr, safeFlip, callbacks);
+}
+
 } // namespace falkana::gameplay

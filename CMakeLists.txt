@@ -6,6 +6,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/collision_pipeline.cpp
   src/gameplay/player_update.cpp
   src/gameplay/player_collision_contacts.cpp
+  src/gameplay/player_fall_predicates.cpp
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp
   src/gameplay/player_boundary_collision.cpp
@@ -39,6 +40,10 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_collision_contacts_tests tests/gameplay/player_collision_contacts_tests.cpp)
   target_link_libraries(falkana_player_collision_contacts_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_collision_contacts_tests COMMAND falkana_player_collision_contacts_tests)
+
+  add_executable(falkana_player_fall_predicates_tests tests/gameplay/player_fall_predicates_tests.cpp)
+  target_link_libraries(falkana_player_fall_predicates_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_fall_predicates_tests COMMAND falkana_player_fall_predicates_tests)
 
   add_executable(falkana_player_modifiers_tests tests/gameplay/player_modifiers_tests.cpp)
   target_link_libraries(falkana_player_modifiers_tests PRIVATE falkana_gameplay)
@@ -82,6 +87,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_collision_tests
       falkana_player_update_tests
       falkana_player_collision_contacts_tests
+      falkana_player_fall_predicates_tests
       falkana_player_modifiers_tests
       falkana_ground_object_state_tests
       falkana_player_boundary_collision_tests

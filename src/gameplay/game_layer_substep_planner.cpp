@@ -26,8 +26,9 @@ GameLayerSubstepPlan GameLayerSubstepPlanner::plan(
     const double rawCount =
         inputs.modifiedDeltaSeconds * inputs.recoveredScaleConstant /
         denominator * 4.0;
+    // The original ARM64 path truncates through a signed 32-bit int before storing the count.
     if (!std::isfinite(rawCount) ||
-        rawCount >= static_cast<double>(std::numeric_limits<std::size_t>::max()))
+        rawCount > static_cast<double>(std::numeric_limits<int>::max()))
         return result;
 
     const double truncated = std::trunc(rawCount);

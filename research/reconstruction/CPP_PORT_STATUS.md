@@ -103,3 +103,12 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - The literal is exactly 1000.0. `FRINTA` means nearest integer with halfway cases away from zero; the earlier C++ truncation of fractional thousandths was incorrect and has now been corrected.
 - `gameplay_constants.hpp` now defines `kPlayerVelocityPrecisionScale = 1000.0`; the API uses it by default while retaining an explicit override for isolated tests.
 - Regression tests now expect 3.14159 -> 3.142 and -3.14159 -> -3.142, plus positive and negative half-way cases. CI run #109 (ID 51688144171) succeeded: Clang-Tidy analyzed 28 translation units, all targets built, and CTest passed 14/14.
+
+
+## updateJump velocity arithmetic slice (CI #115 verified; typed API cleanup pending)
+
+- Added `PlayerJumpVelocityMath` for the repeated single-precision arithmetic sequence observed in the updateJump ARM64 listing: multiply scale by frame delta, multiply by the gravity modifier, multiply by the selected branch scale, negate in float precision, convert to double, then call the recovered `addToYVelocity` quantizer.
+- Branch selection is deliberately not guessed: the caller must provide the branch-selected scale and the already-derived gravity modifier.
+- CI #115 (run ID 51688391646) verified the initial implementation: 30 C++ translation units analyzed, all targets built, and CTest passed 15/15.
+- That run reported two Clang-Tidy parameter-order warnings. The API has now been changed to accept a named `PlayerJumpVelocityStep` structure rather than adjacent scalar parameters. A follow-up CI run is required to verify the cleanup.
+- This is one arithmetic slice, not a full `updateJump` translation. Mode predicates, flying-specific branches, velocity clamps, jump counters, events, and rotation side effects remain separate work.

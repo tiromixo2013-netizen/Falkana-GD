@@ -4,18 +4,21 @@
 
 namespace falkana::gameplay {
 
+struct PlayerJumpVelocityStep {
+    float scaleRegisterS8{};
+    float frameDeltaS11{};
+    int flipMod{1};
+    float branchScaleS10{1.0F};
+};
+
 class PlayerJumpVelocityMath {
 public:
-    // Exact repeated ARM64 arithmetic slice from updateJump:
-    // FMUL s8,s8,s11; SCVTF flipMod; FMUL by flipMod; FMUL by branchScale;
-    // FNEG; FCVT to double; addToYVelocity.
-    // Branch selection and the source of each scale remain the caller's job.
+    // Preserve the original single-precision FMUL/FNEG sequence before
+    // converting the delta to double and passing it to addToYVelocity.
+    // The caller supplies the already-selected branch scale and state.
     static double addScaledNegativeDelta(
         double currentVerticalVelocity,
-        float scaleRegisterS8,
-        float frameDeltaS11,
-        int flipMod,
-        float branchScaleS10,
+        const PlayerJumpVelocityStep& step,
         double precisionScale = kPlayerVelocityPrecisionScale);
 };
 

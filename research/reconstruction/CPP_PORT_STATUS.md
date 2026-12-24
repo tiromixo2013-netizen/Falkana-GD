@@ -1,17 +1,37 @@
 # C++ gameplay-core port status
 
-## Added in this commit
-- \`include/falkana/gameplay/physics.hpp\`: typed, engine-independent gameplay state, motion and collision interfaces.
-- \`src/gameplay/physics.cpp\`: substep motion scaffold, injected jump/platformer callbacks, AABB collision detection/resolution, OBB SAT overlap and bounds.
-- \`tests/gameplay/physics_tests.cpp\`: standalone smoke tests.
+## Implemented and CI-verified
+- `include/falkana/gameplay/physics.hpp` / `src/gameplay/physics.cpp`: typed engine-independent player state, bounded substep motion scaffold, callback seams for jump/move, AABB detection and response, OBB SAT overlap and bounds.
+- `include/falkana/gameplay/collision_pipeline.hpp` / `src/gameplay/collision_pipeline.cpp`: candidate filtering, deferred object queue, AABB/circle/OBB callback gates, touch callback and ground-contact state/event adapter.
+- `tests/gameplay/physics_tests.cpp` and `tests/gameplay/collision_pipeline_tests.cpp`: separate standalone test executables.
 - No Cocos headers or runtime calls are required by this core.
 
-## What is directly supported by the recovered binary
-The original PlayerObject update path captures previous position, clears per-frame displacement, calls jump update before mode-specific movement, applies vertical acceleration through a velocity helper, computes horizontal displacement, and then updates state/presentation. The game layer uses bounded simulation substeps and collision processing after player integration. Collision code uses AABB/OBB geometry and separate contact/ground response.
+Latest CI verification: workflow run #11, commit `a13d8be0`; SHA-256 checkout, CMake configure, library build, both test executables and CTest all succeeded.
 
-## Deliberate gaps (not guessed)
-Exact gravity, speed, jump impulse, per-mode multipliers, field layout, slope response, ring/spider/wave/ship special movement and collision tie-breaking still require extraction of constants and failed-function instruction analysis. Supply these via tuning/adapters only after evidence is mapped. This first C++ core is a clean integration scaffold, not yet a bit-exact Geometry Dash implementation.
+## Recovered original behavior represented in the port
+- Player update ordering and substep constraints are documented in `PLAYER_MOTION_AND_COLLISION_EVIDENCE.md`.
+- The collision candidate pipeline represents recovered filters and geometry gates from `GJBaseGameLayer::collisionCheckObjects`.
+- Ground-contact adapter represents observed state writes and landing-event threshold checks from `PlayerObject::hitGround`.
+- The C++ code deliberately uses callbacks for engine-specific object eligibility, circle checks, touch behavior and event dispatch.
+
+## Remaining ordinary port work (not blocked by updateMove/updateJump)
+- Expand `GJBaseGameLayer::checkCollisions` into typed floor/ceiling and directional-contact processing.
+- Expand `PlayerObject::collidedWithObjectInternal` into typed previous/current-position collision classification and response.
+- Map the observed player fields into named C++ members rather than leaving raw offset names in evidence.
+- Port the recovered game-layer update coordinator, trigger ordering and remaining successfully decompiled helper routines.
+- Add regression tests for slopes, moving/rotated objects, upside-down gravity, dual players and contact edge cases.
+
+## Two isolated reverse-engineering blockers
+- `PlayerObject::updateMove(float)`, VA `0x0072B290`, body 5,224 bytes.
+- `PlayerObject::updateJump(float)`, VA `0x00734C40`, body 4,224 bytes.
+
+These two functions remain gated on raw AArch64 instruction export and manual reconstruction. Their absence does not block the ordinary collision, state-layout, trigger, or update-coordinator port work. Do not replace them with guessed formulas.
+
+## Other unresolved specialist routines
+Gravity inversion, ring impulse, spider-mode tests and mode-transition helpers still need their own instruction-level reconstruction. They are not being conflated with the two primary movement blockers.
+
+## Important limitations
+This is an engine-independent gameplay-core library and test harness, not yet a complete Geometry Dash replacement. The constants and mode-specific behavior in the motion scaffold are intentionally unpopulated; no bit-exact parity, Axmol integration, Android package, or device test is claimed.
 
 ## Build
-Configure this directory as a standalone CMake project:
-\`cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure\`
+`cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel 2 && ctest --test-dir build --output-on-failure`

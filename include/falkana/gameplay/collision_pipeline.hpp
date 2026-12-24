@@ -64,5 +64,9 @@ public:
     // param2 is the original hitGround bool; it controls the flip/landing state.
     static void hit(GroundContactState&, const CollisionCandidate* object,
                     bool param2, const GroundContactCallbacks& callbacks = {}) noexcept;
+    // Boundary contacts have no GameObject pointer in checkCollisions; route
+    // them through the same observed landing-state/event adapter with object=null.
+    static void hitBoundary(GroundContactState&, bool safeFlip,
+                            const GroundContactCallbacks& callbacks = {}) noexcept;
 };
 } // namespace falkana::gameplay

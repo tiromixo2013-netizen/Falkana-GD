@@ -195,7 +195,8 @@ jobs:
             echo "Analyzing $library"
             "$ANALYZE" /tmp/ghidra-project "$name" \
               -import "$library" -overwrite -analysisTimeoutPerFile 3600 \
-              -postScript "$GITHUB_WORKSPACE/tools/ghidra/ExportFunctionInventory.java" \
+              -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+              -postScript "ExportFunctionInventory" \
               "$out" "$DECOMPILE_ALL"
             test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
             if [ "$DECOMPILE_ALL" = "true" ]; then

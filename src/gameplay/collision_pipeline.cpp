@@ -19,8 +19,12 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
 
         // Keep the type-specific rectangle selection at the engine boundary.
         // For type 0x19 the callback can reproduce the original special-rect rule.
-        const Aabb objectBounds = callbacks.collisionBounds
-            ? callbacks.collisionBounds(object) : object.body.bounds;
+        // The original asks GameObject::getObjectRect(2, 2) only for type 0x19.
+        // All other candidates use their ordinary object bounds.
+        const Aabb objectBounds =
+            object.specialRectType19 && callbacks.collisionBounds
+                ? callbacks.collisionBounds(object)
+                : object.body.bounds;
         bool broadphaseHit = query.playerBounds.overlaps(objectBounds);
         if (object.circleRadius > 0.0f) {
             broadphaseHit = callbacks.circleOverlap &&

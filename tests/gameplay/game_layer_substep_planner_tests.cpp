@@ -42,4 +42,7 @@ int main() {
     in.baseFrameInterval = 0.5;
     in.recoveredScaleConstant = std::numeric_limits<double>::quiet_NaN();
     assert(!GameLayerSubstepPlanner::plan(in).valid);
+    in.recoveredScaleConstant = 1.0;
+    in.modifiedDeltaSeconds = 1.0e10; // original substep conversion passes through signed int32
+    assert(!GameLayerSubstepPlanner::plan(in).valid);
 }

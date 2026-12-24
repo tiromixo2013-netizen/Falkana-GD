@@ -4,14 +4,14 @@
 - `include/falkana/gameplay/physics.hpp` / `src/gameplay/physics.cpp`: typed engine-independent player state, bounded substep motion scaffold, callback seams for jump/move, AABB detection and response, OBB SAT overlap and bounds.
 - `include/falkana/gameplay/collision_pipeline.hpp` / `src/gameplay/collision_pipeline.cpp`: candidate filtering, deferred object queue, AABB/circle/OBB callback gates, touch callback and ground-contact state/event adapter.
 - `include/falkana/gameplay/player_collision_contacts.hpp` / `src/gameplay/player_collision_contacts.cpp`: typed ports of `updateCollideTop/Bottom/Left/Right`, the direction dispatcher `updateCollide`, and the velocity quantization behavior in `setYVelocity` / `addToYVelocity`. The binary precision constant `DAT_00722b00` is injected as `precisionScale`, not guessed.
-- `include/falkana/gameplay/player_update.hpp` / `src/gameplay/player_update.cpp`: typed orchestration port of the confirmed `PlayerObject::update(float)` sequence: capture previous position, clear frame displacement, call jump update, mode-dependent vertical-physics callback, optional move update, position-delta application, jump-variable update, then state-variable update.
+- `include/falkana/gameplay/player_boundary_collision.hpp` / `src/gameplay/player_boundary_collision.cpp`: isolated floor/ceiling boundary resolver with explicit world-space inputs, clamp/velocity response, and callbacks for original safe-flip/head behavior; dedicated regression tests. This is a boundary adapter, not yet wired into the full original `checkCollisions` sequence.\n- `include/falkana/gameplay/player_update.hpp` / `src/gameplay/player_update.cpp`: typed orchestration port of the confirmed `PlayerObject::update(float)` sequence: capture previous position, clear frame displacement, call jump update, mode-dependent vertical-physics callback, optional move update, position-delta application, jump-variable update, then state-variable update.
 - `tests/gameplay/physics_tests.cpp`, `tests/gameplay/collision_pipeline_tests.cpp`, and `tests/gameplay/player_update_tests.cpp`, and `tests/gameplay/player_collision_contacts_tests.cpp`: standalone regression tests; the new player test asserts callback ordering and delta scaling.
 - `.clang-tidy` enables `clang-analyzer-*`, `bugprone-*`, and `performance-*`; CI discovers and analyzes every `.cpp` translation unit under `src/` and `tests/`, while `HeaderFilterRegex` includes project headers under `include/`, `src/`, and `tests/`.
 - No Cocos headers or runtime calls are required by this core.
 
 The player-contact batch adds four more recovered routines plus the dispatcher and velocity helpers; its dedicated test checks gravity-dependent extrema, object tracking, collision callback IDs, and truncation behavior. The original decompiler sources are retained in the APK-analysis artifact.
 
-Latest CI verification: workflow run #24 (tested checkout `f65a63c9`); Clang-Tidy analyzed all 6 compiled C++ translation units with no remaining diagnostics, the static library and test executables built, and CTest passed 3/3. The earlier run #19 also verified the initial Clang-Tidy integration. The test suite covers the current standalone gameplay, collision, and player-update ports.
+Historical CI verification: workflow run #24 (tested checkout `f65a63c9`); later runs expanded the suite. Latest verification for the boundary module: workflow run #44, checkout `61e29593`, completed successfully; Clang-Tidy, build, and CTest all passed. The current suite includes the boundary collision regression tests.
 
 ## Recovered original behavior represented in the port
 - Player update ordering and substep constraints are documented in `PLAYER_MOTION_AND_COLLISION_EVIDENCE.md`.
@@ -21,7 +21,7 @@ Latest CI verification: workflow run #24 (tested checkout `f65a63c9`); Clang-Tid
 - The C++ code deliberately uses callbacks for engine-specific object eligibility, circle checks, touch behavior and event dispatch.
 
 ## Remaining ordinary port work (not blocked by updateMove/updateJump)
-- Expand `GJBaseGameLayer::checkCollisions` into typed floor/ceiling and directional-contact processing.
+- Integrate the tested floor/ceiling boundary resolver with the recovered `checkCollisions` ordering and directional-contact processing, once original field/flag mappings are available.
 - Expand `PlayerObject::collidedWithObjectInternal` into typed previous/current-position collision classification and response.
 - Map the observed player fields into named C++ members rather than leaving raw offset names in evidence.
 - Port the recovered game-layer update coordinator, trigger ordering and remaining successfully decompiled helper routines.

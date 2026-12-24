@@ -27,11 +27,11 @@ Historical CI verification: workflow run #24 (tested checkout `f65a63c9`); later
 - Port the recovered game-layer update coordinator, trigger ordering and remaining successfully decompiled helper routines.
 - Add regression tests for slopes, moving/rotated objects, upside-down gravity, dual players and contact edge cases.
 
-## Two isolated reverse-engineering blockers
+## Two primary movement routines awaiting C++ reconstruction
 - `PlayerObject::updateMove(float)`, VA `0x0072B290`, body 5,224 bytes.
 - `PlayerObject::updateJump(float)`, VA `0x00734C40`, body 4,224 bytes.
 
-These two functions remain gated on raw AArch64 instruction export and manual reconstruction. Their absence does not block the ordinary collision, state-layout, trigger, or update-coordinator port work. Do not replace them with guessed formulas.
+Raw AArch64 instruction exports for both functions are now present in the successful APK-analysis artifact (Ghidra-Decompilation/libcocos2dcpp/disassembly/). They are no longer blocked on extraction; the remaining work is instruction-level semantic reconstruction and tested C++ translation. Do not replace them with guessed formulas.
 
 ## Other unresolved specialist routines
 Gravity inversion, ring impulse, spider-mode tests and mode-transition helpers still need their own instruction-level reconstruction. They are not being conflated with the two primary movement blockers.
@@ -59,14 +59,14 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 ## Game-layer frame-step coordinator (CI pending)
 - Added `GameLayerFrameStep` in `game_layer_frame_step.hpp/.cpp` as an ordered callback coordinator for the recovered high-level `GJBaseGameLayer::update` substep sequence.
 - Preserves first-substep-only movement/action-tree reset and spawn-trigger scheduling; then time modifiers, layer update, queued commands, per-player ring/collision reset, effects pre-collision, move-action preparation/coordinator, effects post-move, layer post-move, per-player internal actions/update/collision/special update, optional spawn/rotation/position/portal/collision-block updates, effects post-collision, repulsion, state objects/triggers, tweens, camera, post-simulation hook, and checkpoint tests.
-- The adapter deliberately leaves raw branch predicates and subsystem algorithms injected. It is not yet a full replacement for the original update function; substep-count constants and exact delta normalization still need extraction.
+- The adapter deliberately leaves raw branch predicates and subsystem algorithms injected. It is not yet a full replacement for the original update function; the substep scale constant is now recovered as 60.0, while exact upstream delta normalization and per-substep button decision logic still need porting.
 - Added two-player ordering and first-substep/conditional-hook regression coverage. The CI workflow will verify this commit; no result claimed yet.
 
 
 ## Game-layer substep planner (CI pending)
 - Added `GameLayerSubstepPlanner` as a typed utility for the recovered substep-count formula: modified delta × explicit recovered scale constant ÷ `min(baseFrameInterval, 1)` × 4, truncation, and minimum count of one.
 - It divides caller-supplied frame, normalized, and movement deltas by the computed count, with the observed button-sensitive half-step represented explicitly.
-- The unresolved binary scale constant and exact upstream delta normalization remain caller inputs; invalid values are rejected. This is not yet bit-exact timing parity.
+- The original binary scale constant is recovered as a double 60.0 at VA 0x0099e930 and is now the input's default. Exact upstream delta normalization and the per-substep button decision remain caller inputs; invalid values are rejected. This is not yet bit-exact timing parity.
 - Dedicated tests cover truncation/minimum count, interval clamping, button half-steps, and invalid inputs. CI verification is pending.
 
 
@@ -77,5 +77,12 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 ## Simulation runner integration (CI pending)
 - Added `GameLayerSimulationRunner` to connect the substep planner to `GameLayerFrameStep`. It rejects invalid plans and executes the recovered frame-step callback sequence once per planned substep, setting `firstSubstep` only for the first iteration.
-- The runner passes per-step `frameDelta` to the frame-step coordinator and exposes `frameDelta`, `normalizedDelta`, and `movementDelta` through `applySubstepDeltas` for the host player/move systems. The original numeric scale constant and exact upstream normalization formulas remain unresolved.
+- The runner passes per-step `frameDelta` to the frame-step coordinator and exposes `frameDelta`, `normalizedDelta`, and `movementDelta` through `applySubstepDeltas` for the host player/move systems. The original numeric scale constant is now recovered as 60.0; exact upstream normalization formulas and per-substep button decisions remain unresolved.
 - Added regression coverage for repeated execution and invalid input rejection.
+
+
+## Verified original gameplay timing constant and movement disassembly (2026-12-24)
+- Successful full-analysis run: GitHub Actions run 51678545484; artifact ID 17808611257.
+- GJBaseGameLayer::update(float) reads the 64-bit double at VA 0x0099e930; the exported little-endian bytes decode to 60.0. Adjacent values decode as float 75.0 at +8, 0.1 at +12, and 0.9 at +16.
+- Added gameplay_constants.hpp with kGameLayerSubstepScaleConstant = 60.0; GameLayerSubstepInputs::recoveredScaleConstant now defaults to it. A regression test verifies that a 0.5 s modified delta and 0.5 s base interval produce 240 substeps under the recovered formula.
+- The same artifact contains raw ARM64 instruction listings for PlayerObject::updateMove(float) at VA 0x0072B290 (5,224-byte body) and PlayerObject::updateJump(float) at VA 0x00734C40 (4,224-byte body), plus gravity, ring and spider helper disassemblies. These functions now await semantic reconstruction and C++ implementation, not export.

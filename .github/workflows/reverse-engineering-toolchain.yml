@@ -178,8 +178,10 @@ jobs:
           GHIDRA_HOME="$(cat /tmp/ghidra-home)"
           ANALYZE="$GHIDRA_HOME/support/analyzeHeadless"
           test -f "$ANALYZE" || { echo "Ghidra analyzeHeadless script is missing."; exit 1; }
+          find "$GHIDRA_HOME" -type f -name "*.sh" -exec chmod u+x {} +
           chmod u+x "$ANALYZE"
-          test -x "$ANALYZE" || { echo "Could not make analyzeHeadless executable."; exit 1; }
+          test -x "$ANALYZE"
+          test -x "$GHIDRA_HOME/support/launch.sh" || { echo "Could not make analyzeHeadless executable."; exit 1; }
           echo "Ghidra executable permissions:"
           ls -l "$ANALYZE"
           echo "Full decompilation enabled: $DECOMPILE_ALL"

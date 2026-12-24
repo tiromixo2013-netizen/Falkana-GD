@@ -1,4 +1,7 @@
 #pragma once
+
+#include "falkana/gameplay/gameplay_constants.hpp"
+
 #include <cstddef>
 
 namespace falkana::gameplay {
@@ -6,7 +9,8 @@ namespace falkana::gameplay {
 struct GameLayerSubstepInputs {
     double modifiedDeltaSeconds{};
     double baseFrameInterval{};
-    double recoveredScaleConstant{};
+    // Defaults to the value recovered from libcocos2dcpp.so at 0x0099e930.
+    double recoveredScaleConstant{kGameLayerSubstepScaleConstant};
     double frameDelta{};
     double normalizedDelta{};
     double movementDelta{};
@@ -23,7 +27,7 @@ struct GameLayerSubstepPlan {
 
 class GameLayerSubstepPlanner {
 public:
-    // Formula follows GJBaseGameLayer::update; unknown binary constant is explicit.
+    // Original formula: trunc(modifiedDelta * 60 / min(baseInterval, 1) * 4), min 1.
     static GameLayerSubstepPlan plan(const GameLayerSubstepInputs& inputs) noexcept;
 };
 

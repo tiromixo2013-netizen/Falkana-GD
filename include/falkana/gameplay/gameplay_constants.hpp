@@ -7,4 +7,8 @@ namespace falkana::gameplay {
 // GJBaseGameLayer::update loads it as a 64-bit double.
 inline constexpr double kGameLayerSubstepScaleConstant = 60.0;
 
+// Recovered from PlayerObject::setYVelocity at ELF VA 0x00622B00
+// (Ghidra address 0x00722B00); the binary stores this as a double.
+inline constexpr double kPlayerVelocityPrecisionScale = 1000.0;
+
 } // namespace falkana::gameplay

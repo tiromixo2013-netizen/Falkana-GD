@@ -1,6 +1,7 @@
 #pragma once
 #include "falkana/gameplay/physics.hpp"
 #include <functional>
+#include <vector>
 
 namespace falkana::gameplay {
 
@@ -79,6 +80,14 @@ public:
         PlayerObjectCollisionState&, const PlayerObjectCollisionFrame&,
         std::uint32_t objectId,
         const PlayerObjectCollisionCallbacks& = {}) noexcept;
+
+    // Evidence-based support-list probe; slopeYAtPlayer supplies the engine-specific
+    // slopeYPos/slopeFloorTop calculation. This probe is not yet wired into resolve.
+    [[nodiscard]] static SlopeSupportProbeResult probeSlopeSupport(
+        const Aabb& playerCurrent, const Aabb& playerPrevious,
+        const std::vector<SlopeSupportCandidate>& candidates,
+        const std::function<float(std::uint32_t, const Aabb&)>& slopeYAtPlayer,
+        float epsilon = 2.0f) noexcept;
 };
 
 } // namespace falkana::gameplay

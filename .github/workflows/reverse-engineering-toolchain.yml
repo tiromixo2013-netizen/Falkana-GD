@@ -1,0 +1,311 @@
+name: Reverse Engineering Toolchain
+
+on:
+  workflow_dispatch:
+    inputs:
+      dropbox_apk_path:
+        description: "Full Dropbox path to the original APK"
+        required: false
+        default: "/GeometryDash/Geometry_Dash_2.2081.apk"
+        type: string
+      decompile_all:
+        description: "Decompile every function in each ARM64 native library (may take hours)"
+        required: false
+        default: true
+        type: boolean
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - ".github/workflows/reverse-engineering-toolchain.yml"
+      - "tools/ghidra/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reverse-engineering-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+
+      - name: Install native, ELF, APK and Vulkan tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            openjdk-21-jdk-headless unzip zip curl jq file binutils \
+            build-essential clang lld llvm cmake ninja-build pkg-config \
+            python3 python3-pip python3-venv libvulkan-dev vulkan-tools \
+            glslang-tools spirv-tools apktool
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install capstone lief pyelftools
+          python - <<'PY'
+          import capstone, lief, elftools
+          print("Capstone:", capstone.__version__)
+          print("LIEF:", lief.__version__)
+          print("pyelftools: import OK")
+          PY
+          cmake --version
+          ninja --version
+          clang --version
+          spirv-val --version
+          glslangValidator --version
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+
+      - name: Verify Android tools
+        run: |
+          adb version
+          aapt version
+          test -x "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version
+
+      - name: Install latest official Ghidra release
+        env:
+          GH_API_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, zipfile
+          api = "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
+          token = os.environ.get("GH_API_TOKEN", "")
+          headers = {"Accept":"application/vnd.github+json","User-Agent":"Falkana-GD-toolchain"}
+          if token:
+              headers["Authorization"] = "Bearer " + token
+          req = urllib.request.Request(api, headers=headers)
+          with urllib.request.urlopen(req, timeout=60) as r:
+              release = json.load(r)
+          assets = [a for a in release["assets"] if a["name"].endswith(".zip") and "_PUBLIC_" in a["name"]]
+          if not assets:
+              raise SystemExit("No official public Ghidra ZIP asset found.")
+          target = pathlib.Path("/tmp/ghidra.zip")
+          req = urllib.request.Request(assets[0]["browser_download_url"], headers={"User-Agent":"Falkana-GD-toolchain"})
+          with urllib.request.urlopen(req, timeout=120) as src, target.open("wb") as dst:
+              while True:
+                  block = src.read(1024*1024)
+                  if not block: break
+                  dst.write(block)
+          with zipfile.ZipFile(target) as z:
+              z.extractall("/opt")
+          dirs = [p for p in pathlib.Path("/opt").glob("ghidra_*") if p.is_dir()]
+          if not dirs: raise SystemExit("Ghidra installation directory not found.")
+          ghidra = sorted(dirs)[-1]
+          pathlib.Path("/tmp/ghidra-home").write_text(str(ghidra))
+          print("Installed", release["tag_name"], "at", ghidra)
+          PY
+
+      - name: Download original APK from Dropbox shared link (verified, authenticated GitHub fallback)
+        env:
+          GH_ASSETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: |
+          set -euo pipefail
+          expected="51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
+          dropbox_url="https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&st=3jxld2vf&dl=1"
+          assets_api="https://api.github.com/repos/tiromixo2013-netizen/Falkana-GD-Assets/releases/tags/gd-2.2081-original"
+          if curl --fail --location --retry 2 --retry-delay 2 "$dropbox_url" -o /tmp/Geometry_Dash_2.2081.apk; then
+            actual="$(sha256sum /tmp/Geometry_Dash_2.2081.apk | cut -d' ' -f1)"
+            if [ "$actual" != "$expected" ]; then
+              echo "Dropbox download checksum mismatch; trying authenticated GitHub mirror."
+              rm -f /tmp/Geometry_Dash_2.2081.apk
+            else
+              echo "Dropbox APK download SHA-256 verified."
+            fi
+          else
+            echo "Dropbox download failed; trying authenticated GitHub mirror."
+            rm -f /tmp/Geometry_Dash_2.2081.apk
+          fi
+          if [ ! -s /tmp/Geometry_Dash_2.2081.apk ]; then
+            test -n "${GH_ASSETS_TOKEN:-}" || { echo "GH_SECRETS_TOKEN is missing in Falkana-GD Actions secrets."; exit 1; }
+            asset_id="$(curl --fail --silent --show-error \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_ASSETS_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "$assets_api" | \
+              jq -er '.assets[] | select(.name=="Geometry_Dash_2.2081.apk") | .id')"
+            curl --fail --location --retry 3 --retry-delay 2 \
+              -H "Accept: application/octet-stream" \
+              -H "Authorization: Bearer $GH_ASSETS_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/tiromixo2013-netizen/Falkana-GD-Assets/releases/assets/$asset_id" \
+              -o /tmp/Geometry_Dash_2.2081.apk
+          fi
+          echo "$expected  /tmp/Geometry_Dash_2.2081.apk" | sha256sum --check
+          ls -lh /tmp/Geometry_Dash_2.2081.apk
+
+      - name: Inventory and extract the complete APK
+        run: |
+          set -euo pipefail
+          mkdir -p analysis-output/Original-APK analysis-output/Resources-and-Assets analysis-output/ELF-Analysis analysis-output/Ghidra-Decompilation
+          sha256sum /tmp/Geometry_Dash_2.2081.apk > analysis-output/Original-APK/SHA256SUMS.txt
+          unzip -l /tmp/Geometry_Dash_2.2081.apk > analysis-output/Original-APK/APK_FILE_INVENTORY.txt
+          unzip -q /tmp/Geometry_Dash_2.2081.apk -d /tmp/gd-apk
+          aapt dump badging /tmp/Geometry_Dash_2.2081.apk > analysis-output/Original-APK/APK_BADGING.txt
+          aapt dump xmltree /tmp/Geometry_Dash_2.2081.apk AndroidManifest.xml > analysis-output/Original-APK/ANDROID_MANIFEST_TREE.txt
+          apktool d -f -s /tmp/Geometry_Dash_2.2081.apk -o /tmp/gd-apktool || echo "apktool resource decode had warnings; raw APK inventory and extracted files remain available."
+          cp -a /tmp/gd-apktool/res analysis-output/Resources-and-Assets/ 2>/dev/null || true
+          cp -a /tmp/gd-apktool/assets analysis-output/Resources-and-Assets/ 2>/dev/null || true
+          find /tmp/gd-apk/lib -type f -name '*.so' -print 2>/dev/null | sort > analysis-output/ELF-Analysis/ALL_NATIVE_LIBRARIES.txt || true
+          find /tmp/gd-apk/lib/arm64-v8a -type f -name '*.so' -print 2>/dev/null | sort > analysis-output/ELF-Analysis/ARM64_NATIVE_LIBRARIES.txt || true
+          if [ ! -s analysis-output/ELF-Analysis/ARM64_NATIVE_LIBRARIES.txt ]; then
+            echo "No arm64-v8a shared libraries found in APK." > analysis-output/ELF-Analysis/STATUS.txt
+            exit 1
+          fi
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          root=pathlib.Path("/tmp/gd-apk/lib/arm64-v8a")
+          rows=[]
+          for p in sorted(root.glob("*.so")):
+              rows.append({"name":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"file_description":subprocess.run(["file",str(p)],capture_output=True,text=True).stdout.strip()})
+          out=pathlib.Path("analysis-output/ELF-Analysis/ARM64_ELF_INVENTORY.json")
+          out.write_text(json.dumps(rows,indent=2))
+          print("ARM64 shared libraries:",len(rows))
+          PY
+          cp /tmp/gd-apk/AndroidManifest.xml analysis-output/Original-APK/ 2>/dev/null || true
+
+      - name: Analyze every ARM64 shared library with Ghidra
+        env:
+          DECOMPILE_ALL: ${{ github.event.inputs.decompile_all || 'true' }}
+        run: |
+          set -euo pipefail
+          GHIDRA_HOME="$(cat /tmp/ghidra-home)"
+          ANALYZE="$GHIDRA_HOME/support/analyzeHeadless"
+          test -f "$ANALYZE" || { echo "Ghidra analyzeHeadless script is missing."; exit 1; }
+          find "$GHIDRA_HOME" -type f -name "*.sh" -exec chmod u+x {} +
+          chmod u+x "$ANALYZE"
+          # Ghidra's native helpers are ELF binaries, not shell scripts.
+          DECOMPILER="$GHIDRA_HOME/Ghidra/Features/Decompiler/os/linux_x86_64/decompile"
+          DEMANGLER="$GHIDRA_HOME/GPL/DemanglerGnu/os/linux_x86_64/demangler_gnu_v2_41"
+          for native_tool in "$DECOMPILER" "$DEMANGLER"; do
+            if [ -f "$native_tool" ]; then
+              chmod u+x "$native_tool"
+              test -x "$native_tool" || { echo "Cannot make native Ghidra tool executable: $native_tool"; exit 1; }
+              ls -l "$native_tool"
+            else
+              echo "Expected Ghidra native helper is missing: $native_tool"
+              exit 1
+            fi
+          done
+          test -x "$ANALYZE"
+          test -x "$GHIDRA_HOME/support/launch.sh" || { echo "Could not make analyzeHeadless executable."; exit 1; }
+          echo "Ghidra executable permissions:"
+          ls -l "$ANALYZE"
+          echo "Full decompilation enabled: $DECOMPILE_ALL"
+          mkdir -p /tmp/ghidra-project
+          library_count=0
+          while IFS= read -r library; do
+            [ -n "$library" ] || continue
+            name="$(basename "$library" .so)"
+            out="$GITHUB_WORKSPACE/analysis-output/Ghidra-Decompilation/$name"
+            mkdir -p "$out"
+            echo "Analyzing $library"
+            "$ANALYZE" /tmp/ghidra-project "$name" \
+              -import "$library" -overwrite -analysisTimeoutPerFile 3600 \
+              -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+              -postScript "ExportFunctionInventory" \
+              "$out" "$DECOMPILE_ALL" \
+              -postScript "ExportGameplayDisassembly" "$out/disassembly"
+            test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
+            if [ "$DECOMPILE_ALL" = "true" ]; then
+              test -d "$out/decompiled" || { echo "Missing decompiled output directory for $name."; exit 1; }
+              decompiled_count="$(find "$out/decompiled" -type f -name '*.c' | wc -l)"
+              echo "$name: $decompiled_count decompiled C files"
+              [ "$decompiled_count" -gt 0 ] || { echo "No C decompilation files produced for $name."; exit 1; }
+            fi
+            library_count=$((library_count+1))
+          done < "$GITHUB_WORKSPACE/analysis-output/ELF-Analysis/ARM64_NATIVE_LIBRARIES.txt"
+          [ "$library_count" -gt 0 ] || { echo "No ARM64 libraries were analyzed."; exit 1; }
+          if [ -f "$GITHUB_WORKSPACE/analysis-output/Ghidra-Decompilation/FAILED_LIBRARIES.txt" ]; then
+            echo "One or more Ghidra libraries failed."
+            exit 1
+          fi
+          {
+            echo "## APK analysis"
+            echo "- Original APK downloaded and SHA-256 verified (Dropbox preferred; GitHub mirror fallback)."
+            echo "- APK fully extracted; manifest, resources and assets inventoried."
+            echo "- ARM64 native libraries discovered: $library_count"
+            echo "- Ghidra function inventories and decompilation outputs verified."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Package analysis results
+        if: always()
+        run: |
+          mkdir -p analysis-output
+          printf 'Workflow run: %s\nCommit: %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > analysis-output/RUN_INFO.txt
+          zip -qr "/tmp/Falkana-GD-APK-Analysis-${GITHUB_RUN_ID}.zip" analysis-output
+
+      - name: Upload analysis archive to Dropbox when credentials are valid
+        if: always()
+        continue-on-error: true
+        env:
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, urllib.parse, base64
+          token=os.environ.get("DROPBOX_ACCESS_TOKEN","").strip()
+          if not token:
+              refresh=os.environ.get("DROPBOX_REFRESH_TOKEN","").strip()
+              key=os.environ.get("DROPBOX_APP_KEY","").strip()
+              secret=os.environ.get("DROPBOX_APP_SECRET","").strip()
+              if not (refresh and key and secret):
+                  raise SystemExit("Dropbox upload skipped: valid access token or refresh-token/app credentials are not configured.")
+              data=urllib.parse.urlencode({"grant_type":"refresh_token","refresh_token":refresh}).encode()
+              req=urllib.request.Request("https://api.dropbox.com/oauth2/token",data=data)
+              req.add_header("Authorization","Basic "+base64.b64encode((key+":"+secret).encode()).decode())
+              req.add_header("Content-Type","application/x-www-form-urlencoded")
+              with urllib.request.urlopen(req,timeout=60) as r: token=json.load(r)["access_token"]
+          src=pathlib.Path("/tmp/Falkana-GD-APK-Analysis-"+os.environ["GITHUB_RUN_ID"]+".zip")
+          if not src.exists(): raise SystemExit("Analysis archive was not created.")
+          dest="/GeometryDash/Falkana-GD-Extraction/APK-2.2081-run-"+os.environ["GITHUB_RUN_ID"]+".zip"
+          data=src.read_bytes()
+          headers={"Authorization":"Bearer "+token,"Content-Type":"application/octet-stream","Dropbox-API-Arg":json.dumps({"path":dest,"mode":"add","autorename":True,"mute":True})}
+          if len(data) <= 150*1024*1024:
+              req=urllib.request.Request("https://content.dropboxapi.com/2/files/upload",data=data,headers=headers)
+              with urllib.request.urlopen(req,timeout=600) as r: result=json.load(r)
+          else:
+              start=urllib.request.Request("https://content.dropboxapi.com/2/files/upload_session/start",data=data[:8*1024*1024],headers={"Authorization":"Bearer "+token,"Content-Type":"application/octet-stream","Dropbox-API-Arg":"{}"})
+              with urllib.request.urlopen(start,timeout=300) as r: session=json.load(r)["session_id"]
+              offset=8*1024*1024
+              while offset < len(data)-8*1024*1024:
+                  chunk=data[offset:offset+8*1024*1024]
+                  arg=json.dumps({"cursor":{"session_id":session,"offset":offset}})
+                  req=urllib.request.Request("https://content.dropboxapi.com/2/files/upload_session/append_v2",data=chunk,headers={"Authorization":"Bearer "+token,"Content-Type":"application/octet-stream","Dropbox-API-Arg":arg})
+                  with urllib.request.urlopen(req,timeout=300): pass
+                  offset+=len(chunk)
+              tail=data[offset:]
+              arg=json.dumps({"cursor":{"session_id":session,"offset":offset},"commit":{"path":dest,"mode":"add","autorename":True,"mute":True}})
+              req=urllib.request.Request("https://content.dropboxapi.com/2/files/upload_session/finish",data=tail,headers={"Authorization":"Bearer "+token,"Content-Type":"application/octet-stream","Dropbox-API-Arg":arg})
+              with urllib.request.urlopen(req,timeout=600) as r: result=json.load(r)
+          print("Dropbox results archive saved:",result.get("path_display",result.get("path")))
+          print("Uploaded bytes:",result.get("size"))
+          PY
+
+      - name: Upload analysis results as GitHub artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-gd-apk-analysis-${{ github.run_id }}
+          path: analysis-output/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Remove downloaded original APK
+        if: always()
+        run: rm -f /tmp/Geometry_Dash_2.2081.apk

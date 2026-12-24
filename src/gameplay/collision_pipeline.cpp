@@ -1,4 +1,5 @@
 #include "falkana/gameplay/collision_pipeline.hpp"
+#include <algorithm>
 
 namespace falkana::gameplay {
 std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
@@ -38,6 +39,31 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
         }
         if (callbacks.canTouch && !callbacks.canTouch(object)) continue;
         result.push_back(&object);
+    }
+    return result;
+}
+
+CollisionImmediatePassResult CollisionImmediatePass::run(
+    CollisionQuery query, const std::vector<CollisionCandidate>& objects,
+    const CollisionCallbacks& collectionCallbacks,
+    const CollisionImmediatePassCallbacks& passCallbacks) {
+    CollisionImmediatePassResult result{};
+    const auto candidates = CollisionCandidatePipeline::collect(
+        query, objects, collectionCallbacks);
+    result.collected = candidates.size();
+
+    // checkCollisions processes the immediate candidate array from the end.
+    for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
+        const CollisionCandidate& candidate = **it;
+        const bool eligible = passCallbacks.canResolve
+            ? passCallbacks.canResolve(candidate, query)
+            : query.playerBounds.overlaps(candidate.body.bounds);
+        if (!eligible || !passCallbacks.resolve) continue;
+
+        passCallbacks.resolve(candidate);
+        ++result.resolved;
+        if (passCallbacks.refreshPlayerBounds)
+            passCallbacks.refreshPlayerBounds(query);
     }
     return result;
 }

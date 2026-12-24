@@ -1,0 +1,64 @@
+#include "falkana/gameplay/game_layer_frame_step.hpp"
+#include <cassert>
+#include <vector>
+
+using namespace falkana::gameplay;
+
+int main() {
+    std::vector<int> order;
+    GameLayerFrameStepCallbacks cb;
+    cb.clearPerStepEventAccumulators=[&]{order.push_back(0);};
+    cb.advanceInternalTime=[&](float dt){assert(dt==0.125f);order.push_back(1);};
+    cb.clearMovementAndActionTrees=[&]{order.push_back(2);};
+    cb.updateSpawnTriggerScheduling=[&]{order.push_back(3);};
+    cb.applyTimeModifiers=[&]{order.push_back(4);};
+    cb.layerVirtualUpdate=[&](float){order.push_back(5);};
+    cb.processQueuedCommands=[&](float){order.push_back(6);};
+    cb.resetPlayerRingAndCollisionState=[&](std::size_t p){order.push_back(7+static_cast<int>(p));};
+    cb.effectsPreCollision=[&]{order.push_back(9);};
+    cb.capturePlayerMovementAndPrepareMoveActions=[&]{order.push_back(10);};
+    cb.processMoveActions=[&]{order.push_back(11);};
+    cb.effectsPostMove=[&]{order.push_back(12);};
+    cb.layerPostMove=[&]{order.push_back(13);};
+    cb.updatePlayerInternalActions=[&](std::size_t p){order.push_back(14+static_cast<int>(p));};
+    cb.updatePlayer=[&](std::size_t p){order.push_back(16+static_cast<int>(p));};
+    cb.checkPlayerCollisions=[&](std::size_t p){order.push_back(18+static_cast<int>(p));};
+    cb.updatePlayerSpecial=[&](std::size_t p){order.push_back(20+static_cast<int>(p));};
+    cb.updateSpawnObjects=[&]{order.push_back(22);};
+    cb.updateRotations=[&]{order.push_back(23);};
+    cb.saveObjectPositions=[&]{order.push_back(24);};
+    cb.updatePortalBounds=[&]{order.push_back(25);};
+    cb.updateCollisionBlocks=[&]{order.push_back(26);};
+    cb.effectsPostCollision=[&]{order.push_back(27);};
+    cb.checkPlayerRepulsion=[&]{order.push_back(28);};
+    cb.processStateObjects=[&]{order.push_back(29);};
+    cb.processStateTriggers=[&]{order.push_back(30);};
+    cb.updateTweenActions=[&]{order.push_back(31);};
+    cb.updateCamera=[&]{order.push_back(32);};
+    cb.layerPostSimulation=[&]{order.push_back(33);};
+    cb.testCheckpoints=[&]{order.push_back(34);};
+
+    GameLayerFrameStepOptions options;
+    options.deltaSeconds=0.125f;
+    options.activePlayerCount=2;
+    options.firstSubstep=true;
+    GameLayerFrameStep::run(options,cb);
+    const std::vector<int> expected{0,1,2,3,4,5,6,7,8,9,10,11,12,13,
+        14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34};
+    assert(order==expected);
+
+    order.clear();
+    options.firstSubstep=false;
+    options.updateSpawnObjects=false;
+    options.updateRotations=false;
+    options.savePositions=false;
+    options.updatePortals=false;
+    options.updateCollisionBlocks=false;
+    options.processStateTriggers=false;
+    options.updateCamera=false;
+    options.testCheckpoints=false;
+    options.activePlayerCount=1;
+    GameLayerFrameStep::run(options,cb);
+    assert(order.front()==0 && order[1]==1 && order[2]==4);
+    assert(order.back()==33);
+}

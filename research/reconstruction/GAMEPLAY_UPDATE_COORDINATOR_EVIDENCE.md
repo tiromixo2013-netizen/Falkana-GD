@@ -46,7 +46,7 @@ This order can be ported as a typed callback coordinator without inventing the i
 
 ## Commands and state-trigger queue
 `processCommands` updates command/replay counters, processes queued buttons, records command timing deltas, and updates replay state. Its branches depend on delta, substep/button flags, and raw game-layer state; counter offsets are not yet named.
-`GJGameState::processStateTriggers` walks an ordered trigger list and removes entries whose stored trigger index is less than or equal to the current state index. This establishes queue cleanup ordering, but not the full trigger execution/creation semantics.
+`GJGameState::processStateTriggers` walks an ordered trigger list and removes entries from the ordered-list head while the current state index is strictly greater than the stored trigger index (stored index < current index). This establishes queue cleanup ordering, but not the full trigger execution/creation semantics.
 
 ## Porting constraints
 - Keep `updateMove` (`0x0072B290`) and `updateJump` (`0x00734C40`) as separate instruction-level blockers; do not invent their formulas.
@@ -56,3 +56,7 @@ This order can be ported as a typed callback coordinator without inventing the i
 ## Typed substep planner
 
 `GameLayerSubstepPlanner` now represents the recovered count formula as a typed, engine-independent utility. It accepts the modified delta, base interval, unresolved binary scale constant, and the three already-normalized total deltas as explicit inputs. It truncates the count, clamps it to at least one, uses `min(baseInterval, 1.0)`, and divides the supplied deltas across the count. The button-sensitive option halves each resulting per-step delta. Invalid/non-finite inputs and unsafe count conversion are rejected. Because the numeric binary constant and exact upstream delta normalization are still unknown, callers must supply them; this planner does not claim bit-exact frame timing.
+
+## State-trigger queue cleanup port
+
+The full decompilation of `GJGameState::processStateTriggers()` at `0x0095699C` shows a strict comparison: it advances while `currentStateIndex <= entry.triggerIndex`, and removes the first entry only when `currentStateIndex > entry.triggerIndex`. It repeats from the head, decrementing the queue count per removed node. `StateTriggerQueue::removeExpired` ports this ordered-prefix cleanup and deliberately retains entries equal to the current index. This recovers queue cleanup only; trigger execution and insertion remain outside this routine's evidence.

@@ -48,3 +48,8 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - `snapRotation360` ports the recovered threshold/wrap branching from `0x007234bc`; all three binary constants are injected as `RotationSnapConstants` pending extraction, rather than guessed. A separate test exercises the branches with explicit test constants.
 
 - `updateLastGroundObject` (`0x007232fc`) now has a typed C++ port. It preserves null-input no-op behavior, records the object handle, and resets each corresponding timer to 2 only when its original object flag is set.
+
+## Latest collision orchestration addition (CI pending)
+- Added `CollisionImmediatePass` as a narrow adapter around the already recovered candidate collector. It traverses the collected immediate candidates in reverse order, rechecks eligibility against the current player query through an engine callback, resolves the candidate, then requests refreshed player bounds before continuing.
+- Deferred object types 0 and 0x15 remain in the separate deferred queue; this addition does not claim to implement their special-resolution pass or the complete `checkCollisions` routine.
+- Regression coverage asserts reverse order and bounds-refresh sequencing. Latest CI run #61 (run ID 51675627095) is pending; do not treat this addition as verified until that run completes.

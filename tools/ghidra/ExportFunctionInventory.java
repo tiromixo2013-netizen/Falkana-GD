@@ -44,13 +44,15 @@ public class ExportFunctionInventory extends ghidra.app.script.GhidraScript {
                 if (decompileAll) {
                     DecompileResults result = decomp.decompileFunction(fn, 60, monitor);
                     if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
-                        outputName = entry.replace(":", "_") + "_" + name.replaceAll("[^A-Za-z0-9_.-]", "_") + ".c";
+                        outputName = "0x" + Long.toHexString(fn.getEntryPoint().getOffset()) + ".c";
                         Files.write(cDir.resolve(outputName), result.getDecompiledFunction().getC().getBytes(StandardCharsets.UTF_8));
                         status = "success";
                         decompiled++;
                     } else {
                         status = "failed";
                         failed++;
+                        String error = result == null ? "null decompile result" : result.getErrorMessage();
+                        println("DECOMPILATION FAILED at " + entry + " (" + name + "): " + error);
                     }
                 }
                 csv.write(entry + "," + csv(name) + "," + csv(namespace) + "," + csv(signature) + "," +

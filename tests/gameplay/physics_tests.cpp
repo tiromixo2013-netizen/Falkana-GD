@@ -10,7 +10,7 @@ int main(){
     auto hit=CollisionSystem::detectAabb({{-2,1},{2,5}},floor);
     assert(hit&&hit->side==ContactSide::Top);
     CollisionSystem::resolve(p,*hit); assert(p.grounded&&p.velocity.y==0);
-    MotionTuning t; t.gravityAcceleration=-10; t.maxSubstepSeconds=1.0f/120.0f;
+    MotionTuning t; t.gravityAcceleration=10; t.maxSubstepSeconds=1.0f/120.0f;
     PlayerMotionSystem motion(t); PlayerState falling; falling.position={0,10};
     motion.update(falling,1.0f/60.0f);
     assert(falling.position.y<10&&falling.previousPosition.y==10);

@@ -7,7 +7,7 @@
 - `tests/gameplay/physics_tests.cpp`, `tests/gameplay/collision_pipeline_tests.cpp`, and `tests/gameplay/player_update_tests.cpp`: separate standalone test executables; the new player test asserts callback ordering and delta scaling.
 - No Cocos headers or runtime calls are required by this core.
 
-Previously verified CI: workflow run #13 succeeded for the collision pipeline. A new CI run is required to verify the added PlayerUpdatePort and third test executable.
+Latest CI verification: workflow run #18, commit `4b0e43aa`; SHA-256 checkout, CMake configure, static library build, all three test executables and CTest succeeded. This verifies the new PlayerUpdatePort orchestration and its ordering test.
 
 ## Recovered original behavior represented in the port
 - Player update ordering and substep constraints are documented in `PLAYER_MOTION_AND_COLLISION_EVIDENCE.md`.

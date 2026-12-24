@@ -73,17 +73,31 @@ int main() {
         OriginalObjectBytes{storage.data(), storage.size()}, flying));
     assert(flying.activeMode() == 6);
     assert(flying.isInBasicMode());
+    assert(flying.isInNormalMode());
+
+    // The native isInNormalMode predicate independently excludes raw flag 0x995.
+    putFlag(PlayerObjectField::ModeFlag995, 1);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.modeFlag995);
+    assert(!flying.isInNormalMode());
+    putFlag(PlayerObjectField::ModeFlag995, 0);
+    assert(PlayerObjectSnapshotReader::readFlying(
+        OriginalObjectBytes{storage.data(), storage.size()}, flying));
+    assert(flying.isInNormalMode());
     putFlag(PlayerObjectField::ModeFlag993, 1);
     assert(PlayerObjectSnapshotReader::readFlying(
         OriginalObjectBytes{storage.data(), storage.size()}, flying));
     assert(flying.activeMode() == 16);
     assert(flying.isInBasicMode());
+    assert(!flying.isInNormalMode());
     putFlag(PlayerObjectField::ModeFlag993, 0);
     putFlag(PlayerObjectField::ModeFlag996, 1);
     assert(PlayerObjectSnapshotReader::readFlying(
         OriginalObjectBytes{storage.data(), storage.size()}, flying));
     assert(flying.activeMode() == 33);
     assert(!flying.isInBasicMode());
+    assert(!flying.isInNormalMode());
     putFlag(PlayerObjectField::ModeFlag996, 0);
     putFlag(PlayerObjectField::IsBird, 1);
     assert(PlayerObjectSnapshotReader::readFlying(

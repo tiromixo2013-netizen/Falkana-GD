@@ -23,9 +23,9 @@ The PC-relative literal addresses printed by Ghidra also use the +0x100000 mappi
 | 0x00735D28 | 0x00635D28 | float | 80.0 |
 | 0x00735D2C | 0x00635D2C | float | 40.0 |
 | 0x00735D34 | 0x00635D34 | float | 1000.0 |
-| 0x00735D40 | 0x00635D40 | double | 2.0 |
+| 0x00735D40 | 0x00635D40 | double | 0.6000000238 |
 | 0x00735D48 | 0x00635D48 | float | 0.1 |
-| 0x00735D50 | 0x00635D50 | double | -2.0 |
+| 0x00735D50 | 0x00635D50 | double | 0.0500000045 |
 | 0x00735D58 | 0x00635D58 | float | -6.4 |
 | 0x00735D60 | 0x00635D60 | double | 1.4 |
 
@@ -45,7 +45,7 @@ The following is a branch map, not a replacement implementation. Addresses are G
    - Uses +0x993, +0xB54 and +0x9C8 to select mode-dependent scaling; +0x9C8 is compared to exactly 1.0f.
    - Calls `isFlying` (Ghidra 0x7253BC). A true result branches to the separate flying path at 0x734F24.
    - Normal path checks +0xB29/+0xB2B/+0x5E4, updates +0xB0C, and evaluates several jump-state flags (+0x999, +0x996, +0x9BC, +0x9F4).
-   - Uses `playerIsFallingBugged` (0x725304) and, on selected branches, compares the difference between +0xA70 and +0x9E8 against the double literal -2.0.
+   - Uses `playerIsFallingBugged` (0x725304) and, on selected branches, compares the difference between +0xA70 and +0x9E8 against the double literal 0.0500000045.
 
 3. **Gravity-aware velocity and rotation branches (0x734DFC–0x735124).**
    - Scales a delta by +0xB54, the incoming frame delta, `flipMod` (0x723F90), and branch-specific literals before applying velocity changes.

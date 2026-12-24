@@ -1,0 +1,89 @@
+# PlayerObject::updateJump instruction-level reconstruction
+
+Source: Geometry Dash 2.2081 ARM64 `libcocos2dcpp.so`, APK-analysis artifact 17808611257.
+Entry: ELF VA `0x00634C40`; Ghidra mapped address `0x00734C40`. Ghidra addresses in this export carry a +0x100000 bias. The complete raw instruction stream is `Ghidra-Decompilation/libcocos2dcpp/disassembly/0x734c40_updateJump.asm.txt` (4,224-byte function body).
+
+## Literal constants recovered from the original ELF
+
+The PC-relative literal addresses printed by Ghidra also use the +0x100000 mapping. The values below were read from the original ELF at the corresponding address minus 0x100000; float/double types are retained as used by the instructions.
+
+| Ghidra literal | ELF VA | Type | Value |
+|---|---:|---|---:|
+| 0x00735CFC | 0x00635CFC | float | 0.9581990242 |
+| 0x00735D00 | 0x00635D00 | float | 0.8000000119 |
+| 0x00735D04 | 0x00635D04 | float | 0.6000000238 |
+| 0x00735D08 | 0x00635D08 | float | 0.8999999762 |
+| 0x00735D0C | 0x00635D0C | float | 9999.0 |
+| 0x00735D10 | 0x00635D10 | float | -7.5294117928 |
+| 0x00735D14 | 0x00635D14 | float | 9.4117641449 |
+| 0x00735D18 | 0x00635D18 | float | 0.8500000238 |
+| 0x00735D1C | 0x00635D1C | float | 1.2000000477 |
+| 0x00735D20 | 0x00635D20 | float | 0.4000000060 |
+| 0x00735D24 | 0x00635D24 | float | 57.2957801819 |
+| 0x00735D28 | 0x00635D28 | float | 80.0 |
+| 0x00735D2C | 0x00635D2C | float | 40.0 |
+| 0x00735D34 | 0x00635D34 | float | 1000.0 |
+| 0x00735D40 | 0x00635D40 | double | 2.0 |
+| 0x00735D48 | 0x00635D48 | float | 0.1 |
+| 0x00735D50 | 0x00635D50 | double | -2.0 |
+| 0x00735D58 | 0x00635D58 | float | -6.4 |
+| 0x00735D60 | 0x00635D60 | double | 1.4 |
+
+The values are binary evidence, not yet assigned semantic names. In particular, do not label every constant as a jump impulse: the routine uses distinct constants across mode, gravity, and state branches.
+
+## Reconstructed control-flow regions
+
+The following is a branch map, not a replacement implementation. Addresses are Ghidra mapped addresses.
+
+1. **Entry gates and state bookkeeping (0x734C40–0x734D0C).**
+   - Reads mode/state bytes at +0xAD0/+0xAD1 and conditionally derives the local branch flags from +0xAD2.
+   - The +0xB40 and +0x988 combination can bypass the main body.
+   - Initializes +0x970 from the +0x999 state, calls helper 0x005D97A0, and updates +0x968/+0x96C counters using binary float literals.
+   - +0x995 gates an additional +0x95E condition before the main +0x993 mode dispatch.
+
+2. **Non-flying jump/update path (0x734D10 onward).**
+   - Uses +0x993, +0xB54 and +0x9C8 to select mode-dependent scaling; +0x9C8 is compared to exactly 1.0f.
+   - Calls `isFlying` (Ghidra 0x7253BC). A true result branches to the separate flying path at 0x734F24.
+   - Normal path checks +0xB29/+0xB2B/+0x5E4, updates +0xB0C, and evaluates several jump-state flags (+0x999, +0x996, +0x9BC, +0x9F4).
+   - Uses `playerIsFallingBugged` (0x725304) and, on selected branches, compares the difference between +0xA70 and +0x9E8 against the double literal -2.0.
+
+3. **Gravity-aware velocity and rotation branches (0x734DFC–0x735124).**
+   - Scales a delta by +0xB54, the incoming frame delta, `flipMod` (0x723F90), and branch-specific literals before applying velocity changes.
+   - Calls `addToYVelocity` (0x722B10) and `setYVelocity` (0x722AD0) with distinct branch tags/arguments. The velocity field is the double at +0x978.
+   - Applies a lower clamp in the non-flipped branch and uses `playerIsFalling(-0.25f)` (0x7252D0) to select a rotation action (0x7255F8) under additional mode/state gates.
+   - A second `playerIsFallingBugged` check controls later branches; +0x997 selects different velocity comparisons and clamp paths.
+
+4. **Flying-specific path (0x734F24 and branches through 0x735Bxx).**
+   - Uses +0x9C8, +0x997 and the +0x978 vertical velocity to choose direction-sensitive thresholds.
+   - Includes separate handling for +0x991/+0x992, +0x95D, +0x92A, +0x994 and +0x99C.
+   - Several thresholds are divided by the +0x9C8 scale; the branch constants include 8.0f, 6.4f and values loaded from the literal table. Comparisons preserve float-to-double conversions visible in the instruction stream.
+   - +0x99C can invoke `flipGravity` (0x72E7D8), clear +0x95E, update vertical velocity, and emit event 20 when the event manager at +0xC18 is present.
+   - Mode-specific acceleration and damping are not one shared impulse; distinct paths use different constants and the +0xB54 frame modifier.
+
+5. **Jump activation, counters, and effects (0x73564C–0x7358xx).**
+   - A state transition clears/sets +0x9E4, +0x9F4, +0x999, +0x95E, +0x974 and resets the double at +0x810.
+   - Uses +0x968 minus +0x96C to distinguish a sentinel value 0xD5; +0xB28 and horizontal state (+0x9CC, +0x798, +0xAC8) can change +0xB0C and a scaling accumulator.
+   - Applies additional velocity changes, including the slope helper `getModifiedSlopeYVel` (0x723198), then invokes jump bookkeeping `incrementJumps` (0x722CDC).
+   - May run rotation actions, query normal mode (0x726638), emit game events (0x723F78), and update gravity state. These are separate presentation/gameplay side effects and must retain their branch guards.
+
+6. **Exit and state snapshots (0x735330–0x735374).**
+   - Copies +0x95D into +0x95F and +0x974 into +0x960 before the normal return path.
+   - The function also checks a global singleton guard before returning; exceptional cleanup paths around 0x7353xx–0x7354xx manage temporary reference-counted objects.
+
+## Confirmed helper semantics available for composition
+
+- `playerIsFalling(float)`: ELF VA 0x006252D0. Normal gravity compares vertical velocity < threshold; flipped gravity compares -threshold < vertical velocity.
+- `playerIsFallingBugged()`: ELF VA 0x00625304. Has the collision-aware threshold branch and the separate float/double precision-asymmetric branch.
+- `isFlying()`: returns true when any of +0x991, +0x992, +0x994, +0x99C is set.
+- `flipMod()`: returns +1 normally and -1 when +0x997 is set.
+- `addToYVelocity` delegates to `setYVelocity`; the latter quantizes the resulting double using the binary precision scale `DAT_00722B00`. Keep that precision value injected from the existing port; do not replace it with a guessed decimal.
+- `incrementJumps()`: only updates PlayLayer jump accounting when +0x7C4 is set, then sets +0xA58.
+
+## C++ translation plan and boundaries
+
+- Translate each region into explicit named predicates and state transitions, keeping the original byte/float/double widths.
+- Keep the flying path separate from the non-flying path. Preserve branch priority and early exits.
+- Reuse the tested fall predicates and velocity quantizer; do not duplicate their math.
+- Map raw offsets to named fields only after confirming each field's role from additional routines/call sites.
+- Keep event dispatch, rotation actions, slope handling, and PlayLayer accounting behind typed callbacks until their engine-facing implementations are ported.
+- No complete `updateJump` C++ implementation is claimed yet. The next code slice should be the non-flying vertical-velocity branch, with instruction-by-instruction tests against the literal constants above; flying mode and jump/event side effects follow separately.

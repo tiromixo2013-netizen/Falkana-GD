@@ -16,7 +16,7 @@ public:
         float frameDeltaS11,
         int flipMod,
         float branchScaleS10,
-        double precisionScale = kPlayerVelocityPrecisionScale) noexcept;
+        double precisionScale = kPlayerVelocityPrecisionScale);
 };
 
 } // namespace falkana::gameplay

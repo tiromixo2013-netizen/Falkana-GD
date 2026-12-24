@@ -20,7 +20,9 @@ int main() {
         return candidate.body.bounds;
     };
     auto found=CollisionCandidatePipeline::collect(q,{solid,skipType,defer,special},cb);
-    assert(found.size()==2 && found[0]->body.id==1 && found[1]->body.id==4);
+    assert(found.size()==2);
+    assert(found[0]->body.id==1);
+    assert(found[1]->body.id==4);
     assert(deferred==1 && specialRectCalls==1 && ordinaryRectCalls==0);
 
     CollisionCandidate later{{5,{{0,0},{10,10}},true,true},1};

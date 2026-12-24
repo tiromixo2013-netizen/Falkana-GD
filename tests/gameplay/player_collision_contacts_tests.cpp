@@ -47,8 +47,12 @@ int main() {
     PlayerCollisionContacts::updateTop(state, {64.0, 0U});
     assert(state.topCoordinate == 64.0);
 
-    assert(PlayerCollisionContacts::setYVelocity(3.14159, 1000.0) == 3.141);
-    assert(PlayerCollisionContacts::setYVelocity(-3.14159, 1000.0) == -3.141);
+    // FCVTZS truncates the integer part; FRINTA rounds fractional thousandths
+    // to nearest, with exact half cases away from zero.
+    assert(PlayerCollisionContacts::setYVelocity(3.14159, 1000.0) == 3.142);
+    assert(PlayerCollisionContacts::setYVelocity(-3.14159, 1000.0) == -3.142);
+    assert(PlayerCollisionContacts::setYVelocity(3.0005, 1000.0) == 3.001);
+    assert(PlayerCollisionContacts::setYVelocity(-3.0005, 1000.0) == -3.001);
     assert(PlayerCollisionContacts::addToYVelocity(1.25, 0.125, 1000.0) == 1.375);
     return 0;
 }

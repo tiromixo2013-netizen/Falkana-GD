@@ -67,7 +67,7 @@ jobs:
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+          packages: |\n            platform-tools\n            platforms;android-35\n            build-tools;35.0.0\n            ndk;27.2.12479018\n            cmake;3.22.1
 
       - name: Verify Android tools
         run: |
@@ -103,12 +103,28 @@ jobs:
           print("Installed", release["tag_name"], "at", ghidra)
           PY
 
-      - name: Download original APK from verified GitHub release mirror
+      - name: Download original APK from Dropbox shared link (verified, GitHub fallback)
         run: |
           set -euo pipefail
-          url="https://github.com/tiromixo2013-netizen/Falkana-GD-Assets/releases/download/gd-2.2081-original/Geometry_Dash_2.2081.apk"
-          curl --fail --location --retry 3 --retry-delay 2 "$url" -o /tmp/Geometry_Dash_2.2081.apk
-          echo "51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0  /tmp/Geometry_Dash_2.2081.apk" | sha256sum --check
+          expected="51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0"
+          dropbox_url="https://www.dropbox.com/scl/fi/rtki4a3k2u6i830mv1dzc/Geometry_Dash_2.2081.apk?rlkey=r8krcz6bonx7wc772so7b14mn&dl=1"
+          github_url="https://github.com/tiromixo2013-netizen/Falkana-GD-Assets/releases/download/gd-2.2081-original/Geometry_Dash_2.2081.apk"
+          if curl --fail --location --retry 2 --retry-delay 2 "$dropbox_url" -o /tmp/Geometry_Dash_2.2081.apk; then
+            actual="$(sha256sum /tmp/Geometry_Dash_2.2081.apk | cut -d' ' -f1)"
+            if [ "$actual" != "$expected" ]; then
+              echo "Dropbox download checksum mismatch; trying verified GitHub mirror."
+              rm -f /tmp/Geometry_Dash_2.2081.apk
+            else
+              echo "Dropbox APK download SHA-256 verified."
+            fi
+          else
+            echo "Dropbox download failed; trying verified GitHub mirror."
+            rm -f /tmp/Geometry_Dash_2.2081.apk
+          fi
+          if [ ! -s /tmp/Geometry_Dash_2.2081.apk ]; then
+            curl --fail --location --retry 3 --retry-delay 2 "$github_url" -o /tmp/Geometry_Dash_2.2081.apk
+          fi
+          echo "$expected  /tmp/Geometry_Dash_2.2081.apk" | sha256sum --check
           ls -lh /tmp/Geometry_Dash_2.2081.apk
 
       - name: Inventory and extract the complete APK
@@ -135,7 +151,7 @@ jobs:
           root=pathlib.Path("/tmp/gd-apk/lib/arm64-v8a")
           rows=[]
           for p in sorted(root.glob("*.so")):
-              rows.append({"file":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"file":subprocess.run(["file",str(p)],capture_output=True,text=True).stdout.strip()})
+              rows.append({"name":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"file_description":subprocess.run(["file",str(p)],capture_output=True,text=True).stdout.strip()})
           out=pathlib.Path("analysis-output/ELF-Analysis/ARM64_ELF_INVENTORY.json")
           out.write_text(json.dumps(rows,indent=2))
           print("ARM64 shared libraries:",len(rows))
@@ -161,7 +177,7 @@ jobs:
           done < "$GITHUB_WORKSPACE/analysis-output/ELF-Analysis/ARM64_NATIVE_LIBRARIES.txt"
           {
             echo "## APK analysis"
-            echo "- Original APK downloaded from Dropbox and SHA-256 verified."
+            echo "- Original APK downloaded and SHA-256 verified (Dropbox preferred; GitHub mirror fallback)."
             echo "- APK fully extracted; manifest, resources and assets inventoried."
             echo "- ARM64 native libraries discovered: $(wc -l < analysis-output/ELF-Analysis/ARM64_NATIVE_LIBRARIES.txt)"
             echo "- Ghidra per-library imports/decompilation attempted."

@@ -61,3 +61,10 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Preserves first-substep-only movement/action-tree reset and spawn-trigger scheduling; then time modifiers, layer update, queued commands, per-player ring/collision reset, effects pre-collision, move-action preparation/coordinator, effects post-move, layer post-move, per-player internal actions/update/collision/special update, optional spawn/rotation/position/portal/collision-block updates, effects post-collision, repulsion, state objects/triggers, tweens, camera, post-simulation hook, and checkpoint tests.
 - The adapter deliberately leaves raw branch predicates and subsystem algorithms injected. It is not yet a full replacement for the original update function; substep-count constants and exact delta normalization still need extraction.
 - Added two-player ordering and first-substep/conditional-hook regression coverage. The CI workflow will verify this commit; no result claimed yet.
+
+
+## Game-layer substep planner (CI pending)
+- Added `GameLayerSubstepPlanner` as a typed utility for the recovered substep-count formula: modified delta × explicit recovered scale constant ÷ `min(baseFrameInterval, 1)` × 4, truncation, and minimum count of one.
+- It divides caller-supplied frame, normalized, and movement deltas by the computed count, with the observed button-sensitive half-step represented explicitly.
+- The unresolved binary scale constant and exact upstream delta normalization remain caller inputs; invalid values are rejected. This is not yet bit-exact timing parity.
+- Dedicated tests cover truncation/minimum count, interval clamping, button half-steps, and invalid inputs. CI verification is pending.

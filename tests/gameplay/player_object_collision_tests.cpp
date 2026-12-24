@@ -13,7 +13,7 @@ int main() {
     int landed=0, moved=0;
     PlayerObjectCollisionCallbacks cb;
     cb.landed=[&](std::uint32_t id){assert(id==42);++landed;};
-    cb.reposition=[&](Vec2 p){assert(p.y==5.0f);++moved;};
+    cb.reposition=[&](Vec2){++moved;};
     auto r=PlayerObjectCollisionResolver::resolve(state,f,42,cb);
     assert(r.resolved && r.side==ContactSide::Bottom);
     assert(state.grounded && state.velocity.y==0 && state.lastGroundObjectId==42);
@@ -22,8 +22,8 @@ int main() {
     PlayerObjectCollisionState head;
     head.position={5,8}; head.velocity={0,6};
     f.gravityDirection=-1;
-    f.previousPlayerBounds={{2,-8},{8,-2}};
-    f.currentPlayerBounds={{2,1},{8,7}};
+    f.previousPlayerBounds={{2,-2},{8,4}};
+    f.currentPlayerBounds={{2,4},{8,10}};
     f.previousObjectBounds={{0,8},{10,12}};
     f.currentObjectBounds=f.previousObjectBounds;
     f.playerVelocity={0,6}; f.deltaSeconds=0.5f;

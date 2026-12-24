@@ -41,7 +41,7 @@ int main() {
     GroundContactState state; state.verticalVelocity=-12;
     int eventId=0;
     GroundContactCallbacks callbacks;
-    callbacks.playerIsFalling=[](float threshold){ return threshold<=-4.0f; };
+    callbacks.playerIsFalling=[](float threshold){ return threshold == -4.0f; };
     callbacks.gameEventTriggered=[&](int id,std::uint32_t objectId){ eventId=id; assert(objectId==1); };
     GroundContactSystem::hit(state,&solid,false,callbacks);
     assert(state.field9e4 && state.fieldA01 && state.field7c8 && state.fieldAac==2);
@@ -50,7 +50,7 @@ int main() {
     GroundContactState boundaryState;
     boundaryState.verticalVelocity = -6.0f;
     std::uint32_t boundaryObjectId = 99;
-    callbacks.playerIsFalling = [](float threshold) { return threshold <= -8.0f; };
+    callbacks.playerIsFalling = [](float threshold) { return threshold == -8.0f; };
     callbacks.gameEventTriggered = [&](int id, std::uint32_t objectId) {
         eventId = id;
         boundaryObjectId = objectId;

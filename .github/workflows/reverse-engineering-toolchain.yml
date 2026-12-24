@@ -40,6 +40,8 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
 
       - name: Install native, ELF and Vulkan tooling
         run: |

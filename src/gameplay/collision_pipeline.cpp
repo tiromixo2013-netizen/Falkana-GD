@@ -17,9 +17,11 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
         }
         if (callbacks.canCollide && !callbacks.canCollide(object)) continue;
 
-        // Original code selects a special rectangle for type 0x19; the adapter
-        // supplies that rectangle through body.bounds after applying its 2x2 rule.
-        bool broadphaseHit = query.playerBounds.overlaps(object.body.bounds);
+        // Keep the type-specific rectangle selection at the engine boundary.
+        // For type 0x19 the callback can reproduce the original special-rect rule.
+        const Aabb objectBounds = callbacks.collisionBounds
+            ? callbacks.collisionBounds(object) : object.body.bounds;
+        bool broadphaseHit = query.playerBounds.overlaps(objectBounds);
         if (object.circleRadius > 0.0f) {
             broadphaseHit = callbacks.circleOverlap &&
                             callbacks.circleOverlap(object);

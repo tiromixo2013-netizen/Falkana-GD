@@ -73,3 +73,9 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 ## State-trigger queue cleanup (CI pending)
 - Added `StateTriggerQueue::removeExpired` to port the ordered-prefix removal in `GJGameState::processStateTriggers` (`0x0095699C`). The comparison is strict: entries are removed only when `entry.triggerIndex < currentStateIndex`; equal-index entries remain queued.
 - The test covers prefix removal, equality retention, empty queues and repeated cleanup. This does not implement trigger execution or insertion semantics.
+
+
+## Simulation runner integration (CI pending)
+- Added `GameLayerSimulationRunner` to connect the substep planner to `GameLayerFrameStep`. It rejects invalid plans and executes the recovered frame-step callback sequence once per planned substep, setting `firstSubstep` only for the first iteration.
+- The runner passes the planner's per-step `frameDelta` to the frame-step coordinator. The other planned delta channels remain available in `GameLayerSubstepPlan` but are not yet threaded through callbacks; exact normalization and the binary scale constant remain unresolved.
+- Added regression coverage for repeated execution and invalid input rejection.

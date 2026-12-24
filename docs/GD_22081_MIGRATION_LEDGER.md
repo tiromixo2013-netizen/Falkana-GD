@@ -25,6 +25,18 @@ Primary evidence:
 
 ## 2. Direct behavior already ported into Falkana Core
 
+| Original evidence | Falkana artifact | Status |
+|---|---|---|
+| 41 indirect dispatch sites in `collisionCheckObjects` and partial 36-site map in `checkCollisions` | `Gd22CollisionVTableContract.h` | ABI slots and callsite contract recorded; derived receivers and full collision behavior remain unresolved. |
+
+| Original behavior | Falkana implementation | Status |
+|---|---|---|
+| OBB broad-phase AABB + two-way projection candidate | `Gd22ObbCandidate.h` | Reusable candidate helper + tests; not wired into live GameObject collision loop. |
+
+| Original behavior | Falkana implementation | Status |
+|---|---|---|
+| `GJBaseGameLayer::playerTouchedRing` callback/guard order | `Gd22RingTouchDispatch.h` | Orchestration order ported; receiver-specific slot `0x710` resolves to `RingObject::powerOnObject(int)` with argument from layer +976; engine callbacks and ringJump implementation remain external. |
+
 | Original behavior | Falkana implementation | Status |
 |---|---|---|
 | Gravity direction multiplier (`flipMod`) | `Gd22OriginalPredicates::flipMod` | Ported; Core tests pass. |
@@ -69,14 +81,19 @@ These are isolated typed/scalar ports. They are not yet attached to a live RobTo
 - `PlayerObject::collidedWithSlopeInternal` — extracted as a gameplay target; full behavior still requires typed adaptation.
 - `OBB2D::overlaps1Way` — candidate direct algorithm port; do not mark as integrated until exact body, axes/extents, touching-edge behavior, and tests are confirmed.
 
-### Triggers, rings, and queues
+### Ring power-on and spawn-circle direct-port progress (Batch 04)
+- Exact bodies for `EnhancedGameObject::powerOnObject`, `RingObject::powerOnObject`, and `RingObject::spawnCircle` were extracted from the SHA-256-verified 2.2081 ELF.
+- Falkana models the exact base stores, the pre-call powered snapshot, the three ring spawn gates, and `CCCircleWave::create(5.0f, 55.0f, 0.25f, false)`.
+- Engine-specific wave positioning, follow behavior, child/layer attachment, state fields on CCCircleWave, and `PlayLayer::addCircle` are still callback responsibilities and are not migrated.
+ 
+### OBB direct-port progress (Batch 05)\n- Exact `OBB2D::computeAxes` scalar port is in `Core/Gd22ObbProjection.h`; the +416/+424 projection stores are now understood.\n- Finite-coordinate one-way projection test and bidirectional wrapper are implemented with overlap/separation/touching tests.\n- `orderCorners` is ported for finite inputs with the original corner winding. Still missing: exact `calculateWithCenter` construction, full unordered/NaN branch parity, collision filters, and live integration. Do not call OBB collision parity complete.\n\n### SpawnTriggerAction direct-port progress (Batch 06)\n- Exact `SpawnTriggerAction::step(float)` and `isFinished()` bodies are ported in `Core/Gd22SpawnTriggerAction.h`. The delta is widened to double, accumulated at +16, compared with duration +8, and stored in finished byte +0; byte +1 is the early-return gate.\n- Tests cover accumulation, completion, overshoot, skip/finished gates, zero duration, NaN delta, and stable allocation-free queue stepping. Initialization, action ownership, queue compaction, and manager virtual callbacks remain unported.\n\n### Triggers, rings, and queues
 - `GJBaseGameLayer::playerTouchedTrigger` — 716 bytes; trigger guard, dispatch order, and side effects analyzed.
 - `GJBaseGameLayer::playerTouchedRing` — 168 bytes; ring state/event and `powerOnObject` dispatch analyzed.
 - `GJBaseGameLayer::processCommands` — 416 bytes; counters, branch/conversion behavior, queued-button/replay calls analyzed.
 - `GJEffectManager::updateSpawnTriggers` — 1,076 bytes; action stride `0x48`, step/completion/compaction paths analyzed.
 - `GJEffectManager::hasBeenTriggered` / `storeTriggeredID` — pair-key registry semantics analyzed; preserve key order, insertion and reset behavior.
 - Manager virtual slots +8/+16/+24 and some SpawnTriggerAction semantics remain unresolved.
-- `powerOnObject(int)` implementations for RingObject and EnhancedGameObject have dedicated extraction artifacts; do not assume their bodies are ported until the artifact is inspected and behavior is represented in Falkana.
+- `RingObject::powerOnObject(int)` and `EnhancedGameObject::powerOnObject(int)` bodies have been inspected and represented in `Core/Gd22PowerOnObject.h` as typed state/guard operations; the associated engine-specific side effects still require integration.
 
 ### Main update, timing, camera, and lifecycle
 - `GJBaseGameLayer::update(float)` — 4,392 bytes; direct call order and 34 indirect sites analyzed, including repeated/substep paths.
@@ -299,3 +316,25 @@ This disposition is intentionally conservative: PARTIAL means a bounded subset i
 - No custom allocator, aliasing, external-memory sharing, or lazy transient path is implemented. No on-device RAM reduction has been measured.
 - Temporal images are not currently allocated by the static level scene. If initialized at full dimensions, the two RGBA8 history images plus RGBA8 motion and depth outputs have a nominal payload of 16 bytes/pixel, excluding driver overhead.
 - Android run `47495914044` was later cancelled during native compilation; APK packaging was skipped. This is not a successful Android build.
+
+
+## Trigger/ring virtual-dispatch evidence — superseded by receiver-specific resolution below
+
+- The initial pass recorded slots `0x500` and `0x5c0` as the base `triggerObject` and `triggerActivated` identities, and marked slot `0x710` unresolved pending RTTI correlation.
+- The exact call instruction and relocation audit below resolves the two `0x710` uses to different receiver-specific overrides; the initial unresolved label is no longer current.
+
+
+## 16. Receiver-specific slot 0x710 resolution (2026-12-05)
+
+- The earlier unresolved label for slot `0x710` is superseded by receiver-specific proof from exact call instructions and original ELF vtable relocations.
+- `GJBaseGameLayer::playerTouchedTrigger`: call instruction `0x88775c`, receiver `EffectGameObject*`, vptr-relative slot `0x710`; vtable symbol `0x1168630`, slot relocation address `0x1168d50`, target `0x640b3c` = `EnhancedGameObject::powerOnObject(int)`. The integer argument is loaded from `GJBaseGameLayer +976`.
+- `GJBaseGameLayer::playerTouchedRing`: call instruction `0x88b6cc`, receiver `RingObject*`, vptr-relative slot `0x710`; vtable symbol `0x1166df0`, slot relocation address `0x1167510`, target `0x755e5c` = `RingObject::powerOnObject(int)`. The integer argument is loaded from `GJBaseGameLayer +976`.
+- These are distinct receiver-specific overrides, not one shared method identity. Falkana's ring-touch callback now carries the integer argument and the subsequent `ringJump(false)` argument explicitly.
+- This resolves the virtual target and argument provenance only. It does not port the full trigger manager, power-on side effects, ring circle-wave lifecycle, or connect the callback into a live RobTop simulation.
+
+
+## Trigger callsite manifest (2026-12-05)
+
+- Added `Gd22PlayerTouchedTriggerManifest.h` for seven exact calls in `GJBaseGameLayer::playerTouchedTrigger` (ELF `0x887514`, 716 bytes): `hasBeenTriggered`, `storeTriggeredID`, `triggerObject`, `triggerActivated`, receiver-specific `powerOnObject`, `removeTriggeredID`, and `SpawnTriggerGameObject::updateRemapKeys`.
+- The manifest stores exact instruction addresses, receiver/target identity, and observed argument provenance; it is not a substitute for the full ordered-tree manager logic or the trigger's branch predicates.
+- Added a dedicated Core test and registered it with CTest. The full trigger manager/action lifecycle remains unported.

@@ -5,7 +5,7 @@ namespace falkana::gameplay {
 GameLayerSimulationResult GameLayerSimulationRunner::run(
     const GameLayerSubstepInputs& inputs,
     GameLayerFrameStepOptions options,
-    const GameLayerFrameStepCallbacks& callbacks) {
+    const GameLayerSimulationCallbacks& callbacks) {
     GameLayerSimulationResult result;
     result.plan = GameLayerSubstepPlanner::plan(inputs);
     if (!result.plan.valid) return result;
@@ -13,7 +13,13 @@ GameLayerSimulationResult GameLayerSimulationRunner::run(
     options.deltaSeconds = static_cast<float>(result.plan.frameDeltaPerStep);
     for (std::size_t step = 0; step < result.plan.count; ++step) {
         options.firstSubstep = (step == 0);
-        GameLayerFrameStep::run(options, callbacks);
+        if (callbacks.applySubstepDeltas) {
+            callbacks.applySubstepDeltas(
+                static_cast<float>(result.plan.frameDeltaPerStep),
+                static_cast<float>(result.plan.normalizedDeltaPerStep),
+                static_cast<float>(result.plan.movementDeltaPerStep));
+        }
+        GameLayerFrameStep::run(options, callbacks.frameStep);
     }
     result.executed = true;
     return result;

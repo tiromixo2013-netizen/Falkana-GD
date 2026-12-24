@@ -1,0 +1,155 @@
+name: Reverse Engineering Toolchain
+
+on:
+  workflow_dispatch:
+    inputs:
+      binary_url:
+        description: "Optional HTTPS URL for the original ELF/shared library (not a code repo URL)"
+        required: false
+        type: string
+      expected_sha256:
+        description: "Required when binary_url is set; 64-character SHA-256"
+        required: false
+        type: string
+      decompile_all:
+        description: "Decompile every discovered function (can take hours and produce large artifacts)"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - ".github/workflows/reverse-engineering-toolchain.yml"
+      - "tools/ghidra/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reverse-engineering-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install native, ELF and Vulkan tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            openjdk-21-jdk-headless unzip curl jq file binutils \
+            build-essential clang lld llvm cmake ninja-build pkg-config \
+            python3 python3-pip python3-venv libvulkan-dev vulkan-tools \
+            glslang-tools spirv-tools
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install capstone lief pyelftools
+          python - <<'PY'
+          import capstone, lief, elftools
+          print("Capstone:", capstone.__version__)
+          print("LIEF:", lief.__version__)
+          print("pyelftools: import OK")
+          PY
+          cmake --version
+          ninja --version
+          clang --version
+          spirv-val --version
+          glslangValidator --version
+          vulkaninfo --summary || true
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - name: Verify Android tools
+        run: |
+          adb version
+          test -x "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version
+
+      - name: Install latest official Ghidra release
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, urllib.request, zipfile
+          api = "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
+          req = urllib.request.Request(api, headers={"Accept":"application/vnd.github+json","User-Agent":"Falkana-GD-toolchain"})
+          with urllib.request.urlopen(req, timeout=60) as r:
+              release = json.load(r)
+          assets = [a for a in release["assets"] if a["name"].endswith(".zip") and "_PUBLIC_" in a["name"]]
+          if not assets:
+              raise SystemExit("No official public Ghidra ZIP asset found in latest release.")
+          asset = assets[0]
+          target = pathlib.Path("/tmp/ghidra.zip")
+          req = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent":"Falkana-GD-toolchain"})
+          with urllib.request.urlopen(req, timeout=120) as src, target.open("wb") as dst:
+              while True:
+                  block = src.read(1024*1024)
+                  if not block: break
+                  dst.write(block)
+          with zipfile.ZipFile(target) as z:
+              z.extractall("/opt")
+          dirs = [p for p in pathlib.Path("/opt").glob("ghidra_*") if p.is_dir()]
+          if not dirs:
+              raise SystemExit("Ghidra archive extracted but installation directory was not found.")
+          ghidra = sorted(dirs)[-1]
+          pathlib.Path("/tmp/ghidra-home").write_text(str(ghidra))
+          print("Installed", release["tag_name"], "at", ghidra)
+          PY
+
+      - name: Verify optional input and run Ghidra analysis
+        env:
+          BINARY_URL: ${{ inputs.binary_url }}
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+          DECOMPILE_ALL: ${{ inputs.decompile_all }}
+        run: |
+          set -euo pipefail
+          mkdir -p analysis-output
+          if [ -n "$BINARY_URL" ]; then
+            python3 - <<'PY'
+          import os, urllib.parse
+          u = urllib.parse.urlparse(os.environ["BINARY_URL"])
+          if u.scheme != "https" or not u.hostname:
+              raise SystemExit("binary_url must be an HTTPS URL.")
+          h = os.environ.get("EXPECTED_SHA256","").strip().lower()
+          if len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
+              raise SystemExit("A valid 64-character expected_sha256 is mandatory when binary_url is set.")
+          PY
+            curl --fail --location --retry 3 --connect-timeout 30 --max-time 1800 "$BINARY_URL" --output /tmp/input-library
+            printf '%s  %s\n' "$EXPECTED_SHA256" /tmp/input-library | sha256sum --check -
+            file /tmp/input-library
+            GHIDRA_HOME="$(cat /tmp/ghidra-home)"
+            "$GHIDRA_HOME/support/analyzeHeadless" /tmp/ghidra-project FalkanaOriginal \
+              -import /tmp/input-library -overwrite -analysisTimeoutPerFile 3600 \
+              -postScript "$GITHUB_WORKSPACE/tools/ghidra/ExportFunctionInventory.java" \
+              "$GITHUB_WORKSPACE/analysis-output" "$DECOMPILE_ALL"
+          else
+            echo "No ELF URL supplied: toolchain installation/verification completed; Ghidra analysis skipped." | tee analysis-output/STATUS.txt
+          fi
+          {
+            echo "## Reverse-engineering toolchain"
+            echo "- Ghidra: $(find /opt -maxdepth 1 -type d -name 'ghidra_*' -printf '%f\n' | sort | tail -1)"
+            echo "- Android NDK: 27.2.12479018"
+            echo "- Capstone / LIEF / pyelftools: installed"
+            echo "- Vulkan SDK tools: glslangValidator, spirv-val"
+            echo "- Input ELF analyzed: $([ -f /tmp/input-library ] && echo yes || echo no)"
+            [ ! -f analysis-output/functions.csv ] || echo "- Function inventory: generated"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload analysis results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-re-toolchain-${{ github.run_id }}
+          path: analysis-output/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Remove downloaded input binary
+        if: always()
+        run: rm -f /tmp/input-library

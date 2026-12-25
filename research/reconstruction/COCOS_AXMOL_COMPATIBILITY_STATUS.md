@@ -13,19 +13,25 @@ The phase-one facade in `include/falkana/compat/cocos2d_types.hpp` maps common n
 | `CCObject` | `ax::Object` |
 | `CCNode` | `ax::Node` |
 | `CCLayer` | `ax::Layer` |
+| `CCLayer` | `ax::Layer` |
 | `CCScene` | `ax::Scene` |
 | `CCSprite` | `ax::Sprite` |
 | `CCMenuItem` | `ax::MenuItem` |
+| `CCMenuItem` | `ax::MenuItem` |
 | `CCAction` | `ax::Action` |
 | `CCActionInterval` | `ax::ActionInterval` |
+| `CCActionInterval` | `ax::ActionInterval` |
 | `CCAnimation` | `ax::Animation` |
+| `CCLabel` | `ax::Label` |
+| `CCProgressTimer` | `ax::ProgressTimer` |
+| `CCDrawNode` | `ax::DrawNode` |
 | `CCLabel` | `ax::Label` |
 | `CCProgressTimer` | `ax::ProgressTimer` |
 | `CCDrawNode` | `ax::DrawNode` |
 | `CCDirector` | `ax::Director` |
 | `CCPoint / CCSize / CCRect` | `ax::Vec2 / ax::Size / ax::Rect` |
 
-The math facade in `cocos2d_math.hpp` supplies a focused set of common Cocos vector helpers using Axmol `Vec2`. The Android shared-library workflow compiles a probe that includes these headers and instantiates the helper calls. This is a type/API smoke test only, not proof that all Geometry Dash call sites compile.
+The math facade in `cocos2d_math.hpp` supplies a focused set of common Cocos vector helpers using Axmol `Vec2`: point/size/rect constructors, length/distance/normalize/lerp, component multiply, angle conversion, rotation, clamp, and fuzzy comparison. The Android shared-library workflow compiles a probe that includes these headers and instantiates the helper calls. This is a type/API smoke test only, not proof that all Geometry Dash call sites compile.
 
 ## Important semantic gaps — do not paper over these
 

@@ -136,3 +136,11 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - CI #125 (run ID 51775055990) verified the non-flipped -15.0 vertical-velocity clamp: 30 C++ translation units analyzed, all targets built, CTest passed 15/15.
 - Added a raw-offset representation of the subsequent non-flying rotation gate, reusing the exact playerIsFalling(-0.25f) predicate and preserving the original +0x993/+0x996/+0x995/+0x708/+0x988/+0x648 and +0xB40/+0x9E4 conditions.
 - The gate only returns whether runRotateAction(1, 12) should be called; it does not call the engine animation API. CI #126–#128 are pending for this addition.
+
+
+## Non-flying updateJump rotation gate (2026-12-25)
+
+- CI #126 (run ID 51775211747) and #127 (run ID 51775216721) succeeded: the raw-offset gate state, predicate reuse, and branch helper compiled and passed 15/15 tests.
+- CI #128 (run ID 51775220615) also succeeded with 30 translation units and 15/15 tests. It exposed three non-fatal warnings: one easily-swappable double parameter pair and two C++20 designated-initializer extensions.
+- Those warnings were corrected in commits 817f601 and 87437d3. CI #129 and #130 are queued/in progress to verify the cleanup.
+- The rotation decision helper is not an engine animation implementation; the engine adapter still must invoke runRotateAction(1, 12) when the predicate returns true.

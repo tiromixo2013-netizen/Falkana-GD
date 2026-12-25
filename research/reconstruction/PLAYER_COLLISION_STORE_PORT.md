@@ -37,3 +37,12 @@ The four `updateCollide*` callers load the collision key from `GameObject +0x384
 ## Limits
 
 This is a narrow source-level port. It does not claim that `PlayerCollisionStoreState` is a complete or ABI-compatible PlayerObject. Axmol's dictionary adapter and actual game-object lifetime ownership still need to be wired at the recovered call sites.
+
+
+## Actual horizontal collision object references
+
+Raw decompilation of `PlayerObject::updateCollideLeft` and `updateCollideRight` confirms these are real `GameObject*` writes, not integer IDs:
+- Left contact: when `GameObject +0x384` is nonzero, call `storeCollision(2, id)`, write the incoming `GameObject*` to `PlayerObject +0x5F8`, and clear `+0x600`.
+- Right contact: when `GameObject +0x384` is nonzero, call `storeCollision(3, id)`, write the incoming `GameObject*` to `PlayerObject +0x600`, and clear `+0x5F8`.
+
+The source model now carries `objectPointer` separately from the collision ID and mirrors the mutually exclusive pointer slots. The pointer is represented as `uintptr_t` only to keep the gameplay core independent of the original Cocos class definition; the Android adapter must pass the real live `GameObject*` address and preserve its lifetime. The old `leftObjectId/rightObjectId` fields remain diagnostic conveniences, not substitutes for the pointer slots.

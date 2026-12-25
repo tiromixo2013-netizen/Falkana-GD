@@ -258,22 +258,6 @@ jobs:
             echo "- Ghidra function inventories and decompilation outputs verified."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Compare iArtie, Geode Broma and Ghidra coverage
-        if: success()
-        run: |
-          set -euo pipefail
-          git clone --depth 1 https://github.com/iArtie/GD-2.2081-Decompiled.git /tmp/iarte-gd2081
-          python3 tools/reconstruction/compare_iarte_geode_ghidra.py \
-            --iarte-src /tmp/iarte-gd2081/src \
-            --ghidra-functions analysis-output/Ghidra-Decompilation/libcocos2dcpp/functions.csv \
-            --geode-prototypes research/reconstruction/generated/android64_prototype_evidence.csv \
-            --geode-members research/reconstruction/generated/geode_2_2081_member_declarations.csv \
-            --out analysis-output/coverage
-          {
-            echo "## iArtie / Geode / Ghidra coverage"
-            cat analysis-output/coverage/coverage_summary.json
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Package analysis results
         if: always()
         run: |

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <exception>
@@ -44,21 +45,30 @@ struct WorkerPool::Impl {
         }
     }
 
-    void workerLoop() {
+    bool tryRunOne() {
+        std::function<void()> task;
+        {
+            std::lock_guard<std::mutex> lock(queueMutex);
+            if (queue.empty()) return false;
+            task = std::move(queue.front());
+            queue.pop_front();
+        }
         const void* previous = activePool;
         activePool = this;
+        task();
+        activePool = previous;
+        return true;
+    }
+
+    void workerLoop() {
         for (;;) {
-            std::function<void()> task;
             {
                 std::unique_lock<std::mutex> lock(queueMutex);
                 queueReady.wait(lock, [this] { return stopping || !queue.empty(); });
                 if (stopping && queue.empty()) break;
-                task = std::move(queue.front());
-                queue.pop_front();
             }
-            task();
+            (void)tryRunOne();
         }
-        activePool = previous;
     }
 
     void enqueue(std::function<void()> task) {
@@ -79,12 +89,12 @@ struct WorkerPool::Impl {
 
 std::size_t WorkerPool::recommendedWorkerCount(
     unsigned hardwareThreads, Options options) noexcept {
-    const std::size_t available = hardwareThreads == 0U ? 2U : hardwareThreads;
-    std::size_t limit = std::min(options.maxWorkerThreads, kMaximumWorkerThreads);
-    if (options.reserveOneCoreForSystem && available > 1U) {
-        limit = std::min(limit, available - 1U);
-    }
-    return std::max<std::size_t>(1U, std::min(limit, available));
+    const std::size_t available = hardwareThreads == 0U ? 4U : hardwareThreads;
+    const std::size_t limit = std::min(options.maxWorkerThreads, kMaximumWorkerThreads);
+    if (available <= 1U) return 0U; // caller thread performs work serially
+    const std::size_t reserved = options.reserveOneCoreForSystem ? 1U : 0U;
+    const std::size_t workerLimit = available - 1U - reserved; // caller is one participant
+    return std::min(limit, workerLimit);
 }
 
 WorkerPool::WorkerPool(Options options) {
@@ -112,7 +122,7 @@ void WorkerPool::parallelFor(
         return;
     }
 
-    const std::size_t maxTasks = impl_->threads.size();
+    const std::size_t maxTasks = impl_->threads.size() + 1U; // workers plus calling thread
     const std::size_t grainLimitedTasks = (count + minimumGrain - 1U) / minimumGrain;
     const std::size_t taskCount = std::max<std::size_t>(
         1U, std::min(maxTasks, grainLimitedTasks));
@@ -149,10 +159,17 @@ void WorkerPool::parallelFor(
         }
     }
 
-    std::unique_lock<std::mutex> lock(batch->mutex);
-    batch->completed.wait(lock, [&batch] {
-        return batch->remaining.load(std::memory_order_acquire) == 0U;
-    });
+    // The caller participates in the queue while waiting. This makes N worker
+    // threads + the game thread actual compute participants rather than leaving
+    // the main thread idle at a barrier.
+    while (batch->remaining.load(std::memory_order_acquire) != 0U) {
+        if (impl_->tryRunOne()) continue;
+        std::unique_lock<std::mutex> lock(batch->mutex);
+        batch->completed.wait_for(lock, std::chrono::milliseconds(1), [&batch] {
+            return batch->remaining.load(std::memory_order_acquire) == 0U;
+        });
+    }
+    std::lock_guard<std::mutex> lock(batch->mutex);
     if (batch->firstException) std::rethrow_exception(batch->firstException);
 }
 

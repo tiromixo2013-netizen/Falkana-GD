@@ -62,3 +62,20 @@ Latest CI result:
 Artifact: [geode-ghidra-cross-reference-2.2081](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51822617013/artifacts/17863525272)
 
 Same arity is only an overload filter. It does not establish exact parameter types, Android ABI, field offsets, or implementation equivalence. The next pass must compare normalized parameter types and inspect the ARM64 bodies before emitting any class declaration as ABI-validated.
+
+
+## Focused gameplay function evidence
+
+The successful focused-report workflow is [run 51822673570](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51822673570), artifact [17862634392](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51822673570/artifacts/17862634392).
+
+Selected same-arity candidates from the report:
+- `PlayerObject::updateMove(float)` → Ghidra entry `0x0072B290`; subtract the known Ghidra image bias `0x100000` to obtain ELF VA `0x0062B290`.
+- `PlayerObject::updateJump(float)` → `0x00734C40` (ELF VA `0x00634C40`).
+- `PlayerObject::doReversePlayer(bool)` → `0x0072A2C4` (ELF VA `0x0062A2C4`).
+- `PlayerObject::getCurrentXVelocity()` → `0x00722B1C` (ELF VA `0x00622B1C`).
+- `PlayerObject::collidedWithObject` has two Broma overloads (2 and 4 explicit parameters), each narrowed to one same-arity candidate: `0x00738880` and `0x007387C4`.
+- `GJBaseGameLayer::checkCollisions` → `0x00994970` (ELF VA `0x00894970`).
+- `GJBaseGameLayer::playerTouchedObject` → `0x009877E0` (ELF VA `0x008877E0`).
+- `PlayLayer::incrementJumps` → `0x006D0AA4` (ELF VA `0x005D0AA4`).
+
+Important: some same-name matches fall back to name-only when Ghidra does not expose a recoverable owner. The workflow now labels `match_kind` in the focused output; only class+name matches are candidates for class-specific declarations, and even those still require type/layout validation. The next implementation slice is to validate the PlayerObject and collision prototypes against raw ARM64 disassembly, then generate narrow Falkana-owned headers and compile them against the Axmol compatibility facade.

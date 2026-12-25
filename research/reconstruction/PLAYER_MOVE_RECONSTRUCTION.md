@@ -108,3 +108,6 @@ The C++ transition preserves the observed sequence:
 6. If +0x993 is set, request `runRotateAction(true, 1)`.
 
 Added `PlayerReverseTransition` with explicit callbacks and regression tests for changed/unchanged state, streak gates, sign composition, and callback order. This ports the state transition and engine call sequence; actual Cocos sprite/streak rendering remains an adapter responsibility.
+
+
+CI verification: run #154 (ID 51776761998) analyzed 40 C++ translation units, built all targets including `falkana_player_reverse_transition_tests`, and passed CTest 20/20. The same run still reported the separate, subsequently fixed Clang-Tidy warning in the earlier scalar `currentXVelocity` signature.

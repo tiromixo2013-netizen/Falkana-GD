@@ -18,7 +18,7 @@ public:
         bool reserveOneCoreForSystem{true};
     };
 
-    explicit WorkerPool(Options options = {});
+    explicit WorkerPool(Options options);
     ~WorkerPool();
 
     WorkerPool(const WorkerPool&) = delete;

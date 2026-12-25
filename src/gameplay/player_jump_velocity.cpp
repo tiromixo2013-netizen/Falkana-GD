@@ -55,4 +55,20 @@ double PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(
     return currentVerticalVelocity;
 }
 
+bool PlayerJumpVelocityMath::shouldRunNonFlyingRotation(
+    const NonFlyingRotationGateState& state) noexcept {
+    const PlayerFallState fallState{
+        .verticalVelocity = state.verticalVelocity,
+        .gravityFlipped = state.gravityFlipped,
+    };
+    if (!PlayerFallPredicates::isFalling(fallState, -0.25F)) {
+        return false;
+    }
+    if (state.flag993 || state.flag996 || state.flag995 || state.flag708 ||
+        state.flag988 || state.flag648) {
+        return false;
+    }
+    return !state.flagB40 || !state.flag9E4;
+}
+
 } // namespace falkana::gameplay

@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.22)
 project(FalkanaAndroidIntegration LANGUAGES C CXX)
 
+# This pinned Axmol dev revision uses C++23 (YASIO constexpr memory helpers).
+# Keep the independently built gameplay target at its own C++17 requirement.
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 set(FALKANA_BUILD_TESTS OFF CACHE BOOL "Disable host-only tests in Android build" FORCE)
 set(AX_BUILD_TESTS OFF CACHE BOOL "Disable Axmol test applications" FORCE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)

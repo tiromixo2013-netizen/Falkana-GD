@@ -126,4 +126,13 @@ Boundary: this function implements only the arithmetic after the original contro
 - If the value is below -15.0, it calls setYVelocity with -15.0 and reason/tag 5. If the value is not below -15.0, it leaves the already-quantized value unchanged.
 - The following rotation gate calls playerIsFalling(-0.25f). Rotation action 0x007255F8 is invoked only if the returned predicate is true and all observed byte gates are clear: +0x993, +0x996, +0x995, +0x708, +0x988, +0x648; when +0xB40 is set, +0x9E4 must also be clear. It then calls runRotateAction with arguments (1, 12).
 - Added clampNonFlippedBaseVelocity as a pure C++ slice. It preserves the no-op path above the threshold and reuses the recovered setYVelocity quantizer only on the below-threshold path.
-- CI #124 (run ID 51775051360) is validating the clamp and its regression tests. The rotation gate itself remains unported until the byte fields are independently named and represented in a typed state structure.
+- CI #125 (run ID 51775055990) verified the clamp: 30 translation units analyzed, all targets built, and CTest passed 15/15. The rotation gate itself remains unported until the byte fields are independently named and represented in a typed state structure.
+
+
+## Rotation gate represented as raw-offset state
+
+- Added NonFlyingRotationGateState with the byte gates retained by original offsets rather than guessed semantic labels.
+- shouldRunNonFlyingRotation reuses the exact PlayerFallPredicates::isFalling implementation with threshold -0.25f, then applies the observed skip gates in order: +0x993, +0x996, +0x995, +0x708, +0x988, +0x648; finally +0xB40 combined with +0x9E4.
+- A true result means the engine adapter should call runRotateAction(1, 12). The C++ helper does not itself invoke engine animation or rotation APIs.
+- Regression tests cover normal and flipped gravity, each major gate path, and the +0xB40/+0x9E4 paired condition.
+- CI runs #126–#128 are validating this new gate; it is not marked verified until a run completes successfully.

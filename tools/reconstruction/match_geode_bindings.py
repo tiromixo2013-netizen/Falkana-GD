@@ -60,12 +60,12 @@ with ghidra_path.open(encoding="utf-8", errors="replace", newline="") as f:
     for row in reader:
         sig = row.get("signature", "")
         owner = ""
-        m = re.search(r"__thiscall\s+([A-Za-z_]\w*)\s*\*?\s*this", sig)
+        m = re.search(r"\\(([A-Za-z_]\\w*)\\s*\\*\\s*this(?:[,)]|$)", sig)
         if m:
             owner = m.group(1)
         else:
             # Ghidra sometimes emits a class as the first pointer parameter on cdecl thunks.
-            m = re.search(r"__cdecl\s+([A-Za-z_]\w*)\s*\*\s*param_1", sig)
+            m = re.search(r"\\(([A-Za-z_]\\w*)\\s*\\*\\s*param_1(?:[,)]|$)", sig)
             if m:
                 owner = m.group(1)
         ghidra_rows.append({**row, "owner": owner})

@@ -1,0 +1,71 @@
+name: iArtie Geode Ghidra Coverage
+
+on:
+  workflow_dispatch:
+    inputs:
+      ghidra_run_id:
+        description: "Optional Ghidra workflow run ID; blank selects the latest completed run"
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout reconstruction tools and Geode declarations
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+
+      - name: Download existing Ghidra inventory artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN_ID: ${{ inputs.ghidra_run_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED_RUN_ID" ]; then
+            run_id="$REQUESTED_RUN_ID"
+          else
+            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/reverse-engineering-toolchain.yml/runs?branch=toolchain%2Freverse-engineering-lab&per_page=30" --jq '.workflow_runs | map(select(.status == "completed")) | sort_by(.run_number) | last | .id')"
+          fi
+          [ -n "$run_id" ] && [ "$run_id" != "null" ] || { echo "No completed Ghidra run was found."; exit 1; }
+          artifact_name="falkana-gd-apk-analysis-$run_id"
+          echo "Using Ghidra run: $run_id"
+          echo "Artifact: $artifact_name"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact_name" --dir /tmp/ghidra-artifact
+          test -s /tmp/ghidra-artifact/Ghidra-Decompilation/libcocos2dcpp/functions.csv
+          echo "GHIDRA_RUN_ID=$run_id" >> "$GITHUB_ENV"
+
+      - name: Fetch GD 2.2081 decompiled reference
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/iArtie/GD-2.2081-Decompiled.git /tmp/iarte-gd2081
+          test -d /tmp/iarte-gd2081/src
+
+      - name: Compare iArtie, Geode and Android Ghidra inventories
+        run: |
+          set -euo pipefail
+          python3 tools/reconstruction/compare_iarte_geode_ghidra.py \
+            --iarte-src /tmp/iarte-gd2081/src \
+            --ghidra-functions /tmp/ghidra-artifact/Ghidra-Decompilation/libcocos2dcpp/functions.csv \
+            --geode-prototypes research/reconstruction/generated/android64_prototype_evidence.csv \
+            --geode-members research/reconstruction/generated/geode_2_2081_member_declarations.csv \
+            --out analysis-output/coverage
+          {
+            echo "## Coverage analysis"
+            echo "- Ghidra source run: $GHIDRA_RUN_ID"
+            cat analysis-output/coverage/coverage_summary.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-iarte-geode-ghidra-coverage-${{ github.run_id }}
+          path: analysis-output/coverage/
+          if-no-files-found: error
+          retention-days: 30

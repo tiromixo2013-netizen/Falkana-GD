@@ -85,5 +85,11 @@ int main() {
         invertedExpected);
     assert(invertedExpected > baseExpected);
 
+    // Non-flipped branch compares +0x978 against the double -15.0 and
+    // invokes setYVelocity only when the value is below that limit.
+    assert(PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(-16.25) == -15.0);
+    assert(PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(-15.0) == -15.0);
+    assert(PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(-12.5) == -12.5);
+
     return 0;
 }

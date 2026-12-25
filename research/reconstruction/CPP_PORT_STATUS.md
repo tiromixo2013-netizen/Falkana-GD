@@ -197,3 +197,7 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Confirmed +0x72B754 path: float accumulator +0xAE4 is decayed with the same rate/multiplier, stored as float, and +0xAE0 is cleared when abs(accumulator) < 1.0.
 - Added PlayerMovementDamping with separate exact arithmetic functions and tests; implementation uses std::fma to preserve ARM64 FMADD rounding.
 - CI validation for this addition is pending. This is not a complete updateMove port; upstream branch gates and remaining acceleration/steering curves are still being mapped.
+
+
+- Added PlayerVelocityStep from ARM64 block 0x72B6D8–0x72B700: +0x988 && !+0xB08 && (+0xB0C > 0) && !+0x990 applies 0.8 to the existing +0xAC8 velocity; then `FMADD D0,D13,D4,D0` adds signed selected acceleration and writes +0xAC8. std::fma preserves fused rounding. Selection/capping of D13 remains to be reconstructed.
+- PlayerMovementDamping and PlayerVelocityStep CI validation is pending.

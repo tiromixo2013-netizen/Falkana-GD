@@ -189,7 +189,7 @@ def main():
         "targets":[{k:r.get(k,"") for k in ("class","method","ghidra_entry","elf_va","body_bytes","inventory_decompile_status","broma_match_status","broma_signature")} for r in targeted],
         "warning":"Targets are candidates; validate function identity and signature in Ghidra. No inferred class layout or ABI is applied."
     }
-    (out/"targeted_extraction_manifest.json").write_text(json.dumps(manifest,indent=2)+"\\n")
+    (out/"targeted_extraction_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 
     write_csv(out/"class_coverage.csv",class_rows,
         ["class","iarte_header","iarte_cpp","ghidra_functions","geode_method_declarations","geode_member_declarations","coverage"])

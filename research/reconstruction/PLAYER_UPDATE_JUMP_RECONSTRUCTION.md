@@ -159,3 +159,12 @@ This helper deliberately starts after the preceding branch logic has prepared w2
 - If +0x7C4 is set, it obtains PlayLayer through GameManager::sharedState(), calls PlayLayer::incrementJumps(), then sets PlayerObject +0xA58 to 1.
 - Added PlayerJumpAccounting with an explicit PlayLayer callback seam; the helper sets +0xA58 after the callback slot, preserving the original call order.
 - CI #138 (run ID 51775788969) verified the implementation and registered test: 34 translation units analyzed, all targets built, CTest passed 17/17.
+
+
+## Flying gravity-flip branch slice (pending CI)
+
+- In the flying path, Ghidra 0x007354A4–0x00735504 (ELF 0x006354A4–0x00635504) first requires +0x99C, +0x95E and +0x95D to be set.
+- It converts the current double vertical velocity at +0x978 to float, clears +0x95E, computes new gravity as old +0x997 XOR 1, and calls flipGravity(newGravity, true).
+- The literal at Ghidra 0x00735D00 (ELF 0x00635D00) is float 0.8000000119. The path multiplies the float-converted vertical velocity by this literal, converts the result back to double, and calls setYVelocity with reason 10.
+- If +0xC18 (event manager) is non-null, it then dispatches gameEventTriggered(20, 0).
+- Added FlyingGravityFlipTransition with callback seams for flipGravity, setYVelocity and event dispatch; tests assert the float arithmetic and callback order. CI #140–#142 are validating this slice; it is not marked verified until a run completes successfully.

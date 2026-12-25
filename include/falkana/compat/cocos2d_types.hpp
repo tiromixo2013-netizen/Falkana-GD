@@ -17,6 +17,7 @@
 #include <axmol/2d/MenuItem.h>
 #include <axmol/2d/Action.h>
 #include <axmol/2d/ActionInterval.h>
+#include <axmol/2d/ActionInstant.h>
 #include <axmol/2d/Animation.h>
 #include <axmol/2d/Label.h>
 #include <axmol/2d/ProgressTimer.h>
@@ -34,6 +35,11 @@ using CCLayer = ax::Layer;
 using CCMenuItem = ax::MenuItem;
 using CCAction = ax::Action;
 using CCActionInterval = ax::ActionInterval;
+using CCSequence = ax::Sequence;
+using CCDelayTime = ax::DelayTime;
+using CCScaleTo = ax::ScaleTo;
+using CCCallFunc = ax::CallFunc;
+using CCHide = ax::Hide;
 using CCAnimation = ax::Animation;
 using CCLabel = ax::Label;
 using CCProgressTimer = ax::ProgressTimer;

@@ -43,7 +43,7 @@ int main() {
     assert(state.topCoordinate == 60.0);
     PlayerCollisionContacts::updateTop(state, {62.0, 0U});
     assert(state.topCoordinate == 60.0);
-    state.gravitySign = -1.0;
+    state.invertedGravityFlag = true;
     PlayerCollisionContacts::updateTop(state, {64.0, 0U});
     assert(state.topCoordinate == 64.0);
 

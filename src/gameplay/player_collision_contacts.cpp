@@ -20,7 +20,7 @@ void PlayerCollisionContacts::updateTop(
         state.topCoordinate = std::max(previous, contact.coordinate);
     }
     if (contact.objectCollisionFlag && callbacks.storeCollision) {
-        callbacks.storeCollision(0U);
+        callbacks.storeCollision(0U, contact.objectId);
     }
 }
 
@@ -36,7 +36,7 @@ void PlayerCollisionContacts::updateBottom(
         state.bottomCoordinate = std::min(previous, contact.coordinate);
     }
     if (contact.objectCollisionFlag && callbacks.storeCollision) {
-        callbacks.storeCollision(1U);
+        callbacks.storeCollision(1U, contact.objectId);
     }
 }
 
@@ -47,7 +47,7 @@ void PlayerCollisionContacts::updateLeft(
     state.leftCoordinate = previous != 0.0 && contact.coordinate <= previous
         ? previous : contact.coordinate;
     if (contact.objectCollisionFlag) {
-        if (callbacks.storeCollision) callbacks.storeCollision(2U);
+        if (callbacks.storeCollision) callbacks.storeCollision(2U, contact.objectId);
         state.leftObjectId = contact.objectId;
         state.rightObjectId = 0U;
     }
@@ -60,7 +60,7 @@ void PlayerCollisionContacts::updateRight(
     state.rightCoordinate = previous != 0.0 && previous <= contact.coordinate
         ? previous : contact.coordinate;
     if (contact.objectCollisionFlag) {
-        if (callbacks.storeCollision) callbacks.storeCollision(3U);
+        if (callbacks.storeCollision) callbacks.storeCollision(3U, contact.objectId);
         state.rightObjectId = contact.objectId;
         state.leftObjectId = 0U;
     }

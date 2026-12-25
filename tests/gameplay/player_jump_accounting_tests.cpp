@@ -6,10 +6,10 @@ using namespace falkana::gameplay;
 
 int main() {
     int playLayerCalls = 0;
-    PlayerJumpAccountingState enabled{.playLayerAccountingEnabled = true};
-    PlayerJumpAccountingCallbacks callbacks{
-        .incrementPlayLayerJumps = [&playLayerCalls]() { ++playLayerCalls; },
-    };
+    PlayerJumpAccountingState enabled{};
+    enabled.playLayerAccountingEnabled = true;
+    PlayerJumpAccountingCallbacks callbacks{};
+    callbacks.incrementPlayLayerJumps = [&playLayerCalls]() { ++playLayerCalls; };
 
     PlayerJumpAccounting::increment(enabled, callbacks);
     assert(playLayerCalls == 1);
@@ -20,9 +20,8 @@ int main() {
     assert(playLayerCalls == 1);
     assert(!disabled.hasIncrementedJumps);
 
-    PlayerJumpAccountingState enabledWithoutAdapter{
-        .playLayerAccountingEnabled = true,
-    };
+    PlayerJumpAccountingState enabledWithoutAdapter{};
+    enabledWithoutAdapter.playLayerAccountingEnabled = true;
     PlayerJumpAccounting::increment(enabledWithoutAdapter, {});
     assert(enabledWithoutAdapter.hasIncrementedJumps);
     return 0;

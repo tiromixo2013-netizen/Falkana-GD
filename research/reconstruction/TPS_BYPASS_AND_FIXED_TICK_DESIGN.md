@@ -53,3 +53,17 @@ The user's A05 observation (TPS 240 -> 60, rendered FPS about 5 -> 65) is consis
 2. Trace the returned delta into `GameLayerSubstepPlanner` inputs and establish whether the changed value affects substep count, per-step delta, or both.
 3. Instrument one render frame with counters for `getModifiedDelta` calls, substep count, actual `GJBaseGameLayer::update` calls, and accumulated simulated time.
 4. Compare 60/120/240 settings for equal wall-clock duration and verify player displacement, jump arc, collision ordering, and trigger timing before accepting any implementation.
+
+## Exact GD 2.2081 target located
+
+The committed ARM64 function inventory identifies:
+
+- `GJBaseGameLayer::getModifiedDelta`
+- Ghidra address: `0x00966168`
+- ELF virtual address: `0x00866168` (Ghidra address minus the established `0x100000` image base)
+- Body size: 172 bytes / 43 ARM64 instructions
+- Direct this-relative accesses: 6
+
+A targeted Ghidra exporter was added at `tools/ghidra/ExportTargetedTimingFunction.java`. It emits three separate evidence files: decompiled C, raw ARM64 instructions, and caller/callee references. The reverse-engineering workflow now runs this exporter only for `libcocos2dcpp.so`, and defaults to inventory-only rather than decompiling every function; full-library decompilation remains an explicit manual option.
+
+Important: the address above is the 2.2081 function entry, not yet the exact QOLMod patch site. The next result must inspect the function body and identify the load/use of the modified-delta constant before any runtime patch is proposed.

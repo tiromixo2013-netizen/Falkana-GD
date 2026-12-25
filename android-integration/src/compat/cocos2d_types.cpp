@@ -5,10 +5,21 @@
 static_assert(std::is_same_v<cocos2d::CCPoint, ax::Vec2>);
 static_assert(std::is_same_v<cocos2d::CCSize, ax::Size>);
 static_assert(std::is_same_v<cocos2d::CCRect, ax::Rect>);
+static_assert(std::is_same_v<cocos2d::CCObject, ax::Object>);
 static_assert(std::is_same_v<cocos2d::CCNode, ax::Node>);
+static_assert(std::is_same_v<cocos2d::CCLayer, ax::Layer>);
+static_assert(std::is_same_v<cocos2d::CCMenuItem, ax::MenuItem>);
+static_assert(std::is_same_v<cocos2d::CCAction, ax::Action>);
+static_assert(std::is_same_v<cocos2d::CCActionInterval, ax::ActionInterval>);
+static_assert(std::is_same_v<cocos2d::CCAnimation, ax::Animation>);
+static_assert(std::is_same_v<cocos2d::CCLabel, ax::Label>);
+static_assert(std::is_same_v<cocos2d::CCProgressTimer, ax::ProgressTimer>);
+static_assert(std::is_same_v<cocos2d::CCDrawNode, ax::DrawNode>);
 static_assert(std::is_same_v<cocos2d::CCScene, ax::Scene>);
 static_assert(std::is_same_v<cocos2d::CCSprite, ax::Sprite>);
 static_assert(std::is_same_v<cocos2d::CCDirector, ax::Director>);
+static_assert(std::is_base_of_v<ax::Object, ax::Node>);
+static_assert(std::is_base_of_v<ax::Node, ax::Layer>);
 static_assert(std::is_base_of_v<ax::Node, ax::Scene>);
 static_assert(std::is_base_of_v<ax::Node, ax::Sprite>);
 

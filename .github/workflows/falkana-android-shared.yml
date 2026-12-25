@@ -1,0 +1,138 @@
+name: Falkana Android ARM64 shared-library link gate
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - 'CMakeLists.txt'
+      - 'include/falkana/gameplay/**'
+      - 'src/gameplay/**'
+      - 'android-integration/**'
+      - '.github/workflows/falkana-android-shared.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  falkana-android-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Configure Falkana SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout Falkana-GD
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+          path: falkana
+
+      - name: Restore Git default for upstream Axmol SHA-1 repository
+        run: git config --global --unset init.defaultObjectFormat
+
+      - name: Checkout pinned Axmol source
+        uses: actions/checkout@v4
+        with:
+          repository: axmolengine/axmol
+          ref: 41d1979b406518176f86ac459470850dbef92e77
+          path: axmol
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 ndk;27.2.12479018 cmake;3.31.6'
+
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build build-essential pkg-config libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
+
+      - name: Install Axmol build tools
+        working-directory: axmol
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'n\n' | ./setup.ps1 -hub
+          test -x tools/external/axslcc/bin/axslcc || test -f tools/external/axslcc/bin/axslcc
+
+      - name: Configure combined Android ARM64 Vulkan shared library
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/axmol-android-project"
+          cmake -S falkana/android-integration -B build-falkana-android-arm64 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -D_AX_ANDROID_PROJECT_DIR="$GITHUB_WORKSPACE/axmol-android-project" \
+            -DAXSLCC_OUT_DIR="$GITHUB_WORKSPACE/axmol-android-project/build/runtime/axslc" \
+            -DAX_RENDER_API=vk \
+            -DAX_BUILD_TESTS=OFF \
+            -DAX_ENABLE_AUDIO=ON \
+            -DAX_ENABLE_VIDEO=OFF \
+            -DAX_ENABLE_3D=OFF \
+            -DAX_ENABLE_PHYSICS_2D=OFF \
+            -DAX_ENABLE_PHYSICS_3D=OFF \
+            -DAX_ENABLE_NAVMESH=OFF \
+            -DAX_ENABLE_VR=OFF \
+            -DAX_ENABLE_EXT_LUA=OFF \
+            -DAX_ENABLE_EXT_GUI=OFF \
+            -DAX_ENABLE_EXT_ASSETMANAGER=OFF \
+            -DAX_ENABLE_EXT_SPINE=OFF \
+            -DAX_ENABLE_EXT_DRAGONBONES=OFF \
+            -DAX_ENABLE_EXT_SCENEIO=OFF \
+            -DAX_ENABLE_EXT_FAIRYGUI=OFF \
+            -DAX_ENABLE_EXT_IMGUI=OFF \
+            -DAX_ENABLE_EXT_EFFEKSEER=OFF \
+            -DAX_ENABLE_EXT_SCENEEXT=OFF \
+            -DAX_ENABLE_EXT_JSONDEFAULT=OFF
+          grep -E '^(AX_RENDER_API:STRING|AX_ENABLE_VK:BOOL|AX_ENABLE_GL:BOOL)' build-falkana-android-arm64/CMakeCache.txt
+
+      - name: Build libfalkana.so with gameplay and Axmol
+        run: cmake --build build-falkana-android-arm64 --target falkana --parallel 2
+
+      - name: Verify shared-library ABI and linked Axmol symbol
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          LIB="$(find build-falkana-android-arm64 -type f -name 'libfalkana.so' -print -quit)"
+          test -n "$LIB" && test -s "$LIB"
+          "$NDK_BIN/llvm-readelf" -h "$LIB" | tee /tmp/falkana-elf.txt
+          grep -q 'Class:.*ELF64' /tmp/falkana-elf.txt
+          grep -q 'Machine:.*AArch64' /tmp/falkana-elf.txt
+          "$NDK_BIN/llvm-nm" -D --defined-only "$LIB" | tee /tmp/falkana-dynamic-symbols.txt
+          grep -q 'JNI_OnLoad' /tmp/falkana-dynamic-symbols.txt
+          grep -q 'Java_com_falkana_runtime_NativeBridge_axmolDirectorFactoryAddress' /tmp/falkana-dynamic-symbols.txt
+          "$NDK_BIN/llvm-nm" -C "$LIB" | grep -F 'ax::Director::getInstance()'
+          grep -q '^AX_RENDER_API:STRING=vk$' build-falkana-android-arm64/CMakeCache.txt
+          grep -q '^AX_ENABLE_VK:BOOL=1$' build-falkana-android-arm64/CMakeCache.txt
+          grep -q '^AX_ENABLE_GL:BOOL=0$' build-falkana-android-arm64/CMakeCache.txt
+          mkdir -p falkana-android-output
+          cp "$LIB" falkana-android-output/
+          cp /tmp/falkana-elf.txt falkana-android-output/
+          cp /tmp/falkana-dynamic-symbols.txt falkana-android-output/
+          cat > falkana-android-output/BUILD_INFO.txt <<'EOF'
+          Output=libfalkana.so
+          ABI=arm64-v8a
+          API=26
+          NDK=27.2.12479018
+          AxmolCommit=41d1979b406518176f86ac459470850dbef92e77
+          Renderer=Vulkan only (AX_RENDER_API=vk)
+          Linked=falkana_gameplay + Axmol static engine
+          Scope=JNI load and Axmol link proof; not yet a complete GD replacement library or APK
+          EOF
+
+      - name: Upload Falkana Android ARM64 shared library
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-android-arm64-shared
+          path: falkana-android-output/
+          retention-days: 30

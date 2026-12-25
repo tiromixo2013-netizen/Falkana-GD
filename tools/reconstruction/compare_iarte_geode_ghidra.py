@@ -111,12 +111,12 @@ def main():
         for mk in sorted(x for x in expected if x):
             protos=broma_by_method.get((ck,mk),[])
             candidates=list(found_names.get(mk,[]))
-            # Broma matcher already records an ELF VA; use it to bridge cases
-            # where Ghidra's namespace/name labels differ.
+            # Broma matcher stores both its Ghidra entry and ELF VA; use the
+            # Ghidra entry to join the inventory (the two addresses differ by image base).
             for proto in protos:
-                elf=norm_addr(proto.get("elf_va",""))
-                if elf:
-                    for r in gh_by_entry.get(elf,[]):
+                entry=norm_addr(proto.get("entry",""))
+                if entry:
+                    for r in gh_by_entry.get(entry,[]):
                         if r not in candidates:
                             candidates.append(r)
             candidates.sort(key=lambda r:norm_addr(r.get("entry","")))

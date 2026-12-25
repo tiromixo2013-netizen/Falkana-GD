@@ -136,3 +136,17 @@ Boundary: this function implements only the arithmetic after the original contro
 - A true result means the engine adapter should call runRotateAction(1, 12). The C++ helper does not itself invoke engine animation or rotation APIs.
 - Regression tests cover normal and flipped gravity, each major gate path, and the +0xB40/+0x9E4 paired condition.
 - CI runs #126–#128 are validating this new gate; it is not marked verified until a run completes successfully.
+
+
+## Jump activation state transition port
+
+The activation block at Ghidra 0x00735648–0x007356DC (ELF 0x00635648–0x006356DC) is now represented by PlayerJumpActivationTransition:
+
+- Entry guard: +0x9BC must be clear and the previously computed activation priority (w21) must be greater than or equal to +0xB40.
+- Stores: clear +0x9E4, set +0x9F4, clear +0x999, +0x95E and +0x974, and write double 0.0 to +0x810.
+- Conditional reset: because +0x9BC was proven clear, if +0xB2A is clear and +0xB0C is positive, clear +0xB0C and copy the 64-bit value at +0xA70 to +0xB10.
+- Then compute the unsigned 32-bit difference +0x968 - +0x96C, compare it with sentinel 0xD5, and set +0x92A.
+- PlayerJumpActivationResult exposes activation, counter difference, sentinel match, and whether +0xB0C was reset.
+- CI #134 (run ID 51775666021) verified this state-transition slice: 32 C++ translation units, all targets built, and CTest passed 16/16.
+
+This helper deliberately starts after the preceding branch logic has prepared w21; it does not claim to reconstruct the whole activation eligibility calculation or later velocity/effect paths.

@@ -32,12 +32,16 @@ def main():
   body=bodies.get((r["library"],r["entry"]),"")
   for callee in sorted(set(CALL.findall(body))):
    edges.append([r["library"],r["entry"],r["namespace"],r["name"],callee]);incoming[callee]+=1
+ def body_size(r):
+  value=(r.get("body_bytes") or "0").strip()
+  try:return int(value,0)
+  except ValueError:return 0
  def rank(r):
   for ci,(cls,methods) in enumerate(PRIORITY.items()):
    if r["namespace"]==cls:
     for mi,m in enumerate(methods):
      if r["name"]==m or r["name"].startswith(m):return (0,ci,mi)
-  if r["decompile_status"]=="success" and r["thunk"].lower()!="true" and int(r["body_bytes"] or 0)>=128:return (1,-incoming[r["name"]])
+  if r["decompile_status"]=="success" and r["thunk"].lower()!="true" and body_size(r)>=128:return (1,-incoming[r["name"]])
   if r["decompile_status"]!="success":return (2,0)
   return (3,0)
  rows.sort(key=rank);critical=[r for r in rows if r["namespace"] in PRIORITY]

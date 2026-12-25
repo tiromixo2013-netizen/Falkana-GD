@@ -35,9 +35,9 @@ jobs:
         with:
           name: falkana-gd-apk-analysis-51678545484
           path: prior-analysis
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 51678545484
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
 
       - name: Extract full-library member and lifecycle evidence
         run: |

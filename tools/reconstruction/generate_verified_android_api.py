@@ -7,6 +7,7 @@ parameters and unsupported C++ types from callable typedefs.
 """
 from __future__ import annotations
 import csv
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -194,7 +195,9 @@ def main():
     header.append("")
     for row in emitted:
         args = ["{}*".format(row["class"])] + row["cpp_params"]
-        alias = f"{row['class']}_{row['method']}"
+        sig_key = row["class"] + "::" + row["method"] + "(" + ",".join(row["arg_types"]) + ")"
+        suffix = hashlib.sha1(sig_key.encode("utf-8")).hexdigest()[:8]
+        alias = f"{row['class']}_{row['method']}_{suffix}"
         header.append(f"using {alias}_fn = {row['cpp_return']} (*)({', '.join(args)});")
         header.append(f"inline constexpr std::uintptr_t {alias}_elf_va = 0x{row['elf_va']:08x}u;")
         header.append("")

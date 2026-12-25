@@ -7,7 +7,7 @@ PRIORITY={
 "GameObject":["getBoundingBox","getObjectRect","update"],
 "PlayLayer":["update","resetLevel","levelComplete"],
 "GameManager":["update","reloadAll"]}
-CALL=re.compile(r"\\b([A-Za-z_]\\w*)\\s*\\(")
+CALL=re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 def main():
  p=argparse.ArgumentParser();p.add_argument("artifact",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--source-root",type=pathlib.Path);a=p.parse_args()
  a.out.mkdir(parents=True,exist_ok=True);z=zipfile.ZipFile(a.artifact);rows=[];stats={};bodies={}

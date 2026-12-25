@@ -36,6 +36,10 @@ option(FALKANA_BUILD_TESTS "Build standalone gameplay-core tests" ON)
 if(FALKANA_BUILD_TESTS)
   enable_testing()
 
+  add_executable(falkana_android64_member_access_evidence_tests tests/gameplay/android64_member_access_evidence_tests.cpp)
+  target_link_libraries(falkana_android64_member_access_evidence_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_android64_member_access_evidence_tests COMMAND falkana_android64_member_access_evidence_tests)
+
   add_executable(falkana_gameplay_tests tests/gameplay/physics_tests.cpp)
   target_link_libraries(falkana_gameplay_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_gameplay_tests COMMAND falkana_gameplay_tests)

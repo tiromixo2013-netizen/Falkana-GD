@@ -1,0 +1,64 @@
+name: Match Geode 2.2081 declarations to Ghidra inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - 'tools/reconstruction/match_geode_bindings.py'
+      - 'research/reconstruction/gameplay-class-function-index.tsv'
+      - '.github/workflows/match-geode-ghidra.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cross-reference:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Configure Falkana SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout Falkana-GD
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+          path: falkana
+
+      - name: Restore upstream Git object format
+        run: git config --global --unset init.defaultObjectFormat
+
+      - name: Checkout pinned Geode bindings
+        uses: actions/checkout@v4
+        with:
+          repository: geode-sdk/bindings
+          ref: 3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa
+          path: geode-bindings
+          fetch-depth: 1
+
+      - name: Cross-reference Broma declarations and Ghidra inventory
+        run: |
+          set -euo pipefail
+          python3 falkana/tools/reconstruction/match_geode_bindings.py \
+            geode-bindings/bindings/2.2081/GeometryDash.bro \
+            falkana/research/reconstruction/gameplay-class-function-index.tsv \
+            geode-ghidra-match
+          echo "----- Match summary -----"
+          cat geode-ghidra-match/MATCH_SUMMARY.txt
+          echo "----- Sample exact matches -----"
+          python3 - <<'PY'
+          import csv
+          p = 'geode-ghidra-match/geode_method_ghidra_matches.csv'
+          with open(p, newline='', encoding='utf-8') as f:
+              rows = [r for r in csv.DictReader(f) if r['match_kind'] == 'class+name']
+          for row in rows[:30]:
+              print(f"{row['class']}::{row['method']} -> {row['ghidra_entries']} [{row['ghidra_statuses']}]")
+          PY
+
+      - name: Upload cross-reference reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: geode-ghidra-cross-reference-2.2081
+          path: geode-ghidra-match/
+          retention-days: 90

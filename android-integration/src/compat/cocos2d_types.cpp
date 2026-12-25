@@ -1,3 +1,4 @@
+#include "falkana/compat/cocos2d_action_compat.hpp"
 #include "falkana/compat/cocos2d_director_compat.hpp"
 #include "falkana/compat/cocos2d_math.hpp"
 #include "falkana/compat/cocos2d_node_compat.hpp"
@@ -28,6 +29,16 @@ static_assert(std::is_base_of_v<ax::Node, ax::Sprite>);
 
 namespace falkana::compat {
 void cocos2dTypeFacadeCompileProbe() noexcept {
+    auto* delayAction = cocos2d::CCDelayTime::create(0.25f);
+    auto* callbackAction = cocos2d::compat::createCallFunc([] {});
+    auto* sequenceAction = cocos2d::CCSequence::create(delayAction, nullptr);
+    auto* twoStepSequence = cocos2d::compat::createSequence(delayAction, callbackAction);
+    auto* scaleAction = cocos2d::CCScaleTo::create(0.25f, 1.0f, 1.0f);
+    auto* hideAction = cocos2d::CCHide::create();
+    (void)sequenceAction;
+    (void)twoStepSequence;
+    (void)scaleAction;
+    (void)hideAction;
     const auto a = cocos2d::ccp(2.0f, 3.0f);
     const auto b = cocos2d::ccp(4.0f, 5.0f);
     const auto c = cocos2d::ccpLerp(a, b, 0.5f);

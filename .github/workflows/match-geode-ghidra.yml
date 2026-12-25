@@ -64,6 +64,22 @@ jobs:
           for row in rows:
               print(f"{row['class']}::{row['method']} match={row['match_kind']} arity={row['parameter_count']} candidates={row['ghidra_match_count']} same_arity={row['arity_match_count']} entries={row['arity_match_entries']}")
           PY
+          echo "----- Exact Android ARM64 prototype recovery -----"
+          python3 falkana/tools/reconstruction/generate_verified_android_api.py \
+            geode-bindings/bindings/2.2081/GeometryDash.bro \
+            falkana/research/reconstruction/gameplay-class-function-index.tsv \
+            geode-ghidra-match 0x100000
+          cat geode-ghidra-match/android64_verified_api.hpp
+          echo "----- Prototype evidence summary -----"
+          python3 - <<'PY'
+          import csv
+          p = 'geode-ghidra-match/android64_prototype_evidence.csv'
+          with open(p, newline='', encoding='utf-8') as f:
+              rows = list(csv.DictReader(f))
+          for row in rows:
+              if row['match_status'] == 'type-exact-unique':
+                  print(f"{row['class']}::{row['method']} -> ELF {row['elf_va']} [{row['decompile_status']}] callable={row['callable_typedef_supported']}")
+          PY
 
       - name: Upload cross-reference reports
         uses: actions/upload-artifact@v4

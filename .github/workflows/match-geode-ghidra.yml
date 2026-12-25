@@ -7,11 +7,12 @@ on:
       - toolchain/reverse-engineering-lab
     paths:
       - 'tools/reconstruction/match_geode_bindings.py'
+      - 'tools/reconstruction/generate_verified_android_api.py'
       - 'research/reconstruction/gameplay-class-function-index.tsv'
       - '.github/workflows/match-geode-ghidra.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   cross-reference:
@@ -82,6 +83,18 @@ jobs:
               if row['match_status'] == 'type-exact-unique':
                   print(f"{row['class']}::{row['method']} -> ELF {row['elf_va']} [{row['decompile_status']}] callable={row['callable_typedef_supported']}")
           PY
+          mkdir -p falkana/include/falkana/recovered falkana/research/reconstruction/generated
+          cp geode-ghidra-match/android64_verified_api.hpp falkana/include/falkana/recovered/android64_verified_api.hpp
+          cp geode-ghidra-match/android64_prototype_evidence.csv falkana/research/reconstruction/generated/android64_prototype_evidence.csv
+          git -C falkana config user.name "github-actions[bot]"
+          git -C falkana config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C falkana add include/falkana/recovered/android64_verified_api.hpp research/reconstruction/generated/android64_prototype_evidence.csv
+          if ! git -C falkana diff --cached --quiet; then
+            git -C falkana commit -m "Generate verified Android ARM64 gameplay prototypes"
+            git -C falkana push origin HEAD:toolchain/reverse-engineering-lab
+          else
+            echo "Generated API outputs are already up to date."
+          fi
 
       - name: Upload cross-reference reports
         uses: actions/upload-artifact@v4

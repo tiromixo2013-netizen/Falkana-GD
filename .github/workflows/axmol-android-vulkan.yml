@@ -104,21 +104,30 @@ jobs:
           LIB="build-axmol-android-arm64/engine/lib/libaxmol.a"
           test -s "$LIB"
           NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          mkdir -p axmol-build-output
+          mkdir -p axmol-build-output axmol-build-output/extracted
           "$NDK_BIN/llvm-ar" t "$LIB" > axmol-build-output/archive-members.txt
           echo "Archive members: $(wc -l < axmol-build-output/archive-members.txt)"
           test -s axmol-build-output/archive-members.txt
-
-          # llvm-readelf understands regular archive containers and inspects
-          # their ELF members without depending on archive extraction names.
-          "$NDK_BIN/llvm-readelf" --file-header "$LIB" > axmol-build-output/elf-headers.txt
-          if ! grep -q 'Machine:.*AArch64' axmol-build-output/elf-headers.txt; then
-            echo "No AArch64 ELF member found in libaxmol.a."
-            grep -E 'File:|Class:|Machine:' axmol-build-output/elf-headers.txt | head -80 || true
+          (
+            cd axmol-build-output/extracted
+            "$NDK_BIN/llvm-ar" x "../../$LIB"
+          )
+          FOUND=0
+          : > axmol-build-output/elf-headers.txt
+          while IFS= read -r -d '' OBJ; do
+            if "$NDK_BIN/llvm-readelf" --file-header "$OBJ" > /tmp/axmol-elf-header.txt 2>/dev/null; then
+              if grep -q 'Machine:.*AArch64' /tmp/axmol-elf-header.txt; then
+                FOUND=1
+                cat /tmp/axmol-elf-header.txt >> axmol-build-output/elf-headers.txt
+                echo "Verified AArch64 object: $OBJ"
+              fi
+            fi
+          done < <(find axmol-build-output/extracted -type f -print0)
+          if [ "$FOUND" -ne 1 ]; then
+            echo "No AArch64 ELF object found among extracted archive members."
+            find axmol-build-output/extracted -type f | head -40
             exit 1
           fi
-          grep -E 'File:|Class:|Machine:' axmol-build-output/elf-headers.txt | head -24
-
           grep -q '^AX_RENDER_API:STRING=vk$' build-axmol-android-arm64/CMakeCache.txt
           grep -q '^AX_ENABLE_VK:BOOL=1$' build-axmol-android-arm64/CMakeCache.txt
           grep -q '^AX_ENABLE_GL:BOOL=0$' build-axmol-android-arm64/CMakeCache.txt

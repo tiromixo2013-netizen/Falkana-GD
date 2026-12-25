@@ -17,6 +17,15 @@ if(NOT EXISTS "${AXMOL_SOURCE_DIR}/CMakeLists.txt")
 endif()
 
 add_subdirectory("${AXMOL_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/axmol-engine")
+
+# Axmol keeps Android JNI/device glue in a separate static target instead of
+# placing it in libaxmol.a. Link the upstream target so its real implementations
+# (JniHelper, APK path, Android text rasterization) satisfy Android references.
+if(ANDROID)
+  add_subdirectory("${AXMOL_SOURCE_DIR}/axmol/platform/android"
+                   "${CMAKE_BINARY_DIR}/axmol-android-platform")
+endif()
+
 add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/.." "${CMAKE_BINARY_DIR}/falkana-gameplay")
 
 if(NOT TARGET axmol)
@@ -35,7 +44,7 @@ set_target_properties(falkana_gameplay PROPERTIES
 
 add_library(falkana SHARED src/android/jni_bridge.cpp)
 target_compile_features(falkana PRIVATE cxx_std_17)
-target_link_libraries(falkana PRIVATE falkana_gameplay axmol android log)
+target_link_libraries(falkana PRIVATE falkana_gameplay axmol cpp_android_spec android log)
 target_link_options(falkana PRIVATE "-Wl,--no-undefined")
 set_target_properties(falkana PROPERTIES
   OUTPUT_NAME falkana

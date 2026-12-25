@@ -120,3 +120,12 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Recovered the arithmetic sequence at Ghidra 0x00734DF8–0x00734E20: multiply S8 by incoming frame delta, multiply by flipMod(), multiply by S10, negate in float precision, convert to double, then call addToYVelocity.
 - Added PlayerNonFlyingJumpVelocityInput and addNonFlyingBaseDelta; added regression cases for unit speed, modified speed multiplier, and inverted gravity.
 - CI #121 (run ID 51774860430) is the validation run for this change. The function deliberately does not claim the surrounding branch guards or later clamps/rotation/event side effects.
+
+
+## Verified non-flying updateJump arithmetic (2026-12-25)
+
+- The first non-flying velocity arithmetic is now implemented using the binary register setup: base scale 0.9581990242f, optional +0xB54 multiplication when not exactly 1.0f, frame delta, flipMod (+1/-1), branch scale 0.6000000238f, float negation, double conversion, and the existing velocity quantizer.
+- Added independent tests for normal gravity, flipped gravity, and a non-unit speed multiplier.
+- CI #122 (run ID 51774864979) succeeded: 30 translation units analyzed, all targets built, and CTest passed 15/15.
+- Added the next non-flipped clamp slice: compare vertical velocity against -15.0 and call the existing setYVelocity quantizer only when below the threshold. CI #124 (run ID 51775051360) is pending for this follow-up.
+- These are bounded slices of updateJump; the complete state gates, flying path, rotation/event actions, and jump accounting are not yet fully ported.

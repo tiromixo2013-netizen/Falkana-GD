@@ -42,3 +42,23 @@ Core declaration counts:
 Artifact: [geode-ghidra-cross-reference-2.2081](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51821745754/artifacts/17862291895)
 
 These counts describe parsed declarations and name-level matches, not completed C++ implementations. The next stage is to resolve overloads using parameter types/counts, validate field layout and inheritance against ARM64 evidence, then generate Falkana-owned declarations for the core classes.
+
+
+## Overload-disambiguation pass
+
+Workflow run: https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51822617013
+
+The matcher now splits nested C++ parameter lists safely and compares Broma parameter count with the Ghidra prototype arity. It emits:
+- `parameter_count` for every Broma declaration.
+- `arity_match_count` and `arity_match_entries` for candidate Ghidra functions.
+- `core_gameplay_focus.csv` for key movement/update/collision methods.
+
+Latest CI result:
+- 2,863 declarations have at least one same-arity Ghidra candidate.
+- The overall name-match counts remain 1,596 class+name and 1,482 name-only.
+- 1,168 declarations still have multiple candidates before arity filtering.
+- 0 Broma declarations carry Android numeric method addresses.
+
+Artifact: [geode-ghidra-cross-reference-2.2081](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51822617013/artifacts/17863525272)
+
+Same arity is only an overload filter. It does not establish exact parameter types, Android ABI, field offsets, or implementation equivalence. The next pass must compare normalized parameter types and inspect the ARM64 bodies before emitting any class declaration as ABI-validated.

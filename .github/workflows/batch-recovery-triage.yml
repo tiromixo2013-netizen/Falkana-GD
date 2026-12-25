@@ -11,6 +11,7 @@ on:
     branches: [toolchain/reverse-engineering-lab]
     paths:
       - tools/reconstruction/batch_recovery_triage.py
+      - tools/reconstruction/build_geode_recovery_manifest.py
       - .github/workflows/batch-recovery-triage.yml
 permissions:
   actions: read
@@ -42,6 +43,16 @@ jobs:
           cat batch-recovery-output/summary.json
           test -s batch-recovery-output/function_recovery_queue.csv
           test -s batch-recovery-output/critical_gameplay_queue.csv
+      - name: Join Geode and ARM64 evidence
+        run: |
+          set -euo pipefail
+          python3 tools/reconstruction/build_geode_recovery_manifest.py \\
+            --queue batch-recovery-output/critical_gameplay_queue.csv \\
+            --prototypes research/reconstruction/generated/android64_prototype_evidence.csv \\
+            --members research/reconstruction/generated/geode_2_2081_member_declarations.csv \\
+            --access research/reconstruction/generated/android64_member_access_evidence.csv \\
+            --out batch-recovery-output/geode_recovery_manifest.csv
+          cat batch-recovery-output/geode_recovery_manifest_summary.json
       - name: Add report to job summary
         if: always()
         run: |

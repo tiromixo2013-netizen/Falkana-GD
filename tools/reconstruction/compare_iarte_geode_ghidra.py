@@ -45,6 +45,12 @@ def main():
     broma_by_class=collections.defaultdict(list)
     for r in bp: broma_by_class[key(r.get("class",""))].append(r)
     members_by_class=collections.Counter(key(r.get("class","")) for r in bm)
+    all_class_keys=set(iarte_classes) | set(broma_by_class) | {k for k in gh_by_class if k and k not in ("global","external")}
+    class_names=dict(iarte_classes)
+    for r in bp: class_names.setdefault(key(r.get("class","")), r.get("class",""))
+    for r in gh:
+        k=key(r.get("namespace",""))
+        if k and k not in ("global","external"): class_names.setdefault(k, r.get("namespace",""))
 
     # Source definitions are evidence of names only; signatures are not ABI proof.
     cpp_methods=collections.defaultdict(set)
@@ -56,12 +62,13 @@ def main():
         for m in method_re.finditer(body): cpp_methods[cls].add(key(m.group(2)))
 
     class_rows=[]
-    for cls_key, cls_name in sorted(iarte_classes.items()):
+    for cls_key in sorted(all_class_keys):
+        cls_name=class_names.get(cls_key, cls_key)
         g=gh_by_class.get(cls_key, [])
         b=broma_by_class.get(cls_key, [])
         class_rows.append({
-            "class":cls_name,"iarte_header":"present",
-            "iarte_cpp":"present" if any(key(x.stem)==cls_key for x in sources) else "missing",
+            "class":cls_name,"iarte_header":"present" if cls_key in iarte_classes else "not-in-iarte",
+            "iarte_cpp":"present" if any(key(x.stem)==cls_key for x in sources) else ("missing" if cls_key in iarte_classes else "not-in-iarte"),
             "ghidra_functions":len(g),"geode_method_declarations":len(b),
             "geode_member_declarations":members_by_class[cls_key],
             "coverage":"ghidra-class-found" if g else ("broma-only" if b else "iarte-reference-only")
@@ -108,7 +115,7 @@ def main():
 
     summary={
       "iarte_headers":len(headers),"iarte_cpp_sources":len(sources),
-      "iarte_classes":len(iarte_classes),"ghidra_function_rows":len(gh),
+      "iarte_classes":len(iarte_classes),"union_classes":len(all_class_keys),"ghidra_function_rows":len(gh),
       "geode_prototype_rows":len(bp),"geode_member_rows":len(bm),
       "classes_with_ghidra_functions":sum(bool(gh_by_class.get(k)) for k in iarte_classes),
       "expected_method_rows":len(method_rows),

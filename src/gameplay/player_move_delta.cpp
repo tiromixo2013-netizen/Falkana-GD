@@ -22,12 +22,11 @@ PlayerMoveDeltaResult PlayerMoveDeltaMath::calculate(
 
 
 double PlayerMoveDeltaMath::currentXVelocity(
-    bool flagB40, float timeModifier9CC, double timeScale798,
-    double storedVelocityAC8) noexcept {
-    if (flagB40) {
-        return storedVelocityAC8;
+    const PlayerCurrentXVelocityInput& input) noexcept {
+    if (input.flagB40) {
+        return input.storedVelocityAC8;
     }
-    return static_cast<double>(timeModifier9CC) * timeScale798;
+    return static_cast<double>(input.timeModifier9CC) * input.timeScale798;
 }
 
 } // namespace falkana::gameplay

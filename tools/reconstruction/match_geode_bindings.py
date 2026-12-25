@@ -161,7 +161,7 @@ summary = [
     f"Name-only fallback matches (ambiguous owner): {name_only}",
     f"Unmatched declarations: {unmatched}",
     f"Declarations with multiple Ghidra candidates: {multi}",
-    f"Declarations with at least one same-arity candidate: {sum(bool(x["arity_match_count"]) for x in matched)}",
+    f"Declarations with at least one same-arity candidate: {sum(bool(x['arity_match_count']) for x in matched)}",
     f"Declarations carrying Android numeric addresses: {android_addr}",
     f"Core gameplay class declarations cross-referenced: {len(core_rows)}",
     "Core class breakdown: " + "; ".join(f"{k}={v}" for k, v in sorted(core_class_counts.items())),
@@ -171,8 +171,5 @@ summary = [
     "Validate prototype, platform, ELF address, class layout and calling convention against the exact 2.2081 ARM64 binary.",
     "Do not reinterpret PAD android64 values as function addresses."
 ]
-(out_dir / "MATCH_SUMMARY.txt").write_text("
-".join(summary) + "
-", encoding="utf-8")
-print("
-".join(summary))
+(out_dir / "MATCH_SUMMARY.txt").write_text("\\n".join(summary) + "\\n", encoding="utf-8")
+print("\\n".join(summary))

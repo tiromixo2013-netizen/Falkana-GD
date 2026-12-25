@@ -46,3 +46,12 @@ Raw decompilation of `PlayerObject::updateCollideLeft` and `updateCollideRight` 
 - Right contact: when `GameObject +0x384` is nonzero, call `storeCollision(3, id)`, write the incoming `GameObject*` to `PlayerObject +0x600`, and clear `+0x5F8`.
 
 The source model now carries `objectPointer` separately from the collision ID and mirrors the mutually exclusive pointer slots. The pointer is represented as `uintptr_t` only to keep the gameplay core independent of the original Cocos class definition; the Android adapter must pass the real live `GameObject*` address and preserve its lifetime. The old `leftObjectId/rightObjectId` fields remain diagnostic conveniences, not substitutes for the pointer slots.
+
+
+## Raw ARM64 confirmation of pointer slots
+
+The original methods were disassembled directly from the Android64 ELF (not inferred only from decompiler output):
+- `PlayerObject::updateCollideLeft` ELF VA `0x006233EC` (Ghidra `0x007233EC`). It loads `GameObject +0x384` into `w2`, calls `storeCollision` with direction `2`, then executes `STR x20, [x19, #0x5F8]` and `STR xzr, [x19, #0x600]`.
+- `PlayerObject::updateCollideRight` ELF VA `0x00623454` (Ghidra `0x00723454`). It loads the same key, calls direction `3`, then executes `STR x20, [x19, #0x600]` and `STR xzr, [x19, #0x5F8]`.
+
+This directly verifies the source model's pointer slot semantics and confirms that the incoming `GameObject*` is preserved, not reconstructed from its integer collision key.

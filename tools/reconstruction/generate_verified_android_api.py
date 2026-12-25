@@ -64,7 +64,7 @@ def parse_broma(path: Path):
     android_link = False
     for n, raw in enumerate(lines, 1):
         line = raw.strip()
-        if line == "[[link(android)]]":
+        if re.match(r"^\[\[link\(android\)(?:,.*)?\]\]$", line):
             android_link = True
             continue
         cm = CLASS_RE.match(raw)

@@ -148,6 +148,7 @@ def main():
                         "elf_va":"0x"+norm_addr(candidate.get("entry","")),
                         "reason":"function indexed but body not confirmed decompiled",
                         "inventory_decompile_status":ds,
+                        "body_bytes":candidate.get("body_bytes",""),
                         "broma_match_status":proto_status,
                         "broma_signature":proto_signature,
                         "evidence":"Candidate only; verify signature, ARM64 address and decompiler output."
@@ -175,12 +176,16 @@ def main():
                     "reason":"Ghidra class method absent from iArtie/Broma name inventory"
                 })
 
+    priority=["PlayerObject","GJBaseGameLayer","GameObject","PlayLayer","GameManager","EffectGameObject","EffectObject","RingObject","MovingObject"]
+    priority_rank={norm(name):i for i,name in enumerate(priority)}
+    targeted.sort(key=lambda r:(priority_rank.get(norm(r["class"]),len(priority)), 0 if "type-exact-unique" in r["broma_match_status"] else 1, int(r["body_bytes"] or 0), r["class"], r["method"]))
+
     write_csv(out/"class_coverage.csv",class_rows,
         ["class","iarte_header","iarte_cpp","ghidra_functions","geode_method_declarations","geode_member_declarations","coverage"])
     write_csv(out/"function_coverage.csv",method_rows,
         ["class","method","iArtie_or_Broma","ghidra_candidate_count","ghidra_entries","broma_elf_va","broma_match_status","broma_signature","match_confidence","status","evidence"])
     write_csv(out/"targeted_extraction_candidates.csv",targeted,
-        ["class","method","ghidra_entry","elf_va","reason","inventory_decompile_status","broma_match_status","broma_signature","evidence"])
+        ["class","method","ghidra_entry","elf_va","reason","inventory_decompile_status","body_bytes","broma_match_status","broma_signature","evidence"])
     write_csv(out/"unknown_ghidra_class_methods.csv",unknown,
         ["class","name","entry","signature","body_bytes","decompile_status","reason"])
 

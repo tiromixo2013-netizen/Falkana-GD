@@ -92,3 +92,19 @@ Decompilation of `PlayerObject::getCurrentXVelocity()` at Ghidra 0x00722B1C (ELF
 The same stored `+0xAC8` value is written by `updatePlayerForce` when `+0xB40` is set; that routine also marks `+0xB64`. This cross-check supports calling +0xAC8 the stored X-velocity field, while the exact semantic name of +0xB40 remains intentionally open.
 
 Added `PlayerMoveDeltaMath::currentXVelocity` with tests for both branches. The entry delta helper and current-X-velocity selector are separate because updateMove's entry delta and the virtual velocity getter are related but not interchangeable.
+
+
+## Reverse-player transition extracted from updateMove call sites
+
+The helper called from updateMove at Ghidra 0x0072BB0C and 0x0072BFCC is `PlayerObject::doReversePlayer(bool)`, Ghidra 0x0072A2C4. Its companion `reverseMod()` at 0x0072447C returns +1 when +0x99A is clear and -1 when it is set.
+
+The C++ transition preserves the observed sequence:
+
+1. Save old +0x99A and write the requested new value.
+2. If the value changed, set +0x9A0 to 2. If +0x994 is set, request fade-out dart streak creation.
+3. Compute sprite X scale as `(+0x99B ? -1 : +1) * reverseMod()`.
+4. Write the sprite mirror byte at the object referenced by +0x790, then set sprite X scale, update player glow, and update player art.
+5. If +0x950 and +0x994 are both set and the reverse flag changed, reset HardStreak and place a streak point.
+6. If +0x993 is set, request `runRotateAction(true, 1)`.
+
+Added `PlayerReverseTransition` with explicit callbacks and regression tests for changed/unchanged state, streak gates, sign composition, and callback order. This ports the state transition and engine call sequence; actual Cocos sprite/streak rendering remains an adapter responsibility.

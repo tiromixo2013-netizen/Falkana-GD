@@ -5,6 +5,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/physics.cpp
   src/gameplay/collision_pipeline.cpp
   src/gameplay/player_update.cpp
+  src/gameplay/player_move_delta.cpp
   src/gameplay/player_collision_contacts.cpp
   src/gameplay/player_fall_predicates.cpp
   src/gameplay/player_jump_velocity.cpp
@@ -38,8 +39,11 @@ if(FALKANA_BUILD_TESTS)
   add_test(NAME falkana_collision_tests COMMAND falkana_collision_tests)
 
   add_executable(falkana_player_update_tests tests/gameplay/player_update_tests.cpp)
+  add_executable(falkana_player_move_delta_tests tests/gameplay/player_move_delta_tests.cpp)
   target_link_libraries(falkana_player_update_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_update_tests COMMAND falkana_player_update_tests)
+  target_link_libraries(falkana_player_move_delta_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_move_delta_tests COMMAND falkana_player_move_delta_tests)
 
   add_executable(falkana_player_collision_contacts_tests tests/gameplay/player_collision_contacts_tests.cpp)
   target_link_libraries(falkana_player_collision_contacts_tests PRIVATE falkana_gameplay)
@@ -102,6 +106,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_gameplay_tests
       falkana_collision_tests
       falkana_player_update_tests
+      falkana_player_move_delta_tests
       falkana_player_collision_contacts_tests
       falkana_player_fall_predicates_tests
       falkana_player_jump_velocity_tests

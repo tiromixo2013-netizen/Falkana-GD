@@ -20,4 +20,14 @@ PlayerMoveDeltaResult PlayerMoveDeltaMath::calculate(
     return {scaled, applyCosine};
 }
 
+
+double PlayerMoveDeltaMath::currentXVelocity(
+    bool flagB40, float timeModifier9CC, double timeScale798,
+    double storedVelocityAC8) noexcept {
+    if (flagB40) {
+        return storedVelocityAC8;
+    }
+    return static_cast<double>(timeModifier9CC) * timeScale798;
+}
+
 } // namespace falkana::gameplay

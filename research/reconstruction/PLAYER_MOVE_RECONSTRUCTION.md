@@ -1,0 +1,82 @@
+# PlayerObject::updateMove(float) reconstruction
+
+Source: original Geometry Dash 2.2081 ARM64 library, analysis artifact 17808611257.
+Ghidra addresses include a +0x100000 import bias. Subtract 0x100000 to obtain ELF virtual addresses.
+
+## Function identity
+
+- ELF VA: 0x0062B290
+- Ghidra address: 0x0072B290
+- ELF symbol: `PlayerObject::updateMove(float)`
+- ELF symbol size: 5,512 bytes
+- Ghidra function body: 5,224 bytes
+- Raw instruction listing: `Ghidra-Decompilation/libcocos2dcpp/disassembly/0x72b290_updateMove.asm.txt`
+
+## Confirmed entry-time scaling
+
+At Ghidra 0x0072B2A8–0x0072B2E0 (ELF 0x0062B2A8–0x0062B2E0):
+
+1. Load float `this + 0x9CC`, convert it to double.
+2. Load double `this + 0x798`.
+3. Multiply the converted float by the double. This is the base movement delta passed through the routine.
+4. If byte `+0x988` is set, byte `+0x67C` is clear, and byte `+0x990` is clear, take the alternate path at 0x0072B998:
+   - load float `+0x5E0`;
+   - call `cosf`;
+   - convert the float result to double;
+   - multiply the base delta by that cosine.
+5. Otherwise the cosine multiplier is not applied.
+
+Added `PlayerMoveDeltaMath` to implement this exact prefix with raw-offset inputs and tests for each gate. It intentionally does not claim to calculate the full horizontal displacement or update the player mode.
+
+## Confirmed state and field accesses
+
+The function reads and/or writes the following fields. These are raw offsets; do not assign friendly semantic names without cross-routine confirmation:
+
+- `+0xAC8`: double read as the current movement value and repeatedly updated by the routine.
+- `+0x9CC`: float input to the movement time scaling.
+- `+0x798`: double input to the movement time scaling.
+- `+0x5E0`: float passed to cosf in the conditional entry path.
+- `+0xAF8`, `+0xAD0`, `+0xAD1`, `+0xAD2`: early branch selectors.
+- `+0x9E4`, `+0xB29`, `+0xB2A`, `+0xB2B`, `+0xB0C`, `+0xB10`: state/counter/timer gates in the movement adjustment paths.
+- `+0xAE0`, `+0xAE4`, `+0xAE8`, `+0xAE9`, `+0xAF0`, `+0xB28`, `+0xB64`: movement state/accumulator flags and values updated in separate branches.
+- `+0x993`, `+0x995`, `+0x996`, `+0x997`, `+0x988`, `+0x989`, `+0x991`, `+0x992`, `+0x99A`, `+0x99B`, `+0x9BC`, `+0x708`, `+0x709`: mode, reverse, animation, and eligibility checks. Several of these are independently used by existing helper routines, but the full meaning of each branch is not yet established.
+
+## Recovered helper call graph
+
+The updateMove body contains these meaningful PlayerObject / sprite calls:
+
+| Ghidra target | Helper |
+|---|---|
+| 0x0072ADF8 | `PlayerObject::playDynamicSpiderRun()` |
+| 0x00726638 | `PlayerObject::isInNormalMode()` |
+| 0x00723F90 | `PlayerObject::flipMod()` |
+| 0x00722D14 | `PlayerObject::exitPlatformerAnimateJump()` |
+| 0x007255F8 | `PlayerObject::runRotateAction(bool,int)` |
+| 0x007253E0 | `PlayerObject::convertToClosestRotation(float)` |
+| 0x00725A28 | `PlayerObject::updateRotation(float,float)` |
+| 0x0072A2C4 | `PlayerObject::doReversePlayer(bool)` |
+| 0x00720F68 | shared-pointer release helper used on a vector/string path |
+| 0x00671608 | `CCAnimatedSprite::tweenToAnimation(std::string,float)` |
+| 0x006712E0 | `CCAnimatedSprite::runAnimation(std::string)` |
+
+Other calls in the body are C++ string/vector support, `memcmp`, `cosf`, `rand`, and shared-pointer lifetime helpers. Those should not be misidentified as gameplay algorithms.
+
+## Important branch regions
+
+- 0x0072B2A8–0x0072B2E0: entry delta scaling and optional cosine multiplier.
+- 0x0072B2F0–0x0072B4A0: early mode/state selection and movement adjustment setup.
+- 0x0072B4A0–0x0072B5BC and 0x0072BD5C–0x0072BE20: two similar object/animation string-vector paths; these include vector validation, comparisons, and sprite animation updates.
+- 0x0072B5BC–0x0072B798: movement-value adjustment, speed/curve calculations, and writes to +0xAC8 and associated state.
+- 0x0072B798–0x0072B8B8: mode/rotation/reverse-related gates; includes `isInNormalMode`, `flipMod`, virtual rotation getter/setter calls, and possible rotation/action transitions.
+- 0x0072BAF0–0x0072BB28: reverse-state transition using `doReversePlayer(false/true)`, possible `exitPlatformerAnimateJump()`, and a subsequent normal-mode query.
+- 0x0072BE24–0x0072BF20: random-driven/rotation adjustment continuation, with `convertToClosestRotation` and `updateRotation`.
+- 0x0072B8B8–0x0072B904: final writeback of the current movement value to +0x9B8 in the non-`+0xAF8` path, stack canary check, and return.
+
+These regions are address windows, not fully reconstructed source-level blocks. Branches jump between them, so a future port must preserve the CFG rather than translate them as a simple linear sequence.
+
+## Current C++ boundary
+
+- Implemented: the entry-time delta calculation only, in `player_move_delta.hpp/.cpp`.
+- Not yet implemented: the complete +0xAC8 movement-value update, all mode-specific branches, state resets, reverse transitions, spider/ball/normal-mode behavior, rotation, animation selection, and virtual position/rotation calls.
+- Existing `PlayerUpdatePort` calls a supplied updateMove callback; it is orchestration only and does not implement this original routine.
+- No complete `updateMove` parity is claimed. Next work is to map the +0xAC8 arithmetic branches and their exact float/double constants, then model each mode branch separately and test against the ARM64 instruction order.

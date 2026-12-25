@@ -1,6 +1,7 @@
 #pragma once
 #include "falkana/gameplay/physics.hpp"
 #include <functional>
+#include <cstdint>
 #include <cstddef>
 #include <vector>
 
@@ -18,6 +19,8 @@ struct CollisionCandidate {
     bool rotatedCollisionFlag{};
     float circleRadius{};
     Obb orientedBounds{};
+    // Live Android GameObject* address. Keep separate from body.id (the collision key).
+    std::uintptr_t gameObjectPointer{};
 };
 
 struct CollisionQuery {

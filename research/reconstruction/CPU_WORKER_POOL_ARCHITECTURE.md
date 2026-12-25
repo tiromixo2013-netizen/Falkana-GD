@@ -9,7 +9,7 @@ The runtime uses a persistent C++17 worker pool rather than creating threads per
 - Eight-core full-load benchmark: up to **7 worker threads + the caller** when explicitly configured.
 - On a six-core device, default reserve-one-core mode selects up to 4 worker threads + caller; the no-reserve benchmark selects up to 5 + caller.
 - The pool caps itself at 7 worker threads and never pins threads to particular cores. Android's scheduler can place work across big/little cores and migrate it under thermal pressure.
-- If hardware concurrency is unknown, the pool conservatively falls back to two logical CPUs before applying the configured cap.
+- If hardware concurrency is unknown, the pool conservatively falls back to four logical CPUs before applying the configured cap.
 
 ## Safety properties
 

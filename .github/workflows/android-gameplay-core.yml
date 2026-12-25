@@ -48,7 +48,17 @@ jobs:
         run: |
           set -euo pipefail
           test -s build-android-arm64/libfalkana_gameplay.a
-          llvm-ar t build-android-arm64/libfalkana_gameplay.a | head -n 30
+          NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$NDK_BIN/llvm-ar" t build-android-arm64/libfalkana_gameplay.a > android-build-output/archive-members.txt
+          head -n 30 android-build-output/archive-members.txt
+          mkdir -p /tmp/falkana-archive-check
+          cd /tmp/falkana-archive-check
+          "$NDK_BIN/llvm-ar" x "$GITHUB_WORKSPACE/build-android-arm64/libfalkana_gameplay.a"
+          first_object="$(find . -maxdepth 1 -name '*.o' -print -quit)"
+          test -n "$first_object"
+          "$NDK_BIN/llvm-readelf" -h "$first_object" | grep -E 'Class:|Machine:'
+          "$NDK_BIN/llvm-readelf" -h "$first_object" | grep -q 'AArch64'
+          cd "$GITHUB_WORKSPACE"
           file build-android-arm64/libfalkana_gameplay.a
           mkdir -p android-build-output
           cp build-android-arm64/libfalkana_gameplay.a android-build-output/

@@ -1,0 +1,76 @@
+name: Import Geode 2.2081 reverse-engineering bindings
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - 'research/reconstruction/GEODE_BINDINGS_IMPORT.md'
+      - '.github/workflows/import-geode-bindings.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  import-geode-bindings:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Configure Falkana SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout Falkana-GD
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+          path: falkana
+
+      - name: Restore upstream Git object format
+        run: git config --global --unset init.defaultObjectFormat
+
+      - name: Checkout Geode bindings
+        uses: actions/checkout@v4
+        with:
+          repository: geode-sdk/bindings
+          ref: 3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa
+          path: geode-bindings
+          fetch-depth: 1
+
+      - name: Collect exact Geometry Dash 2.2081 definitions
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/geode-2.2081-import"
+          mkdir -p "$OUT/bindings"
+          cp -a geode-bindings/bindings/2.2081 "$OUT/bindings/"
+          mkdir -p "$OUT/ghidra"
+          cp geode-bindings/scripts/ghidra/SyncBromaScript.java "$OUT/ghidra/"
+          cp geode-bindings/README.md "$OUT/"
+          cat > "$OUT/SOURCE.txt" <<'EOF'
+          Source=https://github.com/geode-sdk/bindings
+          Commit=3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa
+          TargetGameVersion=2.2081
+          ImportedDirectory=bindings/2.2081
+          MainDefinitions=GeometryDash.bro
+          SupportingDefinitions=Cocos2d.bro,FMOD.bro,Kazmath.bro,Extras.bro,Entry.bro,inline/
+          GhidraScript=ghidra/SyncBromaScript.java
+          Purpose=Reference definitions for reverse engineering; not a runtime Geode dependency.
+          EOF
+          find "$OUT/bindings/2.2081" -type f -print | sort > "$OUT/FILE_MANIFEST.txt"
+          grep -RhoE '^[[:space:]]*class[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' "$OUT/bindings/2.2081" --include='*.bro' | sort -u > "$OUT/CLASS_INDEX.txt"
+          grep -RhoE '^[[:space:]]*(virtual[[:space:]]+)?(static[[:space:]]+)?[A-Za-z_][A-Za-z0-9_:<> ,*&]*[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(' "$OUT/bindings/2.2081" --include='*.bro' | wc -l > "$OUT/DECLARATION_LINE_COUNT.txt"
+          (cd "$GITHUB_WORKSPACE" && zip -qr geode-bindings-2.2081.zip geode-2.2081-import)
+          sha256sum "$GITHUB_WORKSPACE/geode-bindings-2.2081.zip" > "$GITHUB_WORKSPACE/geode-bindings-2.2081.zip.sha256"
+          cat "$OUT/SOURCE.txt"
+          echo "Classes indexed: $(wc -l < "$OUT/CLASS_INDEX.txt")"
+          echo "Declaration-like lines: $(cat "$OUT/DECLARATION_LINE_COUNT.txt")"
+          echo "Files: $(wc -l < "$OUT/FILE_MANIFEST.txt")"
+
+      - name: Upload Geode 2.2081 bindings archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: geode-bindings-2.2081
+          path: |
+            geode-bindings-2.2081.zip
+            geode-bindings-2.2081.zip.sha256
+          retention-days: 90

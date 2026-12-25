@@ -1,6 +1,7 @@
 #include "falkana/compat/cocos2d_director_compat.hpp"
 #include "falkana/compat/cocos2d_math.hpp"
 #include "falkana/compat/cocos2d_node_compat.hpp"
+#include "falkana/compat/cocos2d_texture_compat.hpp"
 
 #include <type_traits>
 
@@ -44,6 +45,22 @@ void cocos2dTypeFacadeCompileProbe() noexcept {
     (void)cocos2d::CCSizeMake(10.0f, 20.0f);
     (void)cocos2d::CCRectMake(0.0f, 0.0f, 10.0f, 20.0f);
     (void)cocos2d::CCPointFromString("{1.0, 2.0}");
+
+    auto* textureCache = cocos2d::compat::sharedTextureCache();
+    if (textureCache) {
+        auto* texture = cocos2d::compat::addImage(*textureCache, "slidergroove2.png", false);
+        (void)cocos2d::compat::getTextureForKey(*textureCache, "slidergroove2.png");
+        if (texture) {
+            const cocos2d::compat::CCTexParams params{
+                cocos2d::compat::kGLLinear,
+                cocos2d::compat::kGLLinear,
+                cocos2d::compat::kGLRepeat,
+                cocos2d::compat::kGLRepeat};
+            cocos2d::compat::setTexParameters(*texture, params);
+            (void)cocos2d::compat::createSprite(texture);
+        }
+    }
+    (void)cocos2d::compat::createSprite("slidergroove2.png");
 
     auto* director = cocos2d::compat::sharedDirector();
     if (director) {

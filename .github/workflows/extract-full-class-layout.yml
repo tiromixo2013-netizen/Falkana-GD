@@ -95,6 +95,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: falkana-android64-full-class-layout-evidence
-          path: full-layout-evidence/\n            raw-lifecycle-evidence/
+          path: |
+            full-layout-evidence/
+            raw-lifecycle-evidence/
           if-no-files-found: error
           retention-days: 90

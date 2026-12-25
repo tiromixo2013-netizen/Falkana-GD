@@ -229,7 +229,7 @@ jobs:
             if [ "$name" = "libcocos2dcpp" ]; then
               # Dedicated headless session ensures target script args and outputs are verified.
               target_out="$out/timing"
-              mkdir -p "$target_out"
+              mkdir -p "$target_out" /tmp/ghidra-targeted-project
               "$ANALYZE" /tmp/ghidra-targeted-project GD2081TimingTarget -import "$library" -overwrite -analysisTimeoutPerFile 3600 -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" -postScript "ExportTargetedTimingFunction" "$target_out" "getModifiedDelta" "00966168"
               test -s "$target_out/0x00966168_getModifiedDelta.c" || { echo "Targeted getModifiedDelta decompilation output is missing."; exit 1; }
               test -s "$target_out/0x00966168_getModifiedDelta.asm.txt" || { echo "Targeted getModifiedDelta assembly output is missing."; exit 1; }
@@ -255,6 +255,22 @@ jobs:
             echo "- APK fully extracted; manifest, resources and assets inventoried."
             echo "- ARM64 native libraries discovered: $library_count"
             echo "- Ghidra function inventories and decompilation outputs verified."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compare iArtie, Geode Broma and Ghidra coverage
+        if: success()
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/iArtie/GD-2.2081-Decompiled.git /tmp/iarte-gd2081
+          python3 tools/reconstruction/compare_iarte_geode_ghidra.py \
+            --iarte-src /tmp/iarte-gd2081/src \
+            --ghidra-functions analysis-output/Ghidra-Decompilation/libcocos2dcpp/functions.csv \
+            --geode-prototypes research/reconstruction/generated/android64_prototype_evidence.csv \
+            --geode-members research/reconstruction/generated/geode_2_2081_member_declarations.csv \
+            --out analysis-output/coverage
+          {
+            echo "## iArtie / Geode / Ghidra coverage"
+            cat analysis-output/coverage/coverage_summary.json
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Package analysis results

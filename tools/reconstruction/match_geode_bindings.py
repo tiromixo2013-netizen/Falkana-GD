@@ -70,11 +70,11 @@ with ghidra_path.open(encoding="utf-8", errors="replace", newline="") as f:
                 owner = m.group(1)
         # Parse the Ghidra prototype while respecting nested template/function types.
         params_text = ""
-        sm = re.search(r"\\b[A-Za-z_]\\w*\\s*\\((.*)\\)\\s*$", sig)
+        sm = re.search(r"\b[A-Za-z_]\w*\s*\((.*)\)\s*$", sig)
         if sm:
             params_text = sm.group(1).strip()
         parsed_params = split_cpp_parameters(params_text) if params_text else []
-        if parsed_params and re.search(r"\\b(?:this|param_1)\\s*$", parsed_params[0]):
+        if parsed_params and re.search(r"\b(?:this|param_1)\s*$", parsed_params[0]):
             parsed_params = parsed_params[1:]
         ghidra_rows.append({**row, "owner": owner, "ghidra_arity": len(parsed_params) if params_text else -1})
 
@@ -99,6 +99,8 @@ for decl in methods:
         **decl,
         "match_kind": match_kind,
         "ghidra_match_count": len(candidates),
+        "arity_match_count": len(arity_candidates),
+        "arity_match_entries": ";".join(sorted({x.get("entry", "") for x in arity_candidates if x.get("entry")})),
         "ghidra_entries": ";".join(entries),
         "ghidra_statuses": ";".join(statuses),
     })
@@ -111,8 +113,8 @@ def write_csv(name, rows, fields):
 
 write_csv("geode_class_inheritance.csv", classes, ["class", "bases", "line"])
 write_csv("geode_method_ghidra_matches.csv", matched, [
-    "class", "method", "return_type", "parameters", "platform_tokens", "broma_line",
-    "match_kind", "ghidra_match_count", "ghidra_entries", "ghidra_statuses"
+    "class", "method", "return_type", "parameters", "parameter_count", "platform_tokens", "broma_line",
+    "match_kind", "ghidra_match_count", "arity_match_count", "arity_match_entries", "ghidra_entries", "ghidra_statuses"
 ])
 write_csv("geode_member_declarations.csv", members, ["class", "declaration", "broma_line"])
 
@@ -123,8 +125,8 @@ core_classes = {
 }
 core_rows = [row for row in matched if row["class"] in core_classes]
 write_csv("core_gameplay_matches.csv", core_rows, [
-    "class", "method", "return_type", "parameters", "broma_line",
-    "match_kind", "ghidra_match_count", "ghidra_entries", "ghidra_statuses"
+    "class", "method", "return_type", "parameters", "parameter_count", "broma_line",
+    "match_kind", "ghidra_match_count", "arity_match_count", "arity_match_entries", "ghidra_entries", "ghidra_statuses"
 ])
 # Focused report: high-value gameplay entry points and collision-related methods.
 focus_names = {
@@ -158,14 +160,19 @@ summary = [
     f"Exact class+method matches: {exact}",
     f"Name-only fallback matches (ambiguous owner): {name_only}",
     f"Unmatched declarations: {unmatched}",
-    f"Declarations with multiple Ghidra candidates: {multi}",\n    f"Declarations with at least one same-arity candidate: {sum(bool(x[\"arity_match_count\"]) for x in matched)}",
+    f"Declarations with multiple Ghidra candidates: {multi}",
+    f"Declarations with at least one same-arity candidate: {sum(bool(x["arity_match_count"]) for x in matched)}",
     f"Declarations carrying Android numeric addresses: {android_addr}",
     f"Core gameplay class declarations cross-referenced: {len(core_rows)}",
     "Core class breakdown: " + "; ".join(f"{k}={v}" for k, v in sorted(core_class_counts.items())),
     "",
     "IMPORTANT: a match is a name-level cross-reference, not proof of identical ABI or implementation.",
-    "Same-arity matches narrow overloads but do not prove parameter types, ABI, or implementation.",\n    "Validate prototype, platform, ELF address, class layout and calling convention against the exact 2.2081 ARM64 binary.",
+    "Same-arity matches narrow overloads but do not prove parameter types, ABI, or implementation.",
+    "Validate prototype, platform, ELF address, class layout and calling convention against the exact 2.2081 ARM64 binary.",
     "Do not reinterpret PAD android64 values as function addresses."
 ]
-(out_dir / "MATCH_SUMMARY.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
-print("\n".join(summary))
+(out_dir / "MATCH_SUMMARY.txt").write_text("
+".join(summary) + "
+", encoding="utf-8")
+print("
+".join(summary))

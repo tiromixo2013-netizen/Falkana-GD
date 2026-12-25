@@ -39,11 +39,51 @@ int main() {
     assert(normal < 2.0);
     assert(flipped > 2.0);
 
-    // Branch selection is external; this helper only applies the selected scale.
     PlayerJumpVelocityStep alternateStep = normalStep;
     alternateStep.branchScaleS10 = 0.6F;
     const double alternate = PlayerJumpVelocityMath::addScaledNegativeDelta(
         2.0, alternateStep);
     assert(alternate != normal);
+
+    // Exact non-flying register setup: S8 = 0.9581990242f * +0xB54
+    // (unless +0xB54 is exactly 1), S11 = frame delta, flipMod = +/-1,
+    // S10 = 0.6000000238f, then FNEG and addToYVelocity.
+    const PlayerNonFlyingJumpVelocityInput baseInput{
+        .speedMultiplier = 1.0F,
+        .frameDelta = 0.125F,
+        .gravityFlipped = false,
+    };
+    float baseScaled = kNonFlyingJumpBaseScale * baseInput.frameDelta;
+    baseScaled = baseScaled * 1.0F;
+    baseScaled = baseScaled * kNonFlyingJumpBranchScale;
+    const double baseExpected = PlayerCollisionContacts::addToYVelocity(
+        3.0, static_cast<double>(-baseScaled));
+    const double baseResult = PlayerJumpVelocityMath::addNonFlyingBaseDelta(
+        3.0, baseInput);
+    assert(baseResult == baseExpected);
+
+    PlayerNonFlyingJumpVelocityInput boostedInput = baseInput;
+    boostedInput.speedMultiplier = 1.2F;
+    float boostedScale = kNonFlyingJumpBaseScale * boostedInput.speedMultiplier;
+    float boostedScaled = boostedScale * boostedInput.frameDelta;
+    boostedScaled = boostedScaled * 1.0F;
+    boostedScaled = boostedScaled * kNonFlyingJumpBranchScale;
+    const double boostedExpected = PlayerCollisionContacts::addToYVelocity(
+        3.0, static_cast<double>(-boostedScaled));
+    assert(PlayerJumpVelocityMath::addNonFlyingBaseDelta(3.0, boostedInput) ==
+        boostedExpected);
+    assert(boostedExpected != baseExpected);
+
+    PlayerNonFlyingJumpVelocityInput invertedInput = baseInput;
+    invertedInput.gravityFlipped = true;
+    float invertedScaled = kNonFlyingJumpBaseScale * invertedInput.frameDelta;
+    invertedScaled = invertedScaled * -1.0F;
+    invertedScaled = invertedScaled * kNonFlyingJumpBranchScale;
+    const double invertedExpected = PlayerCollisionContacts::addToYVelocity(
+        3.0, static_cast<double>(-invertedScaled));
+    assert(PlayerJumpVelocityMath::addNonFlyingBaseDelta(3.0, invertedInput) ==
+        invertedExpected);
+    assert(invertedExpected > baseExpected);
+
     return 0;
 }

@@ -59,3 +59,20 @@ A C++ type alias does not make two engine APIs behaviorally or ABI compatible:
 5. Connect recovered Geometry Dash scene/layer entry points and package the Android APK.
 
 No Cocos binary ABI compatibility or complete Geometry Dash port is claimed. This is a source-porting layer compiled into the Axmol-based library.
+
+## Recovered gameplay call-site sample
+
+The checked-in `research/reconstruction/original-gameplay-core.decompiled.c` is a selected decompilation sample, not the complete game library. Counting qualified engine calls in that file yields:
+
+| API | Calls in this sample |
+|---|---:|
+| `CCNode::runAction` | 10 |
+| `CCNode::stopActionByTag` | 6 |
+| `CCNode::stopAllActions` | 3 |
+| `CCNode::getActionByTag` | 2 |
+| `CCNode::convertToWorldSpace` | 1 |
+| `CCNode::convertToNodeSpace` | 1 |
+| `CCNode::scheduleUpdate` | 1 |
+| `CCNode::qsortAllChildrenWithIndex` | 1 |
+
+The first seven have corresponding thin Axmol-backed source helpers/probe coverage, except that this list does not imply the decompiled functions have been globally rewritten or linked into the gameplay target. `qsortAllChildrenWithIndex` remains unresolved; it is not silently replaced with `sortAllChildren`. The same sample includes `CCDirector::sharedDirector/getWinSize/getScreenRight`, `CCSequence::create`, and texture-cache/texture-parameter calls, which are separate compatibility work items.

@@ -1,0 +1,60 @@
+name: Android ARM64 gameplay core cross-build
+
+on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - 'CMakeLists.txt'
+      - 'include/falkana/gameplay/**'
+      - 'src/gameplay/**'
+      - '.github/workflows/android-gameplay-core.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 ndk;27.2.12479018 cmake;3.22.1'
+
+      - name: Configure Android ARM64 static core
+        run: |
+          cmake -S . -B build-android-arm64 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_shared \
+            -DFALKANA_BUILD_TESTS=OFF \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-android-arm64 --parallel 2
+
+      - name: Verify ELF architecture and archive
+        run: |
+          set -euo pipefail
+          test -s build-android-arm64/libfalkana_gameplay.a
+          llvm-ar t build-android-arm64/libfalkana_gameplay.a | head -n 30
+          file build-android-arm64/libfalkana_gameplay.a
+          mkdir -p android-build-output
+          cp build-android-arm64/libfalkana_gameplay.a android-build-output/
+          cp CMakeLists.txt android-build-output/
+          printf 'ABI=arm64-v8a\nAPI=26\nNDK=27.2.12479018\n' > android-build-output/BUILD_INFO.txt
+
+      - name: Upload Android ARM64 gameplay core
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-gameplay-core-android-arm64
+          path: android-build-output/
+          retention-days: 30

@@ -7,6 +7,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_update.cpp
   src/gameplay/player_move_delta.cpp
   src/gameplay/player_movement_damping.cpp
+  src/gameplay/player_velocity_step.cpp
   src/gameplay/player_reverse_transition.cpp
   src/gameplay/player_collision_contacts.cpp
   src/gameplay/player_fall_predicates.cpp
@@ -43,6 +44,7 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_update_tests tests/gameplay/player_update_tests.cpp)
   add_executable(falkana_player_move_delta_tests tests/gameplay/player_move_delta_tests.cpp)
   add_executable(falkana_player_movement_damping_tests tests/gameplay/player_movement_damping_tests.cpp)
+  add_executable(falkana_player_velocity_step_tests tests/gameplay/player_velocity_step_tests.cpp)
   add_executable(falkana_player_reverse_transition_tests tests/gameplay/player_reverse_transition_tests.cpp)
   target_link_libraries(falkana_player_update_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_update_tests COMMAND falkana_player_update_tests)
@@ -50,6 +52,8 @@ if(FALKANA_BUILD_TESTS)
   add_test(NAME falkana_player_move_delta_tests COMMAND falkana_player_move_delta_tests)
   target_link_libraries(falkana_player_movement_damping_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_movement_damping_tests COMMAND falkana_player_movement_damping_tests)
+  target_link_libraries(falkana_player_velocity_step_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_velocity_step_tests COMMAND falkana_player_velocity_step_tests)
   target_link_libraries(falkana_player_reverse_transition_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_reverse_transition_tests COMMAND falkana_player_reverse_transition_tests)
 
@@ -116,6 +120,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_player_update_tests
       falkana_player_move_delta_tests
       falkana_player_movement_damping_tests
+      falkana_player_velocity_step_tests
       falkana_player_reverse_transition_tests
       falkana_player_collision_contacts_tests
       falkana_player_fall_predicates_tests

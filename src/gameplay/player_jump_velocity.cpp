@@ -45,22 +45,20 @@ double PlayerJumpVelocityMath::addNonFlyingBaseDelta(
 }
 
 double PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(
-    double currentVerticalVelocity,
-    double precisionScale) {
+    double currentVerticalVelocity) {
     // FCMP against the binary double -15.0; only the less-than path calls
     // setYVelocity with -15.0. The already-quantized value otherwise passes through.
     if (currentVerticalVelocity < -15.0) {
-        return PlayerCollisionContacts::setYVelocity(-15.0, precisionScale);
+        return PlayerCollisionContacts::setYVelocity(-15.0);
     }
     return currentVerticalVelocity;
 }
 
 bool PlayerJumpVelocityMath::shouldRunNonFlyingRotation(
     const NonFlyingRotationGateState& state) noexcept {
-    const PlayerFallState fallState{
-        .verticalVelocity = state.verticalVelocity,
-        .gravityFlipped = state.gravityFlipped,
-    };
+    PlayerFallState fallState{};
+    fallState.verticalVelocity = state.verticalVelocity;
+    fallState.gravityFlipped = state.gravityFlipped;
     if (!PlayerFallPredicates::isFalling(fallState, -0.25F)) {
         return false;
     }

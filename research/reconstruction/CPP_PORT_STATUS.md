@@ -160,3 +160,10 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Added PlayerJumpAccounting with callback seam and tests for enabled, disabled, and missing-adapter cases.
 - CI #138 (run ID 51775788969) succeeded: 34 C++ translation units, all targets built, CTest 17/17 passed.
 - The state transition and accounting wrapper are separate from the still-unported complete updateJump branch graph.
+
+
+## Flying gravity flip transition added (2026-12-25; CI pending)
+
+- Reconstructed the +0x99C/+0x95E/+0x95D branch: clear +0x95E, toggle +0x997, scale the float-converted +0x978 velocity by the recovered 0.8f literal, call setYVelocity reason 10, and conditionally emit event 20 through +0xC18.
+- Added FlyingGravityFlipTransition and tests for branch eligibility, exact float conversion/multiply, callback order, and optional event dispatch.
+- CI #140–#142 are validating the new flying-path source and tests.

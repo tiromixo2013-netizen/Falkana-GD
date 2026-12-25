@@ -188,3 +188,12 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Extracted PlayerObject::doReversePlayer(bool), called by updateMove, including reverseMod sign, +0x99A state, +0x9A0 reset, sprite mirror/scale, glow/art, streak and rotation callback order.
 - Added PlayerReverseTransition and tests. CI #154 (run ID 51776761998) verified the reverse transition: 40 translation units, all targets built, CTest 20/20. The run still included the now-fixed currentXVelocity signature warning from the earlier commit.
 - Full updateMove remains incomplete: the main +0xAC8 acceleration/steering branches, mode-specific movement, animation selection, and virtual engine calls still require reconstruction.
+
+
+## updateMove damping arithmetic slice (2026-12-25)
+
+- Re-extracted the original 5,224-byte ARM64 function body from analysis artifact 17808611257 and verified literal pool values in the original ELF.
+- Confirmed +0x72BA74 path: current velocity damping uses rate 0.2, frame delta, multiplier 0.15 if +0xAF8 or +0xB28 is set (otherwise 1.0), then fused FMADD writeback to +0xAC8.
+- Confirmed +0x72B754 path: float accumulator +0xAE4 is decayed with the same rate/multiplier, stored as float, and +0xAE0 is cleared when abs(accumulator) < 1.0.
+- Added PlayerMovementDamping with separate exact arithmetic functions and tests; implementation uses std::fma to preserve ARM64 FMADD rounding.
+- CI validation for this addition is pending. This is not a complete updateMove port; upstream branch gates and remaining acceleration/steering curves are still being mapped.

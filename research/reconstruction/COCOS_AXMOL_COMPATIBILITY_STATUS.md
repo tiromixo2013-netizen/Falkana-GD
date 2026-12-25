@@ -87,3 +87,9 @@ The selected gameplay decompilation contains concrete calls to `CCSprite::create
 - translation of legacy GL min/mag filters and S/T wrap values into Axmol `rhi::SamplerDesc`.
 
 The compile probe uses the observed `slidergroove2.png` texture call and the decompiled sampler values (linear min/mag, repeat S/T). This is API/compile coverage only. It does not prove resource search-path parity, Cocos texture-cache key semantics, GL upload/readback behavior, mipmap equivalence, texture lifetime, or that recovered game functions are now linked to these helpers. Android CI must pass before these adapters are counted as build-verified.
+
+## Action-sequence adapter pass (compile verification pending)
+
+The selected decompilation uses `CCDelayTime::create`, `CCSequence::create`, `CCScaleTo::create`, and `CCHide::create` alongside selector-based `CCCallFunc::create(target, selector, data)`. The facade now exposes Axmol type aliases for `Sequence`, `DelayTime`, `ScaleTo`, `Hide`, `CallFunc`, and `FiniteTimeAction`, plus explicit helpers to create a callback action from `std::function<void()>` and a two-action sequence.
+
+Important boundary: Axmol's `CallFunc` accepts a C++ callable; the original Cocos selector/member-function representation is not binary-compatible and has not been mapped automatically. Each recovered selector must be resolved to its actual method and converted to a safe lambda/callable with correct target lifetime. The Android compile probe exercises the supported type/API shapes only. It does not yet recreate the original selector dispatch or action scheduling timing.

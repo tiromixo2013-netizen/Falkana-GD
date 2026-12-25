@@ -181,6 +181,7 @@ def main():
     header = [
         "#pragma once",
         "#include <cstdint>",
+        "#include <cstddef>",
         "",
         "// Generated only from unique exact Broma/Ghidra parameter-type matches.",
         "// ELF VAs are offsets in the original library, not callable process addresses.",

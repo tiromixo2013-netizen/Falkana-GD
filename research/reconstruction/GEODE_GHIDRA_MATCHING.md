@@ -207,3 +207,16 @@ Generated files now committed:
 - `research/reconstruction/generated/ANDROID64_RAW_GAMEPLAY_ACCESS_SUMMARY.txt`
 
 The scanner is intentionally conservative: it attributes direct accesses through the tracked `this pointer and its simple aliases. It does not infer fields reached through other object pointers or virtual helper calls. A raw width of 8 bytes alone does not distinguish a pointer from a double, and base-class/subobject offsets must be separated before generating final C++ class definitions. The next step is to cross-reference these observations with Broma member declarations, constructor initialization, vtable/subobject stores, and access patterns before emitting typed layout headers.
+
+### Geode 2.2081 member-declaration index
+
+The pinned Geode Broma source was also indexed for the five high-value classes above. The generated inventory contains 1,185 declared member entries:
+- `PlayerObject`: 294
+- `GameObject`: 215
+- `GJBaseGameLayer`: 413
+- `PlayLayer`: 99
+- `GameManager`: 164
+
+File: `research/reconstruction/generated/geode_2_2081_member_declarations.csv`.
+
+This CSV preserves Broma's declared type, member name, platform-condition marker, and source line. It deliberately does not assign byte offsets: Broma declaration order and platform guards are not, by themselves, proof of Android64 layout. The next correlation pass must match these declarations against raw ARM64 accesses and constructor/init stores, while accounting for inheritance and base subobjects.

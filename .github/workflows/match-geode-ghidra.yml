@@ -62,7 +62,7 @@ jobs:
           with open(p, newline='', encoding='utf-8') as f:
               rows = list(csv.DictReader(f))
           for row in rows:
-              print(f"{row['class']}::{row['method']} arity={row['parameter_count']} candidates={row['ghidra_match_count']} same_arity={row['arity_match_count']} entries={row['arity_match_entries']}")
+              print(f"{row['class']}::{row['method']} match={row['match_kind']} arity={row['parameter_count']} candidates={row['ghidra_match_count']} same_arity={row['arity_match_count']} entries={row['arity_match_entries']}")
           PY
 
       - name: Upload cross-reference reports

@@ -47,18 +47,34 @@ def read_function_bytes(elf, data: bytes, va: int, size: int) -> bytes:
     raise ValueError(f"ELF VA 0x{va:x} size 0x{size:x} is not file-backed by a PT_LOAD segment")
 
 def main():
-    if len(sys.argv) != 5:
-        raise SystemExit("usage: disassemble_android64_lifecycle_access.py ghidra-lib-dir elf-file output-dir ghidra-image-bias")
-    root, elf_path, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-    bias = int(sys.argv[4], 0)
+    if len(sys.argv) != 6:
+        raise SystemExit("usage: disassemble_android64_lifecycle_access.py ghidra-lib-dir evidence-dir elf-file output-dir ghidra-image-bias")
+    root, evidence_dir, elf_path, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
+    bias = int(sys.argv[5], 0)
     out.mkdir(parents=True, exist_ok=True)
-    lifecycle_path = root / "android64_class_lifecycle_functions.csv"
-    decompiler_path = root / "android64_full_library_member_access.csv"
-    if not lifecycle_path.is_file():
-        raise SystemExit(f"Missing lifecycle list: {lifecycle_path}")
+    inventory_path = root / "functions.csv"
+    decompiler_path = evidence_dir / "android64_full_library_member_access.csv"
+    if not inventory_path.is_file():
+        raise SystemExit(f"Missing function inventory: {inventory_path}")
 
-    with lifecycle_path.open(encoding="utf-8", newline="") as f:
-        lifecycle = list(csv.DictReader(f))
+    with inventory_path.open(encoding="utf-8", errors="replace", newline="") as f:
+        inventory = list(csv.DictReader(f))
+    selected = []
+    for meta in inventory:
+        if meta.get("decompile_status") != "success":
+            continue
+        signature = meta.get("signature", "")
+        matches = re.findall(r"\\b([A-Za-z_]\\w*)\\s*\\*\\s*(this|param_\\d+)\\b", signature)
+        for cls, var in matches:
+            if cls not in TARGETS:
+                continue
+            selected.append({
+                "class": cls, "kind": "lifecycle" if meta.get("name") in {cls, "~" + cls} else "gameplay",
+                "entry": meta.get("entry", ""), "name": meta.get("name", ""),
+                "body_bytes": meta.get("body_bytes", ""),
+            })
+            break
+    lifecycle = selected
     decompiler = set()
     if decompiler_path.is_file():
         with decompiler_path.open(encoding="utf-8", newline="") as f:
@@ -184,9 +200,9 @@ def main():
             "function_count": len(item["functions"]),
             "functions": ";".join(sorted(item["functions"])),
             "instructions": ";".join(sorted(item["instructions"])[:16]),
-            "status": "raw-AArch64-lifecycle-access",
+            "status": "raw-AArch64-this-relative-access",
         })
-    with (out / "android64_raw_lifecycle_member_access.csv").open("w", newline="", encoding="utf-8") as f:
+    with (out / "android64_raw_gameplay_member_access.csv").open("w", newline="", encoding="utf-8") as f:
         fields = list(output[0]) if output else [
             "class", "offset_hex", "offset_decimal", "access_width_bytes",
             "read_count", "write_count", "total_accesses", "decompiler_offset_match",
@@ -195,7 +211,7 @@ def main():
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(output)
-    with (out / "android64_raw_lifecycle_functions.csv").open("w", newline="", encoding="utf-8") as f:
+    with (out / "android64_raw_gameplay_functions.csv").open("w", newline="", encoding="utf-8") as f:
         fields = list(function_rows[0]) if function_rows else [
             "class", "kind", "entry_ghidra", "entry_elf_va", "name",
             "body_bytes", "decoded_instructions", "this_relative_memory_accesses"
@@ -204,19 +220,20 @@ def main():
         w.writeheader()
         w.writerows(function_rows)
     summary = [
-        "Raw AArch64 lifecycle member-access validation",
-        f"Lifecycle functions supplied: {len(lifecycle)}",
+        "Raw AArch64 gameplay and lifecycle member-access validation",
+        f"Target-class functions selected from full inventory: {len(lifecycle)}",
         f"Functions successfully disassembled: {decoded_functions}",
         f"Instructions decoded: {decoded_instructions}",
         f"Distinct this-relative class/offset/width observations: {len(output)}",
         f"Offsets also present in decompiler evidence: {sum(1 for x in output if x['decompiler_offset_match'])}",
         f"Functions with mapping/disassembly errors: {len(errors)}",
         "The register tracker follows x0 through MOV/ADD/SUB and invalidates caller-saved aliases at calls.",
-        "This is a conservative lifecycle-only scan; virtual helper calls and indirect object pointers are not attributed to the class.",
+        "This scan includes decompiled ordinary gameplay methods whose signature exposes a target-class this pointer.",
+        "Virtual helper calls and indirect object pointers are not attributed to the class; results are conservative direct this-relative accesses.",
         "",
     ]
     summary.extend(errors[:40])
-    (out / "ANDROID64_RAW_LIFECYCLE_ACCESS_SUMMARY.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
+    (out / "ANDROID64_RAW_GAMEPLAY_ACCESS_SUMMARY.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
     print("\n".join(summary))
 
 if __name__ == "__main__":

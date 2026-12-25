@@ -36,7 +36,7 @@ set_target_properties(falkana_gameplay PROPERTIES
   CXX_EXTENSIONS OFF
 )
 
-# Compile the phase-one Cocos type facade against the exact pinned Axmol headers.
+# Compile the phase-one Cocos type and vector-math facades against the exact pinned Axmol headers.
 add_library(falkana SHARED
   src/android/jni_bridge.cpp
   src/compat/cocos2d_types.cpp

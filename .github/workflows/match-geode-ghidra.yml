@@ -70,6 +70,8 @@ jobs:
             falkana/research/reconstruction/gameplay-class-function-index.tsv \
             geode-ghidra-match 0x100000
           cat geode-ghidra-match/android64_verified_api.hpp
+          printf '#include "geode-ghidra-match/android64_verified_api.hpp"\nint main() { return 0; }\n' | c++ -std=c++17 -x c++ -fsyntax-only -
+          echo "Generated Android API header C++17 syntax check passed."
           echo "----- Prototype evidence summary -----"
           python3 - <<'PY'
           import csv

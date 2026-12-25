@@ -1,540 +1,1826 @@
-class,offset_hex,offset_decimal,access_width_bytes,read_count,write_count,total_accesses,type_candidates,function_count,functions,examples,status
-EffectGameObject,0x384,900,4,1,0,1,int,1,playerTouchedTrigger,playerTouchedTrigger:int *,decompiler-evidence-needs-ARM64-validation
-EffectGameObject,0x3f4,1012,4,2,0,2,int,1,playerTouchedTrigger,playerTouchedTrigger:int *,decompiler-evidence-needs-ARM64-validation
-EffectGameObject,0x404,1028,unknown,4,0,4,untyped-index-expression,2,bumpPlayer;gravBumpPlayer,bumpPlayer:index-expression;gravBumpPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-EffectGameObject,0x5b0,1456,unknown,1,0,1,untyped-index-expression,1,playerTouchedTrigger,playerTouchedTrigger:index-expression,decompiler-evidence-needs-ARM64-validation
-EffectGameObject,0x670,1648,unknown,2,0,2,untyped-index-expression,1,playerTouchedTrigger,playerTouchedTrigger:index-expression,decompiler-evidence-needs-ARM64-validation
-EffectGameObject,0x6bc,1724,unknown,1,0,1,untyped-index-expression,1,playerTouchedTrigger,playerTouchedTrigger:index-expression,decompiler-evidence-needs-ARM64-validation
-EffectGameObject,0x6e4,1764,unknown,2,0,2,untyped-index-expression,2,bumpPlayer;gravBumpPlayer,bumpPlayer:index-expression;gravBumpPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1a8,424,4,2,0,2,float,2,checkCollisions;update,checkCollisions:float *;update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1ac,428,4,1,0,1,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x2a0,672,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x2f8,760,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x2fc,764,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x300,768,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x311,785,unknown,1,0,1,untyped-index-expression,1,checkCollisions,checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x330,816,4,12,0,12,float;undefined4,2,processCommands;update,processCommands:float *;update:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x334,820,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x33c,828,4,0,1,1,undefined4,1,loadUpToPosition,loadUpToPosition:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x340,832,4,1,0,1,undefined4,1,loadUpToPosition,loadUpToPosition:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3b8,952,8,5,3,8,double;undefined8,2,loadUpToPosition;update,loadUpToPosition:double *;update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3c0,960,8,2,2,4,double,2,loadUpToPosition;update,loadUpToPosition:double *;update:double *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3c8,968,8,2,2,4,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3d0,976,4,6,3,9,int;undefined4,5,playerTouchedObject;playerTouchedRing;playerTouchedTrigger;processCommands;resetLevelVariables,playerTouchedObject:undefined4 *;playerTouchedRing:undefined4 *;playerTouchedTrigger:undefined4 *;processCommands:int *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3d8,984,4,3,4,7,int;undefined4,2,processCommands;resetLevelVariables,processCommands:int *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3dc,988,4,2,1,3,int,1,processCommands,processCommands:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3e0,992,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3e4,996,4,2,3,5,int;uint;undefined4,2,processCommands;resetLevelVariables,processCommands:int *;processCommands:uint *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3f0,1008,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3f8,1016,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x400,1024,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x404,1028,4,0,1,1,float,1,resetLevelVariables,resetLevelVariables:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x408,1032,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x40c,1036,4,1,1,2,float;undefined4,2,resetLevelVariables;update,resetLevelVariables:undefined4 *;update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x410,1040,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x411,1041,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x412,1042,unknown,23,0,23,untyped-index-expression,4,checkCollisions;handleButton;setupLevelStart;update,checkCollisions:index-expression;handleButton:index-expression;setupLevelStart:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x414,1044,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x460,1120,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x468,1128,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x470,1136,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x478,1144,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4b4,1204,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4bc,1212,4,1,1,2,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4c0,1216,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4c8,1224,4,2,1,3,float;undefined4,2,resetLevelVariables;update,resetLevelVariables:undefined4 *;update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4cc,1228,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4e0,1248,8,5,1,6,pointer;undefined8,3,playerTouchedObject;playerTouchedTrigger;resetLevelVariables,playerTouchedObject:GJBaseGameLayer **;playerTouchedTrigger:GJBaseGameLayer **;resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4e8,1256,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4f0,1264,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x4f8,1272,8,2,3,5,long;undefined8,3,playerTouchedObject;playerTouchedTrigger;resetLevelVariables,playerTouchedObject:long *;playerTouchedTrigger:long *;resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x51d,1309,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x520,1312,4,1,1,2,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x528,1320,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x530,1328,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x548,1352,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x550,1360,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x558,1368,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x560,1376,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x5c0,1472,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x5c8,1480,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x5d0,1488,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x5d8,1496,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x680,1664,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x688,1672,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-    **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x698,1688,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6a0,1696,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-    **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6b0,1712,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6b8,1720,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-    **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6c8,1736,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6d0,1744,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-    **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6e0,1760,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6e8,1768,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
-    **",decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x6f8,1784,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x700,1792,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x708,1800,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x710,1808,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x738,1848,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x740,1856,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x750,1872,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x758,1880,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x768,1896,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x770,1904,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x784,1924,4,1,1,2,float;undefined4,2,checkCollisions;update,checkCollisions:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x828,2088,8,2,0,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x830,2096,8,1,0,1,ulong,1,update,update:ulong *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x838,2104,8,2,1,3,long;pointer,1,update,update:GJBaseGameLayer **;update:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x840,2112,8,1,1,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x878,2168,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x87c,2172,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x880,2176,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x884,2180,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x888,2184,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x88c,2188,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x890,2192,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x894,2196,4,2,2,4,int;undefined4,2,processCommands;resetLevelVariables,processCommands:int *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x898,2200,4,2,2,4,int;undefined4,1,processCommands,processCommands:int *;processCommands:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8a0,2208,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8ae,2222,unknown,3,0,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8af,2223,unknown,3,2,5,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8b0,2224,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8b1,2225,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8b2,2226,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8b8,2232,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x8c0,2240,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x970,2416,8,2,0,2,pointer,2,resetLevelVariables;update,resetLevelVariables:void **;update:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x978,2424,8,2,0,2,long,2,resetLevelVariables;update,resetLevelVariables:long *;update:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x980,2432,8,2,2,4,pointer;undefined8,2,resetLevelVariables;update,resetLevelVariables:undefined8 *;resetLevelVariables:void **;update:undefined8 *;update:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x988,2440,8,0,2,2,undefined8,2,resetLevelVariables;update,resetLevelVariables:undefined8 *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x9a8,2472,8,29,0,29,long;pointer,6,collisionCheckObjects;handleButton;loadUpToPosition;playerTouchedTrigger;resetLevelVariables;update,collisionCheckObjects:GJEffectManager **;handleButton:GJEffectManager **;loadUpToPosition:GJEffectManager **;loadUpToPosition:long *;playerTouchedTrigger:GJEffectManager **;resetLevelVariables:GJEffectManager **;resetLevelVariables:long *;update:GJEffectManager **;update:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0xdf8,3576,8,62,0,62,long;pointer;undefined8,6,checkCollisions;handleButton;loadUpToPosition;resetLevelVariables;setupLevelStart;update,checkCollisions:PlayerObject **;handleButton:PlayerObject **;handleButton:long *;loadUpToPosition:long *;loadUpToPosition:long **;resetLevelVariables:PlayerObject **;resetLevelVariables:long *;resetLevelVariables:long **;setupLevelStart:GameObject **;setupLevelStart:PlayerObject **;setupLevelStart:long *;setupLevelStart:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0xe00,3584,8,35,0,35,long;pointer;undefined8,5,collisionCheckObjects;handleButton;resetLevelVariables;setupLevelStart;update,collisionCheckObjects:long *;handleButton:PlayerObject **;resetLevelVariables:PlayerObject **;resetLevelVariables:long *;setupLevelStart:GameObject **;setupLevelStart:PlayerObject **;update:PlayerObject **;update:long *;update:long **;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0xe08,3592,8,5,0,5,long,4,checkCollisions;collisionCheckObjects;handleButton;resetLevelVariables,checkCollisions:long *;collisionCheckObjects:long *;handleButton:long *;resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1048,4168,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:long **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1058,4184,8,4,0,4,pointer,1,resetLevelVariables,resetLevelVariables:GJGroundLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1060,4192,8,5,0,5,long;pointer,1,resetLevelVariables,resetLevelVariables:GJGroundLayer **;resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1100,4352,8,4,4,8,pointer;undefined8,2,loadUpToPosition;update,loadUpToPosition:undefined8 *;loadUpToPosition:void **;update:undefined8 *;update:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1108,4360,8,0,4,4,pointer,2,loadUpToPosition;update,loadUpToPosition:GJBaseGameLayer **;update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1110,4368,8,0,4,4,pointer,2,loadUpToPosition;update,loadUpToPosition:GJBaseGameLayer **;update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x1118,4376,8,0,4,4,undefined8,2,loadUpToPosition;update,loadUpToPosition:undefined8 *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3078,12408,8,1,1,2,pointer;undefined8,1,update,update:undefined8 *;update:void **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3080,12416,8,0,1,1,pointer,1,update,update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3088,12424,8,0,1,1,pointer,1,update,update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3090,12432,8,0,1,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x30ec,12524,unknown,3,2,5,untyped-index-expression,2,handleButton;resetLevelVariables,handleButton:index-expression;resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x30f0,12528,4,1,1,2,int,1,handleButton,handleButton:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x30f8,12536,unknown,0,2,2,untyped-index-expression,2,handleButton;update,handleButton:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x30fc,12540,4,1,0,1,uint,1,resetLevelVariables,resetLevelVariables:uint *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3100,12544,4,2,0,2,int,1,resetLevelVariables,resetLevelVariables:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3104,12548,4,1,0,1,int,1,resetLevelVariables,resetLevelVariables:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3108,12552,4,2,0,2,int,1,resetLevelVariables,resetLevelVariables:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x310c,12556,unknown,5,0,5,untyped-index-expression,2,collisionCheckObjects;update,collisionCheckObjects:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x310e,12558,unknown,9,0,9,untyped-index-expression,6,checkCollisions;collisionCheckObjects;handleButton;resetLevelVariables;setupLevelStart;update,checkCollisions:index-expression;collisionCheckObjects:index-expression;handleButton:index-expression;resetLevelVariables:index-expression;setupLevelStart:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x31d8,12760,8,2,0,2,pointer,1,resetLevelVariables,resetLevelVariables:ShaderLayer **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x31e0,12768,unknown,1,0,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x31e1,12769,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x31f0,12784,unknown,2,0,2,untyped-index-expression,1,handleButton,handleButton:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x31f4,12788,4,5,2,7,int;undefined4,2,checkCollisions;collisionCheckObjects,checkCollisions:int *;checkCollisions:undefined4 *;collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x31f8,12792,4,2,1,3,int,1,collisionCheckObjects,collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3200,12800,8,2,0,2,long,2,checkCollisions;collisionCheckObjects,checkCollisions:long *;collisionCheckObjects:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3208,12808,8,2,1,3,long;pointer,1,collisionCheckObjects,collisionCheckObjects:long *;collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3210,12816,8,1,0,1,pointer,1,collisionCheckObjects,collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3218,12824,4,4,2,6,int;undefined4,2,checkCollisions;collisionCheckObjects,checkCollisions:int *;checkCollisions:undefined4 *;collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x321c,12828,4,2,1,3,int,1,collisionCheckObjects,collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3220,12832,8,2,0,2,long,2,checkCollisions;collisionCheckObjects,checkCollisions:long *;collisionCheckObjects:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3228,12840,8,2,1,3,long;pointer,1,collisionCheckObjects,collisionCheckObjects:long *;collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3230,12848,8,1,0,1,pointer,1,collisionCheckObjects,collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3250,12880,unknown,3,0,3,untyped-index-expression,2,collisionCheckObjects;update,collisionCheckObjects:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3258,12888,8,3,0,3,pointer,1,resetLevelVariables,resetLevelVariables:CCNode **;resetLevelVariables:long **,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3264,12900,4,1,1,2,float;undefined4,2,resetLevelVariables;update,resetLevelVariables:undefined4 *;update:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3284,12932,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3285,12933,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3291,12945,unknown,1,0,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3292,12946,unknown,1,1,2,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x32aa,12970,unknown,9,1,10,untyped-index-expression,3,processCommands;resetLevelVariables;update,processCommands:index-expression;resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x32b0,12976,8,1,3,4,double;undefined8,2,resetLevelVariables;update,resetLevelVariables:undefined8 *;update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x32b8,12984,unknown,3,0,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x32b9,12985,unknown,1,2,3,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3304,13060,4,1,0,1,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3344,13124,4,1,1,2,int,1,processCommands,processCommands:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3348,13128,8,4,0,4,pointer;undefined8,2,processQueuedButtons;resetLevelVariables,processQueuedButtons:int **;resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3350,13136,8,3,2,5,long;pointer;undefined8,2,processQueuedButtons;resetLevelVariables,processQueuedButtons:int **;processQueuedButtons:long *;resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3360,13152,8,2,0,2,long,1,processCommands,processCommands:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3368,13160,8,1,0,1,long,1,processCommands,processCommands:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3438,13368,4,1,1,2,uint,1,processCommands,processCommands:uint *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3454,13396,4,0,1,1,undefined4,1,update,update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3458,13400,unknown,1,0,1,untyped-index-expression,1,spawnObject,spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3560,13664,8,1,1,2,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3568,13672,4,2,1,3,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x356c,13676,4,1,1,2,int,1,handleButton,handleButton:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3570,13680,unknown,1,1,2,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3580,13696,8,4,0,4,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3588,13704,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3598,13720,8,3,0,3,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x35a0,13728,8,2,0,2,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x35e0,13792,4,2,0,2,int,1,checkCollisions,checkCollisions:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3628,13864,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3640,13888,8,1,0,1,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3670,13936,8,2,0,2,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3688,13960,4,2,0,2,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x368c,13964,4,2,0,2,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3690,13968,4,1,0,1,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3694,13972,4,2,2,4,float;undefined4,1,update,update:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x36e4,14052,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x36e8,14056,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x36ec,14060,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x36f0,14064,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x36f4,14068,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x36f8,14072,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x36fc,14076,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3700,14080,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3704,14084,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3708,14088,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x370c,14092,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3710,14096,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3714,14100,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3718,14104,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x371c,14108,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3720,14112,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3724,14116,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3728,14120,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x372c,14124,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3730,14128,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3734,14132,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3738,14136,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x373c,14140,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3740,14144,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3770,14192,8,2,3,5,double;undefined8,2,processQueuedButtons;update,processQueuedButtons:double *;update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3778,14200,unknown,4,3,7,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x3779,14201,unknown,2,0,2,untyped-index-expression,1,processCommands,processCommands:index-expression,decompiler-evidence-needs-ARM64-validation
-GJBaseGameLayer,0x377a,14202,unknown,1,0,1,untyped-index-expression,1,processCommands,processCommands:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x1b0,432,4,1,0,1,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x1b4,436,4,1,0,1,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x274,628,4,0,1,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x28a,650,unknown,1,0,1,untyped-index-expression,1,spawnObject,spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x290,656,4,4,0,4,int,1,addObject,addObject:int *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x294,660,4,1,0,1,int,1,addObject,addObject:int *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x2c4,708,unknown,0,1,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x384,900,4,2,0,2,int,2,destroyPlayer;playerTouchedObject,destroyPlayer:int *;playerTouchedObject:int *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3bc,956,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3c0,960,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3c4,964,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3c8,968,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3d4,980,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3d5,981,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3e6,998,2,1,0,1,short,1,hitGround,hitGround:short *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x3f4,1012,4,7,0,7,int,2,addObject;spawnObject,addObject:int *;spawnObject:int *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x402,1026,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x403,1027,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x404,1028,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x408,1032,4,1,1,2,uint;undefined4,1,addObject,addObject:uint *;addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x40c,1036,unknown,0,1,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x458,1112,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x470,1136,4,2,0,2,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x474,1140,4,2,0,2,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x4d0,1232,4,4,0,4,int,2,addObject;spawnObject,addObject:int *;spawnObject:int *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x4d4,1236,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x4fe,1278,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x518,1304,4,2,1,3,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x51c,1308,4,2,1,3,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x598,1432,unknown,0,2,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x599,1433,unknown,0,2,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x59a,1434,unknown,0,2,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x5b0,1456,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x5b1,1457,unknown,2,0,2,untyped-index-expression,2,addObject;spawnObject,addObject:index-expression;spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x5bd,1469,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x5be,1470,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x670,1648,unknown,1,0,1,untyped-index-expression,1,spawnObject,spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x67d,1661,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x6d8,1752,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x6e4,1764,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
-GameObject,0x720,1824,8,3,1,4,long;pointer,1,addObject,addObject:GameObject **;addObject:long *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x72c,1836,4,1,0,1,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
-GameObject,0x758,1880,8,0,2,2,double,1,spawnObject,spawnObject:double *,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x148,328,4,2,1,3,int;undefined4,1,setupLevelStart,setupLevelStart:int *;setupLevelStart:undefined4 *,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x14c,332,4,1,0,1,undefined4,1,setupLevelStart,setupLevelStart:undefined4 *,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x150,336,unknown,2,0,2,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x151,337,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x153,339,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x155,341,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x171,369,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
-LevelSettingsObject,0x172,370,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3b8,952,8,1,1,2,undefined8,1,fullReset,fullReset:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3c0,960,8,0,1,1,undefined8,1,fullReset,fullReset:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3c8,968,8,0,1,1,undefined8,1,fullReset,fullReset:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3d0,976,4,1,1,2,int;undefined4,2,levelComplete;resetLevel,levelComplete:int *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3d8,984,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3dc,988,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x400,1024,4,2,0,2,float,2,fullReset;setupHasCompleted,fullReset:float *;setupHasCompleted:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x404,1028,4,2,0,2,float,2,fullReset;setupHasCompleted,fullReset:float *;setupHasCompleted:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x412,1042,unknown,3,0,3,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x516,1302,unknown,3,0,3,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x518,1304,4,3,0,3,float,1,destroyPlayer,destroyPlayer:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x51c,1308,unknown,1,0,1,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x88c,2188,4,2,1,3,int;undefined4,1,levelComplete,levelComplete:int *;levelComplete:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x890,2192,unknown,1,0,1,untyped-index-expression,1,levelComplete,levelComplete:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x894,2196,4,0,1,1,undefined4,1,destroyPlayer,destroyPlayer:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x8a0,2208,8,57,0,57,long;pointer;undefined8,5,destroyPlayer;levelComplete;processCreateObjectsFromSetup;resetLevel;setupHasCompleted,destroyPlayer:GJGameLevel **;destroyPlayer:long *;levelComplete:GJGameLevel **;levelComplete:long *;levelComplete:undefined8 *;processCreateObjectsFromSetup:long *;resetLevel:long *;setupHasCompleted:long *;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x8ae,2222,unknown,2,0,2,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x8b2,2226,unknown,0,4,4,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x9a8,2472,8,3,0,3,pointer,3,destroyPlayer;resetLevel;setupHasCompleted,destroyPlayer:GJEffectManager **;resetLevel:GJEffectManager **;setupHasCompleted:GJEffectManager **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xb28,2856,8,1,0,1,pointer,1,addObject,addObject:CCNode **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xb30,2864,8,1,0,1,pointer,1,addObject,addObject:CCPoint **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xdf8,3576,8,29,0,29,long;pointer,10,addObject;createObjectsFromSetupFinished;destroyPlayer;fullReset;levelComplete;pauseGame;resetLevel;resume;setupHasCompleted;startGame,addObject:long *;createObjectsFromSetupFinished:long *;destroyPlayer:PlayerObject **;destroyPlayer:long *;fullReset:long *;levelComplete:PlayerObject **;levelComplete:long *;pauseGame:PlayerObject **;resetLevel:GameObject **;resetLevel:PlayerObject **;resetLevel:long **;resume:PlayerObject **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xe00,3584,8,15,0,15,long;pointer,5,fullReset;levelComplete;resetLevel;setupHasCompleted;startGame,fullReset:long *;levelComplete:PlayerObject **;resetLevel:GameObject **;resetLevel:PlayerObject **;resetLevel:long *;resetLevel:long **;setupHasCompleted:long *;setupHasCompleted:long **;startGame:long **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xe08,3592,8,17,1,18,long;pointer,3,levelComplete;resetLevel;setupHasCompleted,levelComplete:long *;resetLevel:LevelSettingsObject **;setupHasCompleted:CCObject **;setupHasCompleted:LevelSettingsObject **;setupHasCompleted:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xe10,3600,8,7,0,7,pointer,3,addObject;createObjectsFromSetupFinished;resetLevel,addObject:CCArray **;createObjectsFromSetupFinished:CCArray **;resetLevel:CCArray **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xe18,3608,8,1,0,1,pointer,1,addObject,addObject:CCArray **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0xe20,3616,8,2,0,2,pointer,1,addObject,addObject:CCArray **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x1030,4144,8,6,0,6,pointer,2,levelComplete;setupHasCompleted,levelComplete:long **;setupHasCompleted:long **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x1070,4208,8,3,0,3,long;pointer,2,postUpdate;resetLevel,postUpdate:CCArray **;resetLevel:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x30f0,12528,4,2,1,3,int;undefined4,3,destroyPlayer;levelComplete;resetLevel,destroyPlayer:int *;levelComplete:int *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x30f4,12532,4,3,1,4,int;undefined4,3,destroyPlayer;fullReset;resetLevel,destroyPlayer:int *;fullReset:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x30fc,12540,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3100,12544,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3104,12548,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3108,12552,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x310e,12558,unknown,15,0,15,untyped-index-expression,6,addObject;createObjectsFromSetupFinished;destroyPlayer;levelComplete;resetLevel;setupHasCompleted,addObject:index-expression;createObjectsFromSetupFinished:index-expression;destroyPlayer:index-expression;levelComplete:index-expression;resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x31e0,12768,unknown,0,2,2,untyped-index-expression,2,fullReset;setupHasCompleted,fullReset:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x31e1,12769,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x31e8,12776,8,8,0,8,long;pointer,3,addObject;resetLevel;setupHasCompleted,addObject:long **;resetLevel:long *;setupHasCompleted:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x31f0,12784,unknown,3,0,3,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3250,12880,unknown,23,0,23,untyped-index-expression,4,destroyPlayer;fullReset;levelComplete;resetLevel,destroyPlayer:index-expression;fullReset:index-expression;levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3251,12881,unknown,2,0,2,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3254,12884,4,0,2,2,float;undefined4,1,processCreateObjectsFromSetup,processCreateObjectsFromSetup:float *;processCreateObjectsFromSetup:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3278,12920,8,2,0,2,pointer,1,levelComplete,levelComplete:CCDictionary **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3280,12928,4,1,2,3,float,2,createObjectsFromSetupFinished;resetLevel,createObjectsFromSetupFinished:float *;resetLevel:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3285,12933,unknown,0,2,2,untyped-index-expression,2,resetLevel;setupHasCompleted,resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3288,12936,8,12,1,13,long;pointer,2,createObjectsFromSetupFinished;resetLevel,createObjectsFromSetupFinished:CCObject **;createObjectsFromSetupFinished:EndPortalObject **;createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:long **;resetLevel:GameObject **;resetLevel:long **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3290,12944,unknown,10,1,11,untyped-index-expression,5,addObject;destroyPlayer;levelComplete;resetLevel;setupHasCompleted,addObject:index-expression;destroyPlayer:index-expression;levelComplete:index-expression;resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3291,12945,unknown,2,4,6,untyped-index-expression,3,fullReset;resetLevel;setupHasCompleted,fullReset:index-expression;resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3292,12946,unknown,1,1,2,untyped-index-expression,2,resetLevel;setupHasCompleted,resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x32a0,12960,8,4,0,4,pointer,1,setupHasCompleted,setupHasCompleted:long **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x32a8,12968,unknown,0,1,1,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x32aa,12970,unknown,2,1,3,untyped-index-expression,2,destroyPlayer;resume,destroyPlayer:index-expression;resume:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x32b8,12984,unknown,1,4,5,untyped-index-expression,3,resetLevel;setupHasCompleted;startGame,resetLevel:index-expression;setupHasCompleted:index-expression;startGame:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x32b9,12985,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x32d0,13008,8,6,1,7,pointer;undefined8,3,postUpdate;resetLevel;setupHasCompleted,postUpdate:AudioEffectsLayer **;resetLevel:AudioEffectsLayer **;setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x32f8,13048,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3308,13064,unknown,1,0,1,untyped-index-expression,1,levelComplete,levelComplete:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3320,13088,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3328,13096,8,1,2,3,ulong;undefined8,1,resetLevel,resetLevel:ulong *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3330,13104,8,0,1,1,undefined8,1,resetLevel,resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3338,13112,8,1,0,1,ulong,1,resetLevel,resetLevel:ulong *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3340,13120,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3344,13124,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3450,13392,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3458,13400,unknown,1,0,1,untyped-index-expression,1,postUpdate,postUpdate:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3540,13632,8,10,0,10,pointer,4,pauseGame;resetLevel;resume;setupHasCompleted,pauseGame:UILayer **;resetLevel:UILayer **;resume:UILayer **;setupHasCompleted:UILayer **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3560,13664,8,1,1,2,double;undefined8,2,levelComplete;resetLevel,levelComplete:double *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3568,13672,4,3,1,4,undefined4,2,levelComplete;resetLevel,levelComplete:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x356c,13676,4,3,1,4,undefined4,2,levelComplete;resetLevel,levelComplete:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3570,13680,unknown,0,2,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3688,13960,4,2,0,2,float,1,resetLevel,resetLevel:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x368c,13964,4,2,0,2,float,1,resetLevel,resetLevel:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3746,14150,unknown,0,4,4,untyped-index-expression,2,resetLevel;resume,resetLevel:index-expression;resume:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3750,14160,8,2,0,2,pointer,1,destroyPlayer,destroyPlayer:long **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3762,14178,unknown,2,0,2,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3768,14184,8,6,1,7,long;pointer,2,destroyPlayer;setupHasCompleted,destroyPlayer:long *;setupHasCompleted:GameObject **;setupHasCompleted:long **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3798,14232,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x379d,14237,unknown,5,1,6,untyped-index-expression,1,levelComplete,levelComplete:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x379e,14238,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x37a0,14240,unknown,2,2,4,untyped-index-expression,3,destroyPlayer;levelComplete;resetLevel,destroyPlayer:index-expression;levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x37a8,14248,8,5,0,5,long;pointer,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:long **;processCreateObjectsFromSetup:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x37b0,14256,8,4,1,5,long;pointer,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:long **;processCreateObjectsFromSetup:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x37c0,14272,8,10,1,11,long;pointer;undefined8,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:CCArray **;createObjectsFromSetupFinished:CCObject **;createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:undefined8 *;processCreateObjectsFromSetup:CCArray **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x37c8,14280,unknown,1,0,1,untyped-index-expression,1,setupHasCompleted,setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x37cc,14284,4,3,1,4,int,1,processCreateObjectsFromSetup,processCreateObjectsFromSetup:int *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3834,14388,unknown,1,1,2,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3836,14390,unknown,6,2,8,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3858,14424,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x385c,14428,4,2,1,3,float,2,createObjectsFromSetupFinished;resetLevel,createObjectsFromSetupFinished:float *;resetLevel:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3860,14432,8,3,0,3,long;pointer,1,resetLevel,resetLevel:CheckpointObject **;resetLevel:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3870,14448,8,2,0,2,pointer,2,addObject;createObjectsFromSetupFinished,addObject:CCArray **;createObjectsFromSetupFinished:CCArray **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3890,14480,unknown,0,2,2,untyped-index-expression,2,resume;setupHasCompleted,resume:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38a0,14496,8,1,0,1,pointer,1,addObject,addObject:CCArray **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38ac,14508,4,1,0,1,int,1,addObject,addObject:int *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38b0,14512,4,2,1,3,float,2,addObject;createObjectsFromSetupFinished,addObject:float *;createObjectsFromSetupFinished:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38b8,14520,8,8,1,9,pointer;undefined8,2,fullReset;setupHasCompleted,fullReset:long **;setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38c0,14528,8,3,1,4,pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38c9,14537,unknown,2,0,2,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38d0,14544,8,4,1,5,long;pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long *;setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38d8,14552,8,5,1,6,pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38e0,14560,4,0,1,1,float,1,setupHasCompleted,setupHasCompleted:float *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38e4,14564,4,0,1,1,undefined4,1,setupHasCompleted,setupHasCompleted:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x38ec,14572,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3900,14592,unknown,1,0,1,untyped-index-expression,1,setupHasCompleted,setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3908,14600,unknown,1,1,2,untyped-index-expression,2,postUpdate;setupHasCompleted,postUpdate:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3948,14664,4,0,1,1,undefined4,1,fullReset,fullReset:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x394c,14668,unknown,1,1,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3954,14676,unknown,1,0,1,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3955,14677,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3956,14678,unknown,0,2,2,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3958,14680,4,0,1,1,undefined4,1,destroyPlayer,destroyPlayer:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x395c,14684,unknown,0,2,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3960,14688,4,1,2,3,int;undefined4,2,levelComplete;resetLevel,levelComplete:int *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3964,14692,4,0,2,2,undefined4,2,levelComplete;resetLevel,levelComplete:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3968,14696,unknown,0,2,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3970,14704,8,0,1,1,undefined8,1,pauseGame,pauseGame:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3978,14712,8,0,1,1,undefined8,1,pauseGame,pauseGame:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3980,14720,8,0,1,1,undefined8,1,pauseGame,pauseGame:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3998,14744,8,4,1,5,double;undefined8,2,levelComplete;resetLevel,levelComplete:double *;resetLevel:double *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39a0,14752,8,3,2,5,double,2,levelComplete;resetLevel,levelComplete:double *;resetLevel:double *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39a8,14760,8,1,1,2,double;undefined8,2,pauseGame;resume,pauseGame:undefined8 *;resume:double *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39b0,14768,8,2,1,3,double;undefined8,3,destroyPlayer;levelComplete;resetLevel,destroyPlayer:double *;levelComplete:double *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39b8,14776,8,3,2,5,double;undefined8,4,destroyPlayer;levelComplete;resetLevel;resume,destroyPlayer:double *;levelComplete:double *;resetLevel:undefined8 *;resume:double *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39c0,14784,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39c7,14791,unknown,0,2,2,untyped-index-expression,2,pauseGame;resume,pauseGame:index-expression;resume:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39c8,14792,unknown,0,1,1,untyped-index-expression,1,setupHasCompleted,setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39d0,14800,8,6,1,7,pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39e8,14824,8,3,0,3,pointer,1,processCreateObjectsFromSetup,processCreateObjectsFromSetup:CCDictionary **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39f0,14832,8,2,0,2,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x39f8,14840,8,1,1,2,long;ulong,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:ulong *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a08,14856,8,2,0,2,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a10,14864,8,2,1,3,long;ulong,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:ulong *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a20,14880,8,2,0,2,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a28,14888,8,2,2,4,pointer;ulong,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:ulong *;createObjectsFromSetupFinished:undefined8 **,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a30,14896,8,1,0,1,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a38,14904,4,7,4,11,int;undefined4,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:int *;processCreateObjectsFromSetup:int *;processCreateObjectsFromSetup:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a3c,14908,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a40,14912,8,0,1,1,undefined8,1,resetLevel,resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayLayer,0x3a58,14936,8,1,0,1,long,1,levelComplete,levelComplete:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x384,900,4,6,0,6,int;undefined4,3,collisionCheckObjects;playerTouchedObject;playerTouchedTrigger,collisionCheckObjects:undefined4 *;playerTouchedObject:int *;playerTouchedTrigger:int *;playerTouchedTrigger:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x4b8,1208,4,1,0,1,float,1,collidedWithObjectInternal,collidedWithObjectInternal:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x4bc,1212,4,1,0,1,float,1,collidedWithObjectInternal,collidedWithObjectInternal:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x548,1352,unknown,1,1,2,GJBaseGameLayer;untyped-index-expression,1,checkCollisions,checkCollisions:GJBaseGameLayer *;checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x558,1368,8,2,0,2,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x560,1376,8,3,0,3,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x570,1392,8,1,0,1,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x578,1400,8,6,0,6,long,2,collidedWithObjectInternal;update,collidedWithObjectInternal:long *;update:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x588,1416,unknown,1,1,2,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x5c8,1480,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x5cc,1484,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x5f0,1520,8,1,0,1,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x5f8,1528,8,1,0,1,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:GameObject **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x600,1536,8,1,0,1,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:GameObject **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x618,1560,8,10,5,15,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x620,1568,8,1,0,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x638,1592,8,0,1,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x648,1608,unknown,1,0,1,untyped-index-expression,1,checkCollisions,checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x658,1624,unknown,1,0,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x668,1640,8,3,0,3,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:GameObject **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x670,1648,8,1,0,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x6d8,1752,8,1,0,1,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:long **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x6e0,1760,8,1,0,1,long,1,collidedWithObjectInternal,collidedWithObjectInternal:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x708,1800,unknown,4,0,4,untyped-index-expression,2,hitGround;update,hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x709,1801,unknown,1,0,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x70b,1803,unknown,5,0,5,untyped-index-expression,2,hitGround;update,hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x710,1808,8,2,0,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x788,1928,8,1,0,1,pointer,1,update,update:long **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x790,1936,8,2,0,2,pointer,1,update,update:HardStreak **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7c0,1984,unknown,2,1,3,untyped-index-expression,2,collidedWithObjectInternal;gravBumpPlayer,collidedWithObjectInternal:index-expression;gravBumpPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7c3,1987,unknown,1,1,2,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7c4,1988,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7c5,1989,unknown,1,0,1,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7c6,1990,unknown,2,1,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7c7,1991,unknown,2,3,5,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7c8,1992,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7e8,2024,8,2,1,3,double;undefined8,1,update,update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7f0,2032,4,3,0,3,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7f4,2036,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7f8,2040,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x7fb,2043,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x810,2064,8,5,1,6,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x878,2168,8,3,0,3,long;undefined8,2,hitGround;update,hitGround:undefined8 *;update:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x880,2176,8,2,0,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x888,2184,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x890,2192,8,1,0,1,pointer,1,update,update:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8a0,2208,8,2,0,2,pointer,1,update,update:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8a8,2216,8,2,0,2,pointer,1,update,update:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8b8,2232,8,8,0,8,pointer,1,update,update:CCParticleSystem **;update:long **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8c8,2248,8,1,0,1,pointer,1,update,update:long **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8d0,2256,8,1,0,1,pointer,1,update,update:long **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8d8,2264,unknown,1,1,2,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8e0,2272,8,3,0,3,pointer,1,hitGround,hitGround:CCParticleSystem **;hitGround:long **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8e8,2280,8,1,0,1,pointer,1,hitGround,hitGround:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8f0,2288,4,1,0,1,float,1,hitGround,hitGround:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x8f4,2292,4,1,0,1,float,1,hitGround,hitGround:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x904,2308,4,1,0,1,undefined4,1,update,update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x908,2312,8,1,0,1,double,1,hitGround,hitGround:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x92a,2346,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x951,2385,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x952,2386,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x955,2389,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x95c,2396,unknown,0,1,1,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x95d,2397,unknown,5,5,10,untyped-index-expression,3,checkCollisions;collidedWithObjectInternal;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x966,2406,unknown,1,3,4,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x974,2420,unknown,2,0,2,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x978,2424,8,18,3,21,double,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:double *;hitGround:double *;update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x988,2440,unknown,8,0,8,untyped-index-expression,2,collidedWithObjectInternal;hitGround,collidedWithObjectInternal:index-expression;hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x989,2441,unknown,13,1,14,untyped-index-expression,3,checkCollisions;collidedWithObjectInternal;hitGround,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x990,2448,unknown,2,0,2,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x991,2449,unknown,4,0,4,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x992,2450,unknown,3,0,3,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x993,2451,unknown,10,0,10,untyped-index-expression,4,checkCollisions;collidedWithObjectInternal;hitGround;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x994,2452,unknown,4,0,4,untyped-index-expression,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x995,2453,unknown,5,0,5,untyped-index-expression,2,hitGround;update,hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x996,2454,unknown,6,0,6,untyped-index-expression,4,checkCollisions;collidedWithObjectInternal;hitGround;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x997,2455,unknown,40,0,40,untyped-index-expression,5,checkCollisions;collidedWithObjectInternal;collisionCheckObjects;gravBumpPlayer;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;collisionCheckObjects:index-expression;gravBumpPlayer:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x998,2456,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x999,2457,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x99a,2458,unknown,5,0,5,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x99b,2459,unknown,10,0,10,untyped-index-expression,4,collidedWithObjectInternal;gravBumpPlayer;hitGround;update,collidedWithObjectInternal:index-expression;gravBumpPlayer:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x99c,2460,unknown,5,0,5,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9a8,2472,8,1,1,2,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9b0,2480,8,2,2,4,double;undefined8,1,update,update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9bc,2492,unknown,10,0,10,untyped-index-expression,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9c4,2500,4,9,1,10,int,1,hitGround,hitGround:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9c8,2504,unknown,1,0,1,1.0 - *(float,1,checkCollisions,checkCollisions:1.0 - *(float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9c8,2504,4,6,0,6,float,3,checkCollisions;hitGround;update,checkCollisions:float *;hitGround:float *;update:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9e4,2532,unknown,5,3,8,untyped-index-expression,4,checkCollisions;collidedWithObjectInternal;hitGround;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9e8,2536,8,0,1,1,undefined8,1,hitGround,hitGround:undefined8 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0x9f4,2548,unknown,3,0,3,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xa01,2561,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xa02,2562,unknown,3,0,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xa50,2640,8,0,12,12,pointer,3,bumpPlayer;collisionCheckObjects;gravBumpPlayer,bumpPlayer:EffectGameObject **;collisionCheckObjects:GameObject **;gravBumpPlayer:EffectGameObject **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xa70,2672,8,5,0,5,double;undefined8,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:double *;hitGround:undefined8 *;update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xa7c,2684,unknown,1,0,1,*(float,1,update,update:*(float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xa80,2688,4,2,0,2,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xa84,2692,4,0,2,2,float;undefined4,1,update,update:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xaac,2732,4,0,1,1,undefined4,1,hitGround,hitGround:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xac0,2752,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xac8,2760,8,6,7,13,double;undefined8,3,checkCollisions;collidedWithObjectInternal;update,checkCollisions:undefined8 *;collidedWithObjectInternal:double *;collidedWithObjectInternal:undefined8 *;update:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xad0,2768,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xad1,2769,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xad2,2770,unknown,2,0,2,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xae9,2793,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xaf8,2808,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb0c,2828,4,0,2,2,undefined4,1,collidedWithObjectInternal,collidedWithObjectInternal:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb20,2848,8,1,0,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb29,2857,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb2a,2858,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb40,2880,unknown,22,0,22,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb44,2884,4,2,0,2,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb48,2888,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb4c,2892,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb50,2896,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb58,2904,4,1,0,1,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb5c,2908,4,3,0,3,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb60,2912,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xb64,2916,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xc08,3080,8,10,0,10,pointer,1,update,update:CCNode **;update:long **,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xc18,3096,8,11,0,11,long;pointer,2,collidedWithObjectInternal;hitGround,collidedWithObjectInternal:GJBaseGameLayer **;collidedWithObjectInternal:long *;hitGround:long *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xc30,3120,unknown,1,2,3,untyped-index-expression,1,checkCollisions,checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xc34,3124,4,2,1,3,float;undefined4,1,hitGround,hitGround:float *;hitGround:undefined4 *,decompiler-evidence-needs-ARM64-validation
-PlayerObject,0xc3c,3132,unknown,1,0,1,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
+class,offset_hex,width_bytes,reads,writes,function_count,decompiler_offset_match,broma_declared_member_count
+"GJBaseGameLayer","0x0","8","53","1","40","False","413"
+"GJBaseGameLayer","0x18","8","1","0","1","False","413"
+"GJBaseGameLayer","0x28","8","1","1","1","False","413"
+"GJBaseGameLayer","0x93","8","3","3","1","False","413"
+"GJBaseGameLayer","0xa0","4","0","1","1","False","413"
+"GJBaseGameLayer","0xa3","8","1","1","1","False","413"
+"GJBaseGameLayer","0xa4","4","0","1","1","False","413"
+"GJBaseGameLayer","0xa8","4","0","1","1","False","413"
+"GJBaseGameLayer","0xab","8","1","0","1","False","413"
+"GJBaseGameLayer","0xb0","4","1","0","1","False","413"
+"GJBaseGameLayer","0xb4","4","1","0","1","False","413"
+"GJBaseGameLayer","0xb8","4","1","0","1","False","413"
+"GJBaseGameLayer","0xef","1","2","1","2","False","413"
+"GJBaseGameLayer","0xfb","1","0","1","1","False","413"
+"GJBaseGameLayer","0x10f","1","14","0","5","False","413"
+"GJBaseGameLayer","0x111","1","7","1","6","False","413"
+"GJBaseGameLayer","0x119","8","0","2","1","False","413"
+"GJBaseGameLayer","0x140","8","0","1","1","True","413"
+"GJBaseGameLayer","0x148","8","0","1","1","True","413"
+"GJBaseGameLayer","0x150","8","0","1","1","True","413"
+"GJBaseGameLayer","0x158","8","0","1","1","True","413"
+"GJBaseGameLayer","0x160","8","0","1","1","True","413"
+"GJBaseGameLayer","0x198","8","0","1","1","True","413"
+"GJBaseGameLayer","0x1a8","4","30","0","11","True","413"
+"GJBaseGameLayer","0x1ac","4","2","1","3","True","413"
+"GJBaseGameLayer","0x1b0","4","2","0","2","True","413"
+"GJBaseGameLayer","0x1b4","4","4","0","3","True","413"
+"GJBaseGameLayer","0x1b8","4","0","1","1","True","413"
+"GJBaseGameLayer","0x1bc","4","0","1","1","True","413"
+"GJBaseGameLayer","0x1d0","4","2","0","2","True","413"
+"GJBaseGameLayer","0x1d8","4","0","2","2","True","413"
+"GJBaseGameLayer","0x1dc","4","1","0","1","True","413"
+"GJBaseGameLayer","0x1e0","4","1","1","2","True","413"
+"GJBaseGameLayer","0x1e3","1","1","0","1","False","413"
+"GJBaseGameLayer","0x1e4","1","1","0","1","False","413"
+"GJBaseGameLayer","0x1e4","4","1","1","2","True","413"
+"GJBaseGameLayer","0x1e8","4","0","1","1","True","413"
+"GJBaseGameLayer","0x1ec","4","1","0","1","True","413"
+"GJBaseGameLayer","0x1f0","4","0","1","1","True","413"
+"GJBaseGameLayer","0x1f3","1","4","0","3","False","413"
+"GJBaseGameLayer","0x1f4","4","1","3","2","True","413"
+"GJBaseGameLayer","0x200","4","0","2","2","True","413"
+"GJBaseGameLayer","0x208","4","0","1","1","True","413"
+"GJBaseGameLayer","0x20b","8","2","1","1","False","413"
+"GJBaseGameLayer","0x210","4","0","1","1","True","413"
+"GJBaseGameLayer","0x213","8","1","0","1","False","413"
+"GJBaseGameLayer","0x214","4","1","1","1","True","413"
+"GJBaseGameLayer","0x218","4","0","1","1","True","413"
+"GJBaseGameLayer","0x220","4","0","2","2","True","413"
+"GJBaseGameLayer","0x224","4","0","1","1","True","413"
+"GJBaseGameLayer","0x228","4","1","1","1","True","413"
+"GJBaseGameLayer","0x22b","8","2","1","1","False","413"
+"GJBaseGameLayer","0x22c","4","1","0","1","True","413"
+"GJBaseGameLayer","0x22f","1","0","1","1","False","413"
+"GJBaseGameLayer","0x230","4","0","1","1","True","413"
+"GJBaseGameLayer","0x233","8","1","0","1","False","413"
+"GJBaseGameLayer","0x238","4","2","2","3","True","413"
+"GJBaseGameLayer","0x23c","4","5","1","6","True","413"
+"GJBaseGameLayer","0x240","4","1","2","2","True","413"
+"GJBaseGameLayer","0x244","4","0","2","2","True","413"
+"GJBaseGameLayer","0x248","4","0","2","2","True","413"
+"GJBaseGameLayer","0x24c","4","1","1","1","True","413"
+"GJBaseGameLayer","0x250","4","0","2","2","True","413"
+"GJBaseGameLayer","0x253","1","5","0","5","False","413"
+"GJBaseGameLayer","0x254","1","5","0","5","False","413"
+"GJBaseGameLayer","0x254","4","1","1","1","True","413"
+"GJBaseGameLayer","0x258","4","0","2","2","True","413"
+"GJBaseGameLayer","0x25c","4","1","1","1","True","413"
+"GJBaseGameLayer","0x260","4","0","3","3","True","413"
+"GJBaseGameLayer","0x264","4","3","3","2","True","413"
+"GJBaseGameLayer","0x268","4","0","2","2","True","413"
+"GJBaseGameLayer","0x274","4","0","1","1","True","413"
+"GJBaseGameLayer","0x27c","1","1","0","1","False","413"
+"GJBaseGameLayer","0x280","4","1","0","1","True","413"
+"GJBaseGameLayer","0x284","4","1","0","1","True","413"
+"GJBaseGameLayer","0x287","1","0","1","1","False","413"
+"GJBaseGameLayer","0x288","1","6","1","7","False","413"
+"GJBaseGameLayer","0x288","4","0","1","1","True","413"
+"GJBaseGameLayer","0x28c","4","0","1","1","True","413"
+"GJBaseGameLayer","0x294","1","1","0","1","False","413"
+"GJBaseGameLayer","0x295","1","0","1","1","False","413"
+"GJBaseGameLayer","0x29f","1","0","2","2","False","413"
+"GJBaseGameLayer","0x2a0","1","2","2","4","False","413"
+"GJBaseGameLayer","0x2a4","4","1","1","2","True","413"
+"GJBaseGameLayer","0x2a8","1","1","1","2","False","413"
+"GJBaseGameLayer","0x2ab","1","1","1","2","False","413"
+"GJBaseGameLayer","0x2ac","1","1","0","1","False","413"
+"GJBaseGameLayer","0x2ac","4","1","1","2","True","413"
+"GJBaseGameLayer","0x2ad","1","3","1","3","False","413"
+"GJBaseGameLayer","0x2b0","1","1","1","2","False","413"
+"GJBaseGameLayer","0x2b4","4","0","2","2","True","413"
+"GJBaseGameLayer","0x2b8","4","0","2","2","True","413"
+"GJBaseGameLayer","0x2bb","1","3","0","3","False","413"
+"GJBaseGameLayer","0x2bc","1","0","1","1","False","413"
+"GJBaseGameLayer","0x2bc","4","2","0","2","True","413"
+"GJBaseGameLayer","0x2c0","4","0","1","1","True","413"
+"GJBaseGameLayer","0x2c4","4","0","1","1","True","413"
+"GJBaseGameLayer","0x2c8","1","0","1","1","False","413"
+"GJBaseGameLayer","0x2c9","1","1","2","2","False","413"
+"GJBaseGameLayer","0x2cc","4","1","2","3","True","413"
+"GJBaseGameLayer","0x2d0","4","0","4","2","True","413"
+"GJBaseGameLayer","0x2ec","4","4","0","4","True","413"
+"GJBaseGameLayer","0x2f0","4","5","1","2","True","413"
+"GJBaseGameLayer","0x2f4","4","0","1","1","True","413"
+"GJBaseGameLayer","0x2f8","4","0","3","2","True","413"
+"GJBaseGameLayer","0x2fc","1","0","2","2","False","413"
+"GJBaseGameLayer","0x300","4","0","2","2","True","413"
+"GJBaseGameLayer","0x304","4","1","2","2","True","413"
+"GJBaseGameLayer","0x308","4","1","0","1","True","413"
+"GJBaseGameLayer","0x30b","1","2","0","2","False","413"
+"GJBaseGameLayer","0x310","1","3","0","3","False","413"
+"GJBaseGameLayer","0x311","1","2","2","3","False","413"
+"GJBaseGameLayer","0x312","1","0","1","1","False","413"
+"GJBaseGameLayer","0x314","4","1","1","2","True","413"
+"GJBaseGameLayer","0x318","4","1","1","2","True","413"
+"GJBaseGameLayer","0x319","1","1","0","1","False","413"
+"GJBaseGameLayer","0x31c","4","1","1","2","True","413"
+"GJBaseGameLayer","0x320","4","1","1","2","True","413"
+"GJBaseGameLayer","0x324","4","9","0","5","True","413"
+"GJBaseGameLayer","0x328","4","2","1","1","True","413"
+"GJBaseGameLayer","0x32c","1","1","1","1","False","413"
+"GJBaseGameLayer","0x330","4","4","1","5","True","413"
+"GJBaseGameLayer","0x334","4","0","2","2","True","413"
+"GJBaseGameLayer","0x338","4","2","1","1","True","413"
+"GJBaseGameLayer","0x33c","4","3","3","6","True","413"
+"GJBaseGameLayer","0x340","4","1","0","1","True","413"
+"GJBaseGameLayer","0x353","8","2","4","3","False","413"
+"GJBaseGameLayer","0x358","4","2","1","2","True","413"
+"GJBaseGameLayer","0x35b","8","1","0","1","False","413"
+"GJBaseGameLayer","0x35c","4","0","1","1","False","413"
+"GJBaseGameLayer","0x360","4","1","0","1","False","413"
+"GJBaseGameLayer","0x364","4","1","0","1","False","413"
+"GJBaseGameLayer","0x36b","8","0","1","1","False","413"
+"GJBaseGameLayer","0x373","8","1","0","1","False","413"
+"GJBaseGameLayer","0x384","4","2","0","2","True","413"
+"GJBaseGameLayer","0x388","4","3","0","2","True","413"
+"GJBaseGameLayer","0x3b8","8","4","2","4","True","413"
+"GJBaseGameLayer","0x3b9","1","1","0","1","False","413"
+"GJBaseGameLayer","0x3c0","8","3","2","4","True","413"
+"GJBaseGameLayer","0x3c4","4","0","1","1","False","413"
+"GJBaseGameLayer","0x3c8","8","1","1","1","True","413"
+"GJBaseGameLayer","0x3d0","4","32","2","21","True","413"
+"GJBaseGameLayer","0x3d4","4","0","1","1","True","413"
+"GJBaseGameLayer","0x3d8","4","1","3","3","True","413"
+"GJBaseGameLayer","0x3dc","4","0","1","1","True","413"
+"GJBaseGameLayer","0x3e0","4","0","1","1","True","413"
+"GJBaseGameLayer","0x3e4","2","1","0","1","True","413"
+"GJBaseGameLayer","0x3e4","4","1","2","2","True","413"
+"GJBaseGameLayer","0x3e6","2","2","0","1","True","413"
+"GJBaseGameLayer","0x3e8","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3ec","1","1","0","1","False","413"
+"GJBaseGameLayer","0x3ec","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3f0","8","0","3","3","True","413"
+"GJBaseGameLayer","0x3f4","4","15","0","15","True","413"
+"GJBaseGameLayer","0x3f8","8","1","1","2","True","413"
+"GJBaseGameLayer","0x400","2","1","0","1","True","413"
+"GJBaseGameLayer","0x402","1","1","0","1","False","413"
+"GJBaseGameLayer","0x403","1","1","0","1","False","413"
+"GJBaseGameLayer","0x404","1","1","0","1","False","413"
+"GJBaseGameLayer","0x404","4","3","1","4","True","413"
+"GJBaseGameLayer","0x405","1","1","0","1","False","413"
+"GJBaseGameLayer","0x408","1","1","1","2","False","413"
+"GJBaseGameLayer","0x40c","4","3","1","4","True","413"
+"GJBaseGameLayer","0x410","1","0","2","2","False","413"
+"GJBaseGameLayer","0x411","1","0","1","1","False","413"
+"GJBaseGameLayer","0x412","1","16","0","16","False","413"
+"GJBaseGameLayer","0x414","4","1","1","2","True","413"
+"GJBaseGameLayer","0x41c","4","1","0","1","True","413"
+"GJBaseGameLayer","0x428","4","0","1","1","False","413"
+"GJBaseGameLayer","0x42c","4","0","1","1","False","413"
+"GJBaseGameLayer","0x430","4","1","0","1","False","413"
+"GJBaseGameLayer","0x434","4","1","0","1","False","413"
+"GJBaseGameLayer","0x438","8","3","0","1","True","413"
+"GJBaseGameLayer","0x440","8","3","1","2","True","413"
+"GJBaseGameLayer","0x450","4","3","3","4","True","413"
+"GJBaseGameLayer","0x454","4","3","3","5","True","413"
+"GJBaseGameLayer","0x458","4","6","3","6","True","413"
+"GJBaseGameLayer","0x45b","1","5","0","5","False","413"
+"GJBaseGameLayer","0x45c","1","1","0","1","False","413"
+"GJBaseGameLayer","0x45c","4","1","3","4","True","413"
+"GJBaseGameLayer","0x460","8","2","0","2","True","413"
+"GJBaseGameLayer","0x464","4","0","1","1","False","413"
+"GJBaseGameLayer","0x468","4","1","0","1","False","413"
+"GJBaseGameLayer","0x468","8","2","0","2","True","413"
+"GJBaseGameLayer","0x46e","1","1","0","1","False","413"
+"GJBaseGameLayer","0x46f","1","1","0","1","False","413"
+"GJBaseGameLayer","0x470","4","1","0","1","True","413"
+"GJBaseGameLayer","0x470","8","2","1","2","True","413"
+"GJBaseGameLayer","0x474","4","1","0","1","True","413"
+"GJBaseGameLayer","0x478","8","0","1","1","True","413"
+"GJBaseGameLayer","0x480","2","1","0","1","True","413"
+"GJBaseGameLayer","0x482","1","1","0","1","False","413"
+"GJBaseGameLayer","0x4a2","2","1","0","1","True","413"
+"GJBaseGameLayer","0x4a3","1","2","0","1","False","413"
+"GJBaseGameLayer","0x4a4","2","1","0","1","True","413"
+"GJBaseGameLayer","0x4ae","1","1","0","1","False","413"
+"GJBaseGameLayer","0x4b4","4","0","1","1","True","413"
+"GJBaseGameLayer","0x4c4","4","1","1","2","True","413"
+"GJBaseGameLayer","0x4c8","4","0","3","2","True","413"
+"GJBaseGameLayer","0x4cc","1","0","2","1","False","413"
+"GJBaseGameLayer","0x4db","1","1","0","1","False","413"
+"GJBaseGameLayer","0x4e0","8","3","1","3","True","413"
+"GJBaseGameLayer","0x4e8","8","0","1","1","True","413"
+"GJBaseGameLayer","0x4f0","8","0","1","1","True","413"
+"GJBaseGameLayer","0x4f8","8","2","3","3","True","413"
+"GJBaseGameLayer","0x4fd","1","1","0","1","False","413"
+"GJBaseGameLayer","0x4fe","1","1","0","1","False","413"
+"GJBaseGameLayer","0x4ff","1","1","0","1","False","413"
+"GJBaseGameLayer","0x500","1","1","0","1","False","413"
+"GJBaseGameLayer","0x500","4","0","3","2","True","413"
+"GJBaseGameLayer","0x501","1","1","0","1","False","413"
+"GJBaseGameLayer","0x502","1","1","0","1","False","413"
+"GJBaseGameLayer","0x503","1","1","0","1","False","413"
+"GJBaseGameLayer","0x504","1","1","0","1","False","413"
+"GJBaseGameLayer","0x505","1","1","0","1","False","413"
+"GJBaseGameLayer","0x506","1","1","0","1","False","413"
+"GJBaseGameLayer","0x510","4","2","0","1","True","413"
+"GJBaseGameLayer","0x514","1","1","1","1","False","413"
+"GJBaseGameLayer","0x515","1","0","1","1","False","413"
+"GJBaseGameLayer","0x516","1","0","1","1","False","413"
+"GJBaseGameLayer","0x518","4","2","1","2","True","413"
+"GJBaseGameLayer","0x51c","1","0","1","1","False","413"
+"GJBaseGameLayer","0x51c","4","2","0","1","True","413"
+"GJBaseGameLayer","0x51d","1","1","1","2","False","413"
+"GJBaseGameLayer","0x520","4","0","2","2","True","413"
+"GJBaseGameLayer","0x524","4","1","1","2","True","413"
+"GJBaseGameLayer","0x528","4","1","2","3","True","413"
+"GJBaseGameLayer","0x52b","1","1","0","1","False","413"
+"GJBaseGameLayer","0x530","8","1","3","3","True","413"
+"GJBaseGameLayer","0x533","1","1","0","1","False","413"
+"GJBaseGameLayer","0x538","4","0","1","1","True","413"
+"GJBaseGameLayer","0x53c","4","0","1","1","True","413"
+"GJBaseGameLayer","0x540","4","3","0","3","True","413"
+"GJBaseGameLayer","0x548","8","2","0","2","True","413"
+"GJBaseGameLayer","0x550","8","2","0","2","True","413"
+"GJBaseGameLayer","0x558","8","2","1","2","True","413"
+"GJBaseGameLayer","0x55a","1","1","0","1","False","413"
+"GJBaseGameLayer","0x55b","1","1","0","1","False","413"
+"GJBaseGameLayer","0x55c","1","1","0","1","False","413"
+"GJBaseGameLayer","0x560","4","1","0","1","False","413"
+"GJBaseGameLayer","0x560","8","0","1","1","True","413"
+"GJBaseGameLayer","0x570","1","1","0","1","False","413"
+"GJBaseGameLayer","0x573","1","0","1","1","False","413"
+"GJBaseGameLayer","0x574","4","1","0","1","False","413"
+"GJBaseGameLayer","0x578","1","1","0","1","False","413"
+"GJBaseGameLayer","0x579","1","1","0","1","False","413"
+"GJBaseGameLayer","0x57a","1","1","0","1","False","413"
+"GJBaseGameLayer","0x57b","1","1","0","1","False","413"
+"GJBaseGameLayer","0x57c","4","1","0","1","False","413"
+"GJBaseGameLayer","0x580","1","1","0","1","False","413"
+"GJBaseGameLayer","0x590","1","1","0","1","False","413"
+"GJBaseGameLayer","0x590","8","3","1","3","True","413"
+"GJBaseGameLayer","0x591","1","1","0","1","False","413"
+"GJBaseGameLayer","0x592","1","1","0","1","False","413"
+"GJBaseGameLayer","0x598","8","2","1","3","True","413"
+"GJBaseGameLayer","0x59c","4","9","0","8","True","413"
+"GJBaseGameLayer","0x5a0","8","0","1","1","True","413"
+"GJBaseGameLayer","0x5a8","4","22","1","17","True","413"
+"GJBaseGameLayer","0x5a8","8","0","1","1","True","413"
+"GJBaseGameLayer","0x5ac","4","11","1","10","True","413"
+"GJBaseGameLayer","0x5b0","1","2","0","1","False","413"
+"GJBaseGameLayer","0x5b1","1","2","0","1","False","413"
+"GJBaseGameLayer","0x5b2","1","2","0","1","False","413"
+"GJBaseGameLayer","0x5c0","4","1","0","1","True","413"
+"GJBaseGameLayer","0x5c0","8","3","1","2","True","413"
+"GJBaseGameLayer","0x5c4","4","1","0","1","True","413"
+"GJBaseGameLayer","0x5c8","4","5","0","5","True","413"
+"GJBaseGameLayer","0x5c8","8","0","1","1","True","413"
+"GJBaseGameLayer","0x5cc","4","5","0","5","True","413"
+"GJBaseGameLayer","0x5d0","8","0","1","1","True","413"
+"GJBaseGameLayer","0x5d3","8","1","1","1","False","413"
+"GJBaseGameLayer","0x5d8","4","1","0","1","True","413"
+"GJBaseGameLayer","0x5d8","8","1","2","2","True","413"
+"GJBaseGameLayer","0x5db","8","1","0","1","False","413"
+"GJBaseGameLayer","0x5e0","8","1","0","1","True","413"
+"GJBaseGameLayer","0x5e8","8","1","0","1","True","413"
+"GJBaseGameLayer","0x5f0","8","2","1","2","True","413"
+"GJBaseGameLayer","0x5f4","4","2","0","1","False","413"
+"GJBaseGameLayer","0x5f8","8","0","1","1","True","413"
+"GJBaseGameLayer","0x618","8","1","0","1","True","413"
+"GJBaseGameLayer","0x620","8","1","0","1","True","413"
+"GJBaseGameLayer","0x628","4","1","0","1","True","413"
+"GJBaseGameLayer","0x628","8","2","1","2","True","413"
+"GJBaseGameLayer","0x62c","4","1","0","1","True","413"
+"GJBaseGameLayer","0x630","4","1","0","1","True","413"
+"GJBaseGameLayer","0x630","8","0","1","1","True","413"
+"GJBaseGameLayer","0x634","4","2","0","1","True","413"
+"GJBaseGameLayer","0x638","4","1","0","1","True","413"
+"GJBaseGameLayer","0x63c","4","1","0","1","True","413"
+"GJBaseGameLayer","0x63c","8","1","0","1","True","413"
+"GJBaseGameLayer","0x640","4","1","0","1","True","413"
+"GJBaseGameLayer","0x644","4","1","0","1","True","413"
+"GJBaseGameLayer","0x644","8","1","0","1","True","413"
+"GJBaseGameLayer","0x648","2","1","0","1","True","413"
+"GJBaseGameLayer","0x650","8","1","0","1","True","413"
+"GJBaseGameLayer","0x651","1","3","0","2","False","413"
+"GJBaseGameLayer","0x652","1","3","0","2","False","413"
+"GJBaseGameLayer","0x653","1","1","0","1","False","413"
+"GJBaseGameLayer","0x654","1","1","0","1","False","413"
+"GJBaseGameLayer","0x655","1","3","0","2","False","413"
+"GJBaseGameLayer","0x658","8","1","0","1","True","413"
+"GJBaseGameLayer","0x668","8","2","0","2","True","413"
+"GJBaseGameLayer","0x670","1","2","0","1","False","413"
+"GJBaseGameLayer","0x670","8","1","0","1","True","413"
+"GJBaseGameLayer","0x671","1","1","0","1","False","413"
+"GJBaseGameLayer","0x672","1","2","0","2","False","413"
+"GJBaseGameLayer","0x678","4","4","0","3","True","413"
+"GJBaseGameLayer","0x67c","1","3","0","3","False","413"
+"GJBaseGameLayer","0x680","4","3","0","3","True","413"
+"GJBaseGameLayer","0x680","8","1","0","1","True","413"
+"GJBaseGameLayer","0x684","1","6","0","5","False","413"
+"GJBaseGameLayer","0x685","1","6","0","5","False","413"
+"GJBaseGameLayer","0x686","1","4","0","3","False","413"
+"GJBaseGameLayer","0x687","1","1","0","1","False","413"
+"GJBaseGameLayer","0x688","1","1","0","1","False","413"
+"GJBaseGameLayer","0x688","8","1","1","1","True","413"
+"GJBaseGameLayer","0x689","1","1","0","1","False","413"
+"GJBaseGameLayer","0x68c","4","1","0","1","True","413"
+"GJBaseGameLayer","0x690","4","1","0","1","True","413"
+"GJBaseGameLayer","0x694","1","2","0","1","False","413"
+"GJBaseGameLayer","0x698","8","1","0","1","True","413"
+"GJBaseGameLayer","0x6a0","8","1","1","1","True","413"
+"GJBaseGameLayer","0x6b0","8","1","0","1","True","413"
+"GJBaseGameLayer","0x6b8","1","1","0","1","False","413"
+"GJBaseGameLayer","0x6b8","8","1","1","1","True","413"
+"GJBaseGameLayer","0x6bc","1","2","0","1","False","413"
+"GJBaseGameLayer","0x6c0","1","1","0","1","False","413"
+"GJBaseGameLayer","0x6c0","4","1","0","1","True","413"
+"GJBaseGameLayer","0x6c8","8","1","0","1","True","413"
+"GJBaseGameLayer","0x6d0","8","1","1","1","True","413"
+"GJBaseGameLayer","0x6d8","1","2","0","1","False","413"
+"GJBaseGameLayer","0x6dc","4","2","0","1","True","413"
+"GJBaseGameLayer","0x6e0","4","2","0","1","True","413"
+"GJBaseGameLayer","0x6e0","8","1","0","1","True","413"
+"GJBaseGameLayer","0x6e3","1","3","1","2","False","413"
+"GJBaseGameLayer","0x6e4","1","2","0","1","False","413"
+"GJBaseGameLayer","0x6e8","8","1","1","1","True","413"
+"GJBaseGameLayer","0x6f8","8","1","0","1","True","413"
+"GJBaseGameLayer","0x700","8","1","0","1","True","413"
+"GJBaseGameLayer","0x708","8","1","1","1","True","413"
+"GJBaseGameLayer","0x710","8","0","1","1","True","413"
+"GJBaseGameLayer","0x718","1","2","0","1","False","413"
+"GJBaseGameLayer","0x719","1","2","0","1","False","413"
+"GJBaseGameLayer","0x71c","1","2","0","2","False","413"
+"GJBaseGameLayer","0x71c","4","15","0","15","True","413"
+"GJBaseGameLayer","0x71d","1","2","0","2","False","413"
+"GJBaseGameLayer","0x71e","1","2","0","2","False","413"
+"GJBaseGameLayer","0x71f","1","1","0","1","False","413"
+"GJBaseGameLayer","0x720","4","15","0","14","True","413"
+"GJBaseGameLayer","0x720","8","10","0","6","False","413"
+"GJBaseGameLayer","0x724","1","2","0","2","False","413"
+"GJBaseGameLayer","0x724","4","13","0","12","True","413"
+"GJBaseGameLayer","0x725","1","2","0","2","False","413"
+"GJBaseGameLayer","0x728","1","2","0","2","False","413"
+"GJBaseGameLayer","0x728","4","15","0","14","True","413"
+"GJBaseGameLayer","0x728","8","6","1","4","False","413"
+"GJBaseGameLayer","0x729","1","1","0","1","False","413"
+"GJBaseGameLayer","0x72c","1","3","0","3","False","413"
+"GJBaseGameLayer","0x72c","4","9","0","8","False","413"
+"GJBaseGameLayer","0x72d","1","2","0","2","False","413"
+"GJBaseGameLayer","0x72e","1","1","0","1","False","413"
+"GJBaseGameLayer","0x72f","1","1","0","1","False","413"
+"GJBaseGameLayer","0x730","1","4","1","5","False","413"
+"GJBaseGameLayer","0x730","4","10","0","9","False","413"
+"GJBaseGameLayer","0x731","1","2","0","2","False","413"
+"GJBaseGameLayer","0x734","4","11","0","10","False","413"
+"GJBaseGameLayer","0x738","1","4","0","4","False","413"
+"GJBaseGameLayer","0x738","4","7","0","6","False","413"
+"GJBaseGameLayer","0x738","8","6","0","5","True","413"
+"GJBaseGameLayer","0x739","1","3","0","3","False","413"
+"GJBaseGameLayer","0x73a","1","2","0","2","False","413"
+"GJBaseGameLayer","0x73b","1","1","0","1","False","413"
+"GJBaseGameLayer","0x73c","4","11","0","10","False","413"
+"GJBaseGameLayer","0x740","1","1","0","1","False","413"
+"GJBaseGameLayer","0x740","4","7","0","6","False","413"
+"GJBaseGameLayer","0x740","8","6","2","5","True","413"
+"GJBaseGameLayer","0x744","1","1","0","1","False","413"
+"GJBaseGameLayer","0x744","4","8","0","7","False","413"
+"GJBaseGameLayer","0x745","1","1","0","1","False","413"
+"GJBaseGameLayer","0x747","1","4","2","5","False","413"
+"GJBaseGameLayer","0x748","1","6","1","7","False","413"
+"GJBaseGameLayer","0x748","4","5","0","4","False","413"
+"GJBaseGameLayer","0x748","8","1","0","1","True","413"
+"GJBaseGameLayer","0x749","1","2","1","2","False","413"
+"GJBaseGameLayer","0x74a","1","2","2","3","False","413"
+"GJBaseGameLayer","0x74c","1","1","0","1","False","413"
+"GJBaseGameLayer","0x74c","4","8","0","7","False","413"
+"GJBaseGameLayer","0x74d","1","1","0","1","False","413"
+"GJBaseGameLayer","0x74e","1","1","0","1","False","413"
+"GJBaseGameLayer","0x74f","1","1","0","1","False","413"
+"GJBaseGameLayer","0x750","1","3","0","3","False","413"
+"GJBaseGameLayer","0x750","4","7","0","5","False","413"
+"GJBaseGameLayer","0x750","8","2","0","2","True","413"
+"GJBaseGameLayer","0x751","1","2","0","2","False","413"
+"GJBaseGameLayer","0x752","1","2","0","2","False","413"
+"GJBaseGameLayer","0x753","1","1","0","1","False","413"
+"GJBaseGameLayer","0x754","1","1","0","1","False","413"
+"GJBaseGameLayer","0x754","4","6","0","5","False","413"
+"GJBaseGameLayer","0x755","1","1","0","1","False","413"
+"GJBaseGameLayer","0x756","1","1","0","1","False","413"
+"GJBaseGameLayer","0x757","1","1","0","1","False","413"
+"GJBaseGameLayer","0x758","1","1","0","1","False","413"
+"GJBaseGameLayer","0x758","4","3","0","3","False","413"
+"GJBaseGameLayer","0x758","8","3","3","4","True","413"
+"GJBaseGameLayer","0x759","1","1","0","1","False","413"
+"GJBaseGameLayer","0x75a","1","1","0","1","False","413"
+"GJBaseGameLayer","0x75b","1","1","0","1","False","413"
+"GJBaseGameLayer","0x75c","4","3","0","3","False","413"
+"GJBaseGameLayer","0x760","4","5","0","5","True","413"
+"GJBaseGameLayer","0x760","8","1","0","1","True","413"
+"GJBaseGameLayer","0x763","1","1","0","1","False","413"
+"GJBaseGameLayer","0x764","1","4","0","3","False","413"
+"GJBaseGameLayer","0x764","4","5","0","4","True","413"
+"GJBaseGameLayer","0x765","1","3","0","2","False","413"
+"GJBaseGameLayer","0x766","1","1","0","1","False","413"
+"GJBaseGameLayer","0x768","1","1","0","1","False","413"
+"GJBaseGameLayer","0x768","4","4","0","3","False","413"
+"GJBaseGameLayer","0x768","8","1","0","1","True","413"
+"GJBaseGameLayer","0x76c","4","4","0","3","False","413"
+"GJBaseGameLayer","0x770","4","4","0","3","False","413"
+"GJBaseGameLayer","0x770","8","0","1","1","True","413"
+"GJBaseGameLayer","0x774","1","1","0","1","False","413"
+"GJBaseGameLayer","0x774","4","1","0","1","False","413"
+"GJBaseGameLayer","0x775","1","1","0","1","False","413"
+"GJBaseGameLayer","0x776","1","1","0","1","False","413"
+"GJBaseGameLayer","0x778","1","1","0","1","False","413"
+"GJBaseGameLayer","0x778","4","3","0","2","False","413"
+"GJBaseGameLayer","0x77c","1","2","0","2","False","413"
+"GJBaseGameLayer","0x77c","4","4","0","3","False","413"
+"GJBaseGameLayer","0x77d","1","1","0","1","False","413"
+"GJBaseGameLayer","0x780","1","3","3","4","False","413"
+"GJBaseGameLayer","0x780","4","1","0","1","False","413"
+"GJBaseGameLayer","0x781","1","3","2","3","False","413"
+"GJBaseGameLayer","0x782","1","1","0","1","False","413"
+"GJBaseGameLayer","0x784","1","1","0","1","False","413"
+"GJBaseGameLayer","0x784","4","3","0","2","True","413"
+"GJBaseGameLayer","0x788","4","3","0","2","False","413"
+"GJBaseGameLayer","0x78c","4","4","0","3","False","413"
+"GJBaseGameLayer","0x790","1","1","0","1","False","413"
+"GJBaseGameLayer","0x790","4","3","0","2","False","413"
+"GJBaseGameLayer","0x794","4","4","0","3","False","413"
+"GJBaseGameLayer","0x798","4","3","0","2","False","413"
+"GJBaseGameLayer","0x79c","4","4","0","3","False","413"
+"GJBaseGameLayer","0x7a0","1","2","0","1","False","413"
+"GJBaseGameLayer","0x7a0","4","2","0","2","False","413"
+"GJBaseGameLayer","0x7a1","1","2","0","1","False","413"
+"GJBaseGameLayer","0x7a4","4","4","0","3","False","413"
+"GJBaseGameLayer","0x7a8","1","1","0","1","False","413"
+"GJBaseGameLayer","0x7a8","4","4","0","3","False","413"
+"GJBaseGameLayer","0x7aa","1","1","0","1","False","413"
+"GJBaseGameLayer","0x7ab","1","1","0","1","False","413"
+"GJBaseGameLayer","0x7ac","4","6","0","5","True","413"
+"GJBaseGameLayer","0x7b0","4","4","0","3","False","413"
+"GJBaseGameLayer","0x7b4","4","4","0","3","False","413"
+"GJBaseGameLayer","0x7b8","4","4","0","3","False","413"
+"GJBaseGameLayer","0x7bc","1","2","0","2","False","413"
+"GJBaseGameLayer","0x7bc","4","3","0","2","False","413"
+"GJBaseGameLayer","0x7c0","1","1","0","1","False","413"
+"GJBaseGameLayer","0x7c0","4","2","0","1","False","413"
+"GJBaseGameLayer","0x7c1","1","1","0","1","False","413"
+"GJBaseGameLayer","0x7c2","1","1","0","1","False","413"
+"GJBaseGameLayer","0x7c4","4","3","0","2","False","413"
+"GJBaseGameLayer","0x7c8","1","2","0","1","False","413"
+"GJBaseGameLayer","0x7c8","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7c9","1","3","0","1","False","413"
+"GJBaseGameLayer","0x7cc","4","3","0","2","False","413"
+"GJBaseGameLayer","0x7d0","1","2","0","1","False","413"
+"GJBaseGameLayer","0x7d0","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7d0","8","1","1","1","True","413"
+"GJBaseGameLayer","0x7d1","1","2","0","1","False","413"
+"GJBaseGameLayer","0x7d4","4","3","0","2","False","413"
+"GJBaseGameLayer","0x7d8","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7d8","8","1","1","2","True","413"
+"GJBaseGameLayer","0x7dc","4","2","0","2","False","413"
+"GJBaseGameLayer","0x7e0","1","2","0","1","False","413"
+"GJBaseGameLayer","0x7e0","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7e0","8","0","1","1","True","413"
+"GJBaseGameLayer","0x7e4","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7e8","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7e8","8","1","2","2","True","413"
+"GJBaseGameLayer","0x7ec","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7f0","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7f0","8","1","0","1","True","413"
+"GJBaseGameLayer","0x7f4","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7f8","4","1","0","1","False","413"
+"GJBaseGameLayer","0x7f8","8","1","0","1","True","413"
+"GJBaseGameLayer","0x800","4","1","0","1","False","413"
+"GJBaseGameLayer","0x800","8","2","1","2","True","413"
+"GJBaseGameLayer","0x804","4","1","0","1","False","413"
+"GJBaseGameLayer","0x808","1","1","0","1","False","413"
+"GJBaseGameLayer","0x808","8","0","1","1","True","413"
+"GJBaseGameLayer","0x80c","4","1","0","1","False","413"
+"GJBaseGameLayer","0x810","4","1","0","1","True","413"
+"GJBaseGameLayer","0x814","4","1","0","1","True","413"
+"GJBaseGameLayer","0x818","4","1","0","1","True","413"
+"GJBaseGameLayer","0x81c","4","1","0","1","True","413"
+"GJBaseGameLayer","0x820","1","1","0","1","False","413"
+"GJBaseGameLayer","0x828","8","1","0","1","True","413"
+"GJBaseGameLayer","0x830","8","1","0","1","True","413"
+"GJBaseGameLayer","0x838","8","1","1","1","True","413"
+"GJBaseGameLayer","0x840","8","0","1","1","True","413"
+"GJBaseGameLayer","0x860","8","7","0","2","True","413"
+"GJBaseGameLayer","0x868","8","2","2","2","True","413"
+"GJBaseGameLayer","0x878","1","1","1","2","False","413"
+"GJBaseGameLayer","0x87c","4","1","2","3","True","413"
+"GJBaseGameLayer","0x880","4","1","2","3","True","413"
+"GJBaseGameLayer","0x884","4","1","2","3","True","413"
+"GJBaseGameLayer","0x888","1","2","2","4","False","413"
+"GJBaseGameLayer","0x88c","4","2","2","3","True","413"
+"GJBaseGameLayer","0x890","1","0","2","2","False","413"
+"GJBaseGameLayer","0x894","4","1","1","2","True","413"
+"GJBaseGameLayer","0x898","4","1","1","1","True","413"
+"GJBaseGameLayer","0x8a0","8","6","0","4","True","413"
+"GJBaseGameLayer","0x8a8","4","3","0","3","True","413"
+"GJBaseGameLayer","0x8ae","1","2","0","1","False","413"
+"GJBaseGameLayer","0x8af","1","2","1","2","False","413"
+"GJBaseGameLayer","0x8b0","1","1","1","2","False","413"
+"GJBaseGameLayer","0x8b1","1","1","1","2","False","413"
+"GJBaseGameLayer","0x8b2","1","4","2","6","False","413"
+"GJBaseGameLayer","0x8b8","8","3","0","2","True","413"
+"GJBaseGameLayer","0x8c0","8","9","6","6","True","413"
+"GJBaseGameLayer","0x8c8","8","4","0","4","True","413"
+"GJBaseGameLayer","0x8f0","8","29","0","5","True","413"
+"GJBaseGameLayer","0x8f8","8","6","0","2","True","413"
+"GJBaseGameLayer","0x900","8","6","0","2","True","413"
+"GJBaseGameLayer","0x908","8","2","0","1","True","413"
+"GJBaseGameLayer","0x910","8","22","0","4","True","413"
+"GJBaseGameLayer","0x918","8","1","0","1","True","413"
+"GJBaseGameLayer","0x920","8","4","0","4","True","413"
+"GJBaseGameLayer","0x928","8","8","3","3","True","413"
+"GJBaseGameLayer","0x930","8","2","0","2","True","413"
+"GJBaseGameLayer","0x938","8","1","0","1","True","413"
+"GJBaseGameLayer","0x940","8","1","0","1","True","413"
+"GJBaseGameLayer","0x948","8","1","1","1","True","413"
+"GJBaseGameLayer","0x950","8","0","1","1","True","413"
+"GJBaseGameLayer","0x970","8","2","0","2","True","413"
+"GJBaseGameLayer","0x978","8","2","0","2","True","413"
+"GJBaseGameLayer","0x980","8","1","1","1","True","413"
+"GJBaseGameLayer","0x988","8","0","1","1","True","413"
+"GJBaseGameLayer","0x9a8","8","67","0","32","True","413"
+"GJBaseGameLayer","0x9b0","8","2","1","1","True","413"
+"GJBaseGameLayer","0x9b8","8","2","1","1","True","413"
+"GJBaseGameLayer","0x9c0","8","2","1","1","True","413"
+"GJBaseGameLayer","0x9c8","8","2","1","1","True","413"
+"GJBaseGameLayer","0x9d0","8","4","2","1","True","413"
+"GJBaseGameLayer","0x9d8","8","1","1","1","True","413"
+"GJBaseGameLayer","0x9e0","8","2","1","1","True","413"
+"GJBaseGameLayer","0x9e8","8","2","1","1","True","413"
+"GJBaseGameLayer","0x9f0","8","0","1","1","True","413"
+"GJBaseGameLayer","0x9f8","8","0","1","1","True","413"
+"GJBaseGameLayer","0xa00","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa08","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa10","8","4","2","1","True","413"
+"GJBaseGameLayer","0xa18","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa20","8","2","1","1","True","413"
+"GJBaseGameLayer","0xa28","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa30","8","2","1","1","True","413"
+"GJBaseGameLayer","0xa38","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa40","8","4","2","1","True","413"
+"GJBaseGameLayer","0xa48","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa50","8","2","1","1","True","413"
+"GJBaseGameLayer","0xa58","8","2","1","1","True","413"
+"GJBaseGameLayer","0xa60","8","0","1","1","True","413"
+"GJBaseGameLayer","0xa68","8","0","1","1","True","413"
+"GJBaseGameLayer","0xa70","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa78","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa80","8","2","1","1","True","413"
+"GJBaseGameLayer","0xa88","8","1","1","1","True","413"
+"GJBaseGameLayer","0xa90","8","2","1","1","True","413"
+"GJBaseGameLayer","0xa98","8","1","1","1","True","413"
+"GJBaseGameLayer","0xaa0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xaa8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xab0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xab8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xac0","8","3","1","1","True","413"
+"GJBaseGameLayer","0xac8","8","2","1","1","True","413"
+"GJBaseGameLayer","0xad0","8","0","1","1","True","413"
+"GJBaseGameLayer","0xad8","8","0","1","1","True","413"
+"GJBaseGameLayer","0xae0","8","1","1","1","True","413"
+"GJBaseGameLayer","0xae8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xaf0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xaf8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xb00","8","2","1","1","True","413"
+"GJBaseGameLayer","0xb08","8","1","1","1","True","413"
+"GJBaseGameLayer","0xb10","8","2","1","1","True","413"
+"GJBaseGameLayer","0xb18","8","1","1","1","True","413"
+"GJBaseGameLayer","0xb20","8","2","1","1","True","413"
+"GJBaseGameLayer","0xb28","8","3","1","2","True","413"
+"GJBaseGameLayer","0xb30","8","4","1","2","True","413"
+"GJBaseGameLayer","0xb38","8","4","1","2","True","413"
+"GJBaseGameLayer","0xb40","8","0","1","1","True","413"
+"GJBaseGameLayer","0xb48","8","0","1","1","True","413"
+"GJBaseGameLayer","0xb50","8","1","1","1","True","413"
+"GJBaseGameLayer","0xb58","8","1","1","1","True","413"
+"GJBaseGameLayer","0xb60","8","2","1","1","True","413"
+"GJBaseGameLayer","0xb68","8","1","1","1","True","413"
+"GJBaseGameLayer","0xb70","8","2","1","1","True","413"
+"GJBaseGameLayer","0xb78","8","1","1","1","True","413"
+"GJBaseGameLayer","0xb80","8","2","1","1","True","413"
+"GJBaseGameLayer","0xb88","8","2","1","2","True","413"
+"GJBaseGameLayer","0xb90","8","3","1","2","True","413"
+"GJBaseGameLayer","0xb98","8","1","1","1","True","413"
+"GJBaseGameLayer","0xba0","8","3","1","1","True","413"
+"GJBaseGameLayer","0xba8","8","2","1","1","True","413"
+"GJBaseGameLayer","0xbb0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xbc0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xbc8","8","3","1","2","True","413"
+"GJBaseGameLayer","0xbd0","8","4","1","2","True","413"
+"GJBaseGameLayer","0xbd8","8","4","1","2","True","413"
+"GJBaseGameLayer","0xbe0","8","0","1","1","True","413"
+"GJBaseGameLayer","0xbe8","8","0","1","1","True","413"
+"GJBaseGameLayer","0xbf0","8","1","1","1","True","413"
+"GJBaseGameLayer","0xbf8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xc00","8","2","1","1","True","413"
+"GJBaseGameLayer","0xc08","8","1","1","1","True","413"
+"GJBaseGameLayer","0xc10","8","2","1","1","True","413"
+"GJBaseGameLayer","0xc18","8","1","1","1","True","413"
+"GJBaseGameLayer","0xc20","8","2","1","1","True","413"
+"GJBaseGameLayer","0xc28","8","2","1","2","True","413"
+"GJBaseGameLayer","0xc30","8","2","1","1","True","413"
+"GJBaseGameLayer","0xc38","8","3","1","2","True","413"
+"GJBaseGameLayer","0xc40","8","4","1","2","True","413"
+"GJBaseGameLayer","0xc48","8","4","1","2","True","413"
+"GJBaseGameLayer","0xc50","8","0","1","1","True","413"
+"GJBaseGameLayer","0xc58","8","0","1","1","True","413"
+"GJBaseGameLayer","0xc60","8","1","1","1","True","413"
+"GJBaseGameLayer","0xc68","8","1","1","1","True","413"
+"GJBaseGameLayer","0xc70","8","2","1","1","True","413"
+"GJBaseGameLayer","0xc78","8","1","1","1","True","413"
+"GJBaseGameLayer","0xc80","8","2","1","1","True","413"
+"GJBaseGameLayer","0xc88","8","1","1","1","True","413"
+"GJBaseGameLayer","0xc90","8","2","1","1","True","413"
+"GJBaseGameLayer","0xc98","8","1","1","1","True","413"
+"GJBaseGameLayer","0xca0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xca8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xcb0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xcb8","8","2","1","1","True","413"
+"GJBaseGameLayer","0xcc0","8","0","1","1","True","413"
+"GJBaseGameLayer","0xcc8","8","0","1","1","True","413"
+"GJBaseGameLayer","0xcd0","8","1","1","1","True","413"
+"GJBaseGameLayer","0xcd8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xce0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xce8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xcf0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xcf8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd00","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd08","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd10","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd18","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd20","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd28","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd30","8","0","1","1","True","413"
+"GJBaseGameLayer","0xd38","8","0","1","1","True","413"
+"GJBaseGameLayer","0xd40","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd48","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd50","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd58","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd60","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd68","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd70","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd78","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd80","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd88","8","1","1","1","True","413"
+"GJBaseGameLayer","0xd90","8","2","1","1","True","413"
+"GJBaseGameLayer","0xd98","8","2","1","1","True","413"
+"GJBaseGameLayer","0xda0","8","0","1","1","True","413"
+"GJBaseGameLayer","0xda8","8","0","1","1","True","413"
+"GJBaseGameLayer","0xdb0","8","1","1","1","True","413"
+"GJBaseGameLayer","0xdb8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xdc0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xdc8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xdd0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xdd8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xde0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xde8","8","1","1","1","True","413"
+"GJBaseGameLayer","0xdf0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xdf8","8","62","1","30","True","413"
+"GJBaseGameLayer","0xe00","8","33","1","18","True","413"
+"GJBaseGameLayer","0xe08","8","13","0","11","True","413"
+"GJBaseGameLayer","0xe10","8","16","0","13","True","413"
+"GJBaseGameLayer","0xe18","8","1","0","1","True","413"
+"GJBaseGameLayer","0xe20","8","2","0","1","True","413"
+"GJBaseGameLayer","0xe28","8","4","0","3","True","413"
+"GJBaseGameLayer","0xe50","8","1","0","1","True","413"
+"GJBaseGameLayer","0xe80","8","3","0","2","True","413"
+"GJBaseGameLayer","0xe88","8","2","1","1","True","413"
+"GJBaseGameLayer","0xe90","8","1","0","1","True","413"
+"GJBaseGameLayer","0xe98","8","2","0","1","True","413"
+"GJBaseGameLayer","0xea0","8","2","1","1","True","413"
+"GJBaseGameLayer","0xea8","8","1","0","1","True","413"
+"GJBaseGameLayer","0xeb0","8","1","0","1","True","413"
+"GJBaseGameLayer","0xeb8","8","1","0","1","True","413"
+"GJBaseGameLayer","0xec0","8","1","1","1","True","413"
+"GJBaseGameLayer","0xec8","8","0","1","1","True","413"
+"GJBaseGameLayer","0xf28","4","0","1","1","True","413"
+"GJBaseGameLayer","0xf2c","4","2","1","1","True","413"
+"GJBaseGameLayer","0xf30","4","0","1","1","True","413"
+"GJBaseGameLayer","0xf34","4","4","2","4","True","413"
+"GJBaseGameLayer","0xf38","4","2","3","1","True","413"
+"GJBaseGameLayer","0xf48","4","1","1","1","True","413"
+"GJBaseGameLayer","0xf4c","4","1","1","1","True","413"
+"GJBaseGameLayer","0xf68","8","2","0","2","True","413"
+"GJBaseGameLayer","0xf80","8","1","0","1","True","413"
+"GJBaseGameLayer","0xf98","8","1","0","1","True","413"
+"GJBaseGameLayer","0xfb0","8","6","0","6","True","413"
+"GJBaseGameLayer","0xfb8","8","4","0","3","True","413"
+"GJBaseGameLayer","0xfc0","8","3","0","2","True","413"
+"GJBaseGameLayer","0xfc8","8","4","0","4","True","413"
+"GJBaseGameLayer","0x1008","8","4","0","4","True","413"
+"GJBaseGameLayer","0x1010","4","3","2","1","True","413"
+"GJBaseGameLayer","0x1018","8","10","0","5","True","413"
+"GJBaseGameLayer","0x1020","8","4","0","2","True","413"
+"GJBaseGameLayer","0x1028","8","5","0","3","True","413"
+"GJBaseGameLayer","0x1030","8","190","1","15","True","413"
+"GJBaseGameLayer","0x1038","8","7","1","3","True","413"
+"GJBaseGameLayer","0x1040","8","7","1","3","True","413"
+"GJBaseGameLayer","0x1048","8","39","2","8","True","413"
+"GJBaseGameLayer","0x1058","8","32","2","12","True","413"
+"GJBaseGameLayer","0x1060","8","23","2","9","True","413"
+"GJBaseGameLayer","0x1068","8","17","2","6","True","413"
+"GJBaseGameLayer","0x1070","8","114","0","2","True","413"
+"GJBaseGameLayer","0x1078","8","2","0","2","True","413"
+"GJBaseGameLayer","0x1088","8","1","0","1","True","413"
+"GJBaseGameLayer","0x1090","8","4","0","4","True","413"
+"GJBaseGameLayer","0x10c8","8","2","0","2","True","413"
+"GJBaseGameLayer","0x1100","8","2","2","1","True","413"
+"GJBaseGameLayer","0x1108","8","0","2","1","True","413"
+"GJBaseGameLayer","0x1110","8","0","2","1","True","413"
+"GJBaseGameLayer","0x3078","8","4","0","1","True","413"
+"GJBaseGameLayer","0x3098","8","2","0","2","True","413"
+"GJBaseGameLayer","0x30a0","8","0","1","1","True","413"
+"GJBaseGameLayer","0x30b0","8","1","0","1","True","413"
+"GJBaseGameLayer","0x30b8","8","1","0","1","True","413"
+"GJBaseGameLayer","0x30c0","8","1","1","1","True","413"
+"GJBaseGameLayer","0x30c8","8","0","1","1","True","413"
+"GJBaseGameLayer","0x30e8","4","3","2","2","True","413"
+"GJBaseGameLayer","0x30f0","4","1","1","1","True","413"
+"GJBaseGameLayer","0x30f4","4","1","0","1","True","413"
+"GJBaseGameLayer","0x30fc","4","2","0","2","True","413"
+"GJBaseGameLayer","0x3100","4","5","0","3","True","413"
+"GJBaseGameLayer","0x3104","4","2","0","2","True","413"
+"GJBaseGameLayer","0x3108","4","4","0","2","True","413"
+"GJBaseGameLayer","0x3110","8","2","0","2","True","413"
+"GJBaseGameLayer","0x3120","4","2","2","2","True","413"
+"GJBaseGameLayer","0x3128","4","1","0","1","True","413"
+"GJBaseGameLayer","0x3130","8","4","0","2","True","413"
+"GJBaseGameLayer","0x3138","8","3","0","3","True","413"
+"GJBaseGameLayer","0x3140","8","3","0","1","True","413"
+"GJBaseGameLayer","0x3180","8","2","0","2","True","413"
+"GJBaseGameLayer","0x3188","8","8","0","3","True","413"
+"GJBaseGameLayer","0x31c8","8","6","1","7","True","413"
+"GJBaseGameLayer","0x31d0","4","0","1","1","True","413"
+"GJBaseGameLayer","0x31d8","8","26","1","5","True","413"
+"GJBaseGameLayer","0x31e8","8","6","1","3","True","413"
+"GJBaseGameLayer","0x31f4","4","1","0","1","True","413"
+"GJBaseGameLayer","0x31f8","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3218","4","1","0","1","True","413"
+"GJBaseGameLayer","0x321c","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3254","4","1","0","1","True","413"
+"GJBaseGameLayer","0x3258","8","7","0","4","True","413"
+"GJBaseGameLayer","0x3260","4","0","1","1","True","413"
+"GJBaseGameLayer","0x3264","4","2","2","2","True","413"
+"GJBaseGameLayer","0x3268","4","6","2","3","True","413"
+"GJBaseGameLayer","0x326c","4","4","2","3","True","413"
+"GJBaseGameLayer","0x3278","8","5","0","4","True","413"
+"GJBaseGameLayer","0x3280","4","1","0","1","True","413"
+"GJBaseGameLayer","0x3288","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3294","4","1","2","3","True","413"
+"GJBaseGameLayer","0x3298","4","0","2","2","True","413"
+"GJBaseGameLayer","0x32b0","8","1","3","3","True","413"
+"GJBaseGameLayer","0x32d8","8","5","0","1","True","413"
+"GJBaseGameLayer","0x3304","4","3","2","3","True","413"
+"GJBaseGameLayer","0x3344","4","0","1","1","True","413"
+"GJBaseGameLayer","0x3348","8","10","1","5","True","413"
+"GJBaseGameLayer","0x3350","8","6","1","5","True","413"
+"GJBaseGameLayer","0x3360","8","3","0","3","True","413"
+"GJBaseGameLayer","0x3368","8","2","1","3","True","413"
+"GJBaseGameLayer","0x3378","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3380","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3388","8","1","1","1","True","413"
+"GJBaseGameLayer","0x3390","8","0","1","1","True","413"
+"GJBaseGameLayer","0x33b0","4","0","1","1","True","413"
+"GJBaseGameLayer","0x3438","4","1","1","2","True","413"
+"GJBaseGameLayer","0x3460","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3530","8","6","0","5","True","413"
+"GJBaseGameLayer","0x3538","4","7","3","2","True","413"
+"GJBaseGameLayer","0x3548","8","2","0","1","True","413"
+"GJBaseGameLayer","0x3550","8","1","1","2","True","413"
+"GJBaseGameLayer","0x3558","8","3","1","3","True","413"
+"GJBaseGameLayer","0x3560","8","3","0","3","True","413"
+"GJBaseGameLayer","0x356c","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3574","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3580","8","10","0","4","True","413"
+"GJBaseGameLayer","0x3588","8","3","0","3","True","413"
+"GJBaseGameLayer","0x3598","8","4","0","3","True","413"
+"GJBaseGameLayer","0x35a0","8","4","0","3","True","413"
+"GJBaseGameLayer","0x35b0","8","2","0","1","True","413"
+"GJBaseGameLayer","0x35b8","8","2","0","1","True","413"
+"GJBaseGameLayer","0x35c8","8","3","0","2","True","413"
+"GJBaseGameLayer","0x35d0","8","1","0","1","True","413"
+"GJBaseGameLayer","0x35e0","4","2","2","2","True","413"
+"GJBaseGameLayer","0x3608","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3610","8","0","1","1","True","413"
+"GJBaseGameLayer","0x3620","4","0","1","1","True","413"
+"GJBaseGameLayer","0x3628","8","8","0","5","True","413"
+"GJBaseGameLayer","0x3630","8","2","0","2","True","413"
+"GJBaseGameLayer","0x3640","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3658","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3688","4","6","0","5","True","413"
+"GJBaseGameLayer","0x368c","4","4","1","4","True","413"
+"GJBaseGameLayer","0x3690","4","1","1","2","True","413"
+"GJBaseGameLayer","0x36d0","8","2","0","2","True","413"
+"GJBaseGameLayer","0x36d8","8","2","0","2","True","413"
+"GJBaseGameLayer","0x36e8","4","2","2","1","True","413"
+"GJBaseGameLayer","0x36ec","4","2","2","1","True","413"
+"GJBaseGameLayer","0x36f0","4","4","4","2","True","413"
+"GJBaseGameLayer","0x36f8","4","1","1","1","True","413"
+"GJBaseGameLayer","0x36fc","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3700","4","2","2","2","True","413"
+"GJBaseGameLayer","0x3708","4","1","1","1","True","413"
+"GJBaseGameLayer","0x370c","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3710","4","1","1","1","True","413"
+"GJBaseGameLayer","0x3750","8","7","0","1","True","413"
+"GJBaseGameLayer","0x3768","8","1","0","1","True","413"
+"GJBaseGameLayer","0x3770","8","2","1","3","True","413"
+"GameManager","0x0","8","1","2","2","False","164"
+"GameManager","0x108","8","6","0","6","True","164"
+"GameManager","0x140","8","1","0","1","True","164"
+"GameManager","0x14a","1","0","2","1","False","164"
+"GameManager","0x150","8","2","0","2","True","164"
+"GameManager","0x158","8","1","0","1","True","164"
+"GameManager","0x160","8","3","0","3","True","164"
+"GameManager","0x168","8","4","0","4","True","164"
+"GameManager","0x170","8","3","0","3","True","164"
+"GameManager","0x178","1","1","0","1","False","164"
+"GameManager","0x179","1","1","0","1","False","164"
+"GameManager","0x17a","1","1","0","1","False","164"
+"GameManager","0x17b","1","1","0","1","False","164"
+"GameManager","0x17c","1","2","0","2","False","164"
+"GameManager","0x17d","1","0","1","1","False","164"
+"GameManager","0x17e","1","0","1","1","False","164"
+"GameManager","0x180","8","12","1","10","True","164"
+"GameManager","0x188","8","7","1","5","True","164"
+"GameManager","0x190","8","11","0","8","True","164"
+"GameManager","0x198","8","1","4","4","True","164"
+"GameManager","0x1a0","8","1","1","1","True","164"
+"GameManager","0x1b0","8","0","1","1","True","164"
+"GameManager","0x1c0","1","3","2","2","False","164"
+"GameManager","0x1c1","1","1","1","2","False","164"
+"GameManager","0x1c8","8","1","0","1","True","164"
+"GameManager","0x1e8","8","3","0","3","True","164"
+"GameManager","0x1f8","8","1","0","1","True","164"
+"GameManager","0x210","1","0","1","1","False","164"
+"GameManager","0x211","1","0","1","1","False","164"
+"GameManager","0x212","1","0","1","1","False","164"
+"GameManager","0x218","8","1","0","1","True","164"
+"GameManager","0x220","8","1","0","1","True","164"
+"GameManager","0x22c","4","2","2","4","True","164"
+"GameManager","0x230","4","2","2","4","True","164"
+"GameManager","0x234","4","0","2","2","True","164"
+"GameManager","0x238","4","1","0","1","True","164"
+"GameManager","0x23c","4","1","0","1","True","164"
+"GameManager","0x240","4","1","1","2","True","164"
+"GameManager","0x244","1","0","1","1","False","164"
+"GameManager","0x245","1","0","2","2","False","164"
+"GameManager","0x246","1","0","2","2","False","164"
+"GameManager","0x247","1","0","2","2","False","164"
+"GameManager","0x248","1","0","2","2","False","164"
+"GameManager","0x249","1","0","2","2","False","164"
+"GameManager","0x24a","1","0","2","2","False","164"
+"GameManager","0x250","8","1","7","8","True","164"
+"GameManager","0x258","1","1","2","2","False","164"
+"GameManager","0x25c","4","1","0","1","True","164"
+"GameManager","0x264","4","2","2","4","True","164"
+"GameManager","0x268","4","2","2","4","True","164"
+"GameManager","0x26c","4","0","2","2","True","164"
+"GameManager","0x270","4","2","2","4","True","164"
+"GameManager","0x274","4","2","2","4","True","164"
+"GameManager","0x278","4","0","2","2","True","164"
+"GameManager","0x27c","4","2","2","4","True","164"
+"GameManager","0x280","4","2","2","4","True","164"
+"GameManager","0x284","4","0","2","2","True","164"
+"GameManager","0x288","4","2","2","4","True","164"
+"GameManager","0x28c","4","2","2","4","True","164"
+"GameManager","0x290","4","0","2","2","True","164"
+"GameManager","0x294","4","2","2","4","True","164"
+"GameManager","0x298","4","2","2","4","True","164"
+"GameManager","0x29c","4","0","2","2","True","164"
+"GameManager","0x2a0","4","2","2","4","True","164"
+"GameManager","0x2a4","4","2","2","4","True","164"
+"GameManager","0x2a8","4","0","2","2","True","164"
+"GameManager","0x2ac","4","2","2","4","True","164"
+"GameManager","0x2b0","4","2","2","4","True","164"
+"GameManager","0x2b4","4","0","2","2","True","164"
+"GameManager","0x2b8","4","2","2","4","True","164"
+"GameManager","0x2bc","4","2","2","4","True","164"
+"GameManager","0x2c0","4","0","2","2","True","164"
+"GameManager","0x2c4","4","2","2","4","True","164"
+"GameManager","0x2c8","4","2","2","4","True","164"
+"GameManager","0x2cc","4","0","2","2","True","164"
+"GameManager","0x2d0","4","2","2","4","True","164"
+"GameManager","0x2d4","4","2","2","4","True","164"
+"GameManager","0x2d8","4","0","2","2","True","164"
+"GameManager","0x2dc","4","2","2","4","True","164"
+"GameManager","0x2e0","4","2","2","4","True","164"
+"GameManager","0x2e4","4","0","2","2","True","164"
+"GameManager","0x2e8","4","2","2","4","True","164"
+"GameManager","0x2ec","4","2","2","4","True","164"
+"GameManager","0x2f0","4","0","2","2","True","164"
+"GameManager","0x2f4","4","2","2","4","True","164"
+"GameManager","0x2f8","4","2","2","4","True","164"
+"GameManager","0x2fc","4","0","2","2","True","164"
+"GameManager","0x300","4","2","2","4","True","164"
+"GameManager","0x304","4","2","2","4","True","164"
+"GameManager","0x308","4","0","2","2","True","164"
+"GameManager","0x30c","4","2","2","4","True","164"
+"GameManager","0x310","4","2","2","4","True","164"
+"GameManager","0x314","4","0","2","2","True","164"
+"GameManager","0x318","4","0","1","1","True","164"
+"GameManager","0x31c","4","0","1","1","True","164"
+"GameManager","0x320","4","1","1","2","True","164"
+"GameManager","0x324","4","1","1","2","True","164"
+"GameManager","0x328","1","1","3","4","False","164"
+"GameManager","0x32c","4","1","2","3","True","164"
+"GameManager","0x331","1","1","1","2","False","164"
+"GameManager","0x332","1","1","1","2","False","164"
+"GameManager","0x333","1","1","0","1","False","164"
+"GameManager","0x334","1","1","1","2","False","164"
+"GameManager","0x335","1","1","0","1","False","164"
+"GameManager","0x337","1","1","1","2","False","164"
+"GameManager","0x338","1","1","1","2","False","164"
+"GameManager","0x339","1","1","1","2","False","164"
+"GameManager","0x33a","1","1","1","2","False","164"
+"GameManager","0x33b","1","1","2","3","False","164"
+"GameManager","0x33c","1","1","1","2","False","164"
+"GameManager","0x33d","1","1","1","2","False","164"
+"GameManager","0x33e","1","1","1","2","False","164"
+"GameManager","0x360","4","4","3","4","True","164"
+"GameManager","0x364","4","4","2","3","True","164"
+"GameManager","0x368","4","5","2","3","True","164"
+"GameManager","0x36c","4","1","1","1","True","164"
+"GameManager","0x370","4","1","1","1","True","164"
+"GameManager","0x374","1","1","1","2","False","164"
+"GameManager","0x375","1","1","2","2","False","164"
+"GameManager","0x376","1","1","2","2","False","164"
+"GameManager","0x377","1","1","2","3","False","164"
+"GameManager","0x378","1","1","2","3","False","164"
+"GameManager","0x379","1","1","2","3","False","164"
+"GameManager","0x37a","1","1","2","3","False","164"
+"GameManager","0x388","4","1","0","1","True","164"
+"GameManager","0x38c","1","1","2","3","False","164"
+"GameManager","0x38e","1","7","0","1","False","164"
+"GameManager","0x390","1","1","2","2","False","164"
+"GameManager","0x394","4","1","2","3","True","164"
+"GameManager","0x398","4","1","2","3","True","164"
+"GameManager","0x39c","4","0","2","2","True","164"
+"GameManager","0x3a0","1","1","2","3","False","164"
+"GameManager","0x3a4","4","1","0","1","True","164"
+"GameManager","0x3a8","4","1","0","1","True","164"
+"GameManager","0x3cc","1","0","1","1","False","164"
+"GameManager","0x3d0","4","2","0","2","True","164"
+"GameManager","0x3d8","4","1","1","2","True","164"
+"GameManager","0x3dc","4","1","1","2","True","164"
+"GameManager","0x3f0","8","7","0","6","True","164"
+"GameManager","0x408","8","4","4","4","True","164"
+"GameManager","0x420","8","7","0","4","True","164"
+"GameManager","0x428","8","3","0","2","True","164"
+"GameManager","0x430","8","1","0","1","True","164"
+"GameManager","0x438","8","4","3","2","True","164"
+"GameManager","0x450","8","2","0","2","True","164"
+"GameManager","0x470","8","4","0","4","True","164"
+"GameManager","0x478","8","1","0","1","True","164"
+"GameManager","0x498","8","5","0","3","True","164"
+"GameManager","0x4a0","8","3","0","2","True","164"
+"GameManager","0x4a8","8","2","0","1","True","164"
+"GameManager","0x4b0","8","4","2","1","True","164"
+"GameManager","0x4b8","4","1","1","1","True","164"
+"GameManager","0x4c0","8","2","1","3","True","164"
+"GameManager","0x4c8","8","1","0","1","True","164"
+"GameManager","0x4e8","4","1","0","1","True","164"
+"GameManager","0x504","4","0","1","1","True","164"
+"GameManager","0x508","4","0","1","1","True","164"
+"GameManager","0x50c","4","0","1","1","True","164"
+"GameManager","0x510","4","1","1","2","True","164"
+"GameManager","0x514","4","0","1","1","True","164"
+"GameManager","0x518","4","0","1","1","True","164"
+"GameManager","0x51c","1","0","1","1","False","164"
+"GameManager","0x51d","1","0","1","1","False","164"
+"GameManager","0x528","1","0","1","1","False","164"
+"GameManager","0x529","1","0","1","1","False","164"
+"GameManager","0x52a","1","0","1","1","False","164"
+"GameManager","0x52c","4","0","1","1","True","164"
+"GameManager","0x530","4","0","1","1","True","164"
+"GameManager","0x534","4","0","1","1","True","164"
+"GameManager","0x538","4","1","1","2","True","164"
+"GameManager","0x53c","4","0","1","1","True","164"
+"GameManager","0x540","4","0","1","1","True","164"
+"GameManager","0x544","1","0","1","1","False","164"
+"GameManager","0x545","1","0","1","1","False","164"
+"GameManager","0x550","1","0","1","1","False","164"
+"GameManager","0x551","1","0","2","2","False","164"
+"GameManager","0x552","1","0","1","1","False","164"
+"GameManager","0x554","4","0","2","1","True","164"
+"GameManager","0x558","4","0","2","1","True","164"
+"GameManager","0x55c","4","0","1","1","True","164"
+"GameManager","0x560","4","1","1","2","True","164"
+"GameManager","0x564","4","0","1","1","True","164"
+"GameManager","0x568","4","0","1","1","True","164"
+"GameManager","0x56c","1","0","1","1","False","164"
+"GameManager","0x56d","1","0","1","1","False","164"
+"GameManager","0x578","1","0","3","2","False","164"
+"GameManager","0x579","1","0","1","1","False","164"
+"GameManager","0x57a","1","0","1","1","False","164"
+"GameManager","0x57c","4","0","2","1","True","164"
+"GameManager","0x580","4","0","2","1","True","164"
+"GameManager","0x584","4","0","1","1","True","164"
+"GameManager","0x588","4","1","1","2","True","164"
+"GameManager","0x58c","4","0","1","1","True","164"
+"GameManager","0x590","4","0","1","1","True","164"
+"GameManager","0x594","1","0","1","1","False","164"
+"GameManager","0x595","1","0","1","1","False","164"
+"GameManager","0x5a0","1","0","3","2","False","164"
+"GameManager","0x5a1","1","0","2","2","False","164"
+"GameManager","0x5a2","1","0","1","1","False","164"
+"GameManager","0x5a8","8","2","0","2","True","164"
+"GameManager","0x5b0","8","2","0","2","True","164"
+"GameManager","0x5b8","8","2","0","2","True","164"
+"GameManager","0x5c0","8","2","0","2","True","164"
+"GameManager","0x5c8","8","2","0","2","True","164"
+"GameManager","0x5d0","8","2","0","2","True","164"
+"GameManager","0x5e8","4","1","0","1","True","164"
+"GameManager","0x5ec","4","1","0","1","True","164"
+"GameManager","0x5f0","4","1","0","1","True","164"
+"GameManager","0x5f4","4","2","1","1","True","164"
+"GameObject","0x0","4","2","0","1","False","215"
+"GameObject","0x0","8","112","2","65","False","215"
+"GameObject","0x4","4","2","1","1","True","215"
+"GameObject","0x8","4","0","1","1","False","215"
+"GameObject","0xc","4","0","1","1","False","215"
+"GameObject","0x10","4","0","1","1","False","215"
+"GameObject","0x14","4","0","1","1","False","215"
+"GameObject","0x34","4","0","1","1","True","215"
+"GameObject","0x38","4","3","0","3","True","215"
+"GameObject","0x38","8","6","2","2","False","215"
+"GameObject","0x3c","4","3","0","3","True","215"
+"GameObject","0x40","4","1","3","4","True","215"
+"GameObject","0x44","4","1","2","3","True","215"
+"GameObject","0x48","4","0","1","1","False","215"
+"GameObject","0x4c","4","0","2","2","True","215"
+"GameObject","0x50","1","0","1","1","False","215"
+"GameObject","0x50","4","0","1","1","True","215"
+"GameObject","0x51","1","0","1","1","False","215"
+"GameObject","0x54","4","0","1","1","False","215"
+"GameObject","0x58","4","0","1","1","False","215"
+"GameObject","0xd0","8","1","0","1","True","215"
+"GameObject","0x139","1","0","1","1","False","215"
+"GameObject","0x140","8","0","1","1","True","215"
+"GameObject","0x149","1","1","0","1","False","215"
+"GameObject","0x14d","1","1","0","1","False","215"
+"GameObject","0x158","8","0","1","1","True","215"
+"GameObject","0x198","8","2","0","1","False","215"
+"GameObject","0x1a0","8","3","0","1","False","215"
+"GameObject","0x1a8","8","4","1","2","False","215"
+"GameObject","0x1b0","4","1","0","1","True","215"
+"GameObject","0x1b4","4","1","1","2","True","215"
+"GameObject","0x1b8","4","0","1","1","False","215"
+"GameObject","0x1c8","1","0","1","1","False","215"
+"GameObject","0x1d0","8","1","0","1","False","215"
+"GameObject","0x1d8","8","1","0","1","False","215"
+"GameObject","0x1e0","8","1","0","1","False","215"
+"GameObject","0x1f8","4","1","0","1","False","215"
+"GameObject","0x200","8","1","0","1","False","215"
+"GameObject","0x220","8","30","2","2","False","215"
+"GameObject","0x228","4","1","0","1","False","215"
+"GameObject","0x228","8","2","0","2","False","215"
+"GameObject","0x22f","1","0","2","2","False","215"
+"GameObject","0x240","8","9","0","2","False","215"
+"GameObject","0x24c","1","0","2","2","False","215"
+"GameObject","0x27d","1","0","2","2","False","215"
+"GameObject","0x27d","2","0","3","2","True","215"
+"GameObject","0x27e","1","0","2","2","False","215"
+"GameObject","0x27f","1","0","5","3","False","215"
+"GameObject","0x280","1","1","1","2","False","215"
+"GameObject","0x280","8","0","1","1","False","215"
+"GameObject","0x281","1","1","0","1","False","215"
+"GameObject","0x284","4","0","1","1","True","215"
+"GameObject","0x288","1","1","0","1","False","215"
+"GameObject","0x289","1","8","1","8","False","215"
+"GameObject","0x28a","1","1","3","4","False","215"
+"GameObject","0x28c","1","2","1","3","False","215"
+"GameObject","0x290","4","4","2","4","True","215"
+"GameObject","0x290","8","0","1","1","False","215"
+"GameObject","0x294","1","1","0","1","False","215"
+"GameObject","0x294","4","3","1","4","True","215"
+"GameObject","0x298","1","1","1","2","False","215"
+"GameObject","0x298","8","1","1","1","False","215"
+"GameObject","0x299","1","0","1","1","False","215"
+"GameObject","0x29c","4","1","1","2","True","215"
+"GameObject","0x2a0","4","1","1","2","True","215"
+"GameObject","0x2a4","4","5","2","5","True","215"
+"GameObject","0x2a8","4","0","1","1","True","215"
+"GameObject","0x2a8","8","5","1","1","False","215"
+"GameObject","0x2ac","4","3","2","4","True","215"
+"GameObject","0x2b0","4","0","1","1","True","215"
+"GameObject","0x2b0","8","8","1","1","False","215"
+"GameObject","0x2b4","4","2","2","3","True","215"
+"GameObject","0x2b8","1","1","0","1","False","215"
+"GameObject","0x2b8","4","2","2","3","True","215"
+"GameObject","0x2b8","8","1","0","1","False","215"
+"GameObject","0x2b9","1","1","0","1","False","215"
+"GameObject","0x2bc","4","0","1","1","True","215"
+"GameObject","0x2c0","4","0","1","1","True","215"
+"GameObject","0x2c0","8","1","1","2","False","215"
+"GameObject","0x2c4","1","1","1","2","False","215"
+"GameObject","0x2c5","1","4","1","4","False","215"
+"GameObject","0x2c6","1","4","1","4","False","215"
+"GameObject","0x2c8","8","0","1","1","False","215"
+"GameObject","0x2d4","4","0","1","1","False","215"
+"GameObject","0x2d8","1","2","0","1","False","215"
+"GameObject","0x2d9","1","1","0","1","False","215"
+"GameObject","0x2e0","8","9","1","4","True","215"
+"GameObject","0x2e8","1","1","2","3","False","215"
+"GameObject","0x2e8","8","5","1","1","False","215"
+"GameObject","0x2f0","8","29","3","17","True","215"
+"GameObject","0x2f8","8","4","1","1","False","215"
+"GameObject","0x2fc","4","1","2","3","True","215"
+"GameObject","0x300","4","1","2","3","True","215"
+"GameObject","0x300","8","3","1","1","False","215"
+"GameObject","0x304","1","2","0","2","False","215"
+"GameObject","0x305","1","2","3","3","False","215"
+"GameObject","0x306","1","1","6","7","False","215"
+"GameObject","0x308","8","15","3","10","True","215"
+"GameObject","0x310","8","7","1","4","True","215"
+"GameObject","0x318","1","1","1","2","False","215"
+"GameObject","0x318","8","9","1","1","False","215"
+"GameObject","0x319","1","2","1","3","False","215"
+"GameObject","0x31a","1","1","0","1","False","215"
+"GameObject","0x31b","1","1","0","1","False","215"
+"GameObject","0x31c","1","1","0","1","False","215"
+"GameObject","0x31c","4","1","0","1","True","215"
+"GameObject","0x31d","1","0","1","1","False","215"
+"GameObject","0x320","4","1","0","1","True","215"
+"GameObject","0x324","1","4","1","5","False","215"
+"GameObject","0x328","4","0","1","1","True","215"
+"GameObject","0x32c","4","0","1","1","True","215"
+"GameObject","0x330","4","1","0","1","True","215"
+"GameObject","0x334","4","1","0","1","True","215"
+"GameObject","0x338","1","1","10","11","False","215"
+"GameObject","0x338","8","1","0","1","False","215"
+"GameObject","0x339","1","1","2","2","False","215"
+"GameObject","0x33a","1","1","3","3","False","215"
+"GameObject","0x340","4","1","0","1","True","215"
+"GameObject","0x340","8","2","1","1","False","215"
+"GameObject","0x344","4","1","0","1","True","215"
+"GameObject","0x348","4","1","0","1","True","215"
+"GameObject","0x348","8","1","1","1","False","215"
+"GameObject","0x34c","4","1","0","1","True","215"
+"GameObject","0x350","1","3","12","15","False","215"
+"GameObject","0x350","8","3","1","1","False","215"
+"GameObject","0x351","1","3","10","12","False","215"
+"GameObject","0x352","1","7","2","8","False","215"
+"GameObject","0x354","1","0","1","1","False","215"
+"GameObject","0x358","8","3","1","1","False","215"
+"GameObject","0x360","2","1","1","2","True","215"
+"GameObject","0x360","8","3","1","1","False","215"
+"GameObject","0x362","2","1","1","2","True","215"
+"GameObject","0x364","1","3","1","3","False","215"
+"GameObject","0x365","1","5","1","3","False","215"
+"GameObject","0x366","1","1","1","2","False","215"
+"GameObject","0x368","8","38","5","25","True","215"
+"GameObject","0x370","8","3","1","1","False","215"
+"GameObject","0x374","4","3","0","2","True","215"
+"GameObject","0x378","1","0","1","1","False","215"
+"GameObject","0x378","8","2","1","1","False","215"
+"GameObject","0x37c","4","2","3","4","True","215"
+"GameObject","0x380","4","2","2","4","True","215"
+"GameObject","0x381","1","0","1","1","False","215"
+"GameObject","0x382","1","0","2","1","False","215"
+"GameObject","0x384","4","1","1","2","True","215"
+"GameObject","0x388","4","12","4","10","True","215"
+"GameObject","0x38c","4","0","1","1","True","215"
+"GameObject","0x394","4","0","2","2","True","215"
+"GameObject","0x398","4","0","2","2","True","215"
+"GameObject","0x3a0","8","7","4","9","True","215"
+"GameObject","0x3a8","8","6","4","9","True","215"
+"GameObject","0x3b0","4","3","0","3","True","215"
+"GameObject","0x3b4","4","3","0","3","True","215"
+"GameObject","0x3b8","1","1","0","1","False","215"
+"GameObject","0x3b9","1","0","1","1","False","215"
+"GameObject","0x3ba","1","1","4","5","False","215"
+"GameObject","0x3bc","4","3","3","5","True","215"
+"GameObject","0x3c0","4","3","3","4","True","215"
+"GameObject","0x3c4","4","1","2","3","True","215"
+"GameObject","0x3c8","4","1","2","3","True","215"
+"GameObject","0x3cc","4","1","2","3","True","215"
+"GameObject","0x3d0","4","1","2","3","True","215"
+"GameObject","0x3d4","1","1","1","2","False","215"
+"GameObject","0x3d5","1","1","1","2","False","215"
+"GameObject","0x3d6","1","1","3","2","False","215"
+"GameObject","0x3d7","1","2","3","5","False","215"
+"GameObject","0x3dc","2","0","2","2","True","215"
+"GameObject","0x3e0","2","0","3","3","True","215"
+"GameObject","0x3e0","4","1","0","1","True","215"
+"GameObject","0x3e2","2","0","3","3","True","215"
+"GameObject","0x3e8","1","0","3","3","False","215"
+"GameObject","0x3ea","2","1","0","1","True","215"
+"GameObject","0x3ec","1","1","1","2","False","215"
+"GameObject","0x3f0","4","1","0","1","True","215"
+"GameObject","0x3f0","8","0","1","1","True","215"
+"GameObject","0x3f4","4","30","0","26","True","215"
+"GameObject","0x3fa","1","1","1","2","False","215"
+"GameObject","0x3fb","1","1","1","2","False","215"
+"GameObject","0x3fe","1","2","1","3","False","215"
+"GameObject","0x400","2","1","1","2","True","215"
+"GameObject","0x402","1","1","2","3","False","215"
+"GameObject","0x403","1","1","2","3","False","215"
+"GameObject","0x404","1","2","2","4","False","215"
+"GameObject","0x405","1","1","1","2","False","215"
+"GameObject","0x408","4","4","5","4","True","215"
+"GameObject","0x40c","1","0","1","1","False","215"
+"GameObject","0x40d","1","1","1","2","False","215"
+"GameObject","0x418","1","2","0","2","False","215"
+"GameObject","0x421","1","1","0","1","False","215"
+"GameObject","0x423","1","1","0","1","False","215"
+"GameObject","0x424","4","1","1","2","True","215"
+"GameObject","0x428","1","3","2","3","False","215"
+"GameObject","0x42c","4","3","1","4","True","215"
+"GameObject","0x430","1","2","0","1","False","215"
+"GameObject","0x434","4","1","0","1","True","215"
+"GameObject","0x438","8","13","0","13","True","215"
+"GameObject","0x440","8","11","0","10","True","215"
+"GameObject","0x448","1","1","2","2","False","215"
+"GameObject","0x44c","4","2","0","2","True","215"
+"GameObject","0x450","1","2","0","2","False","215"
+"GameObject","0x454","4","2","2","4","True","215"
+"GameObject","0x458","4","1","2","3","True","215"
+"GameObject","0x45d","1","1","2","2","False","215"
+"GameObject","0x470","4","8","2","8","True","215"
+"GameObject","0x474","4","8","2","8","True","215"
+"GameObject","0x478","8","8","1","6","True","215"
+"GameObject","0x480","2","12","4","7","True","215"
+"GameObject","0x488","8","4","1","4","True","215"
+"GameObject","0x490","2","7","1","5","True","215"
+"GameObject","0x498","8","3","1","3","True","215"
+"GameObject","0x4a0","2","4","0","3","True","215"
+"GameObject","0x4a2","2","0","1","1","True","215"
+"GameObject","0x4a4","2","0","1","1","True","215"
+"GameObject","0x4a8","4","2","3","3","True","215"
+"GameObject","0x4ae","1","1","1","2","False","215"
+"GameObject","0x4c8","4","0","1","1","True","215"
+"GameObject","0x4d0","4","1","0","1","True","215"
+"GameObject","0x4d4","1","0","1","1","False","215"
+"GameObject","0x4d5","1","0","1","1","False","215"
+"GameObject","0x4d6","1","0","1","1","False","215"
+"GameObject","0x4d7","1","0","1","1","False","215"
+"GameObject","0x4d8","1","0","1","1","False","215"
+"GameObject","0x4d9","1","0","1","1","False","215"
+"GameObject","0x4da","1","0","1","1","False","215"
+"GameObject","0x4db","1","0","1","1","False","215"
+"GameObject","0x4e0","8","1","0","1","True","215"
+"GameObject","0x4e8","8","1","1","2","True","215"
+"GameObject","0x4f0","8","4","0","4","True","215"
+"GameObject","0x4f8","8","14","0","9","False","215"
+"GameObject","0x4f9","1","0","1","1","False","215"
+"GameObject","0x4fa","1","0","1","1","False","215"
+"GameObject","0x4fb","1","0","1","1","False","215"
+"GameObject","0x4fc","1","1","0","1","False","215"
+"GameObject","0x4fd","1","0","1","1","False","215"
+"GameObject","0x4fe","1","1","1","2","False","215"
+"GameObject","0x4ff","1","0","1","1","False","215"
+"GameObject","0x500","1","0","1","1","False","215"
+"GameObject","0x501","1","0","1","1","False","215"
+"GameObject","0x502","1","0","1","1","False","215"
+"GameObject","0x503","1","0","1","1","False","215"
+"GameObject","0x504","1","0","1","1","False","215"
+"GameObject","0x505","1","0","1","1","False","215"
+"GameObject","0x506","1","0","1","1","False","215"
+"GameObject","0x510","4","0","4","1","True","215"
+"GameObject","0x514","4","0","4","1","True","215"
+"GameObject","0x520","1","1","2","2","False","215"
+"GameObject","0x524","4","0","1","1","True","215"
+"GameObject","0x528","4","1","1","1","True","215"
+"GameObject","0x530","8","1","0","1","False","215"
+"GameObject","0x531","1","1","0","1","False","215"
+"GameObject","0x578","8","2","1","1","False","215"
+"GameObject","0x580","8","1","0","1","False","215"
+"GameObject","0x5a8","4","1","0","1","True","215"
+"GameObject","0x5d4","1","1","0","1","False","215"
+"GameObject","0x5d8","8","2","1","1","False","215"
+"GameObject","0x5e0","8","1","0","1","False","215"
+"GameObject","0x608","4","1","0","1","True","215"
+"GameObject","0x660","1","0","1","1","False","215"
+"GameObject","0x661","1","0","1","1","False","215"
+"GameObject","0x67d","1","1","0","1","False","215"
+"GameObject","0x680","4","1","0","1","True","215"
+"GameObject","0x71c","4","1","0","1","True","215"
+"GameObject","0x720","4","1","0","1","True","215"
+"GameObject","0x724","4","1","0","1","True","215"
+"GameObject","0x728","1","2","0","1","False","215"
+"GameObject","0x729","1","1","0","1","False","215"
+"GameObject","0x74a","1","1","0","1","False","215"
+"GameObject","0x780","8","2","1","1","False","215"
+"GameObject","0x788","8","1","0","1","False","215"
+"GameObject","0x7c4","1","1","0","1","False","215"
+"GameObject","0x7d4","1","1","0","1","False","215"
+"GameObject","0x7d5","1","1","0","1","False","215"
+"GameObject","0x835","1","0","1","1","False","215"
+"GameObject","0x836","1","0","1","1","False","215"
+"GameObject","0x843","1","0","3","3","False","215"
+"GameObject","0x85d","2","1","0","1","False","215"
+"GameObject","0x880","1","0","1","1","False","215"
+"GameObject","0x9c8","4","1","0","1","False","215"
+"GameObject","0xa50","8","1","0","1","False","215"
+"GameObject","0xa7b","1","1","0","1","False","215"
+"GameObject","0xb0d","1","0","5","5","False","215"
+"GameObject","0xc20","8","1","0","1","False","215"
+"GameObject","0xdf8","8","2","0","1","True","215"
+"GameObject","0xe08","8","2","0","1","False","215"
+"GameObject","0xe10","8","2","0","2","False","215"
+"GameObject","0xe68","8","2","1","1","False","215"
+"GameObject","0xfb8","8","1","0","1","True","215"
+"GameObject","0x34b0","8","3","0","1","True","215"
+"GameObject","0x37a8","8","2","0","2","False","215"
+"GameObject","0x37b0","8","2","0","2","False","215"
+"GameObject","0x37d8","8","2","0","2","False","215"
+"GameObject","0x37e0","8","2","0","2","False","215"
+"GameObject","0x37e8","8","2","0","2","False","215"
+"GameObject","0x37f8","8","2","0","2","False","215"
+"GameObject","0x3800","8","8","0","4","False","215"
+"GameObject","0x3824","4","2","2","2","False","215"
+"GameObject","0x3828","4","2","2","2","False","215"
+"GameObject","0x382c","4","0","2","2","False","215"
+"GameObject","0x3838","8","2","0","2","False","215"
+"GameObject","0x3898","4","2","2","2","False","215"
+"GameObject","0x389c","4","2","2","2","False","215"
+"GameObject","0x38a0","4","0","2","2","False","215"
+"GameObject","0x38a8","8","6","0","3","False","215"
+"GameObject","0x39a8","8","1","0","1","False","215"
+"GameObject","0x3a80","8","1","1","1","False","215"
+"PlayLayer","0x0","8","41","1","23","False","99"
+"PlayLayer","0x111","1","20","0","14","False","99"
+"PlayLayer","0x140","8","0","2","2","True","99"
+"PlayLayer","0x148","8","0","1","1","True","99"
+"PlayLayer","0x150","8","0","1","1","True","99"
+"PlayLayer","0x158","8","0","1","1","True","99"
+"PlayLayer","0x160","8","0","1","1","True","99"
+"PlayLayer","0x198","8","0","1","1","True","99"
+"PlayLayer","0x1a8","4","1","0","1","True","99"
+"PlayLayer","0x1b0","4","1","0","1","True","99"
+"PlayLayer","0x1b4","4","1","0","1","True","99"
+"PlayLayer","0x1e3","1","0","2","2","False","99"
+"PlayLayer","0x1e4","1","0","1","1","False","99"
+"PlayLayer","0x1f3","1","3","0","1","False","99"
+"PlayLayer","0x253","1","20","1","11","False","99"
+"PlayLayer","0x254","1","4","1","5","False","99"
+"PlayLayer","0x288","1","0","2","2","False","99"
+"PlayLayer","0x293","1","7","1","6","False","99"
+"PlayLayer","0x294","1","2","5","4","False","99"
+"PlayLayer","0x295","1","1","1","2","False","99"
+"PlayLayer","0x29f","1","0","1","1","False","99"
+"PlayLayer","0x2ab","1","0","1","1","False","99"
+"PlayLayer","0x2ad","1","5","1","5","False","99"
+"PlayLayer","0x2bb","1","3","5","7","False","99"
+"PlayLayer","0x2bc","1","0","1","1","False","99"
+"PlayLayer","0x328","4","2","0","1","True","99"
+"PlayLayer","0x32c","1","1","0","1","False","99"
+"PlayLayer","0x330","4","1","0","1","True","99"
+"PlayLayer","0x338","4","1","1","1","True","99"
+"PlayLayer","0x3b8","8","1","1","1","True","99"
+"PlayLayer","0x3c0","8","2","1","2","True","99"
+"PlayLayer","0x3c8","8","0","1","1","True","99"
+"PlayLayer","0x3d0","4","1","1","2","True","99"
+"PlayLayer","0x3d8","4","1","1","2","True","99"
+"PlayLayer","0x400","4","4","0","4","True","99"
+"PlayLayer","0x404","4","4","0","4","True","99"
+"PlayLayer","0x412","1","8","0","7","False","99"
+"PlayLayer","0x45b","1","1","0","1","False","99"
+"PlayLayer","0x50c","4","3","0","2","True","99"
+"PlayLayer","0x516","1","1","0","1","False","99"
+"PlayLayer","0x518","4","1","0","1","True","99"
+"PlayLayer","0x51c","1","1","0","1","False","99"
+"PlayLayer","0x573","1","3","2","5","False","99"
+"PlayLayer","0x749","1","0","1","1","False","99"
+"PlayLayer","0x763","1","1","1","2","False","99"
+"PlayLayer","0x764","1","0","1","1","False","99"
+"PlayLayer","0x765","1","3","1","4","False","99"
+"PlayLayer","0x7a0","1","2","0","1","False","99"
+"PlayLayer","0x7a1","1","0","1","1","False","99"
+"PlayLayer","0x7a2","1","2","1","2","False","99"
+"PlayLayer","0x7a3","1","1","1","2","False","99"
+"PlayLayer","0x7cb","1","1","0","1","False","99"
+"PlayLayer","0x7db","8","8","4","1","False","99"
+"PlayLayer","0x7e3","8","4","0","1","False","99"
+"PlayLayer","0x837","1","1","1","2","False","99"
+"PlayLayer","0x838","1","0","1","1","False","99"
+"PlayLayer","0x839","1","7","2","5","False","99"
+"PlayLayer","0x85b","1","1","2","2","False","99"
+"PlayLayer","0x893","1","0","3","3","False","99"
+"PlayLayer","0x894","4","0","1","1","True","99"
+"PlayLayer","0x8a0","8","15","0","10","True","99"
+"PlayLayer","0x8ae","1","2","1","3","False","99"
+"PlayLayer","0x8b2","1","0","1","1","False","99"
+"PlayLayer","0x8cc","1","1","1","2","False","99"
+"PlayLayer","0x903","1","2","0","2","False","99"
+"PlayLayer","0x90b","1","1","1","2","False","99"
+"PlayLayer","0x94f","1","0","2","2","False","99"
+"PlayLayer","0x958","1","2","3","5","False","99"
+"PlayLayer","0x959","1","1","1","2","False","99"
+"PlayLayer","0x95f","1","0","1","1","False","99"
+"PlayLayer","0x96b","1","0","1","1","False","99"
+"PlayLayer","0x96c","1","0","1","1","False","99"
+"PlayLayer","0x9a8","8","16","0","8","True","99"
+"PlayLayer","0x9c7","1","1","1","2","False","99"
+"PlayLayer","0x9c8","1","1","1","2","False","99"
+"PlayLayer","0x9ca","1","1","2","3","False","99"
+"PlayLayer","0x9cb","1","1","1","2","False","99"
+"PlayLayer","0xa3f","1","1","3","4","False","99"
+"PlayLayer","0xa4b","1","0","1","1","False","99"
+"PlayLayer","0xdf8","8","41","0","24","True","99"
+"PlayLayer","0xe00","8","9","0","8","True","99"
+"PlayLayer","0xe08","8","13","0","5","True","99"
+"PlayLayer","0xe10","8","12","0","7","True","99"
+"PlayLayer","0xfc8","8","4","0","1","True","99"
+"PlayLayer","0x1030","8","5","0","4","True","99"
+"PlayLayer","0x1058","8","1","0","1","True","99"
+"PlayLayer","0x1060","8","2","0","2","True","99"
+"PlayLayer","0x1068","8","1","0","1","True","99"
+"PlayLayer","0x1070","8","3","0","2","True","99"
+"PlayLayer","0x1090","8","1","0","1","True","99"
+"PlayLayer","0x30f0","4","0","1","1","True","99"
+"PlayLayer","0x30f4","4","3","2","2","True","99"
+"PlayLayer","0x30fc","4","1","0","1","True","99"
+"PlayLayer","0x3100","4","1","0","1","True","99"
+"PlayLayer","0x3104","4","1","0","1","True","99"
+"PlayLayer","0x3108","4","1","0","1","True","99"
+"PlayLayer","0x31c8","8","1","0","1","True","99"
+"PlayLayer","0x31d8","8","2","0","2","True","99"
+"PlayLayer","0x31e8","8","4","0","4","True","99"
+"PlayLayer","0x3238","8","2","0","2","True","99"
+"PlayLayer","0x3240","8","2","0","2","True","99"
+"PlayLayer","0x3278","8","2","0","1","True","99"
+"PlayLayer","0x3280","4","1","1","2","True","99"
+"PlayLayer","0x3288","8","7","0","3","True","99"
+"PlayLayer","0x32a0","8","5","0","4","True","99"
+"PlayLayer","0x32bc","4","1","0","1","True","99"
+"PlayLayer","0x32c8","4","1","0","1","True","99"
+"PlayLayer","0x32d0","8","2","1","2","True","99"
+"PlayLayer","0x32f8","4","0","1","1","True","99"
+"PlayLayer","0x3320","4","0","1","1","True","99"
+"PlayLayer","0x3328","8","0","1","1","True","99"
+"PlayLayer","0x3338","8","1","0","1","True","99"
+"PlayLayer","0x3340","4","0","1","1","True","99"
+"PlayLayer","0x3344","4","0","1","1","True","99"
+"PlayLayer","0x3540","8","15","0","9","True","99"
+"PlayLayer","0x3688","4","1","0","1","True","99"
+"PlayLayer","0x368c","4","2","0","2","True","99"
+"PlayLayer","0x3750","8","3","0","1","True","99"
+"PlayLayer","0x3768","8","7","1","3","True","99"
+"PlayLayer","0x3780","8","0","1","1","True","99"
+"PlayLayer","0x3788","8","0","1","1","True","99"
+"PlayLayer","0x3790","8","0","1","1","True","99"
+"PlayLayer","0x3798","4","0","1","1","True","99"
+"PlayLayer","0x37a8","8","1","0","1","True","99"
+"PlayLayer","0x37b0","8","1","1","1","True","99"
+"PlayLayer","0x37c0","8","6","2","2","True","99"
+"PlayLayer","0x37cc","4","0","1","1","True","99"
+"PlayLayer","0x37d0","8","1","0","1","True","99"
+"PlayLayer","0x37d8","8","1","0","1","True","99"
+"PlayLayer","0x37e8","8","1","0","1","True","99"
+"PlayLayer","0x37f0","8","1","0","1","True","99"
+"PlayLayer","0x3800","8","1","0","1","True","99"
+"PlayLayer","0x3808","8","1","0","1","True","99"
+"PlayLayer","0x3838","8","1","0","1","True","99"
+"PlayLayer","0x385c","4","1","0","1","True","99"
+"PlayLayer","0x3860","8","3","1","2","True","99"
+"PlayLayer","0x3868","8","13","0","7","True","99"
+"PlayLayer","0x3870","8","4","0","4","True","99"
+"PlayLayer","0x387c","4","2","0","1","True","99"
+"PlayLayer","0x3880","4","1","0","1","True","99"
+"PlayLayer","0x3888","8","1","0","1","True","99"
+"PlayLayer","0x3898","8","5","0","4","True","99"
+"PlayLayer","0x38a0","8","2","0","2","True","99"
+"PlayLayer","0x38b0","4","1","0","1","True","99"
+"PlayLayer","0x38b8","8","8","1","5","True","99"
+"PlayLayer","0x38c0","8","7","1","3","True","99"
+"PlayLayer","0x38d0","8","4","1","2","True","99"
+"PlayLayer","0x38d8","8","4","1","1","True","99"
+"PlayLayer","0x38e0","4","0","1","1","True","99"
+"PlayLayer","0x38e4","4","0","1","1","True","99"
+"PlayLayer","0x38ec","4","1","2","2","True","99"
+"PlayLayer","0x38f8","8","1","0","1","True","99"
+"PlayLayer","0x3948","4","1","2","2","True","99"
+"PlayLayer","0x3950","4","2","2","2","True","99"
+"PlayLayer","0x3958","4","1","0","1","True","99"
+"PlayLayer","0x3960","4","0","1","1","True","99"
+"PlayLayer","0x3964","4","0","1","1","True","99"
+"PlayLayer","0x3998","8","3","2","3","True","99"
+"PlayLayer","0x39a0","8","2","2","2","True","99"
+"PlayLayer","0x39a8","8","1","0","1","True","99"
+"PlayLayer","0x39b0","8","1","2","2","True","99"
+"PlayLayer","0x39b8","8","1","2","2","True","99"
+"PlayLayer","0x39c0","4","0","1","1","True","99"
+"PlayLayer","0x39d0","8","6","1","3","True","99"
+"PlayLayer","0x39e8","8","1","0","1","True","99"
+"PlayLayer","0x39f0","8","1","0","1","True","99"
+"PlayLayer","0x39f8","8","1","0","1","True","99"
+"PlayLayer","0x3a08","8","1","0","1","True","99"
+"PlayLayer","0x3a10","8","1","1","1","True","99"
+"PlayLayer","0x3a20","8","1","0","1","True","99"
+"PlayLayer","0x3a28","8","1","1","1","True","99"
+"PlayLayer","0x3a38","4","1","1","1","True","99"
+"PlayLayer","0x3a40","8","2","3","3","True","99"
+"PlayLayer","0x3a58","8","5","0","4","True","99"
+"PlayerObject","0x0","8","71","1","37","False","294"
+"PlayerObject","0x50","4","1","0","1","True","294"
+"PlayerObject","0x140","8","0","1","1","True","294"
+"PlayerObject","0x158","8","0","1","1","True","294"
+"PlayerObject","0x2ad","1","0","1","1","False","294"
+"PlayerObject","0x2e0","8","1","0","1","True","294"
+"PlayerObject","0x2fc","4","0","1","1","True","294"
+"PlayerObject","0x300","4","1","1","2","True","294"
+"PlayerObject","0x311","1","1","0","1","False","294"
+"PlayerObject","0x350","1","0","1","1","False","294"
+"PlayerObject","0x351","1","0","1","1","False","294"
+"PlayerObject","0x384","4","2","0","2","True","294"
+"PlayerObject","0x3f8","8","1","0","1","True","294"
+"PlayerObject","0x412","1","2","0","1","False","294"
+"PlayerObject","0x4b8","4","1","0","1","True","294"
+"PlayerObject","0x4bc","4","2","0","2","True","294"
+"PlayerObject","0x538","8","0","1","1","True","294"
+"PlayerObject","0x540","4","0","1","1","True","294"
+"PlayerObject","0x540","8","5","0","2","True","294"
+"PlayerObject","0x548","1","1","2","3","False","294"
+"PlayerObject","0x549","1","2","1","3","False","294"
+"PlayerObject","0x54a","1","2","1","3","False","294"
+"PlayerObject","0x550","8","1","2","3","True","294"
+"PlayerObject","0x558","8","3","1","3","True","294"
+"PlayerObject","0x560","8","3","1","3","True","294"
+"PlayerObject","0x568","8","1","1","2","True","294"
+"PlayerObject","0x570","8","1","2","3","True","294"
+"PlayerObject","0x578","8","3","3","4","True","294"
+"PlayerObject","0x580","8","2","2","4","True","294"
+"PlayerObject","0x588","1","2","2","4","False","294"
+"PlayerObject","0x590","8","2","0","2","True","294"
+"PlayerObject","0x593","1","0","1","1","False","294"
+"PlayerObject","0x595","1","1","1","2","False","294"
+"PlayerObject","0x598","8","2","0","2","True","294"
+"PlayerObject","0x5a0","8","4","0","3","True","294"
+"PlayerObject","0x5a8","8","4","0","4","True","294"
+"PlayerObject","0x5b0","8","3","0","3","True","294"
+"PlayerObject","0x5b8","4","2","2","3","True","294"
+"PlayerObject","0x5bc","4","2","2","3","True","294"
+"PlayerObject","0x5c0","4","2","3","4","True","294"
+"PlayerObject","0x5c4","4","1","2","3","True","294"
+"PlayerObject","0x5c8","4","1","2","3","True","294"
+"PlayerObject","0x5cc","4","2","2","4","True","294"
+"PlayerObject","0x5d0","8","6","2","5","True","294"
+"PlayerObject","0x5d8","8","1","2","3","True","294"
+"PlayerObject","0x5e0","4","2","1","3","True","294"
+"PlayerObject","0x5e4","1","4","1","4","False","294"
+"PlayerObject","0x5e5","1","1","2","3","False","294"
+"PlayerObject","0x5e8","8","1","3","4","True","294"
+"PlayerObject","0x5f0","8","4","3","5","True","294"
+"PlayerObject","0x5f8","8","1","5","6","True","294"
+"PlayerObject","0x600","8","1","5","6","True","294"
+"PlayerObject","0x608","4","0","1","1","True","294"
+"PlayerObject","0x610","8","3","3","4","True","294"
+"PlayerObject","0x618","8","2","3","4","True","294"
+"PlayerObject","0x620","8","3","3","5","True","294"
+"PlayerObject","0x628","8","2","3","4","True","294"
+"PlayerObject","0x630","1","2","3","4","False","294"
+"PlayerObject","0x638","8","2","3","4","True","294"
+"PlayerObject","0x640","8","2","3","4","True","294"
+"PlayerObject","0x648","1","1","2","3","False","294"
+"PlayerObject","0x650","8","6","0","3","True","294"
+"PlayerObject","0x658","1","3","2","5","False","294"
+"PlayerObject","0x659","1","2","3","5","False","294"
+"PlayerObject","0x660","8","3","4","5","True","294"
+"PlayerObject","0x668","8","9","3","7","True","294"
+"PlayerObject","0x670","8","2","2","4","True","294"
+"PlayerObject","0x678","4","3","4","6","True","294"
+"PlayerObject","0x67c","1","2","2","4","False","294"
+"PlayerObject","0x680","8","6","0","3","True","294"
+"PlayerObject","0x688","4","2","2","4","True","294"
+"PlayerObject","0x6c8","8","2","0","2","True","294"
+"PlayerObject","0x6d0","8","2","0","2","True","294"
+"PlayerObject","0x6d8","8","5","2","5","True","294"
+"PlayerObject","0x6e0","8","1","2","3","True","294"
+"PlayerObject","0x700","4","3","5","6","True","294"
+"PlayerObject","0x704","4","2","2","4","True","294"
+"PlayerObject","0x708","1","4","3","7","False","294"
+"PlayerObject","0x709","1","2","2","4","False","294"
+"PlayerObject","0x70a","1","2","1","3","False","294"
+"PlayerObject","0x70b","1","5","1","5","False","294"
+"PlayerObject","0x70c","4","3","1","2","True","294"
+"PlayerObject","0x710","8","1","1","1","True","294"
+"PlayerObject","0x718","8","24","0","14","True","294"
+"PlayerObject","0x720","8","13","0","9","True","294"
+"PlayerObject","0x728","8","4","0","2","True","294"
+"PlayerObject","0x730","8","17","0","11","True","294"
+"PlayerObject","0x738","8","14","0","10","True","294"
+"PlayerObject","0x740","8","10","0","6","True","294"
+"PlayerObject","0x748","8","5","0","4","True","294"
+"PlayerObject","0x750","8","4","0","2","True","294"
+"PlayerObject","0x758","8","9","0","7","True","294"
+"PlayerObject","0x760","8","2","0","1","True","294"
+"PlayerObject","0x768","8","5","0","3","True","294"
+"PlayerObject","0x770","8","5","0","3","True","294"
+"PlayerObject","0x780","8","8","1","6","True","294"
+"PlayerObject","0x788","8","4","0","3","True","294"
+"PlayerObject","0x790","8","19","1","8","True","294"
+"PlayerObject","0x798","8","6","4","8","True","294"
+"PlayerObject","0x7a0","8","3","4","5","True","294"
+"PlayerObject","0x7a8","8","4","4","6","True","294"
+"PlayerObject","0x7b0","4","3","1","4","True","294"
+"PlayerObject","0x7b8","8","2","1","3","True","294"
+"PlayerObject","0x7c0","1","1","1","2","False","294"
+"PlayerObject","0x7c1","1","6","6","9","False","294"
+"PlayerObject","0x7c2","1","1","1","2","False","294"
+"PlayerObject","0x7c3","1","2","4","5","False","294"
+"PlayerObject","0x7c4","1","10","1","11","False","294"
+"PlayerObject","0x7c5","1","1","0","1","False","294"
+"PlayerObject","0x7c6","1","1","1","1","False","294"
+"PlayerObject","0x7c8","1","2","2","4","False","294"
+"PlayerObject","0x7c9","1","2","2","3","False","294"
+"PlayerObject","0x7e0","8","2","1","3","True","294"
+"PlayerObject","0x7e8","8","1","2","3","True","294"
+"PlayerObject","0x7f0","4","2","1","2","True","294"
+"PlayerObject","0x7f4","4","1","1","2","True","294"
+"PlayerObject","0x7f8","2","0","1","1","True","294"
+"PlayerObject","0x7f8","8","1","0","1","True","294"
+"PlayerObject","0x7fa","1","0","1","1","False","294"
+"PlayerObject","0x7fb","2","0","1","1","True","294"
+"PlayerObject","0x7fb","8","1","0","1","True","294"
+"PlayerObject","0x7fd","1","0","1","1","False","294"
+"PlayerObject","0x800","8","2","1","3","True","294"
+"PlayerObject","0x808","1","1","1","2","False","294"
+"PlayerObject","0x809","1","1","1","2","False","294"
+"PlayerObject","0x810","8","1","1","2","True","294"
+"PlayerObject","0x818","8","1","2","3","True","294"
+"PlayerObject","0x820","1","1","3","4","False","294"
+"PlayerObject","0x860","8","2","3","4","True","294"
+"PlayerObject","0x868","8","2","1","1","True","294"
+"PlayerObject","0x878","8","19","2","9","True","294"
+"PlayerObject","0x880","8","20","2","9","True","294"
+"PlayerObject","0x888","1","1","2","3","False","294"
+"PlayerObject","0x890","8","7","0","5","True","294"
+"PlayerObject","0x898","8","17","0","8","True","294"
+"PlayerObject","0x8a0","8","8","0","6","True","294"
+"PlayerObject","0x8a8","8","8","0","6","True","294"
+"PlayerObject","0x8b0","8","7","0","5","True","294"
+"PlayerObject","0x8b8","8","7","0","5","True","294"
+"PlayerObject","0x8c0","8","5","0","4","True","294"
+"PlayerObject","0x8c8","8","5","0","4","True","294"
+"PlayerObject","0x8d0","8","5","0","4","True","294"
+"PlayerObject","0x8e0","8","2","0","2","True","294"
+"PlayerObject","0x8e8","8","2","0","2","True","294"
+"PlayerObject","0x8f0","4","1","1","2","True","294"
+"PlayerObject","0x8f4","4","1","1","2","True","294"
+"PlayerObject","0x8f8","4","3","1","1","True","294"
+"PlayerObject","0x8fc","4","0","2","1","True","294"
+"PlayerObject","0x900","1","2","1","3","False","294"
+"PlayerObject","0x901","1","4","0","4","False","294"
+"PlayerObject","0x904","4","2","2","3","True","294"
+"PlayerObject","0x908","8","5","3","5","True","294"
+"PlayerObject","0x910","8","1","3","4","True","294"
+"PlayerObject","0x918","8","1","2","3","True","294"
+"PlayerObject","0x920","8","1","2","3","True","294"
+"PlayerObject","0x928","1","1","3","4","False","294"
+"PlayerObject","0x929","1","1","2","3","False","294"
+"PlayerObject","0x92a","1","1","6","7","False","294"
+"PlayerObject","0x92b","1","3","2","4","False","294"
+"PlayerObject","0x930","8","5","5","6","True","294"
+"PlayerObject","0x938","8","4","5","6","True","294"
+"PlayerObject","0x940","8","2","4","5","True","294"
+"PlayerObject","0x948","8","2","4","5","True","294"
+"PlayerObject","0x950","1","3","1","3","False","294"
+"PlayerObject","0x951","1","1","1","2","False","294"
+"PlayerObject","0x952","2","0","1","1","True","294"
+"PlayerObject","0x952","8","1","0","1","True","294"
+"PlayerObject","0x954","1","0","1","1","False","294"
+"PlayerObject","0x955","1","0","1","1","False","294"
+"PlayerObject","0x955","8","1","0","1","True","294"
+"PlayerObject","0x956","1","0","1","1","False","294"
+"PlayerObject","0x957","1","0","1","1","False","294"
+"PlayerObject","0x958","1","1","2","3","False","294"
+"PlayerObject","0x959","2","1","1","2","True","294"
+"PlayerObject","0x95b","1","1","1","2","False","294"
+"PlayerObject","0x95c","1","0","2","2","False","294"
+"PlayerObject","0x95d","1","5","4","7","False","294"
+"PlayerObject","0x95e","1","2","2","4","False","294"
+"PlayerObject","0x95f","1","1","1","2","False","294"
+"PlayerObject","0x960","1","1","1","2","False","294"
+"PlayerObject","0x961","1","1","2","3","False","294"
+"PlayerObject","0x962","1","1","2","3","False","294"
+"PlayerObject","0x963","1","1","2","3","False","294"
+"PlayerObject","0x964","1","1","2","3","False","294"
+"PlayerObject","0x965","1","1","2","3","False","294"
+"PlayerObject","0x966","1","2","2","4","False","294"
+"PlayerObject","0x974","1","1","1","2","False","294"
+"PlayerObject","0x978","8","20","6","17","True","294"
+"PlayerObject","0x980","8","4","3","4","True","294"
+"PlayerObject","0x988","1","16","5","14","False","294"
+"PlayerObject","0x989","1","14","4","9","False","294"
+"PlayerObject","0x98c","4","6","5","5","True","294"
+"PlayerObject","0x990","1","5","3","7","False","294"
+"PlayerObject","0x991","1","6","0","5","False","294"
+"PlayerObject","0x992","1","7","0","5","False","294"
+"PlayerObject","0x993","1","17","0","16","False","294"
+"PlayerObject","0x994","1","17","0","15","False","294"
+"PlayerObject","0x995","1","10","0","9","False","294"
+"PlayerObject","0x996","1","13","0","11","False","294"
+"PlayerObject","0x997","1","32","0","18","False","294"
+"PlayerObject","0x998","1","2","2","4","False","294"
+"PlayerObject","0x999","1","3","9","11","False","294"
+"PlayerObject","0x99a","1","10","1","8","False","294"
+"PlayerObject","0x99b","1","31","2","18","False","294"
+"PlayerObject","0x99c","1","6","0","5","False","294"
+"PlayerObject","0x9a0","4","2","3","4","True","294"
+"PlayerObject","0x9a8","8","1","2","3","True","294"
+"PlayerObject","0x9b0","8","1","2","3","True","294"
+"PlayerObject","0x9b8","4","1","1","2","True","294"
+"PlayerObject","0x9bc","1","12","1","12","False","294"
+"PlayerObject","0x9c0","4","1","1","1","True","294"
+"PlayerObject","0x9c4","4","0","1","1","True","294"
+"PlayerObject","0x9c8","4","13","1","11","True","294"
+"PlayerObject","0x9cc","4","11","1","10","True","294"
+"PlayerObject","0x9e0","4","1","1","2","True","294"
+"PlayerObject","0x9e4","1","8","11","15","False","294"
+"PlayerObject","0x9e8","8","2","5","6","True","294"
+"PlayerObject","0x9f0","4","1","2","3","True","294"
+"PlayerObject","0x9f4","1","2","5","7","False","294"
+"PlayerObject","0x9f8","8","1","4","4","True","294"
+"PlayerObject","0xa00","1","1","2","3","False","294"
+"PlayerObject","0xa01","1","1","1","2","False","294"
+"PlayerObject","0xa02","1","4","3","7","False","294"
+"PlayerObject","0xa03","1","4","5","8","False","294"
+"PlayerObject","0xa10","8","9","0","5","True","294"
+"PlayerObject","0xa18","8","1","0","1","True","294"
+"PlayerObject","0xa20","8","1","0","1","True","294"
+"PlayerObject","0xa28","8","1","1","1","True","294"
+"PlayerObject","0xa30","8","0","1","1","True","294"
+"PlayerObject","0xa50","8","2","2","4","True","294"
+"PlayerObject","0xa58","1","0","1","1","False","294"
+"PlayerObject","0xa5a","1","7","1","4","False","294"
+"PlayerObject","0xa5a","2","0","2","1","True","294"
+"PlayerObject","0xa5a","8","1","0","1","True","294"
+"PlayerObject","0xa5b","1","7","1","4","False","294"
+"PlayerObject","0xa5c","1","7","3","4","False","294"
+"PlayerObject","0xa5d","1","3","2","3","False","294"
+"PlayerObject","0xa5d","2","0","1","1","True","294"
+"PlayerObject","0xa5d","8","3","0","3","True","294"
+"PlayerObject","0xa5e","1","3","2","3","False","294"
+"PlayerObject","0xa5f","1","3","3","3","False","294"
+"PlayerObject","0xa69","1","1","0","1","False","294"
+"PlayerObject","0xa70","8","12","3","15","True","294"
+"PlayerObject","0xa78","1","1","0","1","False","294"
+"PlayerObject","0xa80","4","0","1","1","True","294"
+"PlayerObject","0xa84","4","1","1","2","True","294"
+"PlayerObject","0xa88","1","1","1","2","False","294"
+"PlayerObject","0xa89","1","2","1","3","False","294"
+"PlayerObject","0xa8a","1","2","1","3","False","294"
+"PlayerObject","0xa8c","4","3","2","5","True","294"
+"PlayerObject","0xa90","8","4","0","4","True","294"
+"PlayerObject","0xa98","8","1","0","1","True","294"
+"PlayerObject","0xaa8","4","2","3","4","True","294"
+"PlayerObject","0xaac","4","2","4","5","True","294"
+"PlayerObject","0xab0","4","1","2","3","True","294"
+"PlayerObject","0xab4","4","3","4","6","True","294"
+"PlayerObject","0xab8","4","3","4","6","True","294"
+"PlayerObject","0xabc","4","3","3","5","True","294"
+"PlayerObject","0xac0","4","3","3","5","True","294"
+"PlayerObject","0xac8","8","8","6","10","True","294"
+"PlayerObject","0xad0","1","4","1","5","False","294"
+"PlayerObject","0xad1","1","4","2","6","False","294"
+"PlayerObject","0xad2","1","3","2","5","False","294"
+"PlayerObject","0xad8","8","1","2","3","True","294"
+"PlayerObject","0xae0","1","1","4","4","False","294"
+"PlayerObject","0xae4","4","1","2","3","True","294"
+"PlayerObject","0xae8","1","1","3","4","False","294"
+"PlayerObject","0xae9","1","2","3","4","False","294"
+"PlayerObject","0xaf0","8","1","2","3","True","294"
+"PlayerObject","0xaf8","1","1","5","5","False","294"
+"PlayerObject","0xb00","8","2","3","4","True","294"
+"PlayerObject","0xb08","1","1","2","3","False","294"
+"PlayerObject","0xb0c","4","1","2","3","True","294"
+"PlayerObject","0xb10","8","1","2","3","True","294"
+"PlayerObject","0xb18","8","1","3","4","True","294"
+"PlayerObject","0xb20","8","1","1","2","True","294"
+"PlayerObject","0xb28","1","1","2","3","False","294"
+"PlayerObject","0xb29","1","5","5","7","False","294"
+"PlayerObject","0xb2a","1","3","5","5","False","294"
+"PlayerObject","0xb2b","1","2","1","3","False","294"
+"PlayerObject","0xb30","8","2","2","4","True","294"
+"PlayerObject","0xb38","8","1","1","2","True","294"
+"PlayerObject","0xb40","1","40","1","19","False","294"
+"PlayerObject","0xb44","4","3","3","5","True","294"
+"PlayerObject","0xb48","4","3","3","5","True","294"
+"PlayerObject","0xb4c","4","4","3","6","True","294"
+"PlayerObject","0xb50","4","4","3","6","True","294"
+"PlayerObject","0xb54","4","6","2","6","True","294"
+"PlayerObject","0xb58","4","2","3","4","True","294"
+"PlayerObject","0xb64","1","1","5","5","False","294"
+"PlayerObject","0xb78","8","3","2","3","True","294"
+"PlayerObject","0xb80","8","0","2","2","True","294"
+"PlayerObject","0xb88","8","0","2","2","True","294"
+"PlayerObject","0xb90","8","0","2","2","True","294"
+"PlayerObject","0xba0","1","1","0","1","False","294"
+"PlayerObject","0xbb8","8","3","0","2","True","294"
+"PlayerObject","0xbd0","8","2","2","1","True","294"
+"PlayerObject","0xbd8","1","3","2","4","False","294"
+"PlayerObject","0xbe0","8","1","0","1","True","294"
+"PlayerObject","0xbec","4","10","1","9","True","294"
+"PlayerObject","0xbf0","8","4","1","2","True","294"
+"PlayerObject","0xbf8","8","4","1","2","True","294"
+"PlayerObject","0xc08","8","8","0","3","True","294"
+"PlayerObject","0xc18","8","5","0","5","True","294"
+"PlayerObject","0xc20","8","20","0","7","True","294"
+"PlayerObject","0xc28","8","4","0","4","True","294"
+"PlayerObject","0xc34","4","1","1","2","True","294"
+"PlayerObject","0xc38","1","1","0","1","False","294"
+"PlayerObject","0xc39","1","1","0","1","False","294"
+"PlayerObject","0xc3a","1","1","0","1","False","294"
+"PlayerObject","0xc3c","1","2","0","1","False","294"
+"PlayerObject","0xc3e","1","1","0","1","False","294"

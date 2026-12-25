@@ -16,6 +16,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_jump_accounting.cpp
   src/gameplay/flying_gravity_flip.cpp
   src/gameplay/player_object_update_jump_variables.cpp
+  src/gameplay/player_object_ground_reference.cpp
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp
   src/gameplay/player_boundary_collision.cpp
@@ -75,6 +76,7 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_jump_accounting_tests tests/gameplay/player_jump_accounting_tests.cpp)
   add_executable(falkana_flying_gravity_flip_tests tests/gameplay/flying_gravity_flip_tests.cpp)
   add_executable(falkana_player_object_update_jump_variables_tests tests/gameplay/player_object_update_jump_variables_tests.cpp)
+  add_executable(falkana_player_object_ground_reference_tests tests/gameplay/player_object_ground_reference_tests.cpp)
   target_link_libraries(falkana_player_jump_velocity_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_jump_velocity_tests COMMAND falkana_player_jump_velocity_tests)
   target_link_libraries(falkana_player_jump_activation_tests PRIVATE falkana_gameplay)
@@ -83,8 +85,10 @@ if(FALKANA_BUILD_TESTS)
   add_test(NAME falkana_player_jump_accounting_tests COMMAND falkana_player_jump_accounting_tests)
   target_link_libraries(falkana_flying_gravity_flip_tests PRIVATE falkana_gameplay)
   target_link_libraries(falkana_player_object_update_jump_variables_tests PRIVATE falkana_gameplay)
+  target_link_libraries(falkana_player_object_ground_reference_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_flying_gravity_flip_tests COMMAND falkana_flying_gravity_flip_tests)
   add_test(NAME falkana_player_object_update_jump_variables_tests COMMAND falkana_player_object_update_jump_variables_tests)
+  add_test(NAME falkana_player_object_ground_reference_tests COMMAND falkana_player_object_ground_reference_tests)
   target_link_libraries(falkana_player_fall_predicates_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_fall_predicates_tests COMMAND falkana_player_fall_predicates_tests)
 
@@ -140,6 +144,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_player_jump_accounting_tests
       falkana_flying_gravity_flip_tests
       falkana_player_object_update_jump_variables_tests
+      falkana_player_object_ground_reference_tests
       falkana_player_modifiers_tests
       falkana_ground_object_state_tests
       falkana_player_boundary_collision_tests

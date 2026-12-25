@@ -64,13 +64,13 @@ jobs:
           ELF_FILE="$(find prior-analysis -type f -name 'libcocos2dcpp.so' -print -quit)"
           test -n "$ELF_FILE"
           python3 falkana/tools/reconstruction/disassemble_android64_lifecycle_access.py \
-            full-layout-evidence "$ELF_FILE" raw-lifecycle-evidence 0x100000
-          cp raw-lifecycle-evidence/android64_raw_lifecycle_member_access.csv \
-            falkana/research/reconstruction/generated/android64_raw_lifecycle_member_access.csv
-          cp raw-lifecycle-evidence/android64_raw_lifecycle_functions.csv \
-            falkana/research/reconstruction/generated/android64_raw_lifecycle_functions.csv
-          cp raw-lifecycle-evidence/ANDROID64_RAW_LIFECYCLE_ACCESS_SUMMARY.txt \
-            falkana/research/reconstruction/generated/ANDROID64_RAW_LIFECYCLE_ACCESS_SUMMARY.txt
+            "$LIB_DIR" full-layout-evidence "$ELF_FILE" raw-gameplay-evidence 0x100000
+          cp raw-gameplay-evidence/android64_raw_gameplay_member_access.csv \
+            falkana/research/reconstruction/generated/android64_raw_gameplay_member_access.csv
+          cp raw-gameplay-evidence/android64_raw_gameplay_functions.csv \
+            falkana/research/reconstruction/generated/android64_raw_gameplay_functions.csv
+          cp raw-gameplay-evidence/ANDROID64_RAW_GAMEPLAY_ACCESS_SUMMARY.txt \
+            falkana/research/reconstruction/generated/ANDROID64_RAW_GAMEPLAY_ACCESS_SUMMARY.txt
 
       - name: Publish full-library evidence into Falkana-GD
         run: |
@@ -97,6 +97,6 @@ jobs:
           name: falkana-android64-full-class-layout-evidence
           path: |
             full-layout-evidence/
-            raw-lifecycle-evidence/
+            raw-gameplay-evidence/
           if-no-files-found: error
           retention-days: 90

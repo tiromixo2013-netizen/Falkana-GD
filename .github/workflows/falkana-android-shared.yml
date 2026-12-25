@@ -8,6 +8,7 @@ on:
     paths:
       - 'CMakeLists.txt'
       - 'include/falkana/gameplay/**'
+      - 'include/falkana/compat/**'
       - 'src/gameplay/**'
       - 'android-integration/**'
       - '.github/workflows/falkana-android-shared.yml'

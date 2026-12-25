@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.22)
+project(FalkanaAndroidIntegration LANGUAGES C CXX)
+
+set(FALKANA_BUILD_TESTS OFF CACHE BOOL "Disable host-only tests in Android build" FORCE)
+set(AX_BUILD_TESTS OFF CACHE BOOL "Disable Axmol test applications" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+set(AXMOL_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../axmol" CACHE PATH "Pinned Axmol source tree")
+if(NOT EXISTS "${AXMOL_SOURCE_DIR}/CMakeLists.txt")
+  message(FATAL_ERROR "Pinned Axmol source tree is missing: ${AXMOL_SOURCE_DIR}")
+endif()
+
+add_subdirectory("${AXMOL_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/axmol-engine")
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/.." "${CMAKE_BINARY_DIR}/falkana-gameplay")
+
+if(NOT TARGET axmol)
+  message(FATAL_ERROR "Axmol CMake target 'axmol' was not created")
+endif()
+if(NOT TARGET falkana_gameplay)
+  message(FATAL_ERROR "Falkana gameplay core target was not created")
+endif()
+
+add_library(falkana SHARED src/android/jni_bridge.cpp)
+target_compile_features(falkana PRIVATE cxx_std_17)
+target_link_libraries(falkana PRIVATE falkana_gameplay axmol android log)
+target_link_options(falkana PRIVATE "-Wl,--no-undefined")
+set_target_properties(falkana PROPERTIES
+  OUTPUT_NAME falkana
+  POSITION_INDEPENDENT_CODE ON
+  CXX_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN YES
+)

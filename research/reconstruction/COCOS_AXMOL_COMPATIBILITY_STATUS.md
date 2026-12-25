@@ -36,7 +36,7 @@ Target ABI: Android `arm64-v8a`
 - Child enumeration as an owning `std::vector<CCNode*>` snapshot, not a fake `CCArray*`.
 - Child removal, remove-by-tag, remove-all-with-cleanup, and remove-from-parent cleanup calls.
 
-The Android compile probe now calls these adapters and uses Axmol's `CCNode::create()` factory. This is a compile/API probe, not a runtime scene-graph behavior test. No existing Geometry Dash call sites have yet been globally rewritten to use these adapters.
+The Android compile probe now calls these adapters and uses Axmol's `CCNode::create()` factory. Additional transform/property adapters cover position, uniform/nonuniform scale, rotation, anchor point, content size, visibility, opacity, and cascade-opacity state. These are thin source-level calls to Axmol methods; they do not claim pixel-identical transform or lifecycle behavior. This is a compile/API probe, not a runtime scene-graph behavior test. No existing Geometry Dash call sites have yet been globally rewritten to use these adapters.
 
 ## Semantic gaps — intentionally not hidden
 
@@ -53,7 +53,7 @@ A C++ type alias does not make two engine APIs behaviorally or ABI compatible:
 ## Next implementation order
 
 1. Inventory actual recovered Geometry Dash call sites against the 2.2081 Broma declarations and Android Ghidra references.
-2. Extend CCNode transform and child APIs only where call-site evidence requires them; add runtime tests for child order, transforms, and cleanup.
+2. Verify the expanded CCNode transform/property adapters against pinned Axmol headers in Android CI, then add runtime tests for child order, transforms, and cleanup. Extend further only where recovered call-site evidence requires it.
 3. Implement Sprite/frame/texture and Label/animation adapters.
 4. Implement Android input/event routing, scheduler, and resource lifetime.
 5. Connect recovered Geometry Dash scene/layer entry points and package the Android APK.

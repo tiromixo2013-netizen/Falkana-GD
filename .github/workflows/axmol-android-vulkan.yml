@@ -104,35 +104,21 @@ jobs:
           LIB="build-axmol-android-arm64/engine/lib/libaxmol.a"
           test -s "$LIB"
           NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          mkdir -p axmol-build-output /tmp/axmol-archive-check
+          mkdir -p axmol-build-output
           "$NDK_BIN/llvm-ar" t "$LIB" > axmol-build-output/archive-members.txt
           echo "Archive members: $(wc -l < axmol-build-output/archive-members.txt)"
-          cd /tmp/axmol-archive-check
-          "$NDK_BIN/llvm-ar" x "$GITHUB_WORKSPACE/$LIB"
-          extracted="$(find . -type f | wc -l)"
-          echo "Extracted files: $extracted"
-          test "$extracted" -gt 0
-          found=0
-          while IFS= read -r -d '' object; do
-            header="$("$NDK_BIN/llvm-readelf" -h "$object" 2>/dev/null || true)"
-            if grep -q 'Machine:.*AArch64' <<< "$header"; then
-              echo "$header" | grep -E 'Class:|Machine:'
-              echo "Verified ARM64 object: $object"
-              found=1
-              break
-            fi
-          done < <(find . -type f -print0)
-          if [ "$found" -ne 1 ]; then
-            echo "No AArch64 ELF object found in extracted archive. First archive members:"
-            head -30 "$GITHUB_WORKSPACE/axmol-build-output/archive-members.txt"
-            echo "First extracted file headers:"
-            find . -type f | head -5 | while read -r file; do
-              echo "FILE=$file"
-              "$NDK_BIN/llvm-readelf" -h "$file" 2>&1 | head -20 || true
-            done
+          test -s axmol-build-output/archive-members.txt
+
+          # llvm-readelf understands regular archive containers and inspects
+          # their ELF members without depending on archive extraction names.
+          "$NDK_BIN/llvm-readelf" --file-header "$LIB" > axmol-build-output/elf-headers.txt
+          if ! grep -q 'Machine:.*AArch64' axmol-build-output/elf-headers.txt; then
+            echo "No AArch64 ELF member found in libaxmol.a."
+            grep -E 'File:|Class:|Machine:' axmol-build-output/elf-headers.txt | head -80 || true
             exit 1
           fi
-          cd "$GITHUB_WORKSPACE"
+          grep -E 'File:|Class:|Machine:' axmol-build-output/elf-headers.txt | head -24
+
           grep -q '^AX_RENDER_API:STRING=vk$' build-axmol-android-arm64/CMakeCache.txt
           grep -q '^AX_ENABLE_VK:BOOL=1$' build-axmol-android-arm64/CMakeCache.txt
           grep -q '^AX_ENABLE_GL:BOOL=0$' build-axmol-android-arm64/CMakeCache.txt

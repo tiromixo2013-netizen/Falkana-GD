@@ -96,3 +96,15 @@ Successful CI run: [51823763499](https://github.com/tiromixo2013-netizen/Falkana
 - Example: `GJBaseGameLayer::playerTouchedObject(GJBaseGameLayer*, PlayerObject*, GameObject*)` → ELF VA `0x008877E0`.
 
 The workflow is being extended to commit the generated prototype header and its evidence CSV into Falkana's source tree. These are ABI prototype references only: they do not supply method bodies, object layouts, or a working GD runtime. Exact offsets and layouts remain a separate reconstruction task.
+
+
+### Generated source files published
+
+The publishing workflow completed successfully in [run 51823861122](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51823861122). It committed the generated files to the branch in commit `c8b8bc4`:
+
+- `include/falkana/recovered/android64_verified_api.hpp` — 769 callable prototype aliases with original-library ELF VA metadata.
+- `research/reconstruction/generated/android64_prototype_evidence.csv` — full evidence rows for the 1,318 Android-linked core declarations inspected.
+
+The generated header passed the C++17 syntax-only compile in CI. Artifact: [geode-ghidra-cross-reference-2.2081](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51823861122/artifacts/17863910640).
+
+These aliases are not yet used to call the original library and are not a replacement implementation. Next, validate object member offsets/layouts from Android constructors, destructors, vtables, and raw ARM64 accesses, then implement the selected method bodies against Axmol.

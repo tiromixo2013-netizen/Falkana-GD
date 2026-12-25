@@ -117,4 +117,13 @@ Raw instructions at Ghidra 0x00734D10–0x00734E20 (ELF 0x00634D10–0x00634E20)
 - Added PlayerNonFlyingJumpVelocityInput and PlayerJumpVelocityMath::addNonFlyingBaseDelta to reproduce this register setup and float operation order. The constants are named kNonFlyingJumpBaseScale and kNonFlyingJumpBranchScale.
 - Tests compare the C++ result to an independently written instruction-order expression for default speed, a non-unit +0xB54 speed multiplier, and flipped gravity.
 
-Boundary: this function implements only the arithmetic after the original control flow has selected this non-flying path. It does not yet reproduce the eligibility gates at 0x00734D5C–0x00734DF4, the preceding playerIsFallingBugged / +0xA70−+0x9E8 time gate, or the later clamp/rotation/event branches. CI run #121 is required to validate this addition before calling it verified.
+Boundary: this function implements only the arithmetic after the original control flow has selected this non-flying path. It does not yet reproduce the eligibility gates at 0x00734D5C–0x00734DF4, the preceding playerIsFallingBugged / +0xA70−+0x9E8 time gate, or the later clamp/rotation/event branches. CI run #122 (ID 51774864979) verified this addition: Clang-Tidy completed for 30 translation units, all targets built, and CTest passed 15/15.
+
+
+## Non-flipped velocity clamp continuation
+
+- At Ghidra 0x00734E24–0x00734E48 (ELF 0x00634E24–0x00634E48), the code loads the double at +0x978 and compares it against the exact double -15.0.
+- If the value is below -15.0, it calls setYVelocity with -15.0 and reason/tag 5. If the value is not below -15.0, it leaves the already-quantized value unchanged.
+- The following rotation gate calls playerIsFalling(-0.25f). Rotation action 0x007255F8 is invoked only if the returned predicate is true and all observed byte gates are clear: +0x993, +0x996, +0x995, +0x708, +0x988, +0x648; when +0xB40 is set, +0x9E4 must also be clear. It then calls runRotateAction with arguments (1, 12).
+- Added clampNonFlippedBaseVelocity as a pure C++ slice. It preserves the no-op path above the threshold and reuses the recovered setYVelocity quantizer only on the below-threshold path.
+- CI #124 (run ID 51775051360) is validating the clamp and its regression tests. The rotation gate itself remains unported until the byte fields are independently named and represented in a typed state structure.

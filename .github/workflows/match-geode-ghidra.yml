@@ -8,6 +8,8 @@ on:
     paths:
       - 'tools/reconstruction/match_geode_bindings.py'
       - 'tools/reconstruction/generate_verified_android_api.py'
+      - 'tools/reconstruction/extract_android64_member_access.py'
+      - 'research/reconstruction/original-gameplay-core.decompiled.c'
       - 'research/reconstruction/gameplay-class-function-index.tsv'
       - '.github/workflows/match-geode-ghidra.yml'
 
@@ -83,12 +85,18 @@ jobs:
               if row['match_status'] == 'type-exact-unique':
                   print(f"{row['class']}::{row['method']} -> ELF {row['elf_va']} [{row['decompile_status']}] callable={row['callable_typedef_supported']}")
           PY
+          echo "----- Android ARM64 member-access evidence -----"
+          python3 falkana/tools/reconstruction/extract_android64_member_access.py \
+            falkana/research/reconstruction/original-gameplay-core.decompiled.c geode-ghidra-match
+          cat geode-ghidra-match/ANDROID64_MEMBER_ACCESS_SUMMARY.txt
           mkdir -p falkana/include/falkana/recovered falkana/research/reconstruction/generated
           cp geode-ghidra-match/android64_verified_api.hpp falkana/include/falkana/recovered/android64_verified_api.hpp
           cp geode-ghidra-match/android64_prototype_evidence.csv falkana/research/reconstruction/generated/android64_prototype_evidence.csv
+          cp geode-ghidra-match/android64_member_access_evidence.csv falkana/research/reconstruction/generated/android64_member_access_evidence.csv
+          cp geode-ghidra-match/ANDROID64_MEMBER_ACCESS_SUMMARY.txt falkana/research/reconstruction/generated/ANDROID64_MEMBER_ACCESS_SUMMARY.txt
           git -C falkana config user.name "github-actions[bot]"
           git -C falkana config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C falkana add include/falkana/recovered/android64_verified_api.hpp research/reconstruction/generated/android64_prototype_evidence.csv
+          git -C falkana add include/falkana/recovered/android64_verified_api.hpp research/reconstruction/generated/android64_prototype_evidence.csv research/reconstruction/generated/android64_member_access_evidence.csv research/reconstruction/generated/ANDROID64_MEMBER_ACCESS_SUMMARY.txt
           if ! git -C falkana diff --cached --quiet; then
             git -C falkana commit -m "Generate verified Android ARM64 gameplay prototypes"
             git -C falkana push origin HEAD:toolchain/reverse-engineering-lab

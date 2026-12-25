@@ -182,6 +182,9 @@ def main():
 
     write_csv(out/"class_coverage.csv",class_rows,
         ["class","iarte_header","iarte_cpp","ghidra_functions","geode_method_declarations","geode_member_declarations","coverage"])
+    missing=[r for r in method_rows if r["status"]=="missing-ghidra-match"]
+    write_csv(out/"missing_ghidra_candidates.csv",missing,
+        ["class","method","iArtie_or_Broma","ghidra_candidate_count","ghidra_entries","broma_elf_va","broma_match_status","broma_signature","match_confidence","status","evidence"])
     write_csv(out/"function_coverage.csv",method_rows,
         ["class","method","iArtie_or_Broma","ghidra_candidate_count","ghidra_entries","broma_elf_va","broma_match_status","broma_signature","match_confidence","status","evidence"])
     write_csv(out/"targeted_extraction_candidates.csv",targeted,
@@ -196,7 +199,7 @@ def main():
         "geode_member_rows":len(bm),"classes_with_ghidra_functions":sum(bool(gh_by_class.get(k)) for k in all_class_keys),
         "expected_method_rows":len(method_rows),
         "candidate_found":sum(x["status"]=="candidate-found" for x in method_rows),
-        "missing_method_name_matches":sum(x["status"]=="missing-ghidra-match" for x in method_rows),
+        "missing_method_name_matches":len(missing),
         "ambiguous_method_name_matches":sum(x["status"]=="ambiguous-ghidra-overload" for x in method_rows),
         "targeted_redecompile_candidates":len(targeted),
         "unclassified_ghidra_class_methods":len(unknown),

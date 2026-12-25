@@ -14,12 +14,12 @@ void PlayerCollisionContacts::updateTop(
     const double previous = state.topCoordinate;
     if (previous == 0.0) {
         state.topCoordinate = contact.coordinate;
-    } else if (state.gravitySign >= 0.0) {
+    } else if (!state.invertedGravityFlag) {
         state.topCoordinate = std::min(previous, contact.coordinate);
     } else {
         state.topCoordinate = std::max(previous, contact.coordinate);
     }
-    if (contact.objectId != 0U && callbacks.storeCollision) {
+    if (contact.objectCollisionFlag && callbacks.storeCollision) {
         callbacks.storeCollision(0U);
     }
 }
@@ -46,7 +46,7 @@ void PlayerCollisionContacts::updateLeft(
     const double previous = state.leftCoordinate;
     state.leftCoordinate = previous != 0.0 && contact.coordinate <= previous
         ? previous : contact.coordinate;
-    if (contact.objectId != 0U) {
+    if (contact.objectCollisionFlag) {
         if (callbacks.storeCollision) callbacks.storeCollision(2U);
         state.leftObjectId = contact.objectId;
         state.rightObjectId = 0U;
@@ -73,16 +73,16 @@ void PlayerCollisionContacts::update(
     const double halfHeight = static_cast<double>(state.collisionBoxSize.y) * 0.5;
     switch (direction) {
     case PlayerCollisionDirection::Top:
-        updateTop(state, {state.position.y + halfHeight * state.gravitySign, objectId}, callbacks);
+        updateTop(state, {state.position.y + halfHeight * state.gravitySign, objectId, false}, callbacks);
         break;
     case PlayerCollisionDirection::Bottom:
-        updateBottom(state, {state.position.y - halfHeight * state.gravitySign, objectId}, callbacks);
+        updateBottom(state, {state.position.y - halfHeight * state.gravitySign, objectId, false}, callbacks);
         break;
     case PlayerCollisionDirection::Left:
-        updateLeft(state, {state.position.x - halfWidth, objectId}, callbacks);
+        updateLeft(state, {state.position.x - halfWidth, objectId, false}, callbacks);
         break;
     case PlayerCollisionDirection::Right:
-        updateRight(state, {state.position.x + halfWidth, objectId}, callbacks);
+        updateRight(state, {state.position.x + halfWidth, objectId, false}, callbacks);
         break;
     }
 }

@@ -1,0 +1,83 @@
+name: Recover full Android ARM64 class-layout evidence
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - ".github/workflows/extract-full-class-layout.yml"
+      - "tools/reconstruction/extract_full_library_member_access.py"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Configure Falkana SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout Falkana-GD
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+          path: falkana
+
+      - name: Restore upstream Git object format
+        run: git config --global --unset init.defaultObjectFormat
+
+      - name: Download prior complete Ghidra analysis artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: falkana-gd-apk-analysis-51678545484
+          path: prior-analysis
+          repository: \${{ github.repository }}
+          run-id: 51678545484
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract full-library member and lifecycle evidence
+        run: |
+          set -euo pipefail
+          LIB_DIR="$(find prior-analysis -type d -path '*/Ghidra-Decompilation/libcocos2dcpp' -print -quit)"
+          test -n "$LIB_DIR"
+          test -s "$LIB_DIR/functions.csv"
+          test -d "$LIB_DIR/decompiled"
+          echo "Using Ghidra export: $LIB_DIR"
+          echo "Decompiled C files: $(find "$LIB_DIR/decompiled" -type f -name '*.c' | wc -l)"
+          python3 falkana/tools/reconstruction/extract_full_library_member_access.py \
+            "$LIB_DIR" full-layout-evidence
+          mkdir -p falkana/research/reconstruction/generated
+          cp full-layout-evidence/android64_full_library_member_access.csv \
+            falkana/research/reconstruction/generated/android64_full_library_member_access.csv
+          cp full-layout-evidence/android64_class_lifecycle_functions.csv \
+            falkana/research/reconstruction/generated/android64_class_lifecycle_functions.csv
+          cp full-layout-evidence/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt \
+            falkana/research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt
+
+      - name: Publish full-library evidence into Falkana-GD
+        run: |
+          set -euo pipefail
+          git -C falkana config user.name "github-actions[bot]"
+          git -C falkana config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C falkana add \
+            research/reconstruction/generated/android64_full_library_member_access.csv \
+            research/reconstruction/generated/android64_class_lifecycle_functions.csv \
+            research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt
+          if ! git -C falkana diff --cached --quiet; then
+            git -C falkana commit -m "Add full-library Android class layout evidence"
+            git -C falkana push origin HEAD:toolchain/reverse-engineering-lab
+          else
+            echo "Full-library evidence is already current."
+          fi
+
+      - name: Upload full-library evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-android64-full-class-layout-evidence
+          path: full-layout-evidence/
+          if-no-files-found: error
+          retention-days: 90

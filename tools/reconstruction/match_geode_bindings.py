@@ -171,5 +171,5 @@ summary = [
     "Validate prototype, platform, ELF address, class layout and calling convention against the exact 2.2081 ARM64 binary.",
     "Do not reinterpret PAD android64 values as function addresses."
 ]
-(out_dir / "MATCH_SUMMARY.txt").write_text("\\n".join(summary) + "\\n", encoding="utf-8")
-print("\\n".join(summary))
+(out_dir / "MATCH_SUMMARY.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
+print("\n".join(summary))

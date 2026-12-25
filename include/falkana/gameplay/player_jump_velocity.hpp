@@ -1,6 +1,7 @@
 #pragma once
 
 #include "falkana/gameplay/gameplay_constants.hpp"
+#include "falkana/gameplay/player_fall_predicates.hpp"
 
 namespace falkana::gameplay {
 
@@ -17,6 +18,20 @@ struct PlayerNonFlyingJumpVelocityInput {
     float speedMultiplier{1.0F}; // PlayerObject +0xB54
     float frameDelta{};          // incoming updateJump S11
     bool gravityFlipped{};       // PlayerObject +0x997 / flipMod()
+};
+
+// Raw byte gates retain their original offsets until semantic names are proven.
+struct NonFlyingRotationGateState {
+    double verticalVelocity{};
+    bool gravityFlipped{}; // +0x997
+    bool flag993{};
+    bool flag996{};
+    bool flag995{};
+    bool flag708{};
+    bool flag988{};
+    bool flag648{};
+    bool flagB40{};
+    bool flag9E4{};
 };
 
 class PlayerJumpVelocityMath {
@@ -40,6 +55,11 @@ public:
     static double clampNonFlippedBaseVelocity(
         double currentVerticalVelocity,
         double precisionScale = kPlayerVelocityPrecisionScale);
+
+    // Exact byte-gate sequence after playerIsFalling(-0.25f) at 0x00734E4C.
+    // A true result means the caller should invoke runRotateAction(1, 12).
+    static bool shouldRunNonFlyingRotation(
+        const NonFlyingRotationGateState& state) noexcept;
 };
 
 } // namespace falkana::gameplay

@@ -176,3 +176,6 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Added PlayerMoveDeltaMath with raw-offset input flags and regression tests. This is only the entry delta prefix; no full horizontal movement parity is claimed.
 - Added PLAYER_MOVE_RECONSTRUCTION.md with the call graph, field inventory, control-flow regions, and explicit remaining work.
 - CI for this addition is pending.
+
+
+- Additional cross-routine evidence: `PlayerObject::getCurrentXVelocity()` at ELF 0x00622B1C returns stored double +0xAC8 when +0xB40 is set; otherwise it returns double(float(+0x9CC)) * double(+0x798). Added this selector to PlayerMoveDeltaMath and tests. The +0xB40 field's broader meaning remains unassigned.

@@ -5,11 +5,20 @@
 // emulate Cocos ownership, autorelease pools, selectors, or legacy method APIs.
 
 #include <axmol/base/Director.h>
+#include <axmol/base/Object.h>
 #include <axmol/math/Rect.h>
 #include <axmol/math/Vec2.h>
 #include <axmol/scene/Node.h>
 #include <axmol/scene/Scene.h>
 #include <axmol/2d/Sprite.h>
+#include <axmol/2d/Layer.h>
+#include <axmol/2d/MenuItem.h>
+#include <axmol/2d/Action.h>
+#include <axmol/2d/ActionInterval.h>
+#include <axmol/2d/Animation.h>
+#include <axmol/2d/Label.h>
+#include <axmol/2d/ProgressTimer.h>
+#include <axmol/2d/DrawNode.h>
 
 namespace cocos2d {
 
@@ -17,7 +26,16 @@ namespace cocos2d {
 using CCPoint = ax::Vec2;
 using CCSize = ax::Size;
 using CCRect = ax::Rect;
+using CCObject = ax::Object;
 using CCNode = ax::Node;
+using CCLayer = ax::Layer;
+using CCMenuItem = ax::MenuItem;
+using CCAction = ax::Action;
+using CCActionInterval = ax::ActionInterval;
+using CCAnimation = ax::Animation;
+using CCLabel = ax::Label;
+using CCProgressTimer = ax::ProgressTimer;
+using CCDrawNode = ax::DrawNode;
 using CCScene = ax::Scene;
 using CCSprite = ax::Sprite;
 using CCDirector = ax::Director;

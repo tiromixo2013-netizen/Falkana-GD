@@ -226,6 +226,16 @@ jobs:
             fi
             "$ANALYZE" /tmp/ghidra-project "$name" "${script_args[@]}"
             test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
+            if [ "$name" = "libcocos2dcpp" ]; then
+              # Dedicated headless session ensures target script args and outputs are verified.
+              target_out="$out/timing"
+              mkdir -p "$target_out"
+              "$ANALYZE" /tmp/ghidra-targeted-project GD2081TimingTarget -import "$library" -overwrite -analysisTimeoutPerFile 3600 -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" -postScript "ExportTargetedTimingFunction" "$target_out" "getModifiedDelta" "00966168"
+              test -s "$target_out/0x00966168_getModifiedDelta.c" || { echo "Targeted getModifiedDelta decompilation output is missing."; exit 1; }
+              test -s "$target_out/0x00966168_getModifiedDelta.asm.txt" || { echo "Targeted getModifiedDelta assembly output is missing."; exit 1; }
+              test -s "$target_out/0x00966168_getModifiedDelta.xrefs.txt" || { echo "Targeted getModifiedDelta references output is missing."; exit 1; }
+              echo "Verified targeted getModifiedDelta C, ARM64 assembly and xrefs exports."
+            fi
             if [ "$DECOMPILE_ALL" = "true" ]; then
               test -d "$out/decompiled" || { echo "Missing decompiled output directory for $name."; exit 1; }
               decompiled_count="$(find "$out/decompiled" -type f -name '*.c' | wc -l)"

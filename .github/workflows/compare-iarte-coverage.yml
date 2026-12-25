@@ -1,6 +1,13 @@
 name: iArtie Geode Ghidra Coverage
 
 on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - ".github/workflows/compare-iarte-coverage.yml"
+      - "tools/reconstruction/compare_iarte_geode_ghidra.py"
+      - "tools/ghidra/ExportTargetedFunctionBatch.java"
   workflow_dispatch:
     inputs:
       ghidra_run_id:

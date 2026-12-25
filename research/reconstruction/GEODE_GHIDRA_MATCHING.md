@@ -188,7 +188,7 @@ Successful run:
 Measured results:
 - 1,357 target-class functions selected and successfully disassembled.
 - 214,986 ARM64 instructions decoded.
-- 2,291 distinct direct `this)-relative class/offset/access-width observations.
+- 2,291 distinct direct `this-relative class/offset/access-width observations.
 - 1,315 raw observations have a matching class/offset/width in the independent decompiler evidence.
 - Zero mapping or disassembly errors.
 
@@ -206,4 +206,4 @@ Generated files now committed:
 - `research/reconstruction/generated/android64_raw_gameplay_functions.csv`
 - `research/reconstruction/generated/ANDROID64_RAW_GAMEPLAY_ACCESS_SUMMARY.txt`
 
-The scanner is intentionally conservative: it attributes direct accesses through the tracked `this) pointer and its simple aliases. It does not infer fields reached through other object pointers or virtual helper calls. A raw width of 8 bytes alone does not distinguish a pointer from a double, and base-class/subobject offsets must be separated before generating final C++ class definitions. The next step is to cross-reference these observations with Broma member declarations, constructor initialization, vtable/subobject stores, and access patterns before emitting typed layout headers.
+The scanner is intentionally conservative: it attributes direct accesses through the tracked `this pointer and its simple aliases. It does not infer fields reached through other object pointers or virtual helper calls. A raw width of 8 bytes alone does not distinguish a pointer from a double, and base-class/subobject offsets must be separated before generating final C++ class definitions. The next step is to cross-reference these observations with Broma member declarations, constructor initialization, vtable/subobject stores, and access patterns before emitting typed layout headers.

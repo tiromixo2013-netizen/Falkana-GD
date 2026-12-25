@@ -1,4 +1,5 @@
 #include "falkana/compat/cocos2d_math.hpp"
+#include "falkana/compat/cocos2d_node_compat.hpp"
 
 #include <type_traits>
 
@@ -42,5 +43,18 @@ void cocos2dTypeFacadeCompileProbe() noexcept {
     (void)cocos2d::CCSizeMake(10.0f, 20.0f);
     (void)cocos2d::CCRectMake(0.0f, 0.0f, 10.0f, 20.0f);
     (void)cocos2d::CCPointFromString("{1.0, 2.0}");
+
+    cocos2d::CCNode parent;
+    cocos2d::CCNode child;
+    parent.addChild(&child, 3, 77);
+    cocos2d::compat::setZOrder(child, 4);
+    (void)cocos2d::compat::getZOrder(child);
+    (void)cocos2d::compat::getChildrenSnapshot(parent);
+    (void)cocos2d::compat::getChildrenCount(parent);
+    (void)cocos2d::compat::getChildByTag(parent, 77);
+    cocos2d::compat::removeChild(parent, &child, false);
+    cocos2d::compat::removeChildByTag(parent, 77, true);
+    cocos2d::compat::removeAllChildrenWithCleanup(parent, true);
+    cocos2d::compat::removeFromParentAndCleanup(child, false);
 }
 }

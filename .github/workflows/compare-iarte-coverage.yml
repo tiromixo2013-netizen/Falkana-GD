@@ -29,6 +29,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout reconstruction tools and Geode declarations
         uses: actions/checkout@v4
         with:

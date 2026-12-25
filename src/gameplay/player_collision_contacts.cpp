@@ -79,10 +79,10 @@ void PlayerCollisionContacts::update(
         updateBottom(state, {state.position.y - halfHeight * state.gravitySign, objectId, objectId != 0U}, callbacks);
         break;
     case PlayerCollisionDirection::Left:
-        updateLeft(state, {state.position.x - halfWidth, objectId, false}, callbacks);
+        updateLeft(state, {state.position.x - halfWidth, objectId, objectId != 0U}, callbacks);
         break;
     case PlayerCollisionDirection::Right:
-        updateRight(state, {state.position.x + halfWidth, objectId, false}, callbacks);
+        updateRight(state, {state.position.x + halfWidth, objectId, objectId != 0U}, callbacks);
         break;
     }
 }

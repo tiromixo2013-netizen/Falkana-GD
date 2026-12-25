@@ -111,7 +111,14 @@ def main():
                                 continue
                             base_offset = aliases[base]
                             disp = int(op.mem.disp)
-                            width = operand_width(insn, ops, 0)
+                            if mnemonic.endswith("b"):
+                                width = 1
+                            elif mnemonic.endswith("h"):
+                                width = 2
+                            elif mnemonic.startswith("ldrsw"):
+                                width = 4
+                            else:
+                                width = operand_width(insn, ops, 0)
                             pair = mnemonic.startswith(("ldp", "stp", "ldnp", "stnp"))
                             slots = 2 if pair else 1
                             for slot in range(slots):

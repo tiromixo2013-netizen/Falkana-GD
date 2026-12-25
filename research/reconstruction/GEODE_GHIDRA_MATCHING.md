@@ -79,3 +79,20 @@ Selected same-arity candidates from the report:
 - `PlayLayer::incrementJumps` → `0x006D0AA4` (ELF VA `0x005D0AA4`).
 
 Important: some same-name matches fall back to name-only when Ghidra does not expose a recoverable owner. The workflow now labels `match_kind` in the focused output; only class+name matches are candidates for class-specific declarations, and even those still require type/layout validation. The next implementation slice is to validate the PlayerObject and collision prototypes against raw ARM64 disassembly, then generate narrow Falkana-owned headers and compile them against the Axmol compatibility facade.
+
+
+## Exact Android ARM64 prototype recovery
+
+The generator `tools/reconstruction/generate_verified_android_api.py` now reads the Android-linked Broma declarations (including `depends(...)` annotations) and compares normalized parameter types against Ghidra's ARM64 function prototypes. It only accepts a unique exact class/name/parameter-type match. It deliberately does not infer return types from Ghidra's often-undefined decompiler type, and it excludes unsupported aggregate-by-value signatures from callable typedef generation.
+
+Successful CI run: [51823763499](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51823763499), artifact [17862029864](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51823763499/artifacts/17862029864).
+
+- Android-linked core declarations inspected: 1,318.
+- Unique exact parameter-type matches: 956.
+- Callable scalar/class-pointer prototype aliases emitted: 769.
+- Generated header passed a C++17 syntax-only compile.
+- Example: `PlayerObject::updateMove(PlayerObject*, float)` → ELF VA `0x0062B290`.
+- Example: `GJBaseGameLayer::checkCollisions(GJBaseGameLayer*, PlayerObject*, float, bool)` → ELF VA `0x00894970`.
+- Example: `GJBaseGameLayer::playerTouchedObject(GJBaseGameLayer*, PlayerObject*, GameObject*)` → ELF VA `0x008877E0`.
+
+The workflow is being extended to commit the generated prototype header and its evidence CSV into Falkana's source tree. These are ABI prototype references only: they do not supply method bodies, object layouts, or a working GD runtime. Exact offsets and layouts remain a separate reconstruction task.

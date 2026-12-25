@@ -26,6 +26,9 @@ add_library(falkana_gameplay STATIC
   src/gameplay/game_layer_simulation_runner.cpp
 )
 target_include_directories(falkana_gameplay PUBLIC include)
+# The gameplay core is intended to be linked into the Android shared library.
+# Keep its static objects position-independent for ELF .so linkage.
+set_target_properties(falkana_gameplay PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(falkana_gameplay PUBLIC cxx_std_17)
 target_compile_options(falkana_gameplay PRIVATE -Wall -Wextra -Wpedantic)
 

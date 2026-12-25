@@ -1,0 +1,54 @@
+name: Falkana Batch Recovery Triage
+on:
+  workflow_dispatch:
+    inputs:
+      analysis_run_id:
+        description: Existing full Ghidra analysis run ID
+        required: true
+        default: "51678545484"
+        type: string
+  push:
+    branches: [toolchain/reverse-engineering-lab]
+    paths:
+      - tools/reconstruction/batch_recovery_triage.py
+      - .github/workflows/batch-recovery-triage.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  triage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Set Git object format for Falkana
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+      - name: Download prior Ghidra artifact
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          SOURCE_RUN: ${{ inputs.analysis_run_id || '51678545484' }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ghidra-input
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "falkana-gd-apk-analysis-$SOURCE_RUN" --dir /tmp/ghidra-input
+          (cd /tmp/ghidra-input && zip -qr /tmp/ghidra-existing.zip .)
+          unzip -l /tmp/ghidra-existing.zip | grep 'Ghidra-Decompilation/libcocos2dcpp/functions.csv'
+      - name: Generate deterministic queues
+        run: |
+          set -euo pipefail
+          python3 tools/reconstruction/batch_recovery_triage.py /tmp/ghidra-existing.zip --out batch-recovery-output --source-root src/gameplay
+          cat batch-recovery-output/summary.json
+          test -s batch-recovery-output/function_recovery_queue.csv
+          test -s batch-recovery-output/critical_gameplay_queue.csv
+      - name: Add report to job summary
+        if: always()
+        run: |
+          if [ -f batch-recovery-output/BATCH_RECOVERY_REPORT.md ]; then cat batch-recovery-output/BATCH_RECOVERY_REPORT.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: falkana-batch-recovery-triage
+          path: batch-recovery-output/
+          if-no-files-found: error
+          retention-days: 30

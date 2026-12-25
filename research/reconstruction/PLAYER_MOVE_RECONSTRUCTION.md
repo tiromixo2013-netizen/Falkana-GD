@@ -111,3 +111,32 @@ Added `PlayerReverseTransition` with explicit callbacks and regression tests for
 
 
 CI verification: run #154 (ID 51776761998) analyzed 40 C++ translation units, built all targets including `falkana_player_reverse_transition_tests`, and passed CTest 20/20. The same run still reported the separate, subsequently fixed Clang-Tidy warning in the earlier scalar `currentXVelocity` signature.
+
+
+## Reconstructed damping subpaths (instruction-level)
+
+Two independently gated paths use the same binary rate literal, but update different state:
+
+### Stored X-velocity damping
+
+At 0x0072BA74–0x0072BA9C:
+
+1. Negate the double rate literal at 0x0072C820 (0.2).
+2. Multiply by the current double value in the velocity register.
+3. Multiply by the incoming double frame delta.
+4. Select multiplier 0.15 when either byte +0xAF8 or +0xB28 is set; otherwise select 1.0.
+5. Use `FMADD` to add the scaled delta to the current value and store the result to +0xAC8.
+
+This is a multiplicative damping step, not a fixed subtraction: `v' = fma((-0.2 * v) * dt, multiplier, v)`. The implementation uses `std::fma` to preserve the ARM64 fused multiply-add's single-rounding behavior.
+
+### Acceleration accumulator damping
+
+At 0x0072B754–0x0072B798:
+
+1. Load float +0xAE4 and convert to double.
+2. Apply the same negative 0.2 rate and frame delta.
+3. Use multiplier 0.15 when +0xAF8 or +0xB28 is set; otherwise 1.0.
+4. Use `FMADD`, convert the result back to float, and store it to +0xAE4.
+5. If the absolute stored float is below 1.0, clear byte +0xAE0; otherwise leave the flag set.
+
+Added `PlayerMovementDamping` with separate velocity and float-accumulator APIs and regression tests for both multiplier branches and the +0xAE0 threshold. The module is deliberately limited to these exact arithmetic slices; it does not infer the preceding control-flow eligibility gates or claim full updateMove behavior.

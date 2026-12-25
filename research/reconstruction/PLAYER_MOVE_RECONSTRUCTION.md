@@ -80,3 +80,15 @@ These regions are address windows, not fully reconstructed source-level blocks. 
 - Not yet implemented: the complete +0xAC8 movement-value update, all mode-specific branches, state resets, reverse transitions, spider/ball/normal-mode behavior, rotation, animation selection, and virtual position/rotation calls.
 - Existing `PlayerUpdatePort` calls a supplied updateMove callback; it is orchestration only and does not implement this original routine.
 - No complete `updateMove` parity is claimed. Next work is to map the +0xAC8 arithmetic branches and their exact float/double constants, then model each mode branch separately and test against the ARM64 instruction order.
+
+
+## Cross-routine confirmation of horizontal velocity selection
+
+Decompilation of `PlayerObject::getCurrentXVelocity()` at Ghidra 0x00722B1C (ELF 0x00622B1C) confirms:
+
+- If byte `+0xB40` is clear, return `double(float(+0x9CC)) * double(+0x798)`.
+- If byte `+0xB40` is set, return the stored double at `+0xAC8`.
+
+The same stored `+0xAC8` value is written by `updatePlayerForce` when `+0xB40` is set; that routine also marks `+0xB64`. This cross-check supports calling +0xAC8 the stored X-velocity field, while the exact semantic name of +0xB40 remains intentionally open.
+
+Added `PlayerMoveDeltaMath::currentXVelocity` with tests for both branches. The entry delta helper and current-X-velocity selector are separate because updateMove's entry delta and the virtual velocity getter are related but not interchangeable.

@@ -29,15 +29,19 @@ int main() {
     assert(state.bottomCoordinate == 35.0);
     assert((stored == std::vector<std::uint8_t>{0U, 1U}));
 
-    PlayerCollisionContacts::update(state, PlayerCollisionDirection::Left, 43U, callbacks);
+    PlayerCollisionContacts::updateLeft(state, {90.0, 43U, true, 0x12345000U}, callbacks);
     assert(state.leftCoordinate == 90.0);
     assert(state.leftObjectId == 43U);
     assert(state.rightObjectId == 0U);
+    assert(state.leftObjectPointer == 0x12345000U);
+    assert(state.rightObjectPointer == 0U);
 
-    PlayerCollisionContacts::update(state, PlayerCollisionDirection::Right, 44U, callbacks);
+    PlayerCollisionContacts::updateRight(state, {110.0, 44U, true, 0xABCDEF00U}, callbacks);
     assert(state.rightCoordinate == 110.0);
     assert(state.rightObjectId == 44U);
     assert(state.leftObjectId == 0U);
+    assert(state.rightObjectPointer == 0xABCDEF00U);
+    assert(state.leftObjectPointer == 0U);
     assert((stored == std::vector<std::uint8_t>{0U, 1U, 2U, 3U}));
     assert((storedIds == std::vector<std::uint32_t>{41U, 42U, 43U, 44U}));
 

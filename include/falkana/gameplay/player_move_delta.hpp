@@ -14,6 +14,13 @@ struct PlayerMoveDeltaInput {
     bool flag990{};                // PlayerObject +0x990
 };
 
+struct PlayerCurrentXVelocityInput {
+    bool flagB40{};                // PlayerObject +0xB40
+    float timeModifier9CC{};       // PlayerObject +0x9CC (float)
+    double timeScale798{};         // PlayerObject +0x798 (double)
+    double storedVelocityAC8{};    // PlayerObject +0xAC8 (double)
+};
+
 struct PlayerMoveDeltaResult {
     double scaledDelta{};
     bool cosineModifierApplied{};
@@ -27,9 +34,7 @@ public:
 
     // Exact PlayerObject::getCurrentXVelocity() selection at Ghidra 0x00722B1C:
     // use +0xAC8 when +0xB40 is set; otherwise use float(+0x9CC) * double(+0x798).
-    static double currentXVelocity(
-        bool flagB40, float timeModifier9CC, double timeScale798,
-        double storedVelocityAC8) noexcept;
+    static double currentXVelocity(const PlayerCurrentXVelocityInput&) noexcept;
 };
 
 } // namespace falkana::gameplay

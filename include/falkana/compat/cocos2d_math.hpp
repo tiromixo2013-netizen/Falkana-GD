@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace cocos2d {
 
@@ -54,7 +55,7 @@ inline float ccpAngleSigned(const CCPoint& a, const CCPoint& b) noexcept {
     return std::atan2(cross, dot);
 }
 inline CCPoint CCPointFromString(const char* value) {
-    if (!value) return CCPoint::ZERO;
+    if (!value) return CCPoint{};
     float x = 0.0f, y = 0.0f;
     if (std::sscanf(value, "{%f,%f}", &x, &y) != 2 &&
         std::sscanf(value, "{%f, %f}", &x, &y) != 2) {

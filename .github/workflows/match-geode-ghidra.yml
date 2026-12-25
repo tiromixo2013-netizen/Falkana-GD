@@ -1,4 +1,4 @@
-name: Match Geode 2.2081 declarations to Ghidra inventory
+name: Match Geode 2.2081 declarations to Ghidra inventory (owner parser fix)
 
 on:
   workflow_dispatch:

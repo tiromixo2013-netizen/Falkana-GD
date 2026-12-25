@@ -18,14 +18,8 @@ endif()
 
 add_subdirectory("${AXMOL_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/axmol-engine")
 
-# Axmol keeps Android JNI/device glue in a separate static target instead of
-# placing it in libaxmol.a. Link the upstream target so its real implementations
-# (JniHelper, APK path, Android text rasterization) satisfy Android references.
-if(ANDROID)
-  add_subdirectory("${AXMOL_SOURCE_DIR}/axmol/platform/android"
-                   "${CMAKE_BINARY_DIR}/axmol-android-platform")
-endif()
-
+# Axmol's own top-level CMake already creates cpp_android_spec on Android.
+# Reuse that upstream target; do not add the platform directory a second time.
 add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/.." "${CMAKE_BINARY_DIR}/falkana-gameplay")
 
 if(NOT TARGET axmol)

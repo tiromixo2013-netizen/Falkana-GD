@@ -10,7 +10,7 @@ PRIORITY={
 CALL=re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 def main():
  p=argparse.ArgumentParser();p.add_argument("artifact",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--source-root",type=pathlib.Path);a=p.parse_args()
- a.out.mkdir(parents=True,exist_ok=True);z=zipfile.ZipFile(a.artifact);rows=[];stats={};bodies={}
+ a.out.mkdir(parents=True,exist_ok=True);z=zipfile.ZipFile(a.artifact);names=set(z.namelist());by_basename=collections.defaultdict(list)\n for member in names: by_basename[pathlib.PurePosixPath(member).name].append(member)\n rows=[];stats={};bodies={}
  for lib in ("libcocos2dcpp","libfmod"):
   base=f"Ghidra-Decompilation/{lib}/"
   try: rs=list(csv.DictReader(io.StringIO(z.read(base+"functions.csv").decode("utf-8","replace"))))

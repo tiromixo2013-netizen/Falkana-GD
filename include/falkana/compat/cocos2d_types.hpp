@@ -11,6 +11,8 @@
 #include <axmol/scene/Node.h>
 #include <axmol/scene/Scene.h>
 #include <axmol/2d/Sprite.h>
+#include <axmol/renderer/Texture2D.h>
+#include <axmol/renderer/TextureCache.h>
 #include <axmol/2d/Layer.h>
 #include <axmol/2d/MenuItem.h>
 #include <axmol/2d/Action.h>
@@ -38,6 +40,8 @@ using CCProgressTimer = ax::ProgressTimer;
 using CCDrawNode = ax::DrawNode;
 using CCScene = ax::Scene;
 using CCSprite = ax::Sprite;
+using CCTexture2D = ax::Texture2D;
+using CCTextureCache = ax::TextureCache;
 using CCDirector = ax::Director;
 
 } // namespace cocos2d

@@ -86,7 +86,7 @@ The following is a branch map, not a replacement implementation. Addresses are G
 - Reuse the tested fall predicates and velocity quantizer; do not duplicate their math.
 - Map raw offsets to named fields only after confirming each field's role from additional routines/call sites.
 - Keep event dispatch, rotation actions, slope handling, and PlayLayer accounting behind typed callbacks until their engine-facing implementations are ported.
-- No complete `updateJump` C++ implementation is claimed yet. The next code slice should be the non-flying vertical-velocity branch, with instruction-by-instruction tests against the literal constants above; flying mode and jump/event side effects follow separately.
+- No complete `updateJump` C++ implementation is claimed. The first non-flying velocity arithmetic slice is now represented in C++; see the exact register reconstruction below. Eligibility gates, flying mode, and jump/event side effects remain separate work.
 
 
 ## Cross-routine field mapping evidence
@@ -103,3 +103,18 @@ The following names are evidence-backed enough for the next typed-field pass; th
 | +0x7A8 | falling/collision extent | playerIsFallingBugged and player fall predicate helpers |
 
 These are semantic labels for the fields only. The mode flags and the many state bytes in updateJump still need independent mapping and must not be collapsed into one generic mode enum prematurely.
+
+
+## First non-flying velocity branch: exact register setup
+
+Raw instructions at Ghidra 0x00734D10–0x00734E20 (ELF 0x00634D10–0x00634E20) now support a more specific C++ slice:
+
+- At 0x00734D10, S10 loads the float literal 0.9581990242 (ELF literal 0x00635CFC); S8 is initialized from S10.
+- The routine reads PlayerObject +0xB54. If it is not exactly 1.0f, S8 is multiplied by +0xB54. If it is exactly 1.0f, the multiply is skipped.
+- At 0x00734D58, S10 is loaded with 0.6000000238f (ELF literal 0x00635D04).
+- On the non-flying branch, at 0x00734DF8–0x00734E20, the exact arithmetic order is S8 *= incoming S11; S8 *= flipMod(); S0 = S8 * S10; FNEG S0; FCVT D0,S0; call addToYVelocity.
+- flipMod() returns +1 normally and -1 when +0x997 is set. The resulting double is passed through the already-ported addToYVelocity / setYVelocity quantizer.
+- Added PlayerNonFlyingJumpVelocityInput and PlayerJumpVelocityMath::addNonFlyingBaseDelta to reproduce this register setup and float operation order. The constants are named kNonFlyingJumpBaseScale and kNonFlyingJumpBranchScale.
+- Tests compare the C++ result to an independently written instruction-order expression for default speed, a non-unit +0xB54 speed multiplier, and flipped gravity.
+
+Boundary: this function implements only the arithmetic after the original control flow has selected this non-flying path. It does not yet reproduce the eligibility gates at 0x00734D5C–0x00734DF4, the preceding playerIsFallingBugged / +0xA70−+0x9E8 time gate, or the later clamp/rotation/event branches. CI run #121 is required to validate this addition before calling it verified.

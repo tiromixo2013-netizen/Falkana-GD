@@ -108,3 +108,26 @@ The publishing workflow completed successfully in [run 51823861122](https://gith
 The generated header passed the C++17 syntax-only compile in CI. Artifact: [geode-ghidra-cross-reference-2.2081](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51823861122/artifacts/17863910640).
 
 These aliases are not yet used to call the original library and are not a replacement implementation. Next, validate object member offsets/layouts from Android constructors, destructors, vtables, and raw ARM64 accesses, then implement the selected method bodies against Axmol.
+
+
+## Android ARM64 member-offset evidence pass
+
+The workflow now parses the preserved original Ghidra C output and records explicit casted loads/stores relative to typed `this` and pointer parameters. It does not invent field names and labels untyped byte-index expressions separately.
+
+Successful run: [51824062567](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51824062567), artifact [17863052253](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51824062567/artifacts/17863052253). The generated evidence was committed in `ebfcfaf`.
+
+- 31 decompiled function blocks contained recognized pointers to selected gameplay classes.
+- 524 distinct class/offset/access-width evidence rows were collected.
+- `PlayerObject`: 124 offset/width observations.
+- `GameObject`: 43.
+- `GJBaseGameLayer`: 202.
+- `PlayLayer`: 140.
+- The evidence records read/write counts, type candidates, and the functions that access each offset.
+
+Examples in the PlayerObject evidence include double-width accesses at `+0x978` and `+0xAC8`, and pointer-width accesses at `+0xA50` and `+0xC18`. These are access observations, not named members or a complete object layout. Raw ARM64 instruction validation and constructor/destructor cross-checking are still required before creating packed C++ class definitions.
+
+Committed outputs:
+- `research/reconstruction/generated/android64_member_access_evidence.csv`
+- `research/reconstruction/generated/ANDROID64_MEMBER_ACCESS_SUMMARY.txt`
+
+Next pass: correlate the most frequently accessed offsets with constructors/destructors and vtable-backed methods, then validate byte offsets from the ARM64 load/store instructions. Only after that should we emit field declarations and compile the class-layout headers.

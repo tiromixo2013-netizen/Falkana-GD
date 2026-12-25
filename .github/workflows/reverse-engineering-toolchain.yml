@@ -19,6 +19,7 @@ on:
     paths:
       - ".github/workflows/reverse-engineering-toolchain.yml"
       - "tools/ghidra/**"
+      - "tools/reconstruction/**"
 
 permissions:
   contents: read

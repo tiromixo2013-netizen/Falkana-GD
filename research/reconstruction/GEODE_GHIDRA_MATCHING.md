@@ -131,3 +131,30 @@ Committed outputs:
 - `research/reconstruction/generated/ANDROID64_MEMBER_ACCESS_SUMMARY.txt`
 
 Next pass: correlate the most frequently accessed offsets with constructors/destructors and vtable-backed methods, then validate byte offsets from the ARM64 load/store instructions. Only after that should we emit field declarations and compile the class-layout headers.
+
+
+## Full-library class layout evidence
+
+Instead of rerunning Ghidra, the next workflow reused the preserved full APK-analysis artifact `falkana-gd-apk-analysis-51678545484` and scanned the complete `libcocos2dcpp.so` decompilation.
+
+Successful workflow: [51824330018](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51824330018), artifact [17863219590](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51824330018/artifacts/17863219590), evidence commit `1eb5aa5`.
+
+- Function inventory rows: 26,581.
+- Decompiled source files analyzed for target-class pointers: 1,357.
+- Functions with captured target-class member accesses: 984.
+- Missing decompiled files: 0.
+- Distinct class/offset/access-width observations: 2,728.
+- Constructor/destructor function entries found: 27.
+
+Selected per-class observations:
+- `PlayerObject`: 349 distinct offset/width observations; destructor entries at Ghidra `0x007326D4` and `0x007328E4` (ELF VAs `0x006326D4` and `0x006328E4`).
+- `GameObject`: 438 observations; destructor entries at Ghidra `0x00741CD8` and `0x00741E0C`.
+- `GJBaseGameLayer`: 844 observations; destructor entries at Ghidra `0x0096FAE8`, `0x00970B1C`, `0x00970B24`, and `0x00970B48`.
+- `PlayLayer`: 221 observations; destructor entries at Ghidra `0x006D36A0`, `0x006D3918`, `0x006D3920`, and `0x006D3944`.
+
+Committed outputs:
+- `research/reconstruction/generated/android64_full_library_member_access.csv`
+- `research/reconstruction/generated/android64_class_lifecycle_functions.csv`
+- `research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt`
+
+These remain decompiler-derived observations. Some expressions are untyped byte-index accesses, and the destructor set does not imply that every class has a standalone constructor symbol (some constructors are inline or represented through init routines). Before emitting concrete member declarations, validate offsets against raw ARM64 load/store instructions and cross-check inheritance/base subobjects.

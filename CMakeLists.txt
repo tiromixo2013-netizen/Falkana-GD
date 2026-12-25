@@ -9,6 +9,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_fall_predicates.cpp
   src/gameplay/player_jump_velocity.cpp
   src/gameplay/player_jump_activation.cpp
+  src/gameplay/player_jump_accounting.cpp
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp
   src/gameplay/player_boundary_collision.cpp
@@ -46,10 +47,13 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_fall_predicates_tests tests/gameplay/player_fall_predicates_tests.cpp)
   add_executable(falkana_player_jump_velocity_tests tests/gameplay/player_jump_velocity_tests.cpp)
   add_executable(falkana_player_jump_activation_tests tests/gameplay/player_jump_activation_tests.cpp)
+  add_executable(falkana_player_jump_accounting_tests tests/gameplay/player_jump_accounting_tests.cpp)
   target_link_libraries(falkana_player_jump_velocity_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_jump_velocity_tests COMMAND falkana_player_jump_velocity_tests)
   target_link_libraries(falkana_player_jump_activation_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_jump_activation_tests COMMAND falkana_player_jump_activation_tests)
+  target_link_libraries(falkana_player_jump_accounting_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_jump_accounting_tests COMMAND falkana_player_jump_accounting_tests)
   target_link_libraries(falkana_player_fall_predicates_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_fall_predicates_tests COMMAND falkana_player_fall_predicates_tests)
 
@@ -98,6 +102,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_player_fall_predicates_tests
       falkana_player_jump_velocity_tests
       falkana_player_jump_activation_tests
+      falkana_player_jump_accounting_tests
       falkana_player_modifiers_tests
       falkana_ground_object_state_tests
       falkana_player_boundary_collision_tests

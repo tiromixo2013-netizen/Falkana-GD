@@ -15,7 +15,7 @@ double damp(double value, double frameDelta, double multiplier) noexcept {
     const double negativeRate = -0.2;
     const double scaledValue = value * negativeRate;
     const double scaledDelta = frameDelta * scaledValue;
-    return scaledDelta * multiplier + value;
+    return std::fma(scaledDelta, multiplier, value);
 }
 
 } // namespace

@@ -158,3 +158,20 @@ Committed outputs:
 - `research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt`
 
 These remain decompiler-derived observations. Some expressions are untyped byte-index accesses, and the destructor set does not imply that every class has a standalone constructor symbol (some constructors are inline or represented through init routines). Before emitting concrete member declarations, validate offsets against raw ARM64 load/store instructions and cross-check inheritance/base subobjects.
+
+
+## Raw ARM64 lifecycle cross-check
+
+The lifecycle-only disassembler now checks the full Ghidra-derived constructor/destructor list against the original `libcocos2dcpp.so` bytes using Capstone and ELF segment mapping.
+
+Successful run: [51824596473](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51824596473), artifact [17862559144](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51824596473/artifacts/17862559144), commit `a4bc0d6`.
+
+- 27 lifecycle functions supplied; all 27 disassembled successfully.
+- 2,428 AArch64 instructions decoded.
+- 466 distinct this-relative class/offset/width observations.
+- 266 raw observations also matched the decompiler-derived offset/width evidence.
+- Zero mapping or disassembly errors.
+
+The `PlayerObject` destructor at ELF VA `0x006326D4` contains direct raw accesses at offsets including `+0x680`, `+0xA10`, `+0xA90`, `+0xB78`, `+0xBB8`, `+0xBE0`, `+0xBEC`, `+0xBF0`, `+0xBF8`, and `+0xC28`. The raw instruction evidence confirms the observed widths and locations; it does not yet identify the C++ member names or prove the complete class size.
+
+The generated `android64_raw_lifecycle_member_access.csv` now separates raw-instruction observations from decompiler-only guesses. This is the first raw ARM64 validation subset; the remaining high-frequency offsets still need validation in ordinary gameplay methods and constructor/init paths before final class-layout headers are emitted.

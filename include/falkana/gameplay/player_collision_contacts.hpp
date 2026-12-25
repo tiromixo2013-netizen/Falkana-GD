@@ -37,8 +37,8 @@ struct PlayerCollisionContactState {
 };
 
 struct PlayerCollisionContactCallbacks {
-    // Original storeCollision(this, direction) is gated by GameObject +0x384, not pointer non-nullness.
-    std::function<void(std::uint8_t direction)> storeCollision;
+    // Original storeCollision(this, direction, GameObject[+0x384]); the +0x384 value is the dictionary key.
+    std::function<void(std::uint8_t direction, std::uint32_t id)> storeCollision;
 };
 
 class PlayerCollisionContacts {

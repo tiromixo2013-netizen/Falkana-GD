@@ -106,6 +106,20 @@ write_csv("geode_method_ghidra_matches.csv", matched, [
 ])
 write_csv("geode_member_declarations.csv", members, ["class", "declaration", "broma_line"])
 
+core_classes = {
+    "PlayerObject", "GameObject", "GJBaseGameLayer", "PlayLayer",
+    "GameManager", "EffectGameObject", "CheckpointGameObject",
+    "EndLevelLayer", "LevelSettingsObject", "PlayerCheckpoint"
+}
+core_rows = [row for row in matched if row["class"] in core_classes]
+write_csv("core_gameplay_matches.csv", core_rows, [
+    "class", "method", "return_type", "parameters", "broma_line",
+    "match_kind", "ghidra_match_count", "ghidra_entries", "ghidra_statuses"
+])
+core_class_counts = defaultdict(int)
+for row in core_rows:
+    core_class_counts[row["class"]] += 1
+
 exact = sum(x["match_kind"] == "class+name" for x in matched)
 name_only = sum(x["match_kind"] == "name-only" for x in matched)
 unmatched = sum(x["match_kind"] == "unmatched" for x in matched)
@@ -121,6 +135,8 @@ summary = [
     f"Unmatched declarations: {unmatched}",
     f"Declarations with multiple Ghidra candidates: {multi}",
     f"Declarations carrying Android numeric addresses: {android_addr}",
+    f"Core gameplay class declarations cross-referenced: {len(core_rows)}",
+    "Core class breakdown: " + "; ".join(f"{k}={v}" for k, v in sorted(core_class_counts.items())),
     "",
     "IMPORTANT: a match is a name-level cross-reference, not proof of identical ABI or implementation.",
     "Validate prototype, platform, ELF address, class layout and calling convention against the exact 2.2081 ARM64 binary.",

@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/extract-full-class-layout.yml"
       - "tools/reconstruction/extract_full_library_member_access.py"
+      - "tools/reconstruction/disassemble_android64_lifecycle_access.py"
 
 permissions:
   actions: read
@@ -57,6 +58,19 @@ jobs:
             falkana/research/reconstruction/generated/android64_class_lifecycle_functions.csv
           cp full-layout-evidence/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt \
             falkana/research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --disable-pip-version-check capstone pyelftools
+          ELF_FILE="$(find prior-analysis -type f -name 'libcocos2dcpp.so' -print -quit)"
+          test -n "$ELF_FILE"
+          python3 falkana/tools/reconstruction/disassemble_android64_lifecycle_access.py \
+            full-layout-evidence "$ELF_FILE" raw-lifecycle-evidence 0x100000
+          cp raw-lifecycle-evidence/android64_raw_lifecycle_member_access.csv \
+            falkana/research/reconstruction/generated/android64_raw_lifecycle_member_access.csv
+          cp raw-lifecycle-evidence/android64_raw_lifecycle_functions.csv \
+            falkana/research/reconstruction/generated/android64_raw_lifecycle_functions.csv
+          cp raw-lifecycle-evidence/ANDROID64_RAW_LIFECYCLE_ACCESS_SUMMARY.txt \
+            falkana/research/reconstruction/generated/ANDROID64_RAW_LIFECYCLE_ACCESS_SUMMARY.txt
 
       - name: Publish full-library evidence into Falkana-GD
         run: |
@@ -66,7 +80,10 @@ jobs:
           git -C falkana add \
             research/reconstruction/generated/android64_full_library_member_access.csv \
             research/reconstruction/generated/android64_class_lifecycle_functions.csv \
-            research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt
+            research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt \
+            research/reconstruction/generated/android64_raw_lifecycle_member_access.csv \
+            research/reconstruction/generated/android64_raw_lifecycle_functions.csv \
+            research/reconstruction/generated/ANDROID64_RAW_LIFECYCLE_ACCESS_SUMMARY.txt
           if ! git -C falkana diff --cached --quiet; then
             git -C falkana commit -m "Add full-library Android class layout evidence"
             git -C falkana push origin HEAD:toolchain/reverse-engineering-lab
@@ -78,6 +95,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: falkana-android64-full-class-layout-evidence
-          path: full-layout-evidence/
+          path: full-layout-evidence/\n            raw-lifecycle-evidence/
           if-no-files-found: error
           retention-days: 90

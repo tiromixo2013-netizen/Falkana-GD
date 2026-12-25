@@ -14,9 +14,11 @@ int main() {
     state.gravitySign = 1.0;
 
     std::vector<std::uint8_t> stored;
+    std::vector<std::uint32_t> storedIds;
     PlayerCollisionContactCallbacks callbacks;
-    callbacks.storeCollision = [&](std::uint8_t direction) {
+    callbacks.storeCollision = [&](std::uint8_t direction, std::uint32_t id) {
         stored.push_back(direction);
+        storedIds.push_back(id);
     };
 
     PlayerCollisionContacts::update(state, PlayerCollisionDirection::Top, 41U, callbacks);
@@ -37,6 +39,7 @@ int main() {
     assert(state.rightObjectId == 44U);
     assert(state.leftObjectId == 0U);
     assert((stored == std::vector<std::uint8_t>{0U, 1U, 2U, 3U}));
+    assert((storedIds == std::vector<std::uint32_t>{41U, 42U, 43U, 44U}));
 
     // Directional extrema follow the original gravity-dependent comparisons.
     PlayerCollisionContacts::updateTop(state, {60.0, 0U});

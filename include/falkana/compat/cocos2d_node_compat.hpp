@@ -88,6 +88,40 @@ inline bool isCascadeOpacityEnabled(const CCNode& node) {
     return node.isCascadeOpacityEnabled();
 }
 
+// Coordinate conversion and action/scheduler calls observed in the recovered
+// Geometry Dash 2.2081 gameplay/UI decompilation.
+inline CCPoint convertToWorldSpace(const CCNode& node, const CCPoint& point) {
+    return node.convertToWorldSpace(point);
+}
+
+inline CCPoint convertToNodeSpace(const CCNode& node, const CCPoint& point) {
+    return node.convertToNodeSpace(point);
+}
+
+inline CCAction* runAction(CCNode& node, CCAction* action) {
+    return node.runAction(action);
+}
+
+inline CCAction* getActionByTag(CCNode& node, int tag) {
+    return node.getActionByTag(tag);
+}
+
+inline void stopActionByTag(CCNode& node, int tag) {
+    node.stopActionByTag(tag);
+}
+
+inline void stopAllActions(CCNode& node) {
+    node.stopAllActions();
+}
+
+inline void scheduleUpdate(CCNode& node) {
+    node.scheduleUpdate();
+}
+
+inline void sortAllChildren(CCNode& node) {
+    node.sortAllChildren();
+}
+
 inline void setZOrder(CCNode& node, int zOrder) {
     node.setLocalZOrder(zOrder);
 }

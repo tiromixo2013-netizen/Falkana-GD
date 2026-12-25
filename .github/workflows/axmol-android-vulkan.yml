@@ -111,7 +111,7 @@ jobs:
           test -s axmol-build-output/archive-members.txt
           (
             cd axmol-build-output/extracted
-            "$NDK_BIN/llvm-ar" x "$GITHUB_WORKSPACE/falkana/$LIB"
+            "$NDK_BIN/llvm-ar" x "$GITHUB_WORKSPACE/$LIB"
           )
           FOUND=0
           : > axmol-build-output/elf-headers.txt
@@ -132,7 +132,7 @@ jobs:
           grep -q '^AX_RENDER_API:STRING=vk$' build-axmol-android-arm64/CMakeCache.txt
           grep -q '^AX_ENABLE_VK:BOOL=1$' build-axmol-android-arm64/CMakeCache.txt
           grep -q '^AX_ENABLE_GL:BOOL=0$' build-axmol-android-arm64/CMakeCache.txt
-          cp "$GITHUB_WORKSPACE/falkana/$LIB" axmol-build-output/
+          cp "$GITHUB_WORKSPACE/$LIB" axmol-build-output/
           cp axmol/LICENSE axmol-build-output/AXMOL-LICENSE-MIT.txt
           cat > axmol-build-output/BUILD_INFO.txt <<'EOF'
           Engine=Axmol

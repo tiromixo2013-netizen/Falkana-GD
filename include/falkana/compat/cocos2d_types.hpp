@@ -34,6 +34,7 @@ using CCNode = ax::Node;
 using CCLayer = ax::Layer;
 using CCMenuItem = ax::MenuItem;
 using CCAction = ax::Action;
+using CCFiniteTimeAction = ax::FiniteTimeAction;
 using CCActionInterval = ax::ActionInterval;
 using CCSequence = ax::Sequence;
 using CCDelayTime = ax::DelayTime;

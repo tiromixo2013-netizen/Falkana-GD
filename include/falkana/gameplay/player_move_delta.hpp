@@ -24,6 +24,12 @@ public:
     // Mirrors the instruction order at Ghidra 0x0072B2A8–0x0072B2E0
     // and the conditional cosf path at 0x0072B998–0x0072B9B8.
     static PlayerMoveDeltaResult calculate(const PlayerMoveDeltaInput&) noexcept;
+
+    // Exact PlayerObject::getCurrentXVelocity() selection at Ghidra 0x00722B1C:
+    // use +0xAC8 when +0xB40 is set; otherwise use float(+0x9CC) * double(+0x798).
+    static double currentXVelocity(
+        bool flagB40, float timeModifier9CC, double timeScale798,
+        double storedVelocityAC8) noexcept;
 };
 
 } // namespace falkana::gameplay

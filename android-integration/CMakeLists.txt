@@ -36,7 +36,11 @@ set_target_properties(falkana_gameplay PROPERTIES
   CXX_EXTENSIONS OFF
 )
 
-add_library(falkana SHARED src/android/jni_bridge.cpp)
+# Compile the phase-one Cocos type facade against the exact pinned Axmol headers.
+add_library(falkana SHARED
+  src/android/jni_bridge.cpp
+  src/compat/cocos2d_types.cpp
+)
 target_compile_features(falkana PRIVATE cxx_std_17)
 target_link_libraries(falkana PRIVATE falkana_gameplay axmol cpp_android_spec android log)
 target_link_options(falkana PRIVATE "-Wl,--no-undefined")

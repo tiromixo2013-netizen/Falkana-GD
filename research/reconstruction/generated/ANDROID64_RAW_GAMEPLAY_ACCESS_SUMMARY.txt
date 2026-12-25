@@ -1,0 +1,11 @@
+Raw AArch64 gameplay and lifecycle member-access validation
+Target-class functions selected from full inventory: 1357
+Functions successfully disassembled: 1357
+Instructions decoded: 214986
+Distinct this-relative class/offset/width observations: 2291
+Offsets also present in decompiler evidence: 1315
+Functions with mapping/disassembly errors: 0
+The register tracker follows x0 through MOV/ADD/SUB and invalidates caller-saved aliases at calls.
+This scan includes decompiled ordinary gameplay methods whose signature exposes a target-class this pointer.
+Virtual helper calls and indirect object pointers are not attributed to the class; results are conservative direct this-relative accesses.
+

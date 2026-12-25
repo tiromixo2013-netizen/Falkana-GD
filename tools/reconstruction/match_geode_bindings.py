@@ -18,6 +18,27 @@ source = broma_path.read_text(encoding="utf-8", errors="replace").splitlines()
 class_re = re.compile(r"^\s*class\s+([A-Za-z_]\w*)\s*(?::\s*([^\{]+))?\s*\{")
 method_re = re.compile(r"^\s*(?:(?:virtual|static|explicit|inline)\s+)*(.*?)\s+([~A-Za-z_]\w*)\s*\((.*)\)\s*(?:const\s*)?(?:=\s*(.*?))?;\s*$")
 addr_re = re.compile(r"([A-Za-z0-9_]+)\s+(0x[0-9A-Fa-f]+|inline)")
+def split_cpp_parameters(text):
+    """Split C++ parameters on commas outside nested delimiters."""
+    if not text or text.strip() == "void":
+        return []
+    parts, start = [], 0
+    depths = {"(": 0, "<": 0, "[": 0, "{": 0}
+    pairs = {")": "(", ">": "<", "]": "[", "}": "{"}
+    for i, ch in enumerate(text):
+        if ch in depths:
+            depths[ch] += 1
+        elif ch in pairs:
+            key = pairs[ch]
+            depths[key] = max(0, depths[key] - 1)
+        elif ch == "," and not any(depths.values()):
+            parts.append(text[start:i].strip())
+            start = i + 1
+    tail = text[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
 classes = []
 methods = []
 members = []

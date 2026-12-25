@@ -144,3 +144,11 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - CI #128 (run ID 51775220615) also succeeded with 30 translation units and 15/15 tests. It exposed three non-fatal warnings: one easily-swappable double parameter pair and two C++20 designated-initializer extensions.
 - Those warnings were corrected in commits 817f601 and 87437d3. CI #129 and #130 are queued/in progress to verify the cleanup.
 - The rotation decision helper is not an engine animation implementation; the engine adapter still must invoke runRotateAction(1, 12) when the predicate returns true.
+
+
+## updateJump activation state transition verified (2026-12-25)
+
+- Added PlayerJumpActivationTransition to represent the exact +0x9BC / activationPriority vs +0xB40 guard and the reset stores at +0x9E4, +0x9F4, +0x999, +0x95E, +0x974 and +0x810.
+- Added the conditional +0xB0C reset / +0xA70 to +0xB10 copy and the +0x968 - +0x96C sentinel 0xD5 check; +0x92A is set on activation.
+- CI #134 (run ID 51775666021) succeeded: 32 C++ translation units analyzed, all targets built, CTest 16/16 passed.
+- Added a separate PlayerJumpAccounting adapter from decompiled PlayerObject::incrementJumps at Ghidra 0x00722CDC: if +0x7C4 is set, call the PlayLayer accounting callback and set +0xA58. CI #135–#138 are validating this follow-up; not yet marked verified.

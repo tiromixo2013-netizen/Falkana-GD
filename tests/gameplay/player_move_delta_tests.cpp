@@ -46,5 +46,7 @@ int main() {
     result = PlayerMoveDeltaMath::calculate(input);
     assert(!result.cosineModifierApplied);
     assert(result.scaledDelta == 0.375);
+    assert(PlayerMoveDeltaMath::currentXVelocity(false, 0.75F, 0.5, 99.0) == 0.375);
+    assert(PlayerMoveDeltaMath::currentXVelocity(true, 0.75F, 0.5, -3.25) == -3.25);
     return 0;
 }

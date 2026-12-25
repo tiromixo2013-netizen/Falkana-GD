@@ -1,58 +1,61 @@
 # Cocos2d-x 2.0.8 / Geometry Dash 2.2081 → Axmol compatibility status
 
-Pinned Axmol revision: `41d1979b406518176f86ac459470850dbef92e77`
-Pinned Geode bindings: `3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa`
+Pinned Axmol revision: `41d1979b406518176f86ac459470850dbef92e77`  
+Pinned Geode bindings: `3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa`  
 Target ABI: Android `arm64-v8a`
 
-## What is compile-verified
+## Compile facade
 
-The phase-one facade in `include/falkana/compat/cocos2d_types.hpp` maps common names to real Axmol classes:
+`include/falkana/compat/cocos2d_types.hpp` provides name-level aliases for common legacy types:
 
 | Legacy name | Axmol type |
 |---|---|
 | `CCObject` | `ax::Object` |
 | `CCNode` | `ax::Node` |
 | `CCLayer` | `ax::Layer` |
-| `CCLayer` | `ax::Layer` |
 | `CCScene` | `ax::Scene` |
 | `CCSprite` | `ax::Sprite` |
 | `CCMenuItem` | `ax::MenuItem` |
-| `CCMenuItem` | `ax::MenuItem` |
 | `CCAction` | `ax::Action` |
 | `CCActionInterval` | `ax::ActionInterval` |
-| `CCActionInterval` | `ax::ActionInterval` |
 | `CCAnimation` | `ax::Animation` |
-| `CCLabel` | `ax::Label` |
-| `CCProgressTimer` | `ax::ProgressTimer` |
-| `CCDrawNode` | `ax::DrawNode` |
 | `CCLabel` | `ax::Label` |
 | `CCProgressTimer` | `ax::ProgressTimer` |
 | `CCDrawNode` | `ax::DrawNode` |
 | `CCDirector` | `ax::Director` |
 | `CCPoint / CCSize / CCRect` | `ax::Vec2 / ax::Size / ax::Rect` |
 
-The math facade in `cocos2d_math.hpp` supplies a focused set of common Cocos vector helpers using Axmol `Vec2`: point/size/rect constructors, length/distance/normalize/lerp, component multiply, angle conversion, rotation, clamp, and fuzzy comparison. The Android shared-library workflow compiles a probe that includes these headers and instantiates the helper calls. This is a type/API smoke test only, not proof that all Geometry Dash call sites compile.
+`cocos2d_math.hpp` supplies a focused set of vector helpers. The Android shared-library workflow compiles a probe against the exact pinned Axmol headers. The latest successful artifact predates the node-adapter additions; the current node compile probe is pending CI verification.
 
-## Important semantic gaps — do not paper over these
+## CCNode source adapters added
 
-A C++ type alias does not make two engine APIs behaviorally or ABI compatible. In particular:
+`include/falkana/compat/cocos2d_node_compat.hpp` adds explicit free-function adapters for:
 
-- Cocos `CCObject` has retain/release/autorelease and legacy tag/visitor behavior. Axmol `Object` has its own lifetime contract. The alias is only a name-level compile bridge; object ownership and autorelease pool parity are not established.
-- Cocos `CCNode::getChildren()` returns a `CCArray*`; Axmol returns `ax::Vector<ax::Node*>&`. This is a real container/API mismatch and needs a deliberate adapter, not a cast.
-- Cocos `CCNode::setZOrder/getZOrder` correspond most closely to Axmol `setLocalZOrder/getLocalZOrder`; Cocos vertex-Z and Axmol global-Z are not assumed equivalent.
-- Cocos `CCDirector` exposes legacy scene stack, timing, GL view, and projection APIs. Axmol `Director` has a different lifecycle and renderer interface. The alias does not implement those missing calls.
-- Cocos `CCLayer` touch/keyboard/accelerometer delegate APIs differ from Axmol's event listener system. No input behavior is claimed as ported.
-- Cocos sprite texture-atlas, display-frame, blend, and legacy GL state APIs require explicit mapping to Axmol Sprite/RHI; aliasing `CCSprite` is not sufficient.
-- Cocos selector-based scheduling/actions and autorelease factories need explicit lifetime/callback adapters.
-- Cocos affine transform, color/blend, texture pixel formats, and GL readback paths need dedicated compatibility work.
+- Cocos `setZOrder/getZOrder` → Axmol `setLocalZOrder/getLocalZOrder`.
+- Cocos-style child lookup by tag, implemented by scanning Axmol's child vector.
+- Child enumeration as an owning `std::vector<CCNode*>` snapshot, not a fake `CCArray*`.
+- Child removal, remove-by-tag, remove-all-with-cleanup, and remove-from-parent cleanup calls.
+
+The Android compile probe now calls these adapters and uses Axmol's `CCNode::create()` factory. This is a compile/API probe, not a runtime scene-graph behavior test. No existing Geometry Dash call sites have yet been globally rewritten to use these adapters.
+
+## Semantic gaps — intentionally not hidden
+
+A C++ type alias does not make two engine APIs behaviorally or ABI compatible:
+
+- Cocos `CCObject` retain/release/autorelease behavior is not reproduced by the Axmol alias.
+- Cocos `CCNode::getChildren()` returns `CCArray*`; Axmol returns `ax::Vector<ax::Node*>&`. The snapshot helper is not a drop-in `CCArray` replacement.
+- Cocos vertex-Z is not blindly mapped to Axmol position-Z/global-Z; rendering/depth semantics need separate verification.
+- Cocos `CCDirector` scene stack, timing, GL view, and projection APIs differ from Axmol's lifecycle/renderer interface.
+- Cocos `CCLayer` touch/keyboard/accelerometer delegates differ from Axmol event listeners.
+- Sprite texture-atlas, display-frame, blend, and legacy GL state APIs need explicit adapters.
+- Selector scheduling, action factories, autorelease pools, affine transforms, color/blend, texture formats, and GL readback remain incomplete.
 
 ## Next implementation order
 
-1. Use the 2.2081 Broma declarations plus Android Ghidra references to inventory actual call sites in the recovered game code.
-2. Implement the high-frequency `CCNode` transform/child/action surface first, with ownership and child-container semantics explicit.
+1. Inventory actual recovered Geometry Dash call sites against the 2.2081 Broma declarations and Android Ghidra references.
+2. Extend CCNode transform and child APIs only where call-site evidence requires them; add runtime tests for child order, transforms, and cleanup.
 3. Implement Sprite/frame/texture and Label/animation adapters.
-4. Implement Android input/event routing and scheduler compatibility.
-5. Add behavior tests for transform hierarchy, child insertion/removal order, actions, touch coordinates, and resource lifetime.
-6. Only then connect recovered Geometry Dash scene/layer entry points and package the Android APK.
+4. Implement Android input/event routing, scheduler, and resource lifetime.
+5. Connect recovered Geometry Dash scene/layer entry points and package the Android APK.
 
-No Cocos binary ABI compatibility is claimed. This facade is a source-porting layer compiled into the new Axmol-based library.
+No Cocos binary ABI compatibility or complete Geometry Dash port is claimed. This is a source-porting layer compiled into the Axmol-based library.

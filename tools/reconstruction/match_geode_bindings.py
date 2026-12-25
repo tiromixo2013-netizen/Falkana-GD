@@ -42,7 +42,7 @@ for lineno, raw in enumerate(source, 1):
             platforms = ";".join(f"{p}={v}" for p, v in addr_re.findall(platform_text or ""))
             methods.append({
                 "class": current["class"], "method": name, "return_type": ret.strip(),
-                "parameters": params, "platform_tokens": platforms, "broma_line": lineno
+                "parameters": params, "parameter_count": len(split_cpp_parameters(params)), "platform_tokens": platforms, "broma_line": lineno
             })
         elif "(" not in line and ";" in line and not line.startswith("PAD"):
             # Keep member declarations as evidence; ignore attributes and pads.
@@ -68,7 +68,15 @@ with ghidra_path.open(encoding="utf-8", errors="replace", newline="") as f:
             m = re.search(r"\(([A-Za-z_]\w*)\s*\*\s*param_1(?:[,)]|$)", sig)
             if m:
                 owner = m.group(1)
-        ghidra_rows.append({**row, "owner": owner})
+        # Parse the Ghidra prototype while respecting nested template/function types.
+        params_text = ""
+        sm = re.search(r"\\b[A-Za-z_]\\w*\\s*\\((.*)\\)\\s*$", sig)
+        if sm:
+            params_text = sm.group(1).strip()
+        parsed_params = split_cpp_parameters(params_text) if params_text else []
+        if parsed_params and re.search(r"\\b(?:this|param_1)\\s*$", parsed_params[0]):
+            parsed_params = parsed_params[1:]
+        ghidra_rows.append({**row, "owner": owner, "ghidra_arity": len(parsed_params) if params_text else -1})
 
 by_key = defaultdict(list)
 by_name = defaultdict(list)
@@ -83,6 +91,8 @@ for decl in methods:
     if not candidates:
         candidates = by_name.get(decl["method"], [])
         match_kind = "name-only" if candidates else "unmatched"
+    # Parameter count is a useful overload discriminator, but not a complete ABI proof.
+    arity_candidates = [x for x in candidates if x.get("ghidra_arity", -1) == decl["parameter_count"]]
     entries = sorted({x.get("entry", "") for x in candidates if x.get("entry")})
     statuses = sorted({x.get("decompile_status", "") for x in candidates if x.get("decompile_status")})
     matched.append({
@@ -116,6 +126,21 @@ write_csv("core_gameplay_matches.csv", core_rows, [
     "class", "method", "return_type", "parameters", "broma_line",
     "match_kind", "ghidra_match_count", "ghidra_entries", "ghidra_statuses"
 ])
+# Focused report: high-value gameplay entry points and collision-related methods.
+focus_names = {
+    "updateMove", "updateJump", "getCurrentXVelocity", "doReversePlayer",
+    "update", "checkCollisions", "collisionCheck", "collidedWithObject",
+    "collideWithObject", "getObjectRect", "getObjectRect2", "objectCollision",
+    "playerTouchedObject", "checkForCollision", "checkForCollisionWithPlayer",
+    "incrementJumps", "resetLevel", "levelComplete"
+}
+focused = [r for r in core_rows if r["method"] in focus_names or
+           (r["class"] == "GameObject" and any(k in r["method"].lower() for k in ("collid", "rect", "touch")))]
+write_csv("core_gameplay_focus.csv", focused, [
+    "class", "method", "return_type", "parameters", "parameter_count",
+    "match_kind", "ghidra_match_count", "arity_match_count",
+    "arity_match_entries", "ghidra_entries", "ghidra_statuses"
+])
 core_class_counts = defaultdict(int)
 for row in core_rows:
     core_class_counts[row["class"]] += 1
@@ -133,13 +158,13 @@ summary = [
     f"Exact class+method matches: {exact}",
     f"Name-only fallback matches (ambiguous owner): {name_only}",
     f"Unmatched declarations: {unmatched}",
-    f"Declarations with multiple Ghidra candidates: {multi}",
+    f"Declarations with multiple Ghidra candidates: {multi}",\n    f"Declarations with at least one same-arity candidate: {sum(bool(x[\"arity_match_count\"]) for x in matched)}",
     f"Declarations carrying Android numeric addresses: {android_addr}",
     f"Core gameplay class declarations cross-referenced: {len(core_rows)}",
     "Core class breakdown: " + "; ".join(f"{k}={v}" for k, v in sorted(core_class_counts.items())),
     "",
     "IMPORTANT: a match is a name-level cross-reference, not proof of identical ABI or implementation.",
-    "Validate prototype, platform, ELF address, class layout and calling convention against the exact 2.2081 ARM64 binary.",
+    "Same-arity matches narrow overloads but do not prove parameter types, ABI, or implementation.",\n    "Validate prototype, platform, ELF address, class layout and calling convention against the exact 2.2081 ARM64 binary.",
     "Do not reinterpret PAD android64 values as function addresses."
 ]
 (out_dir / "MATCH_SUMMARY.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")

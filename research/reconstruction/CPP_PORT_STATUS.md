@@ -152,3 +152,11 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Added the conditional +0xB0C reset / +0xA70 to +0xB10 copy and the +0x968 - +0x96C sentinel 0xD5 check; +0x92A is set on activation.
 - CI #134 (run ID 51775666021) succeeded: 32 C++ translation units analyzed, all targets built, CTest 16/16 passed.
 - Added a separate PlayerJumpAccounting adapter from decompiled PlayerObject::incrementJumps at Ghidra 0x00722CDC: if +0x7C4 is set, call the PlayLayer accounting callback and set +0xA58. CI #135–#138 are validating this follow-up; not yet marked verified.
+
+
+## PlayerObject incrementJumps wrapper verified (2026-12-25)
+
+- Decompiled helper confirms +0x7C4 gates the PlayLayer::incrementJumps callback; when enabled, PlayerObject +0xA58 is set afterward.
+- Added PlayerJumpAccounting with callback seam and tests for enabled, disabled, and missing-adapter cases.
+- CI #138 (run ID 51775788969) succeeded: 34 C++ translation units, all targets built, CTest 17/17 passed.
+- The state transition and accounting wrapper are separate from the still-unported complete updateJump branch graph.

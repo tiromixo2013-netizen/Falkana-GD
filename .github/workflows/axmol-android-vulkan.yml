@@ -106,17 +106,32 @@ jobs:
           NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
           mkdir -p axmol-build-output /tmp/axmol-archive-check
           "$NDK_BIN/llvm-ar" t "$LIB" > axmol-build-output/archive-members.txt
+          echo "Archive members: $(wc -l < axmol-build-output/archive-members.txt)"
           cd /tmp/axmol-archive-check
           "$NDK_BIN/llvm-ar" x "$GITHUB_WORKSPACE/$LIB"
+          extracted="$(find . -type f | wc -l)"
+          echo "Extracted files: $extracted"
+          test "$extracted" -gt 0
           found=0
           while IFS= read -r -d '' object; do
-            if "$NDK_BIN/llvm-readelf" -h "$object" 2>/dev/null | grep -q 'Machine:.*AArch64'; then
-              "$NDK_BIN/llvm-readelf" -h "$object" | grep -E 'Class:|Machine:'
+            header="$("$NDK_BIN/llvm-readelf" -h "$object" 2>/dev/null || true)"
+            if grep -q 'Machine:.*AArch64' <<< "$header"; then
+              echo "$header" | grep -E 'Class:|Machine:'
+              echo "Verified ARM64 object: $object"
               found=1
               break
             fi
-          done < <(find . -type f -name '*.o' -print0)
-          test "$found" -eq 1
+          done < <(find . -type f -print0)
+          if [ "$found" -ne 1 ]; then
+            echo "No AArch64 ELF object found in extracted archive. First archive members:"
+            head -30 "$GITHUB_WORKSPACE/axmol-build-output/archive-members.txt"
+            echo "First extracted file headers:"
+            find . -type f | head -5 | while read -r file; do
+              echo "FILE=$file"
+              "$NDK_BIN/llvm-readelf" -h "$file" 2>&1 | head -20 || true
+            done
+            exit 1
+          fi
           cd "$GITHUB_WORKSPACE"
           grep -q '^AX_RENDER_API:STRING=vk$' build-axmol-android-arm64/CMakeCache.txt
           grep -q '^AX_ENABLE_VK:BOOL=1$' build-axmol-android-arm64/CMakeCache.txt

@@ -50,11 +50,13 @@ jobs:
           set -euo pipefail
           if [ -n "$REQUESTED_RUN_ID" ]; then
             run_id="$REQUESTED_RUN_ID"
+            artifact_name="falkana-gd-apk-analysis-$run_id"
           else
-            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/reverse-engineering-toolchain.yml/runs?branch=toolchain%2Freverse-engineering-lab&per_page=30" --jq '.workflow_runs | map(select(.status == "completed")) | sort_by(.run_number) | last | .id')"
+            artifact_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100")"
+            artifact_name="$(printf '%s' "$artifact_json" | jq -r '[.artifacts[] | select(.expired == false and (.name | startswith("falkana-gd-apk-analysis-")))] | sort_by(.created_at) | last | .name // empty')"
+            run_id="$(printf '%s' "$artifact_json" | jq -r --arg name "$artifact_name" '.artifacts[] | select(.name == $name) | .workflow_run.id' | head -n1)"
           fi
-          [ -n "$run_id" ] && [ "$run_id" != "null" ] || { echo "No completed Ghidra run was found."; exit 1; }
-          artifact_name="falkana-gd-apk-analysis-$run_id"
+          [ -n "$run_id" ] && [ "$run_id" != "null" ] && [ -n "$artifact_name" ] || { echo "No unexpired Ghidra analysis artifact was found."; exit 1; }
           echo "Using Ghidra run: $run_id"
           echo "Artifact: $artifact_name"
           gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact_name" --dir /tmp/ghidra-artifact

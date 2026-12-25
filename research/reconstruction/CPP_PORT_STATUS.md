@@ -151,7 +151,7 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Added PlayerJumpActivationTransition to represent the exact +0x9BC / activationPriority vs +0xB40 guard and the reset stores at +0x9E4, +0x9F4, +0x999, +0x95E, +0x974 and +0x810.
 - Added the conditional +0xB0C reset / +0xA70 to +0xB10 copy and the +0x968 - +0x96C sentinel 0xD5 check; +0x92A is set on activation.
 - CI #134 (run ID 51775666021) succeeded: 32 C++ translation units analyzed, all targets built, CTest 16/16 passed.
-- Added a separate PlayerJumpAccounting adapter from decompiled PlayerObject::incrementJumps at Ghidra 0x00722CDC: if +0x7C4 is set, call the PlayLayer accounting callback and set +0xA58. CI #135–#138 are validating this follow-up; not yet marked verified.
+- Added a separate PlayerJumpAccounting adapter from decompiled PlayerObject::incrementJumps at Ghidra 0x00722CDC: if +0x7C4 is set, call the PlayLayer accounting callback and set +0xA58. CI #138 (run ID 51775788969) verified the registered accounting target: 34 translation units and 17/17 tests. CI #139 (run ID 51775803644) also passed after making the test strictly C++17-compatible: 34 translation units and 17/17 tests.
 
 
 ## PlayerObject incrementJumps wrapper verified (2026-12-25)
@@ -166,4 +166,4 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 - Reconstructed the +0x99C/+0x95E/+0x95D branch: clear +0x95E, toggle +0x997, scale the float-converted +0x978 velocity by the recovered 0.8f literal, call setYVelocity reason 10, and conditionally emit event 20 through +0xC18.
 - Added FlyingGravityFlipTransition and tests for branch eligibility, exact float conversion/multiply, callback order, and optional event dispatch.
-- CI #140–#142 are validating the new flying-path source and tests.
+- CI #140 (run ID 51775952040) passed the flying-path header integration. CI #141–#143 are validating the implementation, test, and CMake registration.

@@ -183,8 +183,8 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 ## updateMove entry and reverse transition work (2026-12-25)
 
-- CI #145 (run ID 51776506100) and #146 (run ID 51776509493) passed for the first entry-delta C++ slice. The registered source/test integration and latest combined target are still being validated by CI #147.
-- Added exact getCurrentXVelocity selection from ELF 0x00622B1C: +0xB40 chooses stored +0xAC8; otherwise return double(float(+0x9CC)) * double(+0x798). CI #148–#150 are pending.
+- CI #145 (run ID 51776506100), #146 (run ID 51776509493), and #147 (run ID 51776514041) passed for the entry-delta C++ slice. CI #147 analyzed 38 translation units, built all targets, and passed 19/19 tests.
+- Added exact getCurrentXVelocity selection from ELF 0x00622B1C: +0xB40 chooses stored +0xAC8; otherwise return double(float(+0x9CC)) * double(+0x798). CI #148 (run ID 51776667623) passed: 38 translation units, all targets built, and 19/19 tests. CI #149–#150 are validating the subsequent implementation and test commits.
 - Extracted PlayerObject::doReversePlayer(bool), called by updateMove, including reverseMod sign, +0x99A state, +0x9A0 reset, sprite mirror/scale, glow/art, streak and rotation callback order.
-- Added PlayerReverseTransition and tests. CI validation for this reverse transition is pending.
+- Added PlayerReverseTransition and tests. CI #151–#154 are validating this reverse transition.
 - Full updateMove remains incomplete: the main +0xAC8 acceleration/steering branches, mode-specific movement, animation selection, and virtual engine calls still require reconstruction.

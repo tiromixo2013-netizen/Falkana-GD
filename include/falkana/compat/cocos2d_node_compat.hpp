@@ -6,6 +6,7 @@
 
 #include "falkana/compat/cocos2d_types.hpp"
 
+#include <cstdint>
 #include <vector>
 
 namespace cocos2d::compat {

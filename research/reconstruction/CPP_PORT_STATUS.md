@@ -179,3 +179,12 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 
 
 - Additional cross-routine evidence: `PlayerObject::getCurrentXVelocity()` at ELF 0x00622B1C returns stored double +0xAC8 when +0xB40 is set; otherwise it returns double(float(+0x9CC)) * double(+0x798). Added this selector to PlayerMoveDeltaMath and tests. The +0xB40 field's broader meaning remains unassigned.
+
+
+## updateMove entry and reverse transition work (2026-12-25)
+
+- CI #145 (run ID 51776506100) and #146 (run ID 51776509493) passed for the first entry-delta C++ slice. The registered source/test integration and latest combined target are still being validated by CI #147.
+- Added exact getCurrentXVelocity selection from ELF 0x00622B1C: +0xB40 chooses stored +0xAC8; otherwise return double(float(+0x9CC)) * double(+0x798). CI #148–#150 are pending.
+- Extracted PlayerObject::doReversePlayer(bool), called by updateMove, including reverseMod sign, +0x99A state, +0x9A0 reset, sprite mirror/scale, glow/art, streak and rotation callback order.
+- Added PlayerReverseTransition and tests. CI validation for this reverse transition is pending.
+- Full updateMove remains incomplete: the main +0xAC8 acceleration/steering branches, mode-specific movement, animation selection, and virtual engine calls still require reconstruction.

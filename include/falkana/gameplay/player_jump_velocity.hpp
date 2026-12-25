@@ -53,8 +53,7 @@ public:
     // The non-flipped continuation clamps +0x978 to -15.0 before its
     // falling/rotation checks (Ghidra 0x00734E24–0x00734E48).
     static double clampNonFlippedBaseVelocity(
-        double currentVerticalVelocity,
-        double precisionScale = kPlayerVelocityPrecisionScale);
+        double currentVerticalVelocity);
 
     // Exact byte-gate sequence after playerIsFalling(-0.25f) at 0x00734E4C.
     // A true result means the caller should invoke runRotateAction(1, 12).

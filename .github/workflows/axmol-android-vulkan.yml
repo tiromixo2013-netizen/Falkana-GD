@@ -1,0 +1,142 @@
+name: Axmol Android ARM64 Vulkan engine gate
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - '.github/workflows/axmol-android-vulkan.yml'
+      - 'research/reconstruction/AXMOL_INTEGRATION_DECISION.md'
+
+permissions:
+  contents: read
+
+jobs:
+  axmol-android-arm64-vulkan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Configure Falkana SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout Falkana-GD
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+          path: falkana
+
+      - name: Restore Git default for upstream Axmol SHA-1 repository
+        run: git config --global --unset init.defaultObjectFormat
+
+      - name: Checkout pinned Axmol source
+        uses: actions/checkout@v4
+        with:
+          repository: axmolengine/axmol
+          ref: 41d1979b406518176f86ac459470850dbef92e77
+          path: axmol
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 ndk;27.2.12479018 cmake;3.31.6'
+
+      - name: Install Ninja and build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build build-essential pkg-config libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
+
+      - name: Install Axmol build tools
+        working-directory: axmol
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'n\n' | ./setup.ps1 -hub
+          test -x tools/external/axslcc/bin/axslcc || test -f tools/external/axslcc/bin/axslcc
+          tools/external/axslcc/bin/axslcc --help >/dev/null 2>&1 || true
+
+      - name: Configure Axmol for Android ARM64 Vulkan only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/axmol-android-project"
+          cmake -S axmol -B build-axmol-android-arm64 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -D_AX_ANDROID_PROJECT_DIR="$GITHUB_WORKSPACE/axmol-android-project" \
+            -DAXSLCC_OUT_DIR="$GITHUB_WORKSPACE/axmol-android-project/build/runtime/axslc" \
+            -DAX_RENDER_API=vk \
+            -DAX_BUILD_TESTS=OFF \
+            -DAX_ENABLE_AUDIO=ON \
+            -DAX_ENABLE_VIDEO=OFF \
+            -DAX_ENABLE_3D=OFF \
+            -DAX_ENABLE_PHYSICS_2D=OFF \
+            -DAX_ENABLE_PHYSICS_3D=OFF \
+            -DAX_ENABLE_NAVMESH=OFF \
+            -DAX_ENABLE_VR=OFF \
+            -DAX_ENABLE_EXT_LUA=OFF \
+            -DAX_ENABLE_EXT_GUI=OFF \
+            -DAX_ENABLE_EXT_ASSETMANAGER=OFF \
+            -DAX_ENABLE_EXT_SPINE=OFF \
+            -DAX_ENABLE_EXT_DRAGONBONES=OFF \
+            -DAX_ENABLE_EXT_SCENEIO=OFF \
+            -DAX_ENABLE_EXT_FAIRYGUI=OFF \
+            -DAX_ENABLE_EXT_IMGUI=OFF \
+            -DAX_ENABLE_EXT_EFFEKSEER=OFF \
+            -DAX_ENABLE_EXT_SCENEEXT=OFF \
+            -DAX_ENABLE_EXT_JSONDEFAULT=OFF
+
+          grep -E '^(AX_RENDER_API:STRING|AX_ENABLE_VK:BOOL|AX_ENABLE_GL:BOOL|CMAKE_CXX_STANDARD:STRING)' build-axmol-android-arm64/CMakeCache.txt
+
+      - name: Build Axmol engine and Vulkan shaders
+        run: cmake --build build-axmol-android-arm64 --target axmol --parallel 2
+
+      - name: Verify Android ELF archive and Vulkan configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIB="build-axmol-android-arm64/engine/lib/libaxmol.a"
+          test -s "$LIB"
+          NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p axmol-build-output /tmp/axmol-archive-check
+          "$NDK_BIN/llvm-ar" t "$LIB" > axmol-build-output/archive-members.txt
+          cd /tmp/axmol-archive-check
+          "$NDK_BIN/llvm-ar" x "$GITHUB_WORKSPACE/$LIB"
+          found=0
+          for object in ./*.o; do
+            if "$NDK_BIN/llvm-readelf" -h "$object" | grep -q 'Machine:.*AArch64'; then
+              "$NDK_BIN/llvm-readelf" -h "$object" | grep -E 'Class:|Machine:'
+              found=1
+              break
+            fi
+          done
+          test "$found" -eq 1
+          cd "$GITHUB_WORKSPACE"
+          grep -q '^AX_RENDER_API:STRING=vk$' build-axmol-android-arm64/CMakeCache.txt
+          grep -q '^AX_ENABLE_VK:BOOL=1$' build-axmol-android-arm64/CMakeCache.txt
+          grep -q '^AX_ENABLE_GL:BOOL=0$' build-axmol-android-arm64/CMakeCache.txt
+          cp "$LIB" axmol-build-output/
+          cp axmol/LICENSE axmol-build-output/AXMOL-LICENSE-MIT.txt
+          cat > axmol-build-output/BUILD_INFO.txt <<'EOF'
+          Engine=Axmol
+          Commit=41d1979b406518176f86ac459470850dbef92e77
+          ABI=arm64-v8a
+          API=26
+          NDK=27.2.12479018
+          Renderer=Vulkan only (AX_RENDER_API=vk)
+          CXX=23
+          Artifact=static engine library; not an APK or replacement game library
+          EOF
+
+      - name: Upload Axmol Android ARM64 Vulkan engine
+        uses: actions/upload-artifact@v4
+        with:
+          name: axmol-android-arm64-vulkan
+          path: axmol-build-output/
+          retention-days: 30

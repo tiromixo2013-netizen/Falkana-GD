@@ -91,5 +91,21 @@ int main() {
     assert(PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(-15.0) == -15.0);
     assert(PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(-12.5) == -12.5);
 
+    NonFlyingRotationGateState rotationGate{.verticalVelocity = -1.0};
+    assert(PlayerJumpVelocityMath::shouldRunNonFlyingRotation(rotationGate));
+    rotationGate.flag993 = true;
+    assert(!PlayerJumpVelocityMath::shouldRunNonFlyingRotation(rotationGate));
+    rotationGate.flag993 = false;
+    rotationGate.flagB40 = true;
+    rotationGate.flag9E4 = true;
+    assert(!PlayerJumpVelocityMath::shouldRunNonFlyingRotation(rotationGate));
+    rotationGate.flag9E4 = false;
+    assert(PlayerJumpVelocityMath::shouldRunNonFlyingRotation(rotationGate));
+    rotationGate.gravityFlipped = true;
+    rotationGate.verticalVelocity = 1.0;
+    assert(PlayerJumpVelocityMath::shouldRunNonFlyingRotation(rotationGate));
+    rotationGate.verticalVelocity = 0.0;
+    assert(!PlayerJumpVelocityMath::shouldRunNonFlyingRotation(rotationGate));
+
     return 0;
 }

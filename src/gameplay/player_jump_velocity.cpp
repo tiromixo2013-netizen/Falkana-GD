@@ -19,4 +19,29 @@ double PlayerJumpVelocityMath::addScaledNegativeDelta(
         precisionScale);
 }
 
+double PlayerJumpVelocityMath::addNonFlyingBaseDelta(
+    double currentVerticalVelocity,
+    const PlayerNonFlyingJumpVelocityInput& input,
+    double precisionScale) {
+    // LDR S10, [literal 0x00735CFC] -> 0.9581990242f; MOV S8, S10.
+    float scaleRegisterS8 = kNonFlyingJumpBaseScale;
+    // The original skips FMUL when +0xB54 compares equal to exactly 1.0f.
+    if (input.speedMultiplier != 1.0F) {
+        scaleRegisterS8 = scaleRegisterS8 * input.speedMultiplier;
+    }
+
+    // 0x00734DF8: S8 *= S11; FLIPMOD() returns +1 or -1.
+    float scaled = scaleRegisterS8 * input.frameDelta;
+    scaled = scaled * (input.gravityFlipped ? -1.0F : 1.0F);
+    // S10 was loaded with 0.6000000238f at 0x00734D58.
+    scaled = scaled * kNonFlyingJumpBranchScale;
+    const float negativeDelta = -scaled;
+
+    // FCVT D,S followed by addToYVelocity -> setYVelocity quantization.
+    return PlayerCollisionContacts::addToYVelocity(
+        currentVerticalVelocity,
+        static_cast<double>(negativeDelta),
+        precisionScale);
+}
+
 } // namespace falkana::gameplay

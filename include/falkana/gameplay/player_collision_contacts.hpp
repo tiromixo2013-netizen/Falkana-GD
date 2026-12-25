@@ -21,6 +21,7 @@ struct PlayerCollisionContact {
     double coordinate{};
     std::uint32_t objectId{};
     bool objectCollisionFlag{}; // GameObject +0x384 is nonzero in the original routine.
+    std::uintptr_t objectPointer{}; // Actual GameObject* passed as param_2; used by left/right slots.
 };
 
 struct PlayerCollisionContactState {
@@ -34,6 +35,8 @@ struct PlayerCollisionContactState {
     bool invertedGravityFlag{}; // PlayerObject +0x997; exact selector used by top/bottom helpers.
     std::uint32_t leftObjectId{};
     std::uint32_t rightObjectId{};
+    std::uintptr_t leftObjectPointer{};  // PlayerObject +0x5F8
+    std::uintptr_t rightObjectPointer{}; // PlayerObject +0x600
 };
 
 struct PlayerCollisionContactCallbacks {

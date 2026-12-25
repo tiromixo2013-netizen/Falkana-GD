@@ -26,6 +26,13 @@ if(NOT TARGET falkana_gameplay)
   message(FATAL_ERROR "Falkana gameplay core target was not created")
 endif()
 
+# Preserve the gameplay core's validated C++17 ABI/build contract.
+set_target_properties(falkana_gameplay PROPERTIES
+  CXX_STANDARD 17
+  CXX_STANDARD_REQUIRED ON
+  CXX_EXTENSIONS OFF
+)
+
 add_library(falkana SHARED src/android/jni_bridge.cpp)
 target_compile_features(falkana PRIVATE cxx_std_17)
 target_link_libraries(falkana PRIVATE falkana_gameplay axmol android log)

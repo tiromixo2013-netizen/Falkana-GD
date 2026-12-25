@@ -109,13 +109,13 @@ jobs:
           cd /tmp/axmol-archive-check
           "$NDK_BIN/llvm-ar" x "$GITHUB_WORKSPACE/$LIB"
           found=0
-          for object in ./*.o; do
-            if "$NDK_BIN/llvm-readelf" -h "$object" | grep -q 'Machine:.*AArch64'; then
+          while IFS= read -r -d '' object; do
+            if "$NDK_BIN/llvm-readelf" -h "$object" 2>/dev/null | grep -q 'Machine:.*AArch64'; then
               "$NDK_BIN/llvm-readelf" -h "$object" | grep -E 'Class:|Machine:'
               found=1
               break
             fi
-          done
+          done < <(find . -type f -name '*.o' -print0)
           test "$found" -eq 1
           cd "$GITHUB_WORKSPACE"
           grep -q '^AX_RENDER_API:STRING=vk$' build-axmol-android-arm64/CMakeCache.txt

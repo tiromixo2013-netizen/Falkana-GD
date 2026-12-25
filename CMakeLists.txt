@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 project(FalkanaGameplayCore LANGUAGES CXX)
 
+# Runtime scheduling: persistent worker pool; caller participates in parallel batches.
+
 add_library(falkana_gameplay STATIC
   src/runtime/worker_pool.cpp
   src/gameplay/physics.cpp

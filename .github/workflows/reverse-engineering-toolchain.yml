@@ -11,7 +11,7 @@ on:
       decompile_all:
         description: "Decompile every function in each ARM64 native library (may take hours)"
         required: false
-        default: true
+        default: false
         type: boolean
   push:
     branches:
@@ -179,7 +179,7 @@ jobs:
 
       - name: Analyze every ARM64 shared library with Ghidra
         env:
-          DECOMPILE_ALL: ${{ github.event.inputs.decompile_all || 'true' }}
+          DECOMPILE_ALL: ${{ github.event.inputs.decompile_all || 'false' }}
         run: |
           set -euo pipefail
           GHIDRA_HOME="$(cat /tmp/ghidra-home)"
@@ -213,13 +213,18 @@ jobs:
             out="$GITHUB_WORKSPACE/analysis-output/Ghidra-Decompilation/$name"
             mkdir -p "$out"
             echo "Analyzing $library"
-            "$ANALYZE" /tmp/ghidra-project "$name" \
-              -import "$library" -overwrite -analysisTimeoutPerFile 3600 \
-              -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
-              -postScript "ExportFunctionInventory" \
-              "$out" "$DECOMPILE_ALL" \
-              -postScript "ExportGameplayDisassembly" "$out/disassembly" \
+            script_args=(
+              -import "$library" -overwrite -analysisTimeoutPerFile 3600
+              -scriptPath "$GITHUB_WORKSPACE/tools/ghidra"
+              -postScript "ExportFunctionInventory" "$out" "$DECOMPILE_ALL"
+              -postScript "ExportGameplayDisassembly" "$out/disassembly"
               -postScript "ExportGameplayConstants" "$out/constants"
+            )
+            if [ "$name" = "libcocos2dcpp" ]; then
+              mkdir -p "$out/timing"
+              script_args+=(-postScript "ExportTargetedTimingFunction" "$out/timing" "getModifiedDelta" "00966168")
+            fi
+            "$ANALYZE" /tmp/ghidra-project "$name" "${script_args[@]}"
             test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
             if [ "$DECOMPILE_ALL" = "true" ]; then
               test -d "$out/decompiled" || { echo "Missing decompiled output directory for $name."; exit 1; }

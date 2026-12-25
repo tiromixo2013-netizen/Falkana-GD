@@ -59,7 +59,7 @@ inline CCPoint CCPointFromString(const char* value) {
     float x = 0.0f, y = 0.0f;
     if (std::sscanf(value, "{%f,%f}", &x, &y) != 2 &&
         std::sscanf(value, "{%f, %f}", &x, &y) != 2) {
-        return CCPoint::ZERO;
+        return CCPoint{};
     }
     return CCPoint{x, y};
 }

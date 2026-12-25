@@ -50,6 +50,8 @@ void PlayerCollisionContacts::updateLeft(
         if (callbacks.storeCollision) callbacks.storeCollision(2U, contact.objectId);
         state.leftObjectId = contact.objectId;
         state.rightObjectId = 0U;
+        state.leftObjectPointer = contact.objectPointer;
+        state.rightObjectPointer = 0U;
     }
 }
 
@@ -63,6 +65,8 @@ void PlayerCollisionContacts::updateRight(
         if (callbacks.storeCollision) callbacks.storeCollision(3U, contact.objectId);
         state.rightObjectId = contact.objectId;
         state.leftObjectId = 0U;
+        state.rightObjectPointer = contact.objectPointer;
+        state.leftObjectPointer = 0U;
     }
 }
 

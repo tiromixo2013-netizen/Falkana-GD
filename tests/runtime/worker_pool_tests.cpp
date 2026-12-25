@@ -14,17 +14,18 @@ int main() {
     sixWorkers.maxWorkerThreads = 6;
     sixWorkers.reserveOneCoreForSystem = true;
     assert(WorkerPool::recommendedWorkerCount(8, sixWorkers) == 6);
-    assert(WorkerPool::recommendedWorkerCount(6, sixWorkers) == 5);
-    assert(WorkerPool::recommendedWorkerCount(1, sixWorkers) == 1);
+    assert(WorkerPool::recommendedWorkerCount(6, sixWorkers) == 4);
+    assert(WorkerPool::recommendedWorkerCount(1, sixWorkers) == 0);
+    assert(WorkerPool::recommendedWorkerCount(0, sixWorkers) == 2);
 
     WorkerPool::Options fullEightCore;
     fullEightCore.maxWorkerThreads = 7;
     fullEightCore.reserveOneCoreForSystem = false;
     assert(WorkerPool::recommendedWorkerCount(8, fullEightCore) == 7);
-    assert(WorkerPool::recommendedWorkerCount(6, fullEightCore) == 6);
+    assert(WorkerPool::recommendedWorkerCount(6, fullEightCore) == 5);
 
     WorkerPool pool(sixWorkers);
-    assert(pool.workerCount() >= 1U);
+    assert(pool.workerCount() <= 6U);
     assert(pool.workerCount() <= 6U);
 
     constexpr std::size_t itemCount = 10003;

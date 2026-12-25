@@ -48,7 +48,7 @@ def main():
 
     # Source definitions are evidence of names only; signatures are not ABI proof.
     cpp_methods=collections.defaultdict(set)
-    method_re=re.compile(r"\\b([A-Za-z_][A-Za-z_0-9]*)\\s*::\\s*(~?[A-Za-z_][A-Za-z_0-9]*)\\s*\\(")
+    method_re=re.compile(r"\b([A-Za-z_][A-Za-z_0-9]*)\s*::\s*(~?[A-Za-z_][A-Za-z_0-9]*)\s*\(")
     for f in sources:
         cls=key(f.stem)
         try: body=f.read_text(encoding="utf-8", errors="replace")
@@ -119,7 +119,7 @@ def main():
       "unclassified_ghidra_class_methods":len(unknown),
       "safety":"Names are candidate evidence only. Do not assign field types, Android addresses, or ABI from iArtie alone. Broma declaration order is not object offset order."
     }
-    (out/"coverage_summary.json").write_text(json.dumps(summary,indent=2)+"\\n")
+    (out/"coverage_summary.json").write_text(json.dumps(summary,indent=2)+"\n")
     print(json.dumps(summary,indent=2))
 
 if __name__=="__main__": main()

@@ -7,6 +7,11 @@ on:
         description: "Optional Ghidra workflow run ID; blank selects the latest completed run"
         required: false
         type: string
+      max_targets:
+        description: "Maximum matched functions to decompile in this targeted batch"
+        required: false
+        default: "300"
+        type: string
 
 permissions:
   actions: read
@@ -62,10 +67,62 @@ jobs:
             cat analysis-output/coverage/coverage_summary.json
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Install Ghidra for targeted batch decompilation
+        env:
+          GH_API_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, zipfile
+          api = "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
+          headers = {"Accept":"application/vnd.github+json","User-Agent":"Falkana-GD-targeted"}
+          token = os.environ.get("GH_API_TOKEN","")
+          if token: headers["Authorization"]="Bearer "+token
+          with urllib.request.urlopen(urllib.request.Request(api,headers=headers),timeout=60) as r:
+              release=json.load(r)
+          assets=[a for a in release["assets"] if a["name"].endswith(".zip") and "_PUBLIC_" in a["name"]]
+          if not assets: raise SystemExit("Official Ghidra ZIP not found.")
+          archive=pathlib.Path("/tmp/ghidra-targeted.zip")
+          req=urllib.request.Request(assets[0]["browser_download_url"],headers={"User-Agent":"Falkana-GD-targeted"})
+          with urllib.request.urlopen(req,timeout=180) as src, archive.open("wb") as dst:
+              while True:
+                  block=src.read(1024*1024)
+                  if not block: break
+                  dst.write(block)
+          with zipfile.ZipFile(archive) as z: z.extractall("/opt")
+          dirs=[p for p in pathlib.Path("/opt").glob("ghidra_*") if p.is_dir()]
+          if not dirs: raise SystemExit("Ghidra extraction directory missing.")
+          home=sorted(dirs)[-1]
+          (pathlib.Path("/tmp")/"ghidra-targeted-home").write_text(str(home))
+          print("Installed",release["tag_name"],"at",home)
+          PY
+
+      - name: Decompile only matched Android functions
+        env:
+          MAX_TARGETS: ${{ inputs.max_targets || '300' }}
+        run: |
+          set -euo pipefail
+          GHIDRA_HOME="$(cat /tmp/ghidra-targeted-home)"
+          ANALYZE="$GHIDRA_HOME/support/analyzeHeadless"
+          find "$GHIDRA_HOME" -type f -name "*.sh" -exec chmod u+x {} +
+          chmod u+x "$ANALYZE" "$GHIDRA_HOME/support/launch.sh"
+          for native_tool in "$GHIDRA_HOME/Ghidra/Features/Decompiler/os/linux_x86_64/decompile" "$GHIDRA_HOME/GPL/DemanglerGnu/os/linux_x86_64/demangler_gnu_v2_41"; do
+            test -f "$native_tool" || { echo "Missing Ghidra native helper: $native_tool"; exit 1; }
+            chmod u+x "$native_tool"
+          done
+          mkdir -p /tmp/ghidra-targeted-project analysis-output/targeted
+          "$ANALYZE" /tmp/ghidra-targeted-project GD2081TargetedBatch \
+            -import /tmp/ghidra-artifact/ELF-Analysis/libcocos2dcpp.so -overwrite \
+            -analysisTimeoutPerFile 3600 \
+            -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+            -postScript ExportTargetedFunctionBatch \
+              "$GITHUB_WORKSPACE/analysis-output/coverage/targeted_extraction_candidates.csv" \
+              "$GITHUB_WORKSPACE/analysis-output/targeted" "$MAX_TARGETS"
+          test -s analysis-output/targeted/targeted_export_summary.csv
+
       - name: Upload coverage reports
         uses: actions/upload-artifact@v4
         with:
           name: falkana-iarte-geode-ghidra-coverage-${{ github.run_id }}
-          path: analysis-output/coverage/
+          path: analysis-output/
           if-no-files-found: error
           retention-days: 30

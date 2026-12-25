@@ -76,3 +76,14 @@ The checked-in `research/reconstruction/original-gameplay-core.decompiled.c` is 
 | `CCNode::qsortAllChildrenWithIndex` | 1 |
 
 The first seven have corresponding thin Axmol-backed source helpers/probe coverage, except that this list does not imply the decompiled functions have been globally rewritten or linked into the gameplay target. `qsortAllChildrenWithIndex` remains unresolved; it is not silently replaced with `sortAllChildren`. The same sample includes `CCDirector::sharedDirector/getWinSize/getScreenRight`, `CCSequence::create`, and texture-cache/texture-parameter calls. A separate `cocos2d_director_compat.hpp` now supplies `sharedDirector`, `getWinSize`, `getWinSizeInPixels`, `getVisibleSize`, and `getVisibleOrigin` adapters using Axmol's `Director::getInstance` and render-view metrics; `getScreenRight` remains unresolved pending exact behavior evidence. `CCSequence::create` and texture-cache/texture-parameter calls remain separate compatibility work items.
+
+## Sprite and texture-cache adapter pass (compile verification pending)
+
+The selected gameplay decompilation contains concrete calls to `CCSprite::create(filename)`, `CCTextureCache::sharedTextureCache()`, `CCTextureCache::addImage(path, false)`, and `CCTexture2D::setTexParameters`. The new `cocos2d_texture_compat.hpp` provides Axmol-backed source helpers for those paths:
+
+- sprite creation from a filename or an existing Axmol texture;
+- texture-cache access through `Director::getInstance()->getTextureCache()`;
+- image lookup/loading by key/path;
+- translation of legacy GL min/mag filters and S/T wrap values into Axmol `rhi::SamplerDesc`.
+
+The compile probe uses the observed `slidergroove2.png` texture call and the decompiled sampler values (linear min/mag, repeat S/T). This is API/compile coverage only. It does not prove resource search-path parity, Cocos texture-cache key semantics, GL upload/readback behavior, mipmap equivalence, texture lifetime, or that recovered game functions are now linked to these helpers. Android CI must pass before these adapters are counted as build-verified.

@@ -20,6 +20,7 @@ enum class PlayerCollisionDirection : std::uint8_t {
 struct PlayerCollisionContact {
     double coordinate{};
     std::uint32_t objectId{};
+    bool objectCollisionFlag{}; // GameObject +0x384 is nonzero in the original routine.
 };
 
 struct PlayerCollisionContactState {
@@ -30,12 +31,13 @@ struct PlayerCollisionContactState {
     double leftCoordinate{};
     double rightCoordinate{};
     double gravitySign{1.0};
+    bool invertedGravityFlag{}; // PlayerObject +0x997; exact selector used by top/bottom helpers.
     std::uint32_t leftObjectId{};
     std::uint32_t rightObjectId{};
 };
 
 struct PlayerCollisionContactCallbacks {
-    // Original storeCollision(this, direction) is an engine/game-layer callback.
+    // Original storeCollision(this, direction) is gated by GameObject +0x384, not pointer non-nullness.
     std::function<void(std::uint8_t direction)> storeCollision;
 };
 

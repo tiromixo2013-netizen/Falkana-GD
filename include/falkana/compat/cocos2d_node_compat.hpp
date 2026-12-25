@@ -10,6 +10,83 @@
 
 namespace cocos2d::compat {
 
+// Common Cocos CCNode transform/property calls backed by Axmol's Node API.
+inline void setPosition(CCNode& node, const CCPoint& position) {
+    node.setPosition(position);
+}
+
+inline CCPoint getPosition(const CCNode& node) {
+    return node.getPosition();
+}
+
+inline void setScale(CCNode& node, float scale) {
+    node.setScale(scale);
+}
+
+inline void setScale(CCNode& node, float scaleX, float scaleY) {
+    node.setScale(scaleX, scaleY);
+}
+
+inline float getScale(const CCNode& node) {
+    return node.getScale();
+}
+
+inline float getScaleX(const CCNode& node) {
+    return node.getScaleX();
+}
+
+inline float getScaleY(const CCNode& node) {
+    return node.getScaleY();
+}
+
+inline void setRotation(CCNode& node, float degrees) {
+    node.setRotation(degrees);
+}
+
+inline float getRotation(const CCNode& node) {
+    return node.getRotation();
+}
+
+inline void setAnchorPoint(CCNode& node, const CCPoint& anchor) {
+    node.setAnchorPoint(anchor);
+}
+
+inline CCPoint getAnchorPoint(const CCNode& node) {
+    return node.getAnchorPoint();
+}
+
+inline void setContentSize(CCNode& node, const CCSize& size) {
+    node.setContentSize(size);
+}
+
+inline CCSize getContentSize(const CCNode& node) {
+    return node.getContentSize();
+}
+
+inline void setVisible(CCNode& node, bool visible) {
+    node.setVisible(visible);
+}
+
+inline bool isVisible(const CCNode& node) {
+    return node.isVisible();
+}
+
+inline void setOpacity(CCNode& node, std::uint8_t opacity) {
+    node.setOpacity(opacity);
+}
+
+inline std::uint8_t getOpacity(const CCNode& node) {
+    return node.getOpacity();
+}
+
+inline void setCascadeOpacityEnabled(CCNode& node, bool enabled) {
+    node.setCascadeOpacityEnabled(enabled);
+}
+
+inline bool isCascadeOpacityEnabled(const CCNode& node) {
+    return node.isCascadeOpacityEnabled();
+}
+
 inline void setZOrder(CCNode& node, int zOrder) {
     node.setLocalZOrder(zOrder);
 }

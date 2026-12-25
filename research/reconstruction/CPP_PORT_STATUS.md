@@ -129,3 +129,10 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - CI #122 (run ID 51774864979) succeeded: 30 translation units analyzed, all targets built, and CTest passed 15/15.
 - Added the next non-flipped clamp slice: compare vertical velocity against -15.0 and call the existing setYVelocity quantizer only when below the threshold. CI #124 (run ID 51775051360) is pending for this follow-up.
 - These are bounded slices of updateJump; the complete state gates, flying path, rotation/event actions, and jump accounting are not yet fully ported.
+
+
+## Non-flipped clamp and rotation gate work (2026-12-25)
+
+- CI #125 (run ID 51775055990) verified the non-flipped -15.0 vertical-velocity clamp: 30 C++ translation units analyzed, all targets built, CTest passed 15/15.
+- Added a raw-offset representation of the subsequent non-flying rotation gate, reusing the exact playerIsFalling(-0.25f) predicate and preserving the original +0x993/+0x996/+0x995/+0x708/+0x988/+0x648 and +0xB40/+0x9E4 conditions.
+- The gate only returns whether runRotateAction(1, 12) should be called; it does not call the engine animation API. CI #126–#128 are pending for this addition.

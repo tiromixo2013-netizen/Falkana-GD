@@ -1,0 +1,75 @@
+Android ARM64 member-access evidence (Ghidra decompiler output)
+Function blocks with recognized target-class this/parameter pointers: 31
+Distinct class/offset/width evidence rows: 524
+No field names or final object layouts are inferred.
+All offsets require validation against raw ARM64 loads/stores and constructor/destructor evidence.
+
+EffectGameObject: 7 distinct offset/width observations
+  0x404 width=unknown R=4 W=0 functions=2 types=untyped-index-expression
+  0x3f4 width=4 R=2 W=0 functions=1 types=int
+  0x670 width=unknown R=2 W=0 functions=1 types=untyped-index-expression
+  0x6e4 width=unknown R=2 W=0 functions=2 types=untyped-index-expression
+  0x384 width=4 R=1 W=0 functions=1 types=int
+  0x5b0 width=unknown R=1 W=0 functions=1 types=untyped-index-expression
+  0x6bc width=unknown R=1 W=0 functions=1 types=untyped-index-expression
+GJBaseGameLayer: 202 distinct offset/width observations
+  0xdf8 width=8 R=62 W=0 functions=6 types=long;pointer;undefined8
+  0xe00 width=8 R=35 W=0 functions=5 types=long;pointer;undefined8
+  0x9a8 width=8 R=29 W=0 functions=6 types=long;pointer
+  0x412 width=unknown R=23 W=0 functions=4 types=untyped-index-expression
+  0x330 width=4 R=12 W=0 functions=2 types=float;undefined4
+  0x32aa width=unknown R=9 W=1 functions=3 types=untyped-index-expression
+  0x3d0 width=4 R=6 W=3 functions=5 types=int;undefined4
+  0x310e width=unknown R=9 W=0 functions=6 types=untyped-index-expression
+  0x3b8 width=8 R=5 W=3 functions=2 types=double;undefined8
+  0x1100 width=8 R=4 W=4 functions=2 types=pointer;undefined8
+  0x3d8 width=4 R=3 W=4 functions=2 types=int;undefined4
+  0x31f4 width=4 R=5 W=2 functions=2 types=int;undefined4
+GameObject: 43 distinct offset/width observations
+  0x3f4 width=4 R=7 W=0 functions=2 types=int
+  0x290 width=4 R=4 W=0 functions=1 types=int
+  0x4d0 width=4 R=4 W=0 functions=2 types=int
+  0x720 width=8 R=3 W=1 functions=1 types=long;pointer
+  0x518 width=4 R=2 W=1 functions=1 types=undefined4
+  0x51c width=4 R=2 W=1 functions=1 types=undefined4
+  0x384 width=4 R=2 W=0 functions=2 types=int
+  0x402 width=unknown R=2 W=0 functions=1 types=untyped-index-expression
+  0x403 width=unknown R=2 W=0 functions=1 types=untyped-index-expression
+  0x404 width=unknown R=2 W=0 functions=1 types=untyped-index-expression
+  0x408 width=4 R=1 W=1 functions=1 types=uint;undefined4
+  0x470 width=4 R=2 W=0 functions=1 types=float
+LevelSettingsObject: 8 distinct offset/width observations
+  0x148 width=4 R=2 W=1 functions=1 types=int;undefined4
+  0x150 width=unknown R=2 W=0 functions=1 types=untyped-index-expression
+  0x14c width=4 R=1 W=0 functions=1 types=undefined4
+  0x151 width=unknown R=1 W=0 functions=1 types=untyped-index-expression
+  0x153 width=unknown R=1 W=0 functions=1 types=untyped-index-expression
+  0x155 width=unknown R=1 W=0 functions=1 types=untyped-index-expression
+  0x171 width=unknown R=1 W=0 functions=1 types=untyped-index-expression
+  0x172 width=unknown R=1 W=0 functions=1 types=untyped-index-expression
+PlayLayer: 140 distinct offset/width observations
+  0x8a0 width=8 R=57 W=0 functions=5 types=long;pointer;undefined8
+  0xdf8 width=8 R=29 W=0 functions=10 types=long;pointer
+  0x3250 width=unknown R=23 W=0 functions=4 types=untyped-index-expression
+  0xe08 width=8 R=17 W=1 functions=3 types=long;pointer
+  0xe00 width=8 R=15 W=0 functions=5 types=long;pointer
+  0x310e width=unknown R=15 W=0 functions=6 types=untyped-index-expression
+  0x3288 width=8 R=12 W=1 functions=2 types=long;pointer
+  0x3290 width=unknown R=10 W=1 functions=5 types=untyped-index-expression
+  0x37c0 width=8 R=10 W=1 functions=2 types=long;pointer;undefined8
+  0x3a38 width=4 R=7 W=4 functions=2 types=int;undefined4
+  0x3540 width=8 R=10 W=0 functions=4 types=pointer
+  0x38b8 width=8 R=8 W=1 functions=2 types=pointer;undefined8
+PlayerObject: 124 distinct offset/width observations
+  0x997 width=unknown R=40 W=0 functions=5 types=untyped-index-expression
+  0xb40 width=unknown R=22 W=0 functions=2 types=untyped-index-expression
+  0x978 width=8 R=18 W=3 functions=3 types=double
+  0x618 width=8 R=10 W=5 functions=1 types=double
+  0x989 width=unknown R=13 W=1 functions=3 types=untyped-index-expression
+  0xac8 width=8 R=6 W=7 functions=3 types=double;undefined8
+  0xa50 width=8 R=0 W=12 functions=3 types=pointer
+  0xc18 width=8 R=11 W=0 functions=2 types=long;pointer
+  0x95d width=unknown R=5 W=5 functions=3 types=untyped-index-expression
+  0x993 width=unknown R=10 W=0 functions=4 types=untyped-index-expression
+  0x99b width=unknown R=10 W=0 functions=4 types=untyped-index-expression
+  0x9bc width=unknown R=10 W=0 functions=3 types=untyped-index-expression

@@ -1,0 +1,540 @@
+class,offset_hex,offset_decimal,access_width_bytes,read_count,write_count,total_accesses,type_candidates,function_count,functions,examples,status
+EffectGameObject,0x384,900,4,1,0,1,int,1,playerTouchedTrigger,playerTouchedTrigger:int *,decompiler-evidence-needs-ARM64-validation
+EffectGameObject,0x3f4,1012,4,2,0,2,int,1,playerTouchedTrigger,playerTouchedTrigger:int *,decompiler-evidence-needs-ARM64-validation
+EffectGameObject,0x404,1028,unknown,4,0,4,untyped-index-expression,2,bumpPlayer;gravBumpPlayer,bumpPlayer:index-expression;gravBumpPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+EffectGameObject,0x5b0,1456,unknown,1,0,1,untyped-index-expression,1,playerTouchedTrigger,playerTouchedTrigger:index-expression,decompiler-evidence-needs-ARM64-validation
+EffectGameObject,0x670,1648,unknown,2,0,2,untyped-index-expression,1,playerTouchedTrigger,playerTouchedTrigger:index-expression,decompiler-evidence-needs-ARM64-validation
+EffectGameObject,0x6bc,1724,unknown,1,0,1,untyped-index-expression,1,playerTouchedTrigger,playerTouchedTrigger:index-expression,decompiler-evidence-needs-ARM64-validation
+EffectGameObject,0x6e4,1764,unknown,2,0,2,untyped-index-expression,2,bumpPlayer;gravBumpPlayer,bumpPlayer:index-expression;gravBumpPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1a8,424,4,2,0,2,float,2,checkCollisions;update,checkCollisions:float *;update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1ac,428,4,1,0,1,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x2a0,672,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x2f8,760,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x2fc,764,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x300,768,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x311,785,unknown,1,0,1,untyped-index-expression,1,checkCollisions,checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x330,816,4,12,0,12,float;undefined4,2,processCommands;update,processCommands:float *;update:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x334,820,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x33c,828,4,0,1,1,undefined4,1,loadUpToPosition,loadUpToPosition:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x340,832,4,1,0,1,undefined4,1,loadUpToPosition,loadUpToPosition:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3b8,952,8,5,3,8,double;undefined8,2,loadUpToPosition;update,loadUpToPosition:double *;update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3c0,960,8,2,2,4,double,2,loadUpToPosition;update,loadUpToPosition:double *;update:double *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3c8,968,8,2,2,4,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3d0,976,4,6,3,9,int;undefined4,5,playerTouchedObject;playerTouchedRing;playerTouchedTrigger;processCommands;resetLevelVariables,playerTouchedObject:undefined4 *;playerTouchedRing:undefined4 *;playerTouchedTrigger:undefined4 *;processCommands:int *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3d8,984,4,3,4,7,int;undefined4,2,processCommands;resetLevelVariables,processCommands:int *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3dc,988,4,2,1,3,int,1,processCommands,processCommands:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3e0,992,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3e4,996,4,2,3,5,int;uint;undefined4,2,processCommands;resetLevelVariables,processCommands:int *;processCommands:uint *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3f0,1008,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3f8,1016,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x400,1024,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x404,1028,4,0,1,1,float,1,resetLevelVariables,resetLevelVariables:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x408,1032,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x40c,1036,4,1,1,2,float;undefined4,2,resetLevelVariables;update,resetLevelVariables:undefined4 *;update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x410,1040,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x411,1041,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x412,1042,unknown,23,0,23,untyped-index-expression,4,checkCollisions;handleButton;setupLevelStart;update,checkCollisions:index-expression;handleButton:index-expression;setupLevelStart:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x414,1044,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x460,1120,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x468,1128,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x470,1136,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x478,1144,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4b4,1204,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4bc,1212,4,1,1,2,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4c0,1216,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4c8,1224,4,2,1,3,float;undefined4,2,resetLevelVariables;update,resetLevelVariables:undefined4 *;update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4cc,1228,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4e0,1248,8,5,1,6,pointer;undefined8,3,playerTouchedObject;playerTouchedTrigger;resetLevelVariables,playerTouchedObject:GJBaseGameLayer **;playerTouchedTrigger:GJBaseGameLayer **;resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4e8,1256,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4f0,1264,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x4f8,1272,8,2,3,5,long;undefined8,3,playerTouchedObject;playerTouchedTrigger;resetLevelVariables,playerTouchedObject:long *;playerTouchedTrigger:long *;resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x51d,1309,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x520,1312,4,1,1,2,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x528,1320,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x530,1328,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x548,1352,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x550,1360,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x558,1368,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x560,1376,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x5c0,1472,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x5c8,1480,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x5d0,1488,8,0,1,1,pointer,1,resetLevelVariables,resetLevelVariables:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x5d8,1496,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x680,1664,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x688,1672,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+    **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x698,1688,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6a0,1696,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+    **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6b0,1712,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6b8,1720,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+    **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6c8,1736,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6d0,1744,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+    **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6e0,1760,8,1,0,1,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6e8,1768,8,1,1,2,pointer,1,resetLevelVariables,"resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+              **;resetLevelVariables:_Rb_tree<int,std::pair<int_const,EnterEffectAnimValue>,std::_Select1st<std::pair<int_const,EnterEffectAnimValue>>,std::less<int>,std::allocator<std::pair<int_const,EnterEffectAnimValue>>>
+    **",decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x6f8,1784,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x700,1792,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x708,1800,8,1,1,2,pointer;undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *;resetLevelVariables:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x710,1808,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x738,1848,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x740,1856,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x750,1872,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x758,1880,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x768,1896,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x770,1904,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x784,1924,4,1,1,2,float;undefined4,2,checkCollisions;update,checkCollisions:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x828,2088,8,2,0,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x830,2096,8,1,0,1,ulong,1,update,update:ulong *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x838,2104,8,2,1,3,long;pointer,1,update,update:GJBaseGameLayer **;update:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x840,2112,8,1,1,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x878,2168,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x87c,2172,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x880,2176,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x884,2180,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x888,2184,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x88c,2188,4,0,1,1,undefined4,1,resetLevelVariables,resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x890,2192,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x894,2196,4,2,2,4,int;undefined4,2,processCommands;resetLevelVariables,processCommands:int *;resetLevelVariables:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x898,2200,4,2,2,4,int;undefined4,1,processCommands,processCommands:int *;processCommands:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8a0,2208,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8ae,2222,unknown,3,0,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8af,2223,unknown,3,2,5,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8b0,2224,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8b1,2225,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8b2,2226,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8b8,2232,8,1,0,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x8c0,2240,8,0,1,1,undefined8,1,resetLevelVariables,resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x970,2416,8,2,0,2,pointer,2,resetLevelVariables;update,resetLevelVariables:void **;update:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x978,2424,8,2,0,2,long,2,resetLevelVariables;update,resetLevelVariables:long *;update:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x980,2432,8,2,2,4,pointer;undefined8,2,resetLevelVariables;update,resetLevelVariables:undefined8 *;resetLevelVariables:void **;update:undefined8 *;update:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x988,2440,8,0,2,2,undefined8,2,resetLevelVariables;update,resetLevelVariables:undefined8 *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x9a8,2472,8,29,0,29,long;pointer,6,collisionCheckObjects;handleButton;loadUpToPosition;playerTouchedTrigger;resetLevelVariables;update,collisionCheckObjects:GJEffectManager **;handleButton:GJEffectManager **;loadUpToPosition:GJEffectManager **;loadUpToPosition:long *;playerTouchedTrigger:GJEffectManager **;resetLevelVariables:GJEffectManager **;resetLevelVariables:long *;update:GJEffectManager **;update:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0xdf8,3576,8,62,0,62,long;pointer;undefined8,6,checkCollisions;handleButton;loadUpToPosition;resetLevelVariables;setupLevelStart;update,checkCollisions:PlayerObject **;handleButton:PlayerObject **;handleButton:long *;loadUpToPosition:long *;loadUpToPosition:long **;resetLevelVariables:PlayerObject **;resetLevelVariables:long *;resetLevelVariables:long **;setupLevelStart:GameObject **;setupLevelStart:PlayerObject **;setupLevelStart:long *;setupLevelStart:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0xe00,3584,8,35,0,35,long;pointer;undefined8,5,collisionCheckObjects;handleButton;resetLevelVariables;setupLevelStart;update,collisionCheckObjects:long *;handleButton:PlayerObject **;resetLevelVariables:PlayerObject **;resetLevelVariables:long *;setupLevelStart:GameObject **;setupLevelStart:PlayerObject **;update:PlayerObject **;update:long *;update:long **;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0xe08,3592,8,5,0,5,long,4,checkCollisions;collisionCheckObjects;handleButton;resetLevelVariables,checkCollisions:long *;collisionCheckObjects:long *;handleButton:long *;resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1048,4168,8,1,0,1,pointer,1,resetLevelVariables,resetLevelVariables:long **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1058,4184,8,4,0,4,pointer,1,resetLevelVariables,resetLevelVariables:GJGroundLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1060,4192,8,5,0,5,long;pointer,1,resetLevelVariables,resetLevelVariables:GJGroundLayer **;resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1100,4352,8,4,4,8,pointer;undefined8,2,loadUpToPosition;update,loadUpToPosition:undefined8 *;loadUpToPosition:void **;update:undefined8 *;update:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1108,4360,8,0,4,4,pointer,2,loadUpToPosition;update,loadUpToPosition:GJBaseGameLayer **;update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1110,4368,8,0,4,4,pointer,2,loadUpToPosition;update,loadUpToPosition:GJBaseGameLayer **;update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x1118,4376,8,0,4,4,undefined8,2,loadUpToPosition;update,loadUpToPosition:undefined8 *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3078,12408,8,1,1,2,pointer;undefined8,1,update,update:undefined8 *;update:void **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3080,12416,8,0,1,1,pointer,1,update,update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3088,12424,8,0,1,1,pointer,1,update,update:GJBaseGameLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3090,12432,8,0,1,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x30ec,12524,unknown,3,2,5,untyped-index-expression,2,handleButton;resetLevelVariables,handleButton:index-expression;resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x30f0,12528,4,1,1,2,int,1,handleButton,handleButton:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x30f8,12536,unknown,0,2,2,untyped-index-expression,2,handleButton;update,handleButton:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x30fc,12540,4,1,0,1,uint,1,resetLevelVariables,resetLevelVariables:uint *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3100,12544,4,2,0,2,int,1,resetLevelVariables,resetLevelVariables:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3104,12548,4,1,0,1,int,1,resetLevelVariables,resetLevelVariables:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3108,12552,4,2,0,2,int,1,resetLevelVariables,resetLevelVariables:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x310c,12556,unknown,5,0,5,untyped-index-expression,2,collisionCheckObjects;update,collisionCheckObjects:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x310e,12558,unknown,9,0,9,untyped-index-expression,6,checkCollisions;collisionCheckObjects;handleButton;resetLevelVariables;setupLevelStart;update,checkCollisions:index-expression;collisionCheckObjects:index-expression;handleButton:index-expression;resetLevelVariables:index-expression;setupLevelStart:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x31d8,12760,8,2,0,2,pointer,1,resetLevelVariables,resetLevelVariables:ShaderLayer **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x31e0,12768,unknown,1,0,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x31e1,12769,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x31f0,12784,unknown,2,0,2,untyped-index-expression,1,handleButton,handleButton:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x31f4,12788,4,5,2,7,int;undefined4,2,checkCollisions;collisionCheckObjects,checkCollisions:int *;checkCollisions:undefined4 *;collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x31f8,12792,4,2,1,3,int,1,collisionCheckObjects,collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3200,12800,8,2,0,2,long,2,checkCollisions;collisionCheckObjects,checkCollisions:long *;collisionCheckObjects:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3208,12808,8,2,1,3,long;pointer,1,collisionCheckObjects,collisionCheckObjects:long *;collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3210,12816,8,1,0,1,pointer,1,collisionCheckObjects,collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3218,12824,4,4,2,6,int;undefined4,2,checkCollisions;collisionCheckObjects,checkCollisions:int *;checkCollisions:undefined4 *;collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x321c,12828,4,2,1,3,int,1,collisionCheckObjects,collisionCheckObjects:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3220,12832,8,2,0,2,long,2,checkCollisions;collisionCheckObjects,checkCollisions:long *;collisionCheckObjects:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3228,12840,8,2,1,3,long;pointer,1,collisionCheckObjects,collisionCheckObjects:long *;collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3230,12848,8,1,0,1,pointer,1,collisionCheckObjects,collisionCheckObjects:long **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3250,12880,unknown,3,0,3,untyped-index-expression,2,collisionCheckObjects;update,collisionCheckObjects:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3258,12888,8,3,0,3,pointer,1,resetLevelVariables,resetLevelVariables:CCNode **;resetLevelVariables:long **,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3264,12900,4,1,1,2,float;undefined4,2,resetLevelVariables;update,resetLevelVariables:undefined4 *;update:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3284,12932,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3285,12933,unknown,0,1,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3291,12945,unknown,1,0,1,untyped-index-expression,1,resetLevelVariables,resetLevelVariables:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3292,12946,unknown,1,1,2,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x32aa,12970,unknown,9,1,10,untyped-index-expression,3,processCommands;resetLevelVariables;update,processCommands:index-expression;resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x32b0,12976,8,1,3,4,double;undefined8,2,resetLevelVariables;update,resetLevelVariables:undefined8 *;update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x32b8,12984,unknown,3,0,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x32b9,12985,unknown,1,2,3,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3304,13060,4,1,0,1,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3344,13124,4,1,1,2,int,1,processCommands,processCommands:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3348,13128,8,4,0,4,pointer;undefined8,2,processQueuedButtons;resetLevelVariables,processQueuedButtons:int **;resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3350,13136,8,3,2,5,long;pointer;undefined8,2,processQueuedButtons;resetLevelVariables,processQueuedButtons:int **;processQueuedButtons:long *;resetLevelVariables:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3360,13152,8,2,0,2,long,1,processCommands,processCommands:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3368,13160,8,1,0,1,long,1,processCommands,processCommands:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3438,13368,4,1,1,2,uint,1,processCommands,processCommands:uint *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3454,13396,4,0,1,1,undefined4,1,update,update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3458,13400,unknown,1,0,1,untyped-index-expression,1,spawnObject,spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3560,13664,8,1,1,2,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3568,13672,4,2,1,3,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x356c,13676,4,1,1,2,int,1,handleButton,handleButton:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3570,13680,unknown,1,1,2,untyped-index-expression,2,resetLevelVariables;update,resetLevelVariables:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3580,13696,8,4,0,4,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3588,13704,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3598,13720,8,3,0,3,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x35a0,13728,8,2,0,2,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x35e0,13792,4,2,0,2,int,1,checkCollisions,checkCollisions:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3628,13864,8,1,0,1,long,1,resetLevelVariables,resetLevelVariables:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3640,13888,8,1,0,1,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3670,13936,8,2,0,2,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3688,13960,4,2,0,2,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x368c,13964,4,2,0,2,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3690,13968,4,1,0,1,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3694,13972,4,2,2,4,float;undefined4,1,update,update:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x36e4,14052,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x36e8,14056,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x36ec,14060,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x36f0,14064,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x36f4,14068,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x36f8,14072,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x36fc,14076,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3700,14080,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3704,14084,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3708,14088,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x370c,14092,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3710,14096,4,1,1,2,int;undefined4,1,update,update:int *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3714,14100,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3718,14104,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x371c,14108,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3720,14112,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3724,14116,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3728,14120,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x372c,14124,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3730,14128,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3734,14132,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3738,14136,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x373c,14140,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3740,14144,4,1,1,2,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3770,14192,8,2,3,5,double;undefined8,2,processQueuedButtons;update,processQueuedButtons:double *;update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3778,14200,unknown,4,3,7,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x3779,14201,unknown,2,0,2,untyped-index-expression,1,processCommands,processCommands:index-expression,decompiler-evidence-needs-ARM64-validation
+GJBaseGameLayer,0x377a,14202,unknown,1,0,1,untyped-index-expression,1,processCommands,processCommands:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x1b0,432,4,1,0,1,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x1b4,436,4,1,0,1,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x274,628,4,0,1,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x28a,650,unknown,1,0,1,untyped-index-expression,1,spawnObject,spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x290,656,4,4,0,4,int,1,addObject,addObject:int *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x294,660,4,1,0,1,int,1,addObject,addObject:int *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x2c4,708,unknown,0,1,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x384,900,4,2,0,2,int,2,destroyPlayer;playerTouchedObject,destroyPlayer:int *;playerTouchedObject:int *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3bc,956,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3c0,960,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3c4,964,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3c8,968,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3d4,980,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3d5,981,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3e6,998,2,1,0,1,short,1,hitGround,hitGround:short *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x3f4,1012,4,7,0,7,int,2,addObject;spawnObject,addObject:int *;spawnObject:int *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x402,1026,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x403,1027,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x404,1028,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x408,1032,4,1,1,2,uint;undefined4,1,addObject,addObject:uint *;addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x40c,1036,unknown,0,1,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x458,1112,4,1,0,1,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x470,1136,4,2,0,2,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x474,1140,4,2,0,2,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x4d0,1232,4,4,0,4,int,2,addObject;spawnObject,addObject:int *;spawnObject:int *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x4d4,1236,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x4fe,1278,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x518,1304,4,2,1,3,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x51c,1308,4,2,1,3,undefined4,1,addObject,addObject:undefined4 *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x598,1432,unknown,0,2,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x599,1433,unknown,0,2,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x59a,1434,unknown,0,2,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x5b0,1456,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x5b1,1457,unknown,2,0,2,untyped-index-expression,2,addObject;spawnObject,addObject:index-expression;spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x5bd,1469,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x5be,1470,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x670,1648,unknown,1,0,1,untyped-index-expression,1,spawnObject,spawnObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x67d,1661,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x6d8,1752,unknown,2,0,2,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x6e4,1764,unknown,1,0,1,untyped-index-expression,1,addObject,addObject:index-expression,decompiler-evidence-needs-ARM64-validation
+GameObject,0x720,1824,8,3,1,4,long;pointer,1,addObject,addObject:GameObject **;addObject:long *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x72c,1836,4,1,0,1,float,1,addObject,addObject:float *,decompiler-evidence-needs-ARM64-validation
+GameObject,0x758,1880,8,0,2,2,double,1,spawnObject,spawnObject:double *,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x148,328,4,2,1,3,int;undefined4,1,setupLevelStart,setupLevelStart:int *;setupLevelStart:undefined4 *,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x14c,332,4,1,0,1,undefined4,1,setupLevelStart,setupLevelStart:undefined4 *,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x150,336,unknown,2,0,2,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x151,337,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x153,339,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x155,341,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x171,369,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
+LevelSettingsObject,0x172,370,unknown,1,0,1,untyped-index-expression,1,setupLevelStart,setupLevelStart:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3b8,952,8,1,1,2,undefined8,1,fullReset,fullReset:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3c0,960,8,0,1,1,undefined8,1,fullReset,fullReset:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3c8,968,8,0,1,1,undefined8,1,fullReset,fullReset:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3d0,976,4,1,1,2,int;undefined4,2,levelComplete;resetLevel,levelComplete:int *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3d8,984,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3dc,988,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x400,1024,4,2,0,2,float,2,fullReset;setupHasCompleted,fullReset:float *;setupHasCompleted:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x404,1028,4,2,0,2,float,2,fullReset;setupHasCompleted,fullReset:float *;setupHasCompleted:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x412,1042,unknown,3,0,3,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x516,1302,unknown,3,0,3,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x518,1304,4,3,0,3,float,1,destroyPlayer,destroyPlayer:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x51c,1308,unknown,1,0,1,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x88c,2188,4,2,1,3,int;undefined4,1,levelComplete,levelComplete:int *;levelComplete:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x890,2192,unknown,1,0,1,untyped-index-expression,1,levelComplete,levelComplete:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x894,2196,4,0,1,1,undefined4,1,destroyPlayer,destroyPlayer:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x8a0,2208,8,57,0,57,long;pointer;undefined8,5,destroyPlayer;levelComplete;processCreateObjectsFromSetup;resetLevel;setupHasCompleted,destroyPlayer:GJGameLevel **;destroyPlayer:long *;levelComplete:GJGameLevel **;levelComplete:long *;levelComplete:undefined8 *;processCreateObjectsFromSetup:long *;resetLevel:long *;setupHasCompleted:long *;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x8ae,2222,unknown,2,0,2,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x8b2,2226,unknown,0,4,4,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x9a8,2472,8,3,0,3,pointer,3,destroyPlayer;resetLevel;setupHasCompleted,destroyPlayer:GJEffectManager **;resetLevel:GJEffectManager **;setupHasCompleted:GJEffectManager **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xb28,2856,8,1,0,1,pointer,1,addObject,addObject:CCNode **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xb30,2864,8,1,0,1,pointer,1,addObject,addObject:CCPoint **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xdf8,3576,8,29,0,29,long;pointer,10,addObject;createObjectsFromSetupFinished;destroyPlayer;fullReset;levelComplete;pauseGame;resetLevel;resume;setupHasCompleted;startGame,addObject:long *;createObjectsFromSetupFinished:long *;destroyPlayer:PlayerObject **;destroyPlayer:long *;fullReset:long *;levelComplete:PlayerObject **;levelComplete:long *;pauseGame:PlayerObject **;resetLevel:GameObject **;resetLevel:PlayerObject **;resetLevel:long **;resume:PlayerObject **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xe00,3584,8,15,0,15,long;pointer,5,fullReset;levelComplete;resetLevel;setupHasCompleted;startGame,fullReset:long *;levelComplete:PlayerObject **;resetLevel:GameObject **;resetLevel:PlayerObject **;resetLevel:long *;resetLevel:long **;setupHasCompleted:long *;setupHasCompleted:long **;startGame:long **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xe08,3592,8,17,1,18,long;pointer,3,levelComplete;resetLevel;setupHasCompleted,levelComplete:long *;resetLevel:LevelSettingsObject **;setupHasCompleted:CCObject **;setupHasCompleted:LevelSettingsObject **;setupHasCompleted:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xe10,3600,8,7,0,7,pointer,3,addObject;createObjectsFromSetupFinished;resetLevel,addObject:CCArray **;createObjectsFromSetupFinished:CCArray **;resetLevel:CCArray **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xe18,3608,8,1,0,1,pointer,1,addObject,addObject:CCArray **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0xe20,3616,8,2,0,2,pointer,1,addObject,addObject:CCArray **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x1030,4144,8,6,0,6,pointer,2,levelComplete;setupHasCompleted,levelComplete:long **;setupHasCompleted:long **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x1070,4208,8,3,0,3,long;pointer,2,postUpdate;resetLevel,postUpdate:CCArray **;resetLevel:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x30f0,12528,4,2,1,3,int;undefined4,3,destroyPlayer;levelComplete;resetLevel,destroyPlayer:int *;levelComplete:int *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x30f4,12532,4,3,1,4,int;undefined4,3,destroyPlayer;fullReset;resetLevel,destroyPlayer:int *;fullReset:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x30fc,12540,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3100,12544,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3104,12548,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3108,12552,4,1,0,1,int,1,resetLevel,resetLevel:int *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x310e,12558,unknown,15,0,15,untyped-index-expression,6,addObject;createObjectsFromSetupFinished;destroyPlayer;levelComplete;resetLevel;setupHasCompleted,addObject:index-expression;createObjectsFromSetupFinished:index-expression;destroyPlayer:index-expression;levelComplete:index-expression;resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x31e0,12768,unknown,0,2,2,untyped-index-expression,2,fullReset;setupHasCompleted,fullReset:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x31e1,12769,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x31e8,12776,8,8,0,8,long;pointer,3,addObject;resetLevel;setupHasCompleted,addObject:long **;resetLevel:long *;setupHasCompleted:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x31f0,12784,unknown,3,0,3,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3250,12880,unknown,23,0,23,untyped-index-expression,4,destroyPlayer;fullReset;levelComplete;resetLevel,destroyPlayer:index-expression;fullReset:index-expression;levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3251,12881,unknown,2,0,2,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3254,12884,4,0,2,2,float;undefined4,1,processCreateObjectsFromSetup,processCreateObjectsFromSetup:float *;processCreateObjectsFromSetup:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3278,12920,8,2,0,2,pointer,1,levelComplete,levelComplete:CCDictionary **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3280,12928,4,1,2,3,float,2,createObjectsFromSetupFinished;resetLevel,createObjectsFromSetupFinished:float *;resetLevel:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3285,12933,unknown,0,2,2,untyped-index-expression,2,resetLevel;setupHasCompleted,resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3288,12936,8,12,1,13,long;pointer,2,createObjectsFromSetupFinished;resetLevel,createObjectsFromSetupFinished:CCObject **;createObjectsFromSetupFinished:EndPortalObject **;createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:long **;resetLevel:GameObject **;resetLevel:long **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3290,12944,unknown,10,1,11,untyped-index-expression,5,addObject;destroyPlayer;levelComplete;resetLevel;setupHasCompleted,addObject:index-expression;destroyPlayer:index-expression;levelComplete:index-expression;resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3291,12945,unknown,2,4,6,untyped-index-expression,3,fullReset;resetLevel;setupHasCompleted,fullReset:index-expression;resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3292,12946,unknown,1,1,2,untyped-index-expression,2,resetLevel;setupHasCompleted,resetLevel:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x32a0,12960,8,4,0,4,pointer,1,setupHasCompleted,setupHasCompleted:long **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x32a8,12968,unknown,0,1,1,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x32aa,12970,unknown,2,1,3,untyped-index-expression,2,destroyPlayer;resume,destroyPlayer:index-expression;resume:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x32b8,12984,unknown,1,4,5,untyped-index-expression,3,resetLevel;setupHasCompleted;startGame,resetLevel:index-expression;setupHasCompleted:index-expression;startGame:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x32b9,12985,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x32d0,13008,8,6,1,7,pointer;undefined8,3,postUpdate;resetLevel;setupHasCompleted,postUpdate:AudioEffectsLayer **;resetLevel:AudioEffectsLayer **;setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x32f8,13048,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3308,13064,unknown,1,0,1,untyped-index-expression,1,levelComplete,levelComplete:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3320,13088,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3328,13096,8,1,2,3,ulong;undefined8,1,resetLevel,resetLevel:ulong *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3330,13104,8,0,1,1,undefined8,1,resetLevel,resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3338,13112,8,1,0,1,ulong,1,resetLevel,resetLevel:ulong *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3340,13120,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3344,13124,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3450,13392,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3458,13400,unknown,1,0,1,untyped-index-expression,1,postUpdate,postUpdate:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3540,13632,8,10,0,10,pointer,4,pauseGame;resetLevel;resume;setupHasCompleted,pauseGame:UILayer **;resetLevel:UILayer **;resume:UILayer **;setupHasCompleted:UILayer **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3560,13664,8,1,1,2,double;undefined8,2,levelComplete;resetLevel,levelComplete:double *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3568,13672,4,3,1,4,undefined4,2,levelComplete;resetLevel,levelComplete:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x356c,13676,4,3,1,4,undefined4,2,levelComplete;resetLevel,levelComplete:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3570,13680,unknown,0,2,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3688,13960,4,2,0,2,float,1,resetLevel,resetLevel:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x368c,13964,4,2,0,2,float,1,resetLevel,resetLevel:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3746,14150,unknown,0,4,4,untyped-index-expression,2,resetLevel;resume,resetLevel:index-expression;resume:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3750,14160,8,2,0,2,pointer,1,destroyPlayer,destroyPlayer:long **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3762,14178,unknown,2,0,2,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3768,14184,8,6,1,7,long;pointer,2,destroyPlayer;setupHasCompleted,destroyPlayer:long *;setupHasCompleted:GameObject **;setupHasCompleted:long **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3798,14232,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x379d,14237,unknown,5,1,6,untyped-index-expression,1,levelComplete,levelComplete:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x379e,14238,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x37a0,14240,unknown,2,2,4,untyped-index-expression,3,destroyPlayer;levelComplete;resetLevel,destroyPlayer:index-expression;levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x37a8,14248,8,5,0,5,long;pointer,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:long **;processCreateObjectsFromSetup:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x37b0,14256,8,4,1,5,long;pointer,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:long **;processCreateObjectsFromSetup:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x37c0,14272,8,10,1,11,long;pointer;undefined8,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:CCArray **;createObjectsFromSetupFinished:CCObject **;createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:undefined8 *;processCreateObjectsFromSetup:CCArray **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x37c8,14280,unknown,1,0,1,untyped-index-expression,1,setupHasCompleted,setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x37cc,14284,4,3,1,4,int,1,processCreateObjectsFromSetup,processCreateObjectsFromSetup:int *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3834,14388,unknown,1,1,2,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3836,14390,unknown,6,2,8,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3858,14424,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x385c,14428,4,2,1,3,float,2,createObjectsFromSetupFinished;resetLevel,createObjectsFromSetupFinished:float *;resetLevel:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3860,14432,8,3,0,3,long;pointer,1,resetLevel,resetLevel:CheckpointObject **;resetLevel:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3870,14448,8,2,0,2,pointer,2,addObject;createObjectsFromSetupFinished,addObject:CCArray **;createObjectsFromSetupFinished:CCArray **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3890,14480,unknown,0,2,2,untyped-index-expression,2,resume;setupHasCompleted,resume:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38a0,14496,8,1,0,1,pointer,1,addObject,addObject:CCArray **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38ac,14508,4,1,0,1,int,1,addObject,addObject:int *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38b0,14512,4,2,1,3,float,2,addObject;createObjectsFromSetupFinished,addObject:float *;createObjectsFromSetupFinished:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38b8,14520,8,8,1,9,pointer;undefined8,2,fullReset;setupHasCompleted,fullReset:long **;setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38c0,14528,8,3,1,4,pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38c9,14537,unknown,2,0,2,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38d0,14544,8,4,1,5,long;pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long *;setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38d8,14552,8,5,1,6,pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38e0,14560,4,0,1,1,float,1,setupHasCompleted,setupHasCompleted:float *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38e4,14564,4,0,1,1,undefined4,1,setupHasCompleted,setupHasCompleted:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x38ec,14572,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3900,14592,unknown,1,0,1,untyped-index-expression,1,setupHasCompleted,setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3908,14600,unknown,1,1,2,untyped-index-expression,2,postUpdate;setupHasCompleted,postUpdate:index-expression;setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3948,14664,4,0,1,1,undefined4,1,fullReset,fullReset:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x394c,14668,unknown,1,1,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3954,14676,unknown,1,0,1,untyped-index-expression,1,destroyPlayer,destroyPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3955,14677,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3956,14678,unknown,0,2,2,untyped-index-expression,2,destroyPlayer;resetLevel,destroyPlayer:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3958,14680,4,0,1,1,undefined4,1,destroyPlayer,destroyPlayer:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x395c,14684,unknown,0,2,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3960,14688,4,1,2,3,int;undefined4,2,levelComplete;resetLevel,levelComplete:int *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3964,14692,4,0,2,2,undefined4,2,levelComplete;resetLevel,levelComplete:undefined4 *;resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3968,14696,unknown,0,2,2,untyped-index-expression,2,levelComplete;resetLevel,levelComplete:index-expression;resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3970,14704,8,0,1,1,undefined8,1,pauseGame,pauseGame:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3978,14712,8,0,1,1,undefined8,1,pauseGame,pauseGame:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3980,14720,8,0,1,1,undefined8,1,pauseGame,pauseGame:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3998,14744,8,4,1,5,double;undefined8,2,levelComplete;resetLevel,levelComplete:double *;resetLevel:double *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39a0,14752,8,3,2,5,double,2,levelComplete;resetLevel,levelComplete:double *;resetLevel:double *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39a8,14760,8,1,1,2,double;undefined8,2,pauseGame;resume,pauseGame:undefined8 *;resume:double *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39b0,14768,8,2,1,3,double;undefined8,3,destroyPlayer;levelComplete;resetLevel,destroyPlayer:double *;levelComplete:double *;resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39b8,14776,8,3,2,5,double;undefined8,4,destroyPlayer;levelComplete;resetLevel;resume,destroyPlayer:double *;levelComplete:double *;resetLevel:undefined8 *;resume:double *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39c0,14784,4,0,1,1,undefined4,1,resetLevel,resetLevel:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39c7,14791,unknown,0,2,2,untyped-index-expression,2,pauseGame;resume,pauseGame:index-expression;resume:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39c8,14792,unknown,0,1,1,untyped-index-expression,1,setupHasCompleted,setupHasCompleted:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39d0,14800,8,6,1,7,pointer;undefined8,1,setupHasCompleted,setupHasCompleted:long **;setupHasCompleted:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39e8,14824,8,3,0,3,pointer,1,processCreateObjectsFromSetup,processCreateObjectsFromSetup:CCDictionary **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39f0,14832,8,2,0,2,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x39f8,14840,8,1,1,2,long;ulong,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:ulong *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a08,14856,8,2,0,2,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a10,14864,8,2,1,3,long;ulong,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *;createObjectsFromSetupFinished:ulong *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a20,14880,8,2,0,2,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a28,14888,8,2,2,4,pointer;ulong,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:ulong *;createObjectsFromSetupFinished:undefined8 **,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a30,14896,8,1,0,1,long,1,createObjectsFromSetupFinished,createObjectsFromSetupFinished:long *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a38,14904,4,7,4,11,int;undefined4,2,createObjectsFromSetupFinished;processCreateObjectsFromSetup,createObjectsFromSetupFinished:int *;processCreateObjectsFromSetup:int *;processCreateObjectsFromSetup:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a3c,14908,unknown,0,1,1,untyped-index-expression,1,resetLevel,resetLevel:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a40,14912,8,0,1,1,undefined8,1,resetLevel,resetLevel:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayLayer,0x3a58,14936,8,1,0,1,long,1,levelComplete,levelComplete:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x384,900,4,6,0,6,int;undefined4,3,collisionCheckObjects;playerTouchedObject;playerTouchedTrigger,collisionCheckObjects:undefined4 *;playerTouchedObject:int *;playerTouchedTrigger:int *;playerTouchedTrigger:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x4b8,1208,4,1,0,1,float,1,collidedWithObjectInternal,collidedWithObjectInternal:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x4bc,1212,4,1,0,1,float,1,collidedWithObjectInternal,collidedWithObjectInternal:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x548,1352,unknown,1,1,2,GJBaseGameLayer;untyped-index-expression,1,checkCollisions,checkCollisions:GJBaseGameLayer *;checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x558,1368,8,2,0,2,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x560,1376,8,3,0,3,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x570,1392,8,1,0,1,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x578,1400,8,6,0,6,long,2,collidedWithObjectInternal;update,collidedWithObjectInternal:long *;update:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x588,1416,unknown,1,1,2,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x5c8,1480,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x5cc,1484,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x5f0,1520,8,1,0,1,long,1,checkCollisions,checkCollisions:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x5f8,1528,8,1,0,1,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:GameObject **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x600,1536,8,1,0,1,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:GameObject **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x618,1560,8,10,5,15,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x620,1568,8,1,0,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x638,1592,8,0,1,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x648,1608,unknown,1,0,1,untyped-index-expression,1,checkCollisions,checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x658,1624,unknown,1,0,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x668,1640,8,3,0,3,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:GameObject **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x670,1648,8,1,0,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x6d8,1752,8,1,0,1,pointer,1,collidedWithObjectInternal,collidedWithObjectInternal:long **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x6e0,1760,8,1,0,1,long,1,collidedWithObjectInternal,collidedWithObjectInternal:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x708,1800,unknown,4,0,4,untyped-index-expression,2,hitGround;update,hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x709,1801,unknown,1,0,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x70b,1803,unknown,5,0,5,untyped-index-expression,2,hitGround;update,hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x710,1808,8,2,0,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x788,1928,8,1,0,1,pointer,1,update,update:long **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x790,1936,8,2,0,2,pointer,1,update,update:HardStreak **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7c0,1984,unknown,2,1,3,untyped-index-expression,2,collidedWithObjectInternal;gravBumpPlayer,collidedWithObjectInternal:index-expression;gravBumpPlayer:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7c3,1987,unknown,1,1,2,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7c4,1988,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7c5,1989,unknown,1,0,1,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7c6,1990,unknown,2,1,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7c7,1991,unknown,2,3,5,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7c8,1992,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7e8,2024,8,2,1,3,double;undefined8,1,update,update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7f0,2032,4,3,0,3,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7f4,2036,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7f8,2040,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x7fb,2043,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x810,2064,8,5,1,6,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x878,2168,8,3,0,3,long;undefined8,2,hitGround;update,hitGround:undefined8 *;update:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x880,2176,8,2,0,2,long,1,update,update:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x888,2184,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x890,2192,8,1,0,1,pointer,1,update,update:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8a0,2208,8,2,0,2,pointer,1,update,update:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8a8,2216,8,2,0,2,pointer,1,update,update:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8b8,2232,8,8,0,8,pointer,1,update,update:CCParticleSystem **;update:long **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8c8,2248,8,1,0,1,pointer,1,update,update:long **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8d0,2256,8,1,0,1,pointer,1,update,update:long **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8d8,2264,unknown,1,1,2,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8e0,2272,8,3,0,3,pointer,1,hitGround,hitGround:CCParticleSystem **;hitGround:long **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8e8,2280,8,1,0,1,pointer,1,hitGround,hitGround:CCParticleSystem **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8f0,2288,4,1,0,1,float,1,hitGround,hitGround:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x8f4,2292,4,1,0,1,float,1,hitGround,hitGround:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x904,2308,4,1,0,1,undefined4,1,update,update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x908,2312,8,1,0,1,double,1,hitGround,hitGround:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x92a,2346,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x951,2385,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x952,2386,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x955,2389,8,1,0,1,undefined8,1,update,update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x95c,2396,unknown,0,1,1,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x95d,2397,unknown,5,5,10,untyped-index-expression,3,checkCollisions;collidedWithObjectInternal;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x966,2406,unknown,1,3,4,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x974,2420,unknown,2,0,2,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x978,2424,8,18,3,21,double,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:double *;hitGround:double *;update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x988,2440,unknown,8,0,8,untyped-index-expression,2,collidedWithObjectInternal;hitGround,collidedWithObjectInternal:index-expression;hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x989,2441,unknown,13,1,14,untyped-index-expression,3,checkCollisions;collidedWithObjectInternal;hitGround,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x990,2448,unknown,2,0,2,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x991,2449,unknown,4,0,4,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x992,2450,unknown,3,0,3,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x993,2451,unknown,10,0,10,untyped-index-expression,4,checkCollisions;collidedWithObjectInternal;hitGround;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x994,2452,unknown,4,0,4,untyped-index-expression,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x995,2453,unknown,5,0,5,untyped-index-expression,2,hitGround;update,hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x996,2454,unknown,6,0,6,untyped-index-expression,4,checkCollisions;collidedWithObjectInternal;hitGround;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x997,2455,unknown,40,0,40,untyped-index-expression,5,checkCollisions;collidedWithObjectInternal;collisionCheckObjects;gravBumpPlayer;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;collisionCheckObjects:index-expression;gravBumpPlayer:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x998,2456,unknown,1,0,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x999,2457,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x99a,2458,unknown,5,0,5,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x99b,2459,unknown,10,0,10,untyped-index-expression,4,collidedWithObjectInternal;gravBumpPlayer;hitGround;update,collidedWithObjectInternal:index-expression;gravBumpPlayer:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x99c,2460,unknown,5,0,5,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9a8,2472,8,1,1,2,double,1,update,update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9b0,2480,8,2,2,4,double;undefined8,1,update,update:double *;update:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9bc,2492,unknown,10,0,10,untyped-index-expression,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9c4,2500,4,9,1,10,int,1,hitGround,hitGround:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9c8,2504,unknown,1,0,1,1.0 - *(float,1,checkCollisions,checkCollisions:1.0 - *(float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9c8,2504,4,6,0,6,float,3,checkCollisions;hitGround;update,checkCollisions:float *;hitGround:float *;update:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9e4,2532,unknown,5,3,8,untyped-index-expression,4,checkCollisions;collidedWithObjectInternal;hitGround;update,checkCollisions:index-expression;collidedWithObjectInternal:index-expression;hitGround:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9e8,2536,8,0,1,1,undefined8,1,hitGround,hitGround:undefined8 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0x9f4,2548,unknown,3,0,3,untyped-index-expression,2,checkCollisions;update,checkCollisions:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xa01,2561,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xa02,2562,unknown,3,0,3,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xa50,2640,8,0,12,12,pointer,3,bumpPlayer;collisionCheckObjects;gravBumpPlayer,bumpPlayer:EffectGameObject **;collisionCheckObjects:GameObject **;gravBumpPlayer:EffectGameObject **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xa70,2672,8,5,0,5,double;undefined8,3,collidedWithObjectInternal;hitGround;update,collidedWithObjectInternal:double *;hitGround:undefined8 *;update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xa7c,2684,unknown,1,0,1,*(float,1,update,update:*(float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xa80,2688,4,2,0,2,float,1,checkCollisions,checkCollisions:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xa84,2692,4,0,2,2,float;undefined4,1,update,update:float *;update:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xaac,2732,4,0,1,1,undefined4,1,hitGround,hitGround:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xac0,2752,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xac8,2760,8,6,7,13,double;undefined8,3,checkCollisions;collidedWithObjectInternal;update,checkCollisions:undefined8 *;collidedWithObjectInternal:double *;collidedWithObjectInternal:undefined8 *;update:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xad0,2768,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xad1,2769,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xad2,2770,unknown,2,0,2,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xae9,2793,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xaf8,2808,unknown,0,1,1,untyped-index-expression,1,hitGround,hitGround:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb0c,2828,4,0,2,2,undefined4,1,collidedWithObjectInternal,collidedWithObjectInternal:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb20,2848,8,1,0,1,double,1,collidedWithObjectInternal,collidedWithObjectInternal:double *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb29,2857,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb2a,2858,unknown,2,0,2,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb40,2880,unknown,22,0,22,untyped-index-expression,2,collidedWithObjectInternal;update,collidedWithObjectInternal:index-expression;update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb44,2884,4,2,0,2,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb48,2888,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb4c,2892,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb50,2896,4,1,0,1,int,1,collidedWithObjectInternal,collidedWithObjectInternal:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb58,2904,4,1,0,1,int,1,update,update:int *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb5c,2908,4,3,0,3,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb60,2912,4,1,0,1,float,1,update,update:float *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xb64,2916,unknown,0,1,1,untyped-index-expression,1,update,update:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xc08,3080,8,10,0,10,pointer,1,update,update:CCNode **;update:long **,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xc18,3096,8,11,0,11,long;pointer,2,collidedWithObjectInternal;hitGround,collidedWithObjectInternal:GJBaseGameLayer **;collidedWithObjectInternal:long *;hitGround:long *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xc30,3120,unknown,1,2,3,untyped-index-expression,1,checkCollisions,checkCollisions:index-expression,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xc34,3124,4,2,1,3,float;undefined4,1,hitGround,hitGround:float *;hitGround:undefined4 *,decompiler-evidence-needs-ARM64-validation
+PlayerObject,0xc3c,3132,unknown,1,0,1,untyped-index-expression,1,collidedWithObjectInternal,collidedWithObjectInternal:index-expression,decompiler-evidence-needs-ARM64-validation

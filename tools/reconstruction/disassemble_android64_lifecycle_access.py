@@ -64,7 +64,7 @@ def main():
         if meta.get("decompile_status") != "success":
             continue
         signature = meta.get("signature", "")
-        matches = re.findall(r"\\b([A-Za-z_]\\w*)\\s*\\*\\s*(this|param_\\d+)\\b", signature)
+        matches = re.findall(r"\b([A-Za-z_]\w*)\s*\*\s*(this|param_\d+)\b", signature)
         for cls, var in matches:
             if cls not in TARGETS:
                 continue

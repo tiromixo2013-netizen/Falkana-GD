@@ -34,6 +34,12 @@ public:
         double currentVerticalVelocity,
         const PlayerNonFlyingJumpVelocityInput& input,
         double precisionScale = kPlayerVelocityPrecisionScale);
+
+    // The non-flipped continuation clamps +0x978 to -15.0 before its
+    // falling/rotation checks (Ghidra 0x00734E24–0x00734E48).
+    static double clampNonFlippedBaseVelocity(
+        double currentVerticalVelocity,
+        double precisionScale = kPlayerVelocityPrecisionScale);
 };
 
 } // namespace falkana::gameplay

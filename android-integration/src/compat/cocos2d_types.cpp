@@ -48,6 +48,25 @@ void cocos2dTypeFacadeCompileProbe() noexcept {
     auto* child = cocos2d::CCNode::create();
     if (parent && child) {
         parent->addChild(child, 3, 77);
+        cocos2d::compat::setPosition(*child, cocos2d::ccp(12.0f, 18.0f));
+        (void)cocos2d::compat::getPosition(*child);
+        cocos2d::compat::setScale(*child, 1.25f);
+        cocos2d::compat::setScale(*child, 1.0f, 1.5f);
+        (void)cocos2d::compat::getScale(*child);
+        (void)cocos2d::compat::getScaleX(*child);
+        (void)cocos2d::compat::getScaleY(*child);
+        cocos2d::compat::setRotation(*child, 45.0f);
+        (void)cocos2d::compat::getRotation(*child);
+        cocos2d::compat::setAnchorPoint(*child, cocos2d::ccp(0.5f, 0.5f));
+        (void)cocos2d::compat::getAnchorPoint(*child);
+        cocos2d::compat::setContentSize(*child, cocos2d::CCSizeMake(64.0f, 64.0f));
+        (void)cocos2d::compat::getContentSize(*child);
+        cocos2d::compat::setVisible(*child, true);
+        (void)cocos2d::compat::isVisible(*child);
+        cocos2d::compat::setOpacity(*child, 192);
+        (void)cocos2d::compat::getOpacity(*child);
+        cocos2d::compat::setCascadeOpacityEnabled(*child, true);
+        (void)cocos2d::compat::isCascadeOpacityEnabled(*child);
         cocos2d::compat::setZOrder(*child, 4);
         (void)cocos2d::compat::getZOrder(*child);
         (void)cocos2d::compat::getChildrenSnapshot(*parent);

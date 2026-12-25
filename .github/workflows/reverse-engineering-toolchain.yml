@@ -221,10 +221,6 @@ jobs:
               -postScript "ExportGameplayDisassembly" "$out/disassembly"
               -postScript "ExportGameplayConstants" "$out/constants"
             )
-            if [ "$name" = "libcocos2dcpp" ]; then
-              mkdir -p "$out/timing"
-              script_args+=(-postScript "ExportTargetedTimingFunction" "$out/timing" "getModifiedDelta" "00966168")
-            fi
             "$ANALYZE" /tmp/ghidra-project "$name" "${script_args[@]}"
             test -s "$out/functions.csv" || { echo "Ghidra produced no function inventory for $name."; exit 1; }
             if [ "$name" = "libcocos2dcpp" ]; then

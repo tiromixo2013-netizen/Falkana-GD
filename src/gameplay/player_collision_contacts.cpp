@@ -73,7 +73,7 @@ void PlayerCollisionContacts::update(
     const double halfHeight = static_cast<double>(state.collisionBoxSize.y) * 0.5;
     switch (direction) {
     case PlayerCollisionDirection::Top:
-        updateTop(state, {state.position.y + halfHeight * state.gravitySign, objectId, false}, callbacks);
+        updateTop(state, {state.position.y + halfHeight * state.gravitySign, objectId, objectId != 0U}, callbacks);
         break;
     case PlayerCollisionDirection::Bottom:
         updateBottom(state, {state.position.y - halfHeight * state.gravitySign, objectId, false}, callbacks);

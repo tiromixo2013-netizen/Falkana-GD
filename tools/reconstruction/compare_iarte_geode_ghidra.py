@@ -75,7 +75,8 @@ def main():
         })
 
     method_rows=[]; targeted=[]; unknown=[]
-    for cls_key, cls_name in sorted(iarte_classes.items()):
+    for cls_key in sorted(all_class_keys):
+        cls_name=class_names.get(cls_key, cls_key)
         expected=set(cpp_methods.get(cls_key,set()))
         expected.update(key(x.get("method","")) for x in broma_by_class.get(cls_key,[]))
         found=gh_by_class.get(cls_key,[])

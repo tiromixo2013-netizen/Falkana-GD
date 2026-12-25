@@ -46,7 +46,17 @@ int main() {
     result = PlayerMoveDeltaMath::calculate(input);
     assert(!result.cosineModifierApplied);
     assert(result.scaledDelta == 0.375);
-    assert(PlayerMoveDeltaMath::currentXVelocity(false, 0.75F, 0.5, 99.0) == 0.375);
-    assert(PlayerMoveDeltaMath::currentXVelocity(true, 0.75F, 0.5, -3.25) == -3.25);
+    PlayerCurrentXVelocityInput normalVelocity{};
+    normalVelocity.timeModifier9CC = 0.75F;
+    normalVelocity.timeScale798 = 0.5;
+    normalVelocity.storedVelocityAC8 = 99.0;
+    assert(PlayerMoveDeltaMath::currentXVelocity(normalVelocity) == 0.375);
+
+    PlayerCurrentXVelocityInput storedVelocity{};
+    storedVelocity.flagB40 = true;
+    storedVelocity.timeModifier9CC = 0.75F;
+    storedVelocity.timeScale798 = 0.5;
+    storedVelocity.storedVelocityAC8 = -3.25;
+    assert(PlayerMoveDeltaMath::currentXVelocity(storedVelocity) == -3.25);
     return 0;
 }

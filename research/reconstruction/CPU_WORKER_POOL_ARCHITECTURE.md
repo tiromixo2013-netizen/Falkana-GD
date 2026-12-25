@@ -4,21 +4,23 @@
 
 The runtime uses a persistent C++17 worker pool rather than creating threads per frame.
 
-- Default: up to **6 worker threads**, with the game/main thread separate.
-- Eight-core benchmark mode: up to **7 worker threads + main thread** when explicitly configured.
-- On a six-core device, default reserve-one-core mode selects up to 5 workers; an explicit benchmark profile can use 6.
-- The pool caps itself at 7 workers and never pins threads to particular cores. Android's scheduler can place work across big/little cores and migrate it under thermal pressure.
+- The calling/game thread participates in task execution; it is not idle at the barrier.
+- Default on an eight-core device: up to **6 worker threads + the caller**, leaving one logical CPU available to Android/system work.
+- Eight-core full-load benchmark: up to **7 worker threads + the caller** when explicitly configured.
+- On a six-core device, default reserve-one-core mode selects up to 4 worker threads + caller; the no-reserve benchmark selects up to 5 + caller.
+- The pool caps itself at 7 worker threads and never pins threads to particular cores. Android's scheduler can place work across big/little cores and migrate it under thermal pressure.
 - If hardware concurrency is unknown, the pool conservatively falls back to two logical CPUs before applying the configured cap.
 
 ## Safety properties
 
 1. Persistent workers avoid per-frame thread creation/destruction.
-2. `parallelFor` partitions a range into deterministic contiguous, non-overlapping chunks.
-3. Each task writes only to its assigned output range; shared game objects must not be mutated from worker callbacks.
-4. The caller waits at a batch barrier before consuming results.
-5. The first worker exception is rethrown on the caller after all tasks finish.
-6. Nested dispatch from one of this pool's workers runs inline, preventing pool self-deadlock.
-7. No CPU affinity is forced; this avoids hard-coding assumptions about Helio G85 or Snapdragon 680 cluster topology.
+2. The caller helps drain queued tasks while waiting, so configured worker threads plus the caller can all compute concurrently.
+3. `parallelFor` partitions a range into deterministic contiguous, non-overlapping chunks.
+4. Each task writes only to its assigned output range; shared game objects must not be mutated from worker callbacks.
+5. The caller waits at a batch barrier before consuming results.
+6. The first worker exception is rethrown on the caller after all tasks finish.
+7. Nested dispatch from one of this pool's workers runs inline, preventing pool self-deadlock.
+8. No CPU affinity is forced; this avoids hard-coding assumptions about Helio G85 or Snapdragon 680 cluster topology.
 
 ## Intended integration boundary
 
@@ -38,7 +40,7 @@ A worker callback must not call Axmol scene-graph APIs. Workers prepare plain da
 
 ## Core budget
 
-The six-worker default is a conservative starting point, not a claim that six is always fastest. Benchmark 2, 4, 5, 6, and 7 workers on both target phones, recording frame time, CPU time, missed frames, memory, and thermal throttling. Select the best sustained setting, not the highest short burst score.
+The six-worker default means six background workers plus the calling thread on an eight-core device. It is a conservative starting point, not a claim that this setting is always fastest. Benchmark 2, 4, 5, 6, and 7 workers on both target phones, recording frame time, CPU time, missed frames, memory, and thermal throttling. Select the best sustained setting, not the highest short burst score.
 
 ## Scope
 

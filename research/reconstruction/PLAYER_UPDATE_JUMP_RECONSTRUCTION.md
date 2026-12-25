@@ -150,3 +150,12 @@ The activation block at Ghidra 0x00735648–0x007356DC (ELF 0x00635648–0x00635
 - CI #134 (run ID 51775666021) verified this state-transition slice: 32 C++ translation units, all targets built, and CTest passed 16/16.
 
 This helper deliberately starts after the preceding branch logic has prepared w21; it does not claim to reconstruct the whole activation eligibility calculation or later velocity/effect paths.
+
+
+## Jump counter accounting helper
+
+- Decompilation of PlayerObject::incrementJumps at Ghidra 0x00722CDC confirms the wrapper is conditional on byte +0x7C4.
+- If +0x7C4 is clear, it returns without changing +0xA58 or invoking PlayLayer.
+- If +0x7C4 is set, it obtains PlayLayer through GameManager::sharedState(), calls PlayLayer::incrementJumps(), then sets PlayerObject +0xA58 to 1.
+- Added PlayerJumpAccounting with an explicit PlayLayer callback seam; the helper sets +0xA58 after the callback slot, preserving the original call order.
+- CI #138 (run ID 51775788969) verified the implementation and registered test: 34 translation units analyzed, all targets built, CTest passed 17/17.

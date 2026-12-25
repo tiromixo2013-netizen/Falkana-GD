@@ -10,11 +10,11 @@
 
 namespace cocos2d::compat {
 
-inline CCAction* createCallFunc(std::function<void()> callback) {
+inline CCFiniteTimeAction* createCallFunc(std::function<void()> callback) {
     return CCCallFunc::create(callback);
 }
 
-inline CCAction* createDelay(float seconds) {
+inline CCFiniteTimeAction* createDelay(float seconds) {
     return CCDelayTime::create(seconds);
 }
 

@@ -140,3 +140,15 @@ At 0x0072B754–0x0072B798:
 5. If the absolute stored float is below 1.0, clear byte +0xAE0; otherwise leave the flag set.
 
 Added `PlayerMovementDamping` with separate velocity and float-accumulator APIs and regression tests for both multiplier branches and the +0xAE0 threshold. The module is deliberately limited to these exact arithmetic slices; it does not infer the preceding control-flow eligibility gates or claim full updateMove behavior.
+
+
+## Main stored-velocity increment slice
+
+At 0x0072B6D8–0x0072B700, the updateMove routine applies a conditional base-velocity scale before the fused increment:
+
+- The 0.8 multiplier at literal 0x0072C858 is applied only when +0x988 is set, +0xB08 is clear, signed counter +0xB0C is positive, and +0x990 is clear.
+- Otherwise the current +0xAC8 value is retained as the base.
+- The selected acceleration value in D13 is multiplied by the direction value in D4 (the upstream branch prepares +1.0 or -1.0).
+- `FMADD D0,D13,D4,D0` adds that signed acceleration to the base and stores the new double at +0xAC8.
+
+Added `PlayerVelocityStep` with these four exact gates, the optional 0.8 base scaling, and `std::fma` for the original fused operation. The upstream calculation that chooses D13 (including the curved-angle/slope cases and its caps) remains a separate unfinished slice; this module accepts that selected acceleration as an explicit input rather than guessing it.

@@ -112,3 +112,11 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - CI #115 (run ID 51688391646) verified the initial implementation: 30 C++ translation units analyzed, all targets built, and CTest passed 15/15.
 - That run reported two Clang-Tidy parameter-order warnings. The API has now been changed to accept a named `PlayerJumpVelocityStep` structure rather than adjacent scalar parameters. A follow-up CI run is required to verify the cleanup.
 - This is one arithmetic slice, not a full `updateJump` translation. Mode predicates, flying-specific branches, velocity clamps, jump counters, events, and rotation side effects remain separate work.
+
+
+## updateJump non-flying velocity slice (2026-12-25; CI #121 pending at commit time)
+
+- Recovered the register setup immediately before the non-flying velocity update: S8 starts at 0.9581990242f, is multiplied by PlayerObject +0xB54 only when that field differs from exactly 1.0f, and S10 is loaded as 0.6000000238f.
+- Recovered the arithmetic sequence at Ghidra 0x00734DF8–0x00734E20: multiply S8 by incoming frame delta, multiply by flipMod(), multiply by S10, negate in float precision, convert to double, then call addToYVelocity.
+- Added PlayerNonFlyingJumpVelocityInput and addNonFlyingBaseDelta; added regression cases for unit speed, modified speed multiplier, and inverted gravity.
+- CI #121 (run ID 51774860430) is the validation run for this change. The function deliberately does not claim the surrounding branch guards or later clamps/rotation/event side effects.

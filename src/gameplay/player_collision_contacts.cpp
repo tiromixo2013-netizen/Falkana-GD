@@ -30,12 +30,12 @@ void PlayerCollisionContacts::updateBottom(
     const double previous = state.bottomCoordinate;
     if (previous == 0.0) {
         state.bottomCoordinate = contact.coordinate;
-    } else if (state.gravitySign >= 0.0) {
+    } else if (!state.invertedGravityFlag) {
         state.bottomCoordinate = std::max(previous, contact.coordinate);
     } else {
         state.bottomCoordinate = std::min(previous, contact.coordinate);
     }
-    if (contact.objectId != 0U && callbacks.storeCollision) {
+    if (contact.objectCollisionFlag && callbacks.storeCollision) {
         callbacks.storeCollision(1U);
     }
 }
@@ -59,7 +59,7 @@ void PlayerCollisionContacts::updateRight(
     const double previous = state.rightCoordinate;
     state.rightCoordinate = previous != 0.0 && previous <= contact.coordinate
         ? previous : contact.coordinate;
-    if (contact.objectId != 0U) {
+    if (contact.objectCollisionFlag) {
         if (callbacks.storeCollision) callbacks.storeCollision(3U);
         state.rightObjectId = contact.objectId;
         state.leftObjectId = 0U;
@@ -76,7 +76,7 @@ void PlayerCollisionContacts::update(
         updateTop(state, {state.position.y + halfHeight * state.gravitySign, objectId, objectId != 0U}, callbacks);
         break;
     case PlayerCollisionDirection::Bottom:
-        updateBottom(state, {state.position.y - halfHeight * state.gravitySign, objectId, false}, callbacks);
+        updateBottom(state, {state.position.y - halfHeight * state.gravitySign, objectId, objectId != 0U}, callbacks);
         break;
     case PlayerCollisionDirection::Left:
         updateLeft(state, {state.position.x - halfWidth, objectId, false}, callbacks);

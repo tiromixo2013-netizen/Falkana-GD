@@ -167,3 +167,12 @@ This is an engine-independent gameplay-core library and test harness, not yet a 
 - Reconstructed the +0x99C/+0x95E/+0x95D branch: clear +0x95E, toggle +0x997, scale the float-converted +0x978 velocity by the recovered 0.8f literal, call setYVelocity reason 10, and conditionally emit event 20 through +0xC18.
 - Added FlyingGravityFlipTransition and tests for branch eligibility, exact float conversion/multiply, callback order, and optional event dispatch.
 - CI #140 (run ID 51775952040) passed the flying-path header integration. CI #141–#143 are validating the implementation, test, and CMake registration.
+
+
+## updateMove entry scaling slice added (2026-12-25)
+
+- Re-opened original APK analysis artifact 17808611257 and reviewed the raw ARM64 body for PlayerObject::updateMove(float), ELF 0x0062B290 / Ghidra 0x0072B290.
+- Recovered entry delta order: float +0x9CC -> double, multiply by double +0x798; when +0x988 is set and +0x67C/+0x990 are clear, multiply by double-converted cosf(float +0x5E0).
+- Added PlayerMoveDeltaMath with raw-offset input flags and regression tests. This is only the entry delta prefix; no full horizontal movement parity is claimed.
+- Added PLAYER_MOVE_RECONSTRUCTION.md with the call graph, field inventory, control-flow regions, and explicit remaining work.
+- CI for this addition is pending.

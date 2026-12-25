@@ -1,3 +1,4 @@
+#include "falkana/compat/cocos2d_director_compat.hpp"
 #include "falkana/compat/cocos2d_math.hpp"
 #include "falkana/compat/cocos2d_node_compat.hpp"
 
@@ -43,6 +44,14 @@ void cocos2dTypeFacadeCompileProbe() noexcept {
     (void)cocos2d::CCSizeMake(10.0f, 20.0f);
     (void)cocos2d::CCRectMake(0.0f, 0.0f, 10.0f, 20.0f);
     (void)cocos2d::CCPointFromString("{1.0, 2.0}");
+
+    auto* director = cocos2d::compat::sharedDirector();
+    if (director) {
+        (void)cocos2d::compat::getWinSize(*director);
+        (void)cocos2d::compat::getWinSizeInPixels(*director);
+        (void)cocos2d::compat::getVisibleSize(*director);
+        (void)cocos2d::compat::getVisibleOrigin(*director);
+    }
 
     auto* parent = cocos2d::CCNode::create();
     auto* child = cocos2d::CCNode::create();

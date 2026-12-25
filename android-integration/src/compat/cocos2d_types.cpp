@@ -67,6 +67,13 @@ void cocos2dTypeFacadeCompileProbe() noexcept {
         (void)cocos2d::compat::getOpacity(*child);
         cocos2d::compat::setCascadeOpacityEnabled(*child, true);
         (void)cocos2d::compat::isCascadeOpacityEnabled(*child);
+        (void)cocos2d::compat::convertToWorldSpace(*child, cocos2d::ccp(1.0f, 2.0f));
+        (void)cocos2d::compat::convertToNodeSpace(*child, cocos2d::ccp(1.0f, 2.0f));
+        (void)cocos2d::compat::getActionByTag(*child, 3);
+        cocos2d::compat::stopActionByTag(*child, 3);
+        cocos2d::compat::stopAllActions(*child);
+        cocos2d::compat::scheduleUpdate(*child);
+        cocos2d::compat::sortAllChildren(*parent);
         cocos2d::compat::setZOrder(*child, 4);
         (void)cocos2d::compat::getZOrder(*child);
         (void)cocos2d::compat::getChildrenSnapshot(*parent);

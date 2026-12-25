@@ -44,4 +44,15 @@ double PlayerJumpVelocityMath::addNonFlyingBaseDelta(
         precisionScale);
 }
 
+double PlayerJumpVelocityMath::clampNonFlippedBaseVelocity(
+    double currentVerticalVelocity,
+    double precisionScale) {
+    // FCMP against the binary double -15.0; only the less-than path calls
+    // setYVelocity with -15.0. The already-quantized value otherwise passes through.
+    if (currentVerticalVelocity < -15.0) {
+        return PlayerCollisionContacts::setYVelocity(-15.0, precisionScale);
+    }
+    return currentVerticalVelocity;
+}
+
 } // namespace falkana::gameplay

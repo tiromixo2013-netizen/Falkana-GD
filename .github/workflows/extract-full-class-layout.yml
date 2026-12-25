@@ -81,9 +81,9 @@ jobs:
             research/reconstruction/generated/android64_full_library_member_access.csv \
             research/reconstruction/generated/android64_class_lifecycle_functions.csv \
             research/reconstruction/generated/ANDROID64_FULL_LIBRARY_LAYOUT_SUMMARY.txt \
-            research/reconstruction/generated/android64_raw_lifecycle_member_access.csv \
-            research/reconstruction/generated/android64_raw_lifecycle_functions.csv \
-            research/reconstruction/generated/ANDROID64_RAW_LIFECYCLE_ACCESS_SUMMARY.txt
+            research/reconstruction/generated/android64_raw_gameplay_member_access.csv \
+            research/reconstruction/generated/android64_raw_gameplay_functions.csv \
+            research/reconstruction/generated/ANDROID64_RAW_GAMEPLAY_ACCESS_SUMMARY.txt
           if ! git -C falkana diff --cached --quiet; then
             git -C falkana commit -m "Add full-library Android class layout evidence"
             git -C falkana push origin HEAD:toolchain/reverse-engineering-lab

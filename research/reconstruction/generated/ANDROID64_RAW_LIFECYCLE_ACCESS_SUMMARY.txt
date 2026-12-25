@@ -1,0 +1,10 @@
+Raw AArch64 lifecycle member-access validation
+Lifecycle functions supplied: 27
+Functions successfully disassembled: 27
+Instructions decoded: 2428
+Distinct this-relative class/offset/width observations: 466
+Offsets also present in decompiler evidence: 266
+Functions with mapping/disassembly errors: 0
+The register tracker follows x0 through MOV/ADD/SUB and invalidates caller-saved aliases at calls.
+This is a conservative lifecycle-only scan; virtual helper calls and indirect object pointers are not attributed to the class.
+

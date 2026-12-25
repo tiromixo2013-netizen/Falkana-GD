@@ -27,6 +27,11 @@ jobs:
         with:
           ref: toolchain/reverse-engineering-lab
 
+      - name: Validate comparison tooling
+        run: |
+          python3 -m py_compile tools/reconstruction/compare_iarte_geode_ghidra.py
+          test -s tools/ghidra/ExportTargetedFunctionBatch.java
+
       - name: Download existing Ghidra inventory artifact
         env:
           GH_TOKEN: ${{ github.token }}

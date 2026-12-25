@@ -175,3 +175,35 @@ Successful run: [51824596473](https://github.com/tiromixo2013-netizen/Falkana-GD
 The `PlayerObject` destructor at ELF VA `0x006326D4` contains direct raw accesses at offsets including `+0x680`, `+0xA10`, `+0xA90`, `+0xB78`, `+0xBB8`, `+0xBE0`, `+0xBEC`, `+0xBF0`, `+0xBF8`, and `+0xC28`. The raw instruction evidence confirms the observed widths and locations; it does not yet identify the C++ member names or prove the complete class size.
 
 The generated `android64_raw_lifecycle_member_access.csv` now separates raw-instruction observations from decompiler-only guesses. This is the first raw ARM64 validation subset; the remaining high-frequency offsets still need validation in ordinary gameplay methods and constructor/init paths before final class-layout headers are emitted.
+
+## Raw AArch64 gameplay-method member-access validation
+
+The lifecycle-only scanner has been extended to the full Ghidra function inventory. It selects successfully decompiled functions whose signature exposes a pointer to one of the tracked game classes, then disassembles the corresponding ARM64 function bytes from the original Android ELF and tracks direct `this` aliases through register moves and constant pointer adjustments.
+
+Successful run:
+- Workflow run: [51825337828](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51825337828)
+- Artifact: [falkana-android64-full-class-layout-evidence](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51825337828/artifacts/17864006127)
+- Evidence commit: `57563f4`
+
+Measured results:
+- 1,357 target-class functions selected and successfully disassembled.
+- 214,986 ARM64 instructions decoded.
+- 2,291 distinct direct `this)-relative class/offset/access-width observations.
+- 1,315 raw observations have a matching class/offset/width in the independent decompiler evidence.
+- Zero mapping or disassembly errors.
+
+High-value class observation counts:
+- `GJBaseGameLayer`: 825 distinct offset/width observations.
+- `GameObject`: 305.
+- `PlayerObject`: 312.
+- `PlayLayer`: 174.
+- `GameManager`: 209.
+
+Examples of repeated direct accesses include `PlayerObject` byte-sized state offsets `0x997`, `0x99B`, `0xB40`, and `0x9E4`, and pointer/double-width observations such as `0x978`, `0xAC8`, and `0xC20`. For `GJBaseGameLayer`, recurring offsets include `0x1030`, `0x1070`, `0x9A8`, and `0xDF8`. These remain offset/type-width evidence, not field names.
+
+Generated files now committed:
+- `research/reconstruction/generated/android64_raw_gameplay_member_access.csv`
+- `research/reconstruction/generated/android64_raw_gameplay_functions.csv`
+- `research/reconstruction/generated/ANDROID64_RAW_GAMEPLAY_ACCESS_SUMMARY.txt`
+
+The scanner is intentionally conservative: it attributes direct accesses through the tracked `this) pointer and its simple aliases. It does not infer fields reached through other object pointers or virtual helper calls. A raw width of 8 bytes alone does not distinguish a pointer from a double, and base-class/subobject offsets must be separated before generating final C++ class definitions. The next step is to cross-reference these observations with Broma member declarations, constructor initialization, vtable/subobject stores, and access patterns before emitting typed layout headers.

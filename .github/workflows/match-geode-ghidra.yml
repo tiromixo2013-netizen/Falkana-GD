@@ -1,4 +1,4 @@
-name: Match Geode 2.2081 declarations to Ghidra inventory (signature parser fix)
+name: Match Geode 2.2081 declarations to Ghidra inventory (core gameplay report)
 
 on:
   workflow_dispatch:

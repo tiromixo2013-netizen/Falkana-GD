@@ -39,5 +39,5 @@ def main():
       "geode_member_declarations":len(members),"arm64_member_access_rows":len(access),
       "policy":"Declarations and offsets are evidence only; this manifest does not generate fake function bodies or infer field offsets from Broma order."}
     a.out.with_name("geode_recovery_manifest_summary.json").write_text(json.dumps(summary,indent=2))
-    print("Geode/ARM64 evidence join complete")\n    print(json.dumps(summary,indent=2))
+    print("Geode/ARM64 evidence join complete; shell invocation uses single-line continuations")\n    print(json.dumps(summary,indent=2))
 if __name__=="__main__":main()

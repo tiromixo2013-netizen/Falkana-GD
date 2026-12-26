@@ -276,6 +276,23 @@ CollisionSecondaryPassResult CollisionSecondaryObjectPass::run(
     return result;
 }
 
+PortalBoundaryGeometry derivePortalBoundaryGeometry(
+    const PortalBoundaryGeometryInput& in) noexcept {
+    PortalBoundaryGeometry out{};
+    out.halfPlayerHeight = in.playerHeight * 0.5f;
+    if (in.playerScale != 1.0f) {
+        out.scaleCorrection = in.playerHeight * (1.0f - in.playerScale) * 0.5f;
+    }
+    out.lowerGroundY = out.halfPlayerHeight + in.baseGroundOffset -
+                       out.scaleCorrection;
+    out.maximumHeadY = in.maxPortalY - out.halfPlayerHeight +
+                       out.scaleCorrection;
+    out.minimumGroundY = out.halfPlayerHeight + in.minPortalY -
+                         out.scaleCorrection;
+    out.portalSpan = in.maxPortalY - in.layerMaxPortalY;
+    return out;
+}
+
 BoundaryContactFlow PortalBoundaryContactSystem::resolve(
     const PortalBoundaryContactInput& in,
     const PortalBoundaryContactCallbacks& cb) {
@@ -303,7 +320,7 @@ BoundaryContactFlow PortalBoundaryContactSystem::resolve(
     } else {
         // Min portal: the +1 Y correction is used only when sticking is
         // unavailable and the two layer ground-height references differ.
-        const bool push = in.destroyFromHitHead && !in.invertedGravity;
+        const bool push = in.destroyFromHitHead && in.invertedGravity;
         if (push && !in.safeHeadTest) return BoundaryContactFlow::ReturnEarly;
 
         const bool stick = !in.invertedGravity &&

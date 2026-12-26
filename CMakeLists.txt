@@ -31,6 +31,7 @@ add_library(falkana_gameplay STATIC
   # Batch 11: preserve signed CCRect geometry
   src/gameplay/game_object_slope.cpp
   src/gameplay/game_object_rect.cpp
+  # Batch 14: exact GJBaseGameLayer frame-step branches
   src/gameplay/game_layer_time_warp.cpp
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp

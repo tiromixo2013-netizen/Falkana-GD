@@ -54,4 +54,10 @@ int main() {
     assert(std::abs(GameObjectSlopePort::slopeYPosForRect(slope, query) - 6.8) < 1.0e-6);
     slope.floorTop = false;
     assert(std::abs(GameObjectSlopePort::slopeYPosForRect(slope, query) - 3.2) < 1.0e-6);
+
+    // Negative CCRect width is not normalized by the original Cocos getters.
+    slope.objectRect = {{10.0f, 2.0f}, {-10.0f, 6.0f}};
+    slope.orientationFlag = false;
+    slope.applyFloorTopCorrection = false;
+    assert(std::abs(GameObjectSlopePort::slopeYPos(slope, 5.0f) - 11.0) < 1.0e-6);
 }

@@ -109,10 +109,16 @@ void GroundContactSystem::hit(GroundContactState& state,
     }
 
     // setYVelocity(0.0, type) and the +0xAE9 clear are unconditional.
-    state.verticalVelocity = 0.0f;
+    state.verticalVelocity = 0.0;
     state.fieldAe9 = false;
 
-    // Preserve the pre-hit +0x9E4 value for landing side effects below.
+    // The original tests the saved pre-reset velocity multiplied by flipMod().
+    if (preHitVelocity * static_cast<double>(state.flipMod) <= 5.0) {
+        state.field999 = true;
+        state.field9e8 = state.fieldA70;
+    }
+
+    // Preserve the old +0x9E4 value until the final landing-state write.
     state.field9e4 = true;
     state.fieldA01 = !param2;
     state.field7c8 = true;

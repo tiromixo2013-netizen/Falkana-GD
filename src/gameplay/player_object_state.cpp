@@ -4,7 +4,7 @@
 
 namespace falkana::gameplay {
 namespace {
-constexpr double kDegreesToRadians = 0.01745329251994329576923690768489;
+constexpr float kDegreesToRadians = 0.01745329251994329576923690768489f;
 }
 
 void PlayerObjectStatePort::updatePlayerForce(
@@ -29,14 +29,14 @@ void PlayerObjectStatePort::updateStaticForce(
     PlayerObjectForceState& state, float rotationDegrees,
     float staticForce, bool additive) noexcept {
     if (staticForce != 0.0f || additive) {
-        const double radians = static_cast<double>(rotationDegrees) * kDegreesToRadians;
-        double x = std::cos(radians);
-        double y = std::sin(radians);
-        const double length = std::hypot(x, y);
+        const float radians = rotationDegrees * kDegreesToRadians;
+        float x = std::cos(radians);
+        float y = std::sin(radians);
+        const float length = std::sqrt(x * x + y * y);
 
-        if (length > 0.0) {
-            x *= static_cast<double>(staticForce) / length;
-            y *= static_cast<double>(staticForce) / length;
+        if (length > 0.0f) {
+            x *= staticForce / length;
+            y *= staticForce / length;
 
             if (state.isSideways) {
                 const double oldY = y;
@@ -45,7 +45,7 @@ void PlayerObjectStatePort::updateStaticForce(
             }
 
             updatePlayerForce(state,
-                Vec2{static_cast<float>(x), static_cast<float>(y)}, additive);
+                Vec2{x, y}, additive);
         }
     } else {
         state.isVelocityUncapped = false;

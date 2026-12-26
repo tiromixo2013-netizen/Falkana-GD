@@ -301,7 +301,7 @@ int main() {
         CheckCollisionsCallbacks frame;
         frame.preCollision = [&] { phases.push_back(1); };
         frame.resolveBoundaryContacts = [&](CollisionQuery&) { phases.push_back(2); return false; };
-        frame.scanImmediateBuckets = [&](CollisionQuery&) { phases.push_back(3); return false; };
+        frame.scanImmediateBuckets = [&](CollisionQuery&) { phases.push_back(3); };
         frame.runPrimaryDeferred = [&](CollisionQuery&) {
             phases.push_back(4);
             return CollisionDeferredPassResult{};
@@ -325,13 +325,14 @@ int main() {
         assert((phases == std::vector<int>{1,2}));
         assert(boundaryResult.returnedEarly && boundaryResult.collisionDetected);
 
-        // An immediate collision returns before deferred queues/checkpoint.
+        // Immediate bucket collisions do not short-circuit checkCollisions;
+        // the top-level routine continues through both deferred queues.
         phases.clear();
         frame.resolveBoundaryContacts = [&](CollisionQuery&) { phases.push_back(2); return false; };
-        frame.scanImmediateBuckets = [&](CollisionQuery&) { phases.push_back(3); return true; };
+        frame.scanImmediateBuckets = [&](CollisionQuery&) { phases.push_back(3); };
         const auto immediateResult = CheckCollisionsPipeline::run(frameQuery, frame);
-        assert((phases == std::vector<int>{1,2,3}));
-        assert(immediateResult.returnedEarly && !immediateResult.primaryPassInvoked);
+        assert((phases == std::vector<int>{1,2,3,4,5,6}));
+        assert(!immediateResult.returnedEarly && immediateResult.primaryPassInvoked);
     }
 
 

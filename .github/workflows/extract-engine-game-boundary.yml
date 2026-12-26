@@ -1,6 +1,12 @@
 name: Extract GD engine and game boundary
 
 on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - .github/workflows/extract-engine-game-boundary.yml
+      - tools/ghidra/ExportEngineGameBoundary.java
   workflow_dispatch:
     inputs:
       source_run_id:

@@ -106,17 +106,19 @@ int main() {
     secondaryCallbacks.onLayerCollision = [&](const CollisionCandidate& candidate) {
         secondaryOrder.push_back(static_cast<int>(candidate.body.id));
     };
-    secondaryCallbacks.postCollision = [&] { secondaryOrder.push_back(-2); };
+    bool observedPostCollisionFlag = false;
+    secondaryCallbacks.postCollision = [&](bool flag) { observedPostCollisionFlag = flag; secondaryOrder.push_back(-2); };
     auto secondaryHit = CollisionSecondaryObjectPass::run(
-        secondaryQuery, {secDisabled, secA, secB}, false, secondaryCallbacks);
+        secondaryQuery, {secDisabled, secA, secB}, false, true, secondaryCallbacks);
     assert(secondaryHit.examined == 2 && secondaryHit.collisionDetected);
     assert(secondaryHit.layerCallbackInvoked && !secondaryHit.postCollisionInvoked);
+    assert(!observedPostCollisionFlag);
     assert((secondaryOrder == std::vector<int>{-1, 60}));
 
     // returnCollision=true exits successfully without calling the layer callback.
     secondaryOrder.clear();
     auto secondaryReturn = CollisionSecondaryObjectPass::run(
-        secondaryQuery, {secA}, true, secondaryCallbacks);
+        secondaryQuery, {secA}, true, false, secondaryCallbacks);
     assert(secondaryReturn.collisionDetected && !secondaryReturn.layerCallbackInvoked);
     assert(!secondaryReturn.postCollisionInvoked);
     assert((secondaryOrder == std::vector<int>{-1}));
@@ -127,7 +129,7 @@ int main() {
     CollisionSecondaryPassCallbacks circleCallbacks;
     int circleTests = 0;
     circleCallbacks.circleOverlap = [&](const CollisionCandidate&) { ++circleTests; return true; };
-    auto circleHit = CollisionSecondaryObjectPass::run(secondaryQuery, {secCircle}, true, circleCallbacks);
+    auto circleHit = CollisionSecondaryObjectPass::run(secondaryQuery, {secCircle}, true, false, circleCallbacks);
     assert(circleTests == 1 && circleHit.collisionDetected);
 
     // Rotated objects require OBB SAT when the setting is off; reject if either
@@ -140,7 +142,7 @@ int main() {
         obbWasChecked = true;
         return false;
     };
-    auto obbMiss = CollisionSecondaryObjectPass::run(secondaryQuery, {secObb}, true, obbCallbacks);
+    auto obbMiss = CollisionSecondaryObjectPass::run(secondaryQuery, {secObb}, true, false, obbCallbacks);
     assert(obbWasChecked && !obbMiss.collisionDetected && obbMiss.postCollisionInvoked);
 
     // If rotated-collision setting is enabled and the object is not a circle,
@@ -149,8 +151,17 @@ int main() {
     secObb.circleRadius = 2.0f;
     obbWasChecked = false;
     obbCallbacks.circleOverlap = [](const CollisionCandidate&) { return true; };
-    auto obbSettingSkip = CollisionSecondaryObjectPass::run(secondaryQuery, {secObb}, true, obbCallbacks);
+    auto obbSettingSkip = CollisionSecondaryObjectPass::run(secondaryQuery, {secObb}, true, false, obbCallbacks);
     assert(!obbWasChecked && obbSettingSkip.collisionDetected);
+
+    // No collision invokes postCollision and forwards the layer's +0x3778 flag.
+    secondaryQuery.playerBounds = {{20,20},{30,30}};
+    bool postFlag = false;
+    CollisionSecondaryPassCallbacks postCallbacks;
+    postCallbacks.postCollision = [&](bool flag) { postFlag = flag; };
+    auto noSecondaryHit = CollisionSecondaryObjectPass::run(
+        secondaryQuery, {secA}, false, true, postCallbacks);
+    assert(!noSecondaryHit.collisionDetected && noSecondaryHit.postCollisionInvoked && postFlag);
 
     GroundContactState state; state.verticalVelocity=-12;
     int eventId=0;

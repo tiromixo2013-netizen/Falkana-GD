@@ -25,10 +25,12 @@ struct GameLayerFrameStepCallbacks {
     std::function<void()> synchronizeSecondaryPlayerControlState;
     std::function<void(std::size_t)> updatePlayerInternalActions;
     std::function<void(std::size_t)> updatePlayer;
+    std::function<bool(std::size_t)> shouldCheckPlayerCollisions;
     std::function<void(std::size_t)> checkPlayerCollisions;
     std::function<void(std::size_t)> updatePlayerSpecial;
     std::function<void()> updateSpawnObjects;
     std::function<void()> updateRotations;
+    std::function<void()> capturePlayerPositions;
     std::function<void()> saveObjectPositions;
     std::function<void()> updatePortalBounds;
     std::function<void()> updateCollisionBlocks;

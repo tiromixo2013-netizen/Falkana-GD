@@ -1,0 +1,181 @@
+// Targeted second-pass decompilation for gameplay functions that failed with
+// "Overriding symbol with different type size" in the full ARM64 inventory.
+// Usage: <output-directory>
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.Undefined;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.listing.Variable;
+import ghidra.program.model.listing.VariableStorage;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import ghidra.program.model.symbol.SourceType;
+import java.io.BufferedWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
+    private static final String[][] TARGETS = {
+        {"0072B290", "PlayerObject", "updateMove"},
+        {"00734C40", "PlayerObject", "updateJump"},
+        {"0073BC08", "PlayerObject", "ringJump"},
+        {"00735D68", "PlayerObject", "spiderTestJumpY"},
+        {"00736864", "PlayerObject", "spiderTestJumpX"},
+        {"0072A718", "PlayerObject", "startDashing"},
+        {"00989B64", "GJBaseGameLayer", "teleportPlayer"},
+        {"00726D9C", "PlayerObject", "playSpiderDashEffect"}
+    };
+
+    private String safe(String value) {
+        return value.replaceAll("[^A-Za-z0-9_.-]", "_");
+    }
+
+    private String csv(String value) {
+        if (value == null) value = "";
+        return "\"" + value.replace("\"", "\"\"").replace("\n", " ") + "\"";
+    }
+
+    private void writeVariables(Path path, Function fn) throws Exception {
+        try (BufferedWriter w = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+            w.write("name,data_type,type_bytes,storage_bytes,valid,source,storage,stack,register\n");
+            for (Variable v : fn.getLocalVariables()) {
+                VariableStorage storage = v.getVariableStorage();
+                int storageSize = storage == null || storage.isBadStorage() ? -1 : storage.size();
+                w.write(csv(v.getName()) + "," + csv(v.getDataType().getName()) + "," +
+                    v.getDataType().getLength() + "," + storageSize + "," + v.isValid() + "," +
+                    csv(v.getSource().toString()) + "," + csv(String.valueOf(storage)) + "," +
+                    v.isStackVariable() + "," + v.isRegisterVariable() + "\n");
+            }
+        }
+    }
+
+    private int resetLocalTypes(Function fn) {
+        int changed = 0;
+        for (Variable v : fn.getLocalVariables()) {
+            VariableStorage storage = v.getVariableStorage();
+            if (storage == null || storage.isBadStorage() || !storage.isValid()) continue;
+            int size = storage.size();
+            if (size < 1) continue;
+            DataType current = v.getDataType();
+            if (current.getLength() == size && Undefined.isUndefined(current)) continue;
+            try {
+                v.setDataType(Undefined.getUndefinedDataType(size), false, true, SourceType.ANALYSIS);
+                changed++;
+            } catch (Exception e) {
+                println("RESET_LOCAL_FAILED " + v.getName() + " storage=" + storage +
+                    " type=" + current.getName() + " size=" + size + " error=" + e.getMessage());
+            }
+        }
+        return changed;
+    }
+
+    private DecompileResults runDecompiler(Function fn, String style, int timeoutSeconds) {
+        DecompInterface decomp = new DecompInterface();
+        try {
+            decomp.setSimplificationStyle(style);
+            decomp.openProgram(currentProgram);
+            return decomp.decompileFunction(fn, timeoutSeconds, monitor);
+        } finally {
+            decomp.dispose();
+        }
+    }
+
+    private boolean exportAttempt(Path out, Function fn, String style, int timeoutSeconds) throws Exception {
+        DecompileResults result = runDecompiler(fn, style, timeoutSeconds);
+        Path file = out.resolve("0x" + fn.getEntryPoint().toString().replace(":", "_") +
+            "_" + safe(fn.getName()) + "_" + safe(style) + ".c");
+        try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            w.write("// target=" + fn.getParentNamespace().getName() + "::" + fn.getName() + "\n");
+            w.write("// signature=" + fn.getSignature().getPrototypeString() + "\n");
+            w.write("// entry=" + fn.getEntryPoint() + " body_bytes=" + fn.getBody().getNumAddresses() + "\n");
+            if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+                w.write(result.getDecompiledFunction().getC());
+                println("DECOMPILE_SUCCESS " + fn.getName() + " style=" + style);
+                return true;
+            }
+            String error = result == null ? "null result" : result.getErrorMessage();
+            w.write("// DECOMPILATION_FAILED: " + error + "\n");
+            println("DECOMPILE_FAILED " + fn.getName() + " style=" + style + " error=" + error);
+            return false;
+        }
+    }
+
+    private void exportAssemblyAndReferences(Path out, Function fn) throws Exception {
+        String stem = "0x" + fn.getEntryPoint().toString().replace(":", "_") + "_" + safe(fn.getName());
+        try (BufferedWriter w = Files.newBufferedWriter(out.resolve(stem + ".asm.txt"), StandardCharsets.UTF_8)) {
+            w.write("# " + fn.getSignature().getPrototypeString() + "\n");
+            w.write("# entry=" + fn.getEntryPoint() + " body_bytes=" + fn.getBody().getNumAddresses() + "\n");
+            InstructionIterator it = currentProgram.getListing().getInstructions(fn.getBody(), true);
+            while (it.hasNext() && !monitor.isCancelled()) {
+                Instruction ins = it.next();
+                w.write(ins.getAddress() + "  " + ins.toString() + "\n");
+            }
+        }
+        try (BufferedWriter w = Files.newBufferedWriter(out.resolve(stem + ".xrefs.txt"), StandardCharsets.UTF_8)) {
+            w.write("TARGET " + fn.getParentNamespace().getName() + "::" + fn.getName() + " " + fn.getEntryPoint() + "\n");
+            w.write("CALLEES\n");
+            for (Function callee : fn.getCalledFunctions(monitor))
+                w.write(callee.getEntryPoint() + " " + callee.getName() + " " + callee.getSignature().getPrototypeString() + "\n");
+            w.write("CALLERS\n");
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(fn.getEntryPoint());
+            while (refs.hasNext() && !monitor.isCancelled()) {
+                Reference ref = refs.next();
+                Function caller = currentProgram.getFunctionManager().getFunctionContaining(ref.getFromAddress());
+                w.write(ref.getFromAddress() + " caller=" + (caller == null ? "<none>" : caller.getName()) +
+                    " caller_entry=" + (caller == null ? "<none>" : caller.getEntryPoint()) + "\n");
+            }
+        }
+    }
+
+    @Override
+    public void run() throws Exception {
+        String[] args = getScriptArgs();
+        if (args.length < 1) throw new IllegalArgumentException("Usage: <output-directory>");
+        Path out = Paths.get(args[0]);
+        Files.createDirectories(out);
+        Path summary = out.resolve("TARGETED_RECOVERY_SUMMARY.txt");
+
+        try (BufferedWriter report = Files.newBufferedWriter(summary, StandardCharsets.UTF_8)) {
+            report.write("Targeted gameplay second-pass decompilation\n");
+            report.write("Program: " + currentProgram.getName() + "\n");
+            for (String[] target : TARGETS) {
+                if (monitor.isCancelled()) break;
+                Address address = toAddr(Long.parseUnsignedLong(target[0], 16));
+                Function fn = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (fn == null) {
+                    report.write("MISSING " + target[1] + "::" + target[2] + " @ " + address + "\n");
+                    continue;
+                }
+                String stem = "0x" + fn.getEntryPoint().toString().replace(":", "_") + "_" + safe(fn.getName());
+                report.write("\nFUNCTION " + target[1] + "::" + target[2] + " " + fn.getEntryPoint() +
+                    " bytes=" + fn.getBody().getNumAddresses() + "\n");
+                writeVariables(out.resolve(stem + ".variables-before.csv"), fn);
+                exportAssemblyAndReferences(out, fn);
+
+                boolean success = exportAttempt(out, fn, "decompile", 120);
+                if (!success) {
+                    int changed;
+                    int tx = currentProgram.startTransaction("Reset local variable type locks for targeted recovery");
+                    try {
+                        changed = resetLocalTypes(fn);
+                    } finally {
+                        currentProgram.endTransaction(tx, true);
+                    }
+                    report.write("LOCAL_TYPES_RESET " + changed + "\n");
+                    writeVariables(out.resolve(stem + ".variables-after-reset.csv"), fn);
+                    success = exportAttempt(out, fn, "decompile", 240);
+                }
+                if (!success) success = exportAttempt(out, fn, "normalize", 240);
+                if (!success) success = exportAttempt(out, fn, "firstpass", 240);
+                report.write("FINAL_STATUS " + (success ? "DECOMPILED" : "ASSEMBLY_ONLY") + "\n");
+            }
+        }
+        println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
+    }
+}

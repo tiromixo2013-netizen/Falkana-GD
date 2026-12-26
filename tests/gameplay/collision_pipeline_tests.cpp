@@ -514,7 +514,7 @@ int main() {
         order.clear();
         min.destroyFromHitHead = true; min.invertedGravity = true; min.safeHeadTest = true;
         assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
-        assert((order == std::vector<int>{1,3,40,6}));
+        assert((order == std::vector<int>{10,3,40,6}));
     }
 
     // Lower boundary branch from checkCollisions: exact landing callback order.

@@ -46,14 +46,20 @@ void GameLayerFrameStep::run(
 
         for (std::size_t player = 0; player < options.activePlayerCount; ++player) {
             invoke(callbacks.updatePlayer, player);
-            invoke(callbacks.checkPlayerCollisions, player);
+            const bool shouldCheck = !callbacks.shouldCheckPlayerCollisions ||
+                callbacks.shouldCheckPlayerCollisions(player);
+            if (shouldCheck)
+                invoke(callbacks.checkPlayerCollisions, player);
             invoke(callbacks.updatePlayerSpecial, player);
         }
 
         if (options.updateSpawnObjects && options.halfTick)
             invoke(callbacks.updateSpawnObjects);
         if (options.updateRotations) invoke(callbacks.updateRotations);
-        if (options.savePositions) invoke(callbacks.saveObjectPositions);
+        if (options.savePositions) {
+            invoke(callbacks.capturePlayerPositions);
+            invoke(callbacks.saveObjectPositions);
+        }
         if (options.updatePortals) invoke(callbacks.updatePortalBounds);
     }
 

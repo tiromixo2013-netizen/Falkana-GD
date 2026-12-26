@@ -20,6 +20,9 @@ struct GameLayerFrameStepCallbacks {
     std::function<void()> processMoveActions;
     std::function<void()> effectsPostMove;
     std::function<void()> layerPostMove;
+    // Copies the original two 8-byte player-control fields (+0x9A8/+0x9B0)
+    // from player 1 to player 2 before either player's internal actions.
+    std::function<void()> synchronizeDualPlayerControlState;
     std::function<void(std::size_t)> updatePlayerInternalActions;
     std::function<void(std::size_t)> updatePlayer;
     std::function<void(std::size_t)> checkPlayerCollisions;

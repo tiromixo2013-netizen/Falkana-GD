@@ -28,6 +28,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_object_reset_collision_values.cpp
   # Batch 09: verified PlayerObject state ports
   src/gameplay/player_object_state.cpp
+  # Batch 11: preserve signed CCRect geometry
   src/gameplay/game_object_slope.cpp
   src/gameplay/game_object_rect.cpp
   src/gameplay/game_layer_time_warp.cpp

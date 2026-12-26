@@ -28,6 +28,8 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_object_reset_collision_values.cpp
   # Batch 09: verified PlayerObject state ports
   src/gameplay/player_object_state.cpp
+  # Batch 15: exact PlayerObject::updateSpecial circular history sampler
+  src/gameplay/player_special_history.cpp
   # Batch 11: preserve signed CCRect geometry
   src/gameplay/game_object_slope.cpp
   src/gameplay/game_object_rect.cpp
@@ -163,6 +165,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_player_object_state_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_object_state_tests COMMAND falkana_player_object_state_tests)
 
+  add_executable(falkana_player_special_history_tests tests/gameplay/player_special_history_tests.cpp)
+  target_link_libraries(falkana_player_special_history_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_player_special_history_tests COMMAND falkana_player_special_history_tests)
+
   add_executable(falkana_player_object_collision_tests tests/gameplay/player_object_collision_tests.cpp)
   target_link_libraries(falkana_player_object_collision_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_object_collision_tests COMMAND falkana_player_object_collision_tests)
@@ -216,6 +222,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_player_boundary_collision_tests
       falkana_player_object_collision_tests
       falkana_player_object_state_tests
+      falkana_player_special_history_tests
       falkana_game_object_slope_tests
       falkana_game_object_rect_tests
       falkana_game_layer_time_warp_tests

@@ -129,13 +129,13 @@ The branch keys and shutdown call order are:
 
 | `GameObjectType` value passed to `switchedToMode` | Mode-disable calls observed |
 |---:|---|
-| `0x05` | Bird → Roll → Dart → Robot; then Spider; then Swing except where the shared branch returns early |
-| `0x13` | Fly → Bird → Roll → Dart → Robot → Spider → Swing |
-| `0x10` | Fly → Bird → Dart → Robot → Spider → Swing |
-| `0x1A` | Fly → Bird → Roll → Robot → Spider → Swing |
-| `0x1B` | Fly → Bird → Roll → Dart → Spider → Swing |
-| `0x21` | Fly → Bird → Roll → Dart → Robot → Swing (Spider disable is skipped) |
-| `0x29` | Fly → Bird → Roll → Dart → Robot → Spider; return without the final Swing disable |
+| `0x05` — `ShipPortal` | Bird → Roll → Dart → Robot; then Spider; then Swing except where the shared branch returns early |
+| `0x13` — `UfoPortal` | Fly → Bird → Roll → Dart → Robot → Spider → Swing |
+| `0x10` — `BallPortal` | Fly → Bird → Dart → Robot → Spider → Swing |
+| `0x1A` — `WavePortal` | Fly → Bird → Roll → Robot → Spider → Swing |
+| `0x1B` — `RobotPortal` | Fly → Bird → Roll → Dart → Spider → Swing |
+| `0x21` — `SpiderPortal` | Fly → Bird → Roll → Dart → Robot → Swing (Spider disable is skipped) |
+| `0x29` — `SwingPortal` | Fly → Bird → Roll → Dart → Robot → Spider; return without the final Swing disable |
 
 These values are recorded as raw enum values from the Android binary. Do not assign human-readable portal names until cross-checked against the exact 2.2081 `GameObjectType` enum and all relevant switch callers.
 
@@ -162,3 +162,8 @@ Implement the mode transition as two explicit stages:
 2. **Engine presentation:** icon/frame selection, glow/dash art, streaks, particles, fire animations, and sprite scaling.
 
 Keep the exact disable-call order from `switchedToMode`; it is observable and may trigger cleanup in each individual mode toggle. Do not replace it with a set of independent parallel toggles.
+
+
+### Portal enum mapping is now verified
+
+The raw values above were cross-checked against the Geode 2.2081 `GameObjectType` enum in `bindings/include/Geode/Enums.hpp`: `ShipPortal=5`, `BallPortal=16`, `UfoPortal=19`, `WavePortal=26`, `RobotPortal=27`, `SpiderPortal=33`, and `SwingPortal=41`. The independent gameplay core now exposes these seven verified values as `PlayerPortalType`, while retaining the raw-`uint32_t` overload for unknown/future targets.

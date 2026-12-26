@@ -189,6 +189,28 @@ struct LowerBoundaryContactCallbacks {
     std::function<void(int collideMode, int secondary)> updateCollide;
     std::function<void()> clearField9e4;
 };
+struct PortalBoundaryGeometryInput {
+    float playerHeight{};       // PlayerObject +0xA80
+    float playerScale{1.0f};    // PlayerObject +0x9C8
+    float maxPortalY{};         // getMaxPortalY()
+    float minPortalY{};         // getMinPortalY()
+    float layerMaxPortalY{};    // GJBaseGameLayer +0x784
+    float baseGroundOffset{};   // DAT_009958E4, supplied from verified binary constant
+};
+struct PortalBoundaryGeometry {
+    float halfPlayerHeight{};
+    float scaleCorrection{};
+    float lowerGroundY{};
+    float maximumHeadY{};
+    float minimumGroundY{};
+    float portalSpan{};
+};
+// Exact scalar geometry expressions recovered from checkCollisions at 0x994970.
+// Portal limit accessors and DAT_009958E4 remain adapter inputs until their
+// standalone function bodies/constants are independently recovered.
+[[nodiscard]] PortalBoundaryGeometry derivePortalBoundaryGeometry(
+    const PortalBoundaryGeometryInput&) noexcept;
+
 enum class PortalBoundarySide : std::uint8_t { Maximum, Minimum };
 struct PortalBoundaryContactInput {
     PortalBoundarySide side{PortalBoundarySide::Maximum};

@@ -92,3 +92,15 @@ The next measurement must distinguish:
 5. outer-frame presentation/effects work.
 
 Do not infer a dominant bottleneck from function size alone. Preserve 240 TPS as the target and optimize only after per-function timing and invocation counts are available.
+
+## Targeted Ghidra export script added
+
+Added `tools/ghidra/ExportPhysicsPipeline.java` on `toolchain/reverse-engineering-lab`.
+
+It targets the update loop, trigger/move-action functions, delta/substep helpers, and player update functions. For each function it exports:
+- decompiler C output (or a separate decompile error file);
+- complete instruction listing for the function body;
+- incoming references and direct outgoing call references;
+- a CSV summary with function address, name, body size and decompile status.
+
+This is an export utility only; it does not patch the original game or claim to profile runtime CPU time. Run it from the existing Ghidra headless post-script stage with one argument for the output directory. The next workflow integration should invoke this script against the same analyzed `libcocos2dcpp.so` program and upload the resulting directory as an artifact.

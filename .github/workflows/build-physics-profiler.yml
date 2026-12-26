@@ -16,6 +16,9 @@ jobs:
   build-android64:
     runs-on: ubuntu-latest
     steps:
+      - name: Configure SHA-256 repository format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout
         uses: actions/checkout@v4
         with:

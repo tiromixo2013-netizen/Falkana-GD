@@ -49,6 +49,11 @@ jobs:
           test -n "$run_id" && test -n "$artifact_name"
           gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact_name" --dir /tmp/gd-source
           test -s /tmp/gd-source/ELF-Analysis/libcocos2dcpp.so
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
       - name: Install Ghidra
         env:
           GH_API_TOKEN: ${{ github.token }}

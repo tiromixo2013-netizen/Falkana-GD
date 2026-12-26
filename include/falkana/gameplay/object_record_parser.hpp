@@ -26,7 +26,7 @@ struct ObjectRecordParseResult {
     ObjectRecordFields fields{};
     std::size_t assignedFieldCount{};
     std::size_t ignoredFieldCount{};
-    bool trailingKeyWithoutValue{};
+    bool finalTokenConsumedAsValue{};
 };
 
 // Mirrors the original record tokenizer's alternating key,value scan.

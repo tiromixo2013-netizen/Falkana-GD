@@ -1,5 +1,6 @@
 #include "falkana/gameplay/game_object_rect.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 

@@ -1,0 +1,95 @@
+# Geometry Dash 2.2081 object-record parser recovery (2026-12-27)
+
+## Evidence
+
+Source: `libcocos2dcpp.so` Ghidra export, workflow run `52024778005`, artifact `17942635017`.
+
+Recovered routines:
+- `PlayLayer::prepareCreateObjectsFromSetup` — `0x006D5B9C`
+- `PlayLayer::processCreateObjectsFromSetup` — `0x006DD06C`
+- `GameObject::objectFromVector` — `0x00754DB0`
+- `LevelEditorLayer::addObjectFromVector` — `0x007709C0`
+
+All four have successful Ghidra C output in the artifact. This report separates directly observed parser behavior from fields whose semantic names still need corroboration.
+
+## Serialized object record grammar
+
+`processCreateObjectsFromSetup` scans each object record for byte `0x2C` (comma) and alternates tokens as:
+
+`field-id,value,field-id,value,...`
+
+For every pair:
+1. Convert the key token using `atoi` semantics.
+2. Accept keys in the inclusive range 1..600.
+3. Store the associated value string at that numeric slot in a 601-slot string vector.
+4. Mark the same slot present in a parallel 601-slot pointer/presence vector.
+5. If a key repeats, the later value overwrites the earlier slot.
+6. A dangling final key without a following value is not assigned.
+7. Out-of-range and non-numeric keys do not populate a slot.
+
+The factory signature confirms the parallel inputs:
+`GameObject::objectFromVector(std::vector<std::string>&, std::vector<void*>&, GJBaseGameLayer*, bool)`.
+
+The parser does not treat commas as arbitrary text separators: they delimit alternating numeric field IDs and values. Empty values can be represented by adjacent delimiters, and presence must therefore be tracked separately from the string contents.
+
+## Field IDs directly corroborated in the factory
+
+The indexed string-vector offsets in `GameObject::objectFromVector` map to field IDs by dividing the byte offset by eight. The following are supported by the actual reads and subsequent object operations:
+
+| Serialized field ID | Vector byte offset | Observed use |
+|---:|---:|---|
+| 1 | `0x008` | Object key/ID; remapped for special IDs before `GameObject::createWithKey` |
+| 2 | `0x010` | X coordinate input |
+| 3 | `0x018` | Y coordinate input |
+| 4 | `0x020` | Boolean flip input |
+| 5 | `0x028` | Boolean flip input |
+| 6 | `0x030` | Rotation input |
+| 24 | `0x0C0` | Input passed to `setCustomZLayer` |
+| 25 | `0x0C8` | Integer copied to GameObject offset `0x458` |
+| 26 | `0x0D0` | Input sent through a virtual setter |
+| 33 | `0x108` | Input sent through a virtual setter |
+
+Do not infer field names for the remaining numeric keys solely from their raw offsets. The Geode 2.2081 Broma declarations provide the matching type/member vocabulary, while Android ARM64 reads/writes and constructor evidence must establish the exact layout mapping.
+
+## Object factory and object-type handling
+
+- The object ID is read from field 1 and passed through explicit remapping branches before `createWithKey`.
+- The resulting object's runtime object ID/type is stored at GameObject offset `0x3F4`; the same offset is read by numerous GameObject predicates and by `PlayLayer::addObject`.
+- Factory behavior is conditional on the presence/value of field 103 and the `param_4` mode flag. This condition changes a factory-initialized boolean/state byte; it must not be mistaken for a blanket “missing field means reject object” rule.
+- The factory consumes the parallel presence vector to distinguish missing fields from fields whose string value is empty.
+- It reads group and group-parent strings and calls `loadGroupsFromString` and `GJBaseGameLayer::loadGroupParentsFromString`.
+- The parser/factory also reads many further fields for transforms, color, HSV, groups, custom scale, object flags and type-specific settings. Their names are intentionally left unmapped until the declaration/layout cross-check is complete.
+
+## Incremental object creation behavior
+
+- Pending records are held in PlayLayer's vector at `this + 0x37A8`; current index is at `this + 0x37CC`.
+- Per-call work count is calculated from total records and a divisor based on `floor(total / 1000) + 10`, capped by a binary constant loaded from `0x006DDB0C`. The constant's numeric value remains to be extracted; do not replace this with a guessed batch cap.
+- The loop creates each object through `objectFromVector`, then handles StartPos, particle object type `0x811`, object type `0x16` gating, color-channel IDs, and PlayLayer registration.
+- Color-channel IDs are written to GameObject offsets `0x518` and `0x51C`; raw member-access evidence and Geode's `m_activeMainColorID` / `m_activeDetailColorID` declarations support these as the active main/detail color IDs. The corresponding PlayLayer allocator counter is at `this + 0x3A38`.
+- The 601-slot parsing scratch vectors are temporary per-record structures; the durable gameplay state is the created GameObject and PlayLayer registration state.
+
+## Engine-separation decision
+
+The parser now lives in Falkana's engine-neutral gameplay namespace. It uses only standard C++ containers and strings; it includes no Cocos or Axmol headers and owns no scene objects.
+
+The next factory stage should consume `ObjectRecordFields` and produce typed engine-neutral data. It must not call Cocos APIs or embed Cocos ref-counting. PlayLayer bookkeeping remains a gameplay service; Axmol is only responsible for presentation/scene attachment.
+
+## Implemented in Falkana
+
+- `include/falkana/gameplay/object_record_parser.hpp`
+- `src/gameplay/object_record_parser.cpp`
+- `tests/gameplay/object_record_parser_tests.cpp`
+- CMake target and CTest registration
+- `.github/workflows/validate-object-record-parser.yml`
+
+The parser tests cover valid IDs, IDs 1..600 bounds, empty values, duplicate overwrite, invalid/out-of-range keys, atoi-style numeric prefixes, dangling keys and empty records.
+
+A local strict C++17 compile using `-Wall -Wextra -Wpedantic -Werror` passed after correcting a formatting warning. GitHub Actions validation was also triggered; its final result must be checked separately.
+
+## Not yet claimed
+
+- A complete semantic map for all 600 possible serialized fields.
+- The exact numeric value of the batch cap constant.
+- A complete C++ `GameObject::objectFromVector` port.
+- Full `PlayLayer::addObject` gameplay registration parity.
+- Runtime launch or device validation of the reconstructed game.

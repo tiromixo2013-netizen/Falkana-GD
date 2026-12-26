@@ -134,7 +134,7 @@ The branch keys and shutdown call order are:
 | `0x10` | Fly → Bird → Dart → Robot → Spider → Swing |
 | `0x1A` | Fly → Bird → Roll → Robot → Spider → Swing |
 | `0x1B` | Fly → Bird → Roll → Dart → Spider → Swing |
-| `0x21` | Fly → Bird → Roll → Dart → Robot → Spider; then Swing |
+| `0x21` | Fly → Bird → Roll → Dart → Robot → Swing (Spider disable is skipped) |
 | `0x29` | Fly → Bird → Roll → Dart → Robot → Spider; return without the final Swing disable |
 
 These values are recorded as raw enum values from the Android binary. Do not assign human-readable portal names until cross-checked against the exact 2.2081 `GameObjectType` enum and all relevant switch callers.

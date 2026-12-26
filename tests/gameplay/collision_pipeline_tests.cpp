@@ -336,4 +336,55 @@ int main() {
     }
 
 
+
+    // Lower boundary branch from checkCollisions: exact landing callback order.
+    {
+        std::vector<int> boundaryOrder;
+        LowerBoundaryContactCallbacks boundary;
+        boundary.setPlayerPosition = [&](float x, float y) {
+            assert(x == 4.0f && y == -12.0f); boundaryOrder.push_back(1);
+        };
+        boundary.hitGround = [&](bool safe) { boundaryOrder.push_back(safe ? 2 : 20); };
+        boundary.updateCollide = [&](int mode, int secondary) {
+            assert(secondary == 0); boundaryOrder.push_back(mode == 1 ? 3 : 30);
+        };
+        boundary.clearField9e4 = [&] { boundaryOrder.push_back(4); };
+
+        LowerBoundaryContactInput lower{true, false, false, false, 4.0f, -12.0f};
+        assert(BoundaryContactSystem::resolveLowerBoundary(lower, boundary) ==
+               BoundaryContactFlow::Continue);
+        assert((boundaryOrder == std::vector<int>{1,20,3}));
+
+        // +0x9F4 suppresses normal-gravity landing without moving the player.
+        boundaryOrder.clear();
+        lower.groundSuppressed = true;
+        assert(BoundaryContactSystem::resolveLowerBoundary(lower, boundary) ==
+               BoundaryContactFlow::Continue);
+        assert(boundaryOrder.empty());
+
+        // Inverted gravity only resolves this boundary when isSafeFlip succeeds;
+        // the original clears +0x9E4 and returns immediately after updateCollide.
+        boundaryOrder.clear();
+        lower.invertedGravity = true;
+        lower.groundSuppressed = false;
+        lower.safeFlip = true;
+        assert(BoundaryContactSystem::resolveLowerBoundary(lower, boundary) ==
+               BoundaryContactFlow::ReturnEarly);
+        assert((boundaryOrder == std::vector<int>{1,2,30,4}));
+
+        boundaryOrder.clear();
+        lower.safeFlip = false;
+        assert(BoundaryContactSystem::resolveLowerBoundary(lower, boundary) ==
+               BoundaryContactFlow::Continue);
+        assert(boundaryOrder.empty());
+
+        lower.crossed = false;
+        lower.invertedGravity = false;
+        lower.groundSuppressed = false;
+        assert(BoundaryContactSystem::resolveLowerBoundary(lower, boundary) ==
+               BoundaryContactFlow::Continue);
+        assert(boundaryOrder.empty());
+    }
+
+
 }

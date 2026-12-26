@@ -156,9 +156,9 @@ int main() {
     gravity.gravityExtraFlag = [&] { gravityCalls.push_back(3); return true; };
     gravity.setLayerGravityState = [&](bool value) { gravityCalls.push_back(value ? 2 : 20); };
     gravity.capturePortalPosition = [&] { gravityCalls.push_back(4); };
-    gravity.flipGravity = [&](bool inverted, bool extra) {
+    gravity.flipGravity = [&](bool inverted, std::optional<bool> extra) {
         gravityCalls.push_back(inverted ? 5 : 50);
-        assert(extra);
+        assert(extra.has_value() && *extra);
     };
     gravity.playShine = [&] { gravityCalls.push_back(6); };
     gravity.objectCallback5f0 = [&] { gravityCalls.push_back(7); };
@@ -174,6 +174,10 @@ int main() {
     assert((gravityCalls == std::vector<int>{1, 20, 4, 3, 5, 6, 7, 0x34}));
     gravityCalls.clear();
     gravity.portalBoolean = [] { return true; };
+    gravity.flipGravity = [&](bool inverted, std::optional<bool> extra) {
+        gravityCalls.push_back(inverted ? 5 : 50);
+        assert(!extra.has_value());
+    };
     assert(dispatchGravityCollisionObject(3, gravity));
     assert((gravityCalls == std::vector<int>{1, 4, 5, 6, 7, 0x32}));
     assert(!dispatchGravityCollisionObject(0x29, gravity));

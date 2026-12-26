@@ -28,7 +28,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_object_reset_collision_values.cpp
   # Batch 09: verified PlayerObject state ports
   src/gameplay/player_object_state.cpp
-  # Batch 15: exact PlayerObject::updateSpecial circular history sampler
+  # Batch 15: exact PlayerObject::updateSpecial circular history sampler (ARM64 0x622B40)
   src/gameplay/player_special_history.cpp
   # Batch 11: preserve signed CCRect geometry
   src/gameplay/game_object_slope.cpp

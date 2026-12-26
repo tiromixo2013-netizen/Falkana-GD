@@ -52,3 +52,43 @@ Keep gameplay state/update/collision logic separate from rendering and scene own
 
 ## Preserved source
 See `original-gameplay-core.decompiled.c` for selected original decompiler output, including the core update, collision, input, setup, checkpoint and completion routines. Source blocks retain their Ghidra addresses and ABI comments.
+
+## Static findings: simulation tick and trigger/action pipeline
+
+The preserved decompilation of `GJBaseGameLayer::update(float)` at `0x0099D808` shows that the simulation work is organized as an internal substep loop, not simply one unconditional player update per rendered frame.
+
+- The function derives a substep count (`local_60`) from the modified delta and the configured timestep (`this + 0x330)); the visible pseudocode computes a scaled ratio, converts it to an integer, and clamps the minimum count to one.
+- Inside the loop it repeatedly advances time/state, calls `processCommands`, clears per-step player ring/collision logs, invokes effect-manager pre-collision work, prepares and processes move actions, and performs player update/collision/state work.
+- The movement/action path is explicitly present in the loop: `GJEffectManager::prepareMoveActions` → `GJBaseGameLayer::processMoveActionsStep` → `GJEffectManager::postMoveActions`.
+- The player path includes `PlayerObject::updateInternalActions`, the player's virtual update call, `checkCollisions`, `PlayerObject::updateSpecial`, and rotation updates. The dual-player path repeats corresponding work when enabled.
+- Camera, tween/state triggers, checkpoint tests, effects, gradient/shader layers, guide art, audio visualizers and other presentation updates are also present in the outer update path. They must be separated from core physics before optimization.
+
+### Trigger/action functions to profile next
+
+The gameplay function index identifies these concrete bodies for the next targeted export:
+
+| Function | Address | Indexed body size |
+|---|---:|---:|
+| `processAreaEffects` | `0x0099C22C` | 2,956 bytes |
+| `processAreaActions` | `0x0099CDC4` | 1,008 bytes |
+| `processMoveActionsStep` | `0x0099D1B4` | 304 bytes |
+| `prepareMoveActions` | `0x009B4F00` | 4,680 bytes |
+| `postMoveActions` | `0x009AF240` | 224 bytes |
+| `processCommands` | `0x0098CAA0` | 416 bytes |
+| `shouldUseSubstepForButton` | `0x00964370` | 196 bytes |
+| `getModifiedDelta` | `0x00966168` | 172 bytes |
+
+These are **static profiling candidates**, not measured hotspots. The index confirms their names, addresses and body sizes; it does not establish per-call cost or how many active trigger objects a particular level processes.
+
+### Interpretation for dense transform/3D-effect levels
+
+A level that simulates depth through many moving/scaling objects could load the move-action and area-effect pipeline on every simulation substep. This is a plausible explanation to test for a scene such as Astralith, but the current binary evidence does not prove that Astralith uses a particular trigger count or that perspective math is its dominant cost.
+
+The next measurement must distinguish:
+1. time and invocation count for the substep loop;
+2. move-action preparation/step/post work and area-effect processing;
+3. player state/physics work;
+4. collision work;
+5. outer-frame presentation/effects work.
+
+Do not infer a dominant bottleneck from function size alone. Preserve 240 TPS as the target and optimize only after per-function timing and invocation counts are available.

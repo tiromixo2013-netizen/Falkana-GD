@@ -74,4 +74,20 @@ void PlayerObjectStatePort::updateStateVariables(
     state.activeForceIDs.clear();
 }
 
+void PlayerObjectStatePort::resetStateVariables(
+    PlayerObjectTransientState& state) noexcept {
+    state.noAutoJumpTimer = 0;
+    state.allowDartSlideTimer = 0;
+    state.flipBlockTimer = 0;
+    state.allowHeadHitTimer = 0;
+    state.groundHitTimer = 0;
+    state.boostXTimer = 0;
+    state.boostYTimer = 0;
+    state.maybeStateForce2 = 0;
+    state.scaleChangeTimer = 0;
+    state.forceTimer = 0;
+    state.forceVector = {};
+    state.activeForceIDs.clear();
+}
+
 } // namespace falkana::gameplay

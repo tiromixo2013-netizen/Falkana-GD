@@ -337,6 +337,23 @@ int main() {
 
 
 
+    // checkCollisions scalar geometry: half-height, non-unit scale correction,
+    // upper/lower portal limits, and +0x784 portal-span reference.
+    {
+        const PortalBoundaryGeometryInput input{
+            40.0f, 0.5f, 300.0f, -200.0f, 250.0f, 15.0f};
+        const auto g = derivePortalBoundaryGeometry(input);
+        assert(g.halfPlayerHeight == 20.0f);
+        assert(g.scaleCorrection == 10.0f);
+        assert(g.lowerGroundY == 25.0f);
+        assert(g.maximumHeadY == 290.0f);
+        assert(g.minimumGroundY == -190.0f);
+        assert(g.portalSpan == 50.0f);
+        const auto nativeScale = derivePortalBoundaryGeometry(
+            PortalBoundaryGeometryInput{40.0f, 1.0f, 300.0f, -200.0f, 250.0f, 15.0f});
+        assert(nativeScale.scaleCorrection == 0.0f);
+    }
+
     // Max/min portal boundary responses: preserve distinct velocity and
     // ground-contact predicates, pushDown path, and safe-head early return.
     {
@@ -380,9 +397,9 @@ int main() {
         assert((order == std::vector<int>{1,20,40,6}));
 
         order.clear();
-        min.destroyFromHitHead = true; min.safeHeadTest = true;
+        min.destroyFromHitHead = true; min.invertedGravity = true; min.safeHeadTest = true;
         assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
-        assert((order == std::vector<int>{10,3,40,6}));
+        assert((order == std::vector<int>{1,3,40,6}));
     }
 
     // Lower boundary branch from checkCollisions: exact landing callback order.

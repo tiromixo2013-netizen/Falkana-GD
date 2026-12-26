@@ -60,4 +60,48 @@ struct CollisionModeDispatchCallbacks {
 [[nodiscard]] bool dispatchModeCollisionObject(
     int objectType, const CollisionModeDispatchCallbacks& callbacks);
 
+
+struct CollisionGravityDispatchCallbacks {
+    std::function<bool()> canActivate;
+    std::function<bool()> playerGravityInverted;
+    std::function<bool()> portalBoolean; // GameObject +0x404
+    std::function<bool()> gravityExtraFlag; // GameObject +0x4FE; adapter resolves only when portalBoolean is false
+    std::function<void(bool)> setLayerGravityState; // GJBaseGameLayer vtable +0x598
+    std::function<void()> capturePortalPosition; // GameObject vtable +0xC0
+    std::function<void(bool inverted, bool extraFlag)> flipGravity;
+    std::function<void()> playShine;
+    std::function<void()> objectCallback5f0;
+    std::function<void(int eventId)> gameEvent;
+};
+
+// Gravity object types 3, 4 and 0x2A.
+[[nodiscard]] bool dispatchGravityCollisionObject(
+    int objectType, const CollisionGravityDispatchCallbacks& callbacks);
+
+struct CollisionTeleportDispatchCallbacks {
+    std::function<bool()> canActivate;
+    std::function<void(int eventId)> gameEvent;
+    std::function<void()> teleportPlayer;
+    std::function<void()> refreshPlayerBounds;
+};
+[[nodiscard]] bool dispatchTeleportCollisionObject(
+    int objectType, const CollisionTeleportDispatchCallbacks& callbacks);
+
+struct CollisionTriggerDispatchCallbacks {
+    bool editorCoinGate{}; // GJBaseGameLayer +0x3250 blocks coin/consumption paths.
+    std::function<bool()> hasBeenTriggered;
+    std::function<void()> storeTriggeredId;
+    std::function<bool()> isSpawnTriggerType4f4;
+    std::function<void()> updateRemapKeys;
+    std::function<void()> effectCallback500;
+    std::function<void()> objectCallback5c0;
+    std::function<void()> destroyObject;
+    std::function<bool()> hasUniqueCoin;
+    std::function<void()> pickupItem;
+    std::function<void(int eventId)> gameEvent;
+};
+// Types 0x16 (coin), 0x1E (spawn), and 0x1F (consumption).
+[[nodiscard]] bool dispatchTriggerCollisionObject(
+    int objectType, const CollisionTriggerDispatchCallbacks& callbacks);
+
 } // namespace falkana::gameplay

@@ -178,7 +178,36 @@ def main():
 
     priority=["PlayerObject","GJBaseGameLayer","GameObject","PlayLayer","GameManager","EffectGameObject","EffectObject","RingObject","MovingObject"]
     priority_rank={norm(name):i for i,name in enumerate(priority)}
-    targeted.sort(key=lambda r:(priority_rank.get(norm(r["class"]),len(priority)), 0 if "type-exact-unique" in r["broma_match_status"] else 1, int(r["body_bytes"] or 0), r["class"], r["method"]))
+    # Physics/update hot path first. This is deliberately separate from collision
+    # optimization: the immediate investigation is the CPU cost of each simulation tick.
+    hot_path = {
+        (norm("PlayerObject"), norm("updateMove")): 0,
+        (norm("PlayerObject"), norm("update")): 1,
+        (norm("GJBaseGameLayer"), norm("update")): 2,
+        (norm("GJBaseGameLayer"), norm("processMoveActionsStep")): 3,
+        (norm("GJBaseGameLayer"), norm("updateTimeWarp")): 4,
+        (norm("PlayerObject"), norm("updateInternalActions")): 5,
+        (norm("PlayerObject"), norm("updateStateVariables")): 6,
+        (norm("PlayerObject"), norm("updatePlayerForce")): 7,
+    }
+    def target_order(r):
+        cls_key, method_key = norm(r["class"]), norm(r["method"])
+        hot_rank = hot_path.get((cls_key, method_key), 999)
+        try:
+            body_size = int(r.get("body_bytes") or 0)
+        except (TypeError, ValueError):
+            body_size = 0
+        # Explicit update-path targets first; then larger gameplay bodies first.
+        # Broma match confidence is only a tie-breaker, never the primary ranking.
+        return (
+            0 if hot_rank < 999 else 1,
+            hot_rank,
+            priority_rank.get(cls_key, len(priority)),
+            -body_size,
+            0 if "type-exact-unique" in r["broma_match_status"] else 1,
+            r["class"], r["method"]
+        )
+    targeted.sort(key=target_order)
 
     manifest={
         "format":"falkana-targeted-ghidra-manifest-v1",

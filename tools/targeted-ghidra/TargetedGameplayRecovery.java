@@ -78,38 +78,59 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         return changed;
     }
 
-    private DecompileResults runDecompiler(Function fn, String style, int timeoutSeconds) {
+    private static class Attempt {
+        String cCode;
+        String pcode;
+        String error;
+        boolean completed;
+    }
+
+    private Attempt runDecompiler(Function fn, String style, int timeoutSeconds) {
         DecompInterface decomp = new DecompInterface();
+        Attempt attempt = new Attempt();
         try {
             decomp.setSimplificationStyle(style);
             decomp.toggleSyntaxTree(true);
             decomp.toggleCCode(style.equals("decompile"));
             decomp.openProgram(currentProgram);
             DecompileResults result = decomp.decompileFunction(fn, timeoutSeconds, monitor);
+            attempt.completed = result != null && result.decompileCompleted();
+            attempt.error = result == null ? "null result" : result.getErrorMessage();
+            if (result != null && result.getDecompiledFunction() != null)
+                attempt.cCode = result.getDecompiledFunction().getC();
+            HighFunction high = result == null ? null : result.getHighFunction();
+            if (high != null) {
+                StringBuilder pcode = new StringBuilder();
+                Iterator<PcodeOpAST> ops = high.getPcodeOps();
+                while (ops.hasNext() && !monitor.isCancelled()) {
+                    PcodeOpAST op = ops.next();
+                    pcode.append(op.getSeqnum().getTarget()).append(" ").append(op.toString()).append("\\n");
+                }
+                attempt.pcode = pcode.toString();
+            }
             decomp.flushCache();
-            return result;
+            return attempt;
         } finally {
             decomp.dispose();
         }
     }
 
     private String exportAttempt(Path out, Function fn, String style, int timeoutSeconds) throws Exception {
-        DecompileResults result = runDecompiler(fn, style, timeoutSeconds);
+        Attempt result = runDecompiler(fn, style, timeoutSeconds);
         String stem = "0x" + fn.getEntryPoint().toString().replace(":", "_") + "_" + safe(fn.getName());
-        if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+        if (result != null && result.completed && result.cCode != null) {
             Path file = out.resolve(stem + "_" + safe(style) + ".c");
             try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                 w.write("// target=" + fn.getParentNamespace().getName() + "::" + fn.getName() + "\n");
                 w.write("// signature=" + fn.getSignature().getPrototypeString() + "\n");
                 w.write("// entry=" + fn.getEntryPoint() + " body_bytes=" + fn.getBody().getNumAddresses() + "\n");
-                w.write(result.getDecompiledFunction().getC());
+                w.write(result.cCode);
             }
             println("DECOMPILE_C_SUCCESS " + fn.getName() + " style=" + style);
             return "C";
         }
 
-        HighFunction high = result == null ? null : result.getHighFunction();
-        if (high != null) {
+        if (result != null && result.pcode != null) {
             Path file = out.resolve(stem + "_" + safe(style) + ".pcode.txt");
             try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                 w.write("# target=" + fn.getParentNamespace().getName() + "::" + fn.getName() + "\n");
@@ -124,7 +145,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             return "PCODE";
         }
 
-        String error = result == null ? "null result" : result.getErrorMessage();
+        String error = result == null ? "null result" : result.error;
         println("DECOMPILE_FAILED " + fn.getName() + " style=" + style + " error=" + error);
         return "FAILED";
     }

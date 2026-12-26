@@ -12,7 +12,7 @@ on:
     branches:
       - toolchain/reverse-engineering-lab
     paths:
-      - "tools/ghidra/TargetedGameplayRecovery.java"
+      - "tools/targeted-ghidra/TargetedGameplayRecovery.java"
       - ".github/workflows/targeted-ghidra-recovery.yml"
 
 permissions:
@@ -100,7 +100,7 @@ jobs:
           "$ANALYZE" /tmp/ghidra-targeted-project GD2081Targeted \
             -import /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so -overwrite \
             -analysisTimeoutPerFile 3600 \
-            -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+            -scriptPath "$GITHUB_WORKSPACE/tools/targeted-ghidra" \
             -postScript "TargetedGameplayRecovery" /tmp/targeted-recovery-output
           test -s /tmp/targeted-recovery-output/TARGETED_RECOVERY_SUMMARY.txt
           cat /tmp/targeted-recovery-output/TARGETED_RECOVERY_SUMMARY.txt

@@ -90,6 +90,56 @@ CollisionDeferredPassResult CollisionDeferredObjectPass::run(
     return result;
 }
 
+CollisionSecondaryPassResult CollisionSecondaryObjectPass::run(
+    CollisionQuery query, const std::vector<CollisionCandidate>& deferredObjects,
+    bool returnCollision, const CollisionSecondaryPassCallbacks& callbacks) {
+    CollisionSecondaryPassResult result{};
+    // checkCollisions refreshes the player's rectangle, then calls vtable +0x610
+    // before scanning the second queue in forward insertion order.
+    if (callbacks.preparePlayerCollision) callbacks.preparePlayerCollision(query);
+
+    for (const CollisionCandidate& candidate : deferredObjects) {
+        ++result.examined;
+        const bool groupDisabled = callbacks.isGroupDisabled
+            ? callbacks.isGroupDisabled(candidate) : candidate.groupDisabled;
+        if (groupDisabled) continue;
+
+        const Aabb objectBounds = callbacks.objectBounds
+            ? callbacks.objectBounds(candidate) : candidate.body.bounds;
+        bool overlaps = false;
+        if (candidate.circleRadius <= 0.0f) {
+            // CCRect edge comparisons are inclusive in the original branch.
+            overlaps = query.playerBounds.overlaps(objectBounds);
+        } else if (callbacks.circleOverlap) {
+            overlaps = callbacks.circleOverlap(candidate);
+        }
+        if (!overlaps) continue;
+
+        // The OBB gate is byte +0x2E8 && (!setting +0x1B7 || radius <= 0).
+        if (candidate.rotatedCollisionFlag &&
+            (!query.rotatedCollisionSetting || candidate.circleRadius <= 0.0f)) {
+            const bool orientedOverlap = callbacks.orientedOverlap
+                ? callbacks.orientedOverlap(candidate, query)
+                : candidate.orientedBounds.overlaps(query.playerObb);
+            if (!orientedOverlap) continue;
+        }
+
+        result.collisionDetected = true;
+        if (!returnCollision && callbacks.onLayerCollision) {
+            callbacks.onLayerCollision(candidate);
+            result.layerCallbackInvoked = true;
+        }
+        // Both successful paths return immediately; postCollision is skipped.
+        return result;
+    }
+
+    if (callbacks.postCollision) {
+        callbacks.postCollision();
+        result.postCollisionInvoked = true;
+    }
+    return result;
+}
+
 void GroundContactSystem::hit(GroundContactState& state,
                               const CollisionCandidate* object,
                               bool param2,

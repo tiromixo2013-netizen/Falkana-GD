@@ -2,6 +2,7 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/PlayerObject.hpp>
+#include <Geode/modify/GameToolbox.hpp>
 
 #include <array>
 #include <atomic>
@@ -38,6 +39,8 @@ enum class Stage : std::size_t {
     AreaTintGroupAction,
     AreaRotateGroupAction,
     AreaTransformGroupAction,
+    RGBColorBlend,
+    HSVColorTransform,
     Count
 };
 
@@ -66,7 +69,9 @@ constexpr std::array<char const*, static_cast<std::size_t>(Stage::Count)> kNames
     "GJBaseGameLayer::processAreaFadeGroupAction",
     "GJBaseGameLayer::processAreaTintGroupAction",
     "GJBaseGameLayer::processAreaRotateGroupAction",
-    "GJBaseGameLayer::processAreaTransformGroupAction"
+    "GJBaseGameLayer::processAreaTransformGroupAction",
+    "GameToolbox::multipliedColorValue [RGB]",
+    "GameToolbox::transformColor [HSV]"
 };
 
 struct Counters {
@@ -336,6 +341,31 @@ class $modify(PhysicsProfilerPlayer, PlayerObject) {
         if (!g_profileActive) return PlayerObject::updateJump(dt);
         Scope scope(Stage::PlayerUpdateJump);
         PlayerObject::updateJump(dt);
+    }
+};
+
+class $modify(PhysicsProfilerToolbox, GameToolbox) {
+    static cocos2d::ccColor3B multipliedColorValue(
+        cocos2d::ccColor3B minColor,
+        cocos2d::ccColor3B maxColor,
+        float factor
+    ) {
+        if (!g_profileActive) {
+            return GameToolbox::multipliedColorValue(minColor, maxColor, factor);
+        }
+        Scope scope(Stage::RGBColorBlend);
+        return GameToolbox::multipliedColorValue(minColor, maxColor, factor);
+    }
+
+    static cocos2d::ccColor3B transformColor(
+        cocos2d::ccColor3B const& color,
+        cocos2d::ccHSVValue hsv
+    ) {
+        if (!g_profileActive) {
+            return GameToolbox::transformColor(color, hsv);
+        }
+        Scope scope(Stage::HSVColorTransform);
+        return GameToolbox::transformColor(color, hsv);
     }
 };
 

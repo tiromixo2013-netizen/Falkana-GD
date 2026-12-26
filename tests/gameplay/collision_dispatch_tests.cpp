@@ -52,6 +52,49 @@ int main() {
     assert(!dispatchImmediateCollisionObject(0x7f, cb));
     assert(calls.empty());
 
+
+    // Flip portals: +0xC0 capture, flip, shine, vtable +0x5C0, then event.
+    std::vector<int> portalCalls;
+    CollisionPortalDispatchCallbacks portal;
+    portal.canActivate = [&] { portalCalls.push_back(1); return true; };
+    portal.capturePortalPosition = [&] { portalCalls.push_back(2); };
+    portal.toggleFlipped = [&](bool flipped, bool value) {
+        portalCalls.push_back(flipped ? 3 : 4);
+        assert(value);
+    };
+    portal.playShine = [&] { portalCalls.push_back(5); };
+    portal.objectCallback5c0 = [&] { portalCalls.push_back(6); };
+    portal.objectCallback5f0 = [&] { portalCalls.push_back(60); };
+    portal.gameEvent = [&](int id) { portalCalls.push_back(id); };
+    portal.portalBoolean = true;
+
+    assert(dispatchPortalCollisionObject(0xe, portal));
+    assert((portalCalls == std::vector<int>{1, 2, 3, 5, 6, 0x35}));
+    portalCalls.clear();
+    assert(dispatchPortalCollisionObject(0xf, portal));
+    assert((portalCalls == std::vector<int>{1, 2, 4, 5, 6, 0x36}));
+
+    // Editor gate blocks flip portals before canBeActivatedByPlayer.
+    portalCalls.clear();
+    portal.editorPortalGate = true;
+    assert(dispatchPortalCollisionObject(0xe, portal));
+    assert(portalCalls.empty());
+    portal.editorPortalGate = false;
+
+    // Scale portals use the different GameObject vtable +0x5F0 callback.
+    portalCalls.clear();
+    assert(dispatchPortalCollisionObject(0x11, portal));
+    assert((portalCalls == std::vector<int>{1, 2, 3, 5, 60, 0x37}));
+    portalCalls.clear();
+    assert(dispatchPortalCollisionObject(0x12, portal));
+    assert((portalCalls == std::vector<int>{1, 2, 4, 5, 60, 0x38}));
+
+    portalCalls.clear();
+    portal.canActivate = [&] { portalCalls.push_back(1); return false; };
+    assert(dispatchPortalCollisionObject(0x11, portal));
+    assert((portalCalls == std::vector<int>{1}));
+    assert(!dispatchPortalCollisionObject(0x13, portal));
+
     // Missing adapter callbacks are valid: the dispatcher remains null-safe.
     assert(dispatchImmediateCollisionObject(8, {}));
     assert(dispatchImmediateCollisionObject(0x19, {}));

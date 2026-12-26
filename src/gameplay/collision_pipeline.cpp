@@ -92,7 +92,8 @@ CollisionDeferredPassResult CollisionDeferredObjectPass::run(
 
 CollisionSecondaryPassResult CollisionSecondaryObjectPass::run(
     CollisionQuery query, const std::vector<CollisionCandidate>& deferredObjects,
-    bool returnCollision, const CollisionSecondaryPassCallbacks& callbacks) {
+    bool returnCollision, bool postCollisionFlag,
+    const CollisionSecondaryPassCallbacks& callbacks) {
     CollisionSecondaryPassResult result{};
     // checkCollisions refreshes the player's rectangle, then calls vtable +0x610
     // before scanning the second queue in forward insertion order.
@@ -134,7 +135,7 @@ CollisionSecondaryPassResult CollisionSecondaryObjectPass::run(
     }
 
     if (callbacks.postCollision) {
-        callbacks.postCollision();
+        callbacks.postCollision(postCollisionFlag);
         result.postCollisionInvoked = true;
     }
     return result;

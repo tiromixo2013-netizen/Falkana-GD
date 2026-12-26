@@ -34,4 +34,7 @@ struct GameObjectRecordCommonFields {
 [[nodiscard]] GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(
     const ObjectRecordFields& fields);
 
+// Exact special-ID remaps observed before GameObject::createWithKey.
+[[nodiscard]] int mapSerializedObjectIdToFactoryKey(int serializedObjectId) noexcept;
+
 } // namespace falkana::gameplay

@@ -24,10 +24,12 @@ int main() {
     cb.synchronizeSecondaryPlayerControlState=[&]{order.push_back(14);};
     cb.updatePlayerInternalActions=[&](std::size_t p){order.push_back(15+static_cast<int>(p));};
     cb.updatePlayer=[&](std::size_t p){order.push_back(17+static_cast<int>(p));};
+    cb.shouldCheckPlayerCollisions=[](std::size_t){return true;};
     cb.checkPlayerCollisions=[&](std::size_t p){order.push_back(19+static_cast<int>(p));};
     cb.updatePlayerSpecial=[&](std::size_t p){order.push_back(21+static_cast<int>(p));};
     cb.updateSpawnObjects=[&]{order.push_back(23);};
     cb.updateRotations=[&]{order.push_back(24);};
+    cb.capturePlayerPositions=[&]{order.push_back(36);};
     cb.saveObjectPositions=[&]{order.push_back(25);};
     cb.updatePortalBounds=[&]{order.push_back(26);};
     cb.updateCollisionBlocks=[&]{order.push_back(27);};
@@ -47,7 +49,7 @@ int main() {
     options.halfTick=true;
     GameLayerFrameStep::run(options,cb);
     const std::vector<int> expected{0,1,2,3,4,5,6,7,8,9,10,11,12,13,
-        27,14,15,16,17,19,21,18,20,22,23,24,25,26,28,29,30,31,32,33,34,35};
+        27,14,15,16,17,19,21,18,20,22,23,24,36,25,26,28,29,30,31,32,33,34,35};
     assert(order==expected);
 
     order.clear();
@@ -83,4 +85,15 @@ int main() {
     options.testCheckpoints=true;
     GameLayerFrameStep::run(options,cb);
     assert((order == std::vector<int>{0,1,4,5,6,7,9,10,11,12,13,28,29,30,31,32,33,34,35}));
+
+    order.clear();
+    options.suppressPlayerSimulationBranch=false;
+    options.halfTick=false;
+    options.activePlayerCount=2;
+    cb.shouldCheckPlayerCollisions=[](std::size_t player){return player==1;};
+    GameLayerFrameStep::run(options,cb);
+    assert(std::find(order.begin(), order.end(), 19) == order.end());
+    assert(std::find(order.begin(), order.end(), 20) != order.end());
+    assert(std::find(order.begin(), order.end(), 21) != order.end());
+    assert(std::find(order.begin(), order.end(), 22) != order.end());
 }

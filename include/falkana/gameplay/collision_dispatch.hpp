@@ -20,4 +20,23 @@ struct ImmediateCollisionDispatchCallbacks {
 [[nodiscard]] bool dispatchImmediateCollisionObject(
     int objectType, const ImmediateCollisionDispatchCallbacks& callbacks);
 
+
+struct CollisionPortalDispatchCallbacks {
+    bool editorPortalGate{}; // GJBaseGameLayer +0x310C != 0 blocks types 0x0E/0x0F.
+    bool portalBoolean{};    // GameObject +0x404.
+    std::function<bool()> canActivate;
+    std::function<void()> capturePortalPosition; // object vtable +0xC0 -> player +0x9D8/+0xA50
+    std::function<void(bool flipped, bool portalBoolean)> toggleFlipped;
+    std::function<void(bool mini, bool portalBoolean)> togglePlayerScale;
+    std::function<void()> playShine;
+    std::function<void()> objectCallback5f0; // Keep distinct from +0x5C0.
+    std::function<void()> objectCallback5c0;
+    std::function<void(int eventId)> gameEvent;
+};
+
+// Exact switch ordering for flip portals (0x0E/0x0F) and scale portals
+// (0x11/0x12), after collision geometry and canTouchObject have passed.
+[[nodiscard]] bool dispatchPortalCollisionObject(
+    int objectType, const CollisionPortalDispatchCallbacks& callbacks);
+
 } // namespace falkana::gameplay

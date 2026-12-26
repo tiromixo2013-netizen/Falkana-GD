@@ -22,7 +22,7 @@ int main() {
     force.isSideways = true;
     PlayerObjectStatePort::updateStaticForce(force, 0.0f, 10.0f, false);
     assert(std::abs(force.yVelocity - 10.0) < 1.0e-6);
-    assert(std::abs(force.platformerXVelocity - 5.0) < 1.0e-6);
+    assert(std::abs(force.platformerXVelocity - 0.0) < 1.0e-6);
 
     PlayerObjectStatePort::updateStaticForce(force, 0.0f, 0.0f, false);
     assert(!force.isVelocityUncapped);

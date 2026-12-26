@@ -79,6 +79,10 @@ struct GroundContactState {
     bool field7c8{};
     int fieldAac{};
     float verticalVelocity{};
+    bool gameLayerPresent{true};
+    bool field994{};
+    float movingGroundY{}; // PlayerObject +0xC34
+    float playerY{};
 };
 struct GroundContactCallbacks {
     // Mirrors the original playerIsFalling(-14/-8/-4/-1) checks and gameEventTriggered.

@@ -30,7 +30,5 @@ jobs:
       - name: Configure Falkana SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Check Falkana runtime for Cocos2d-x dependencies
         run: python3 tools/reconstruction/check_no_cocos_runtime.py

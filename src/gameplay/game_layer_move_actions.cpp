@@ -25,7 +25,7 @@ void GameLayerMoveActionStep::run(
         callbacks.followActions();
     if (callbacks.areaActions)
         callbacks.areaActions(deltaSeconds, finalStep);
-    if (callbacks.dualPlayerMode && callbacks.changedObjectCount > 0 &&
+    if (callbacks.editorMode && callbacks.changedObjectCount > 0 &&
         callbacks.quickUpdateChangedObjects)
         callbacks.quickUpdateChangedObjects();
 }

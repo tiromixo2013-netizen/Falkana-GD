@@ -36,10 +36,10 @@ set_target_properties(falkana_gameplay PROPERTIES
   CXX_EXTENSIONS OFF
 )
 
-# Compile the phase-one Cocos type and vector-math facades against the exact pinned Axmol headers.
+# Compile Falkana's Axmol-native adapter boundary against the pinned Axmol headers.
 add_library(falkana SHARED
   src/android/jni_bridge.cpp
-  src/compat/cocos2d_types.cpp
+  src/axmol/adapter.cpp
 )
 target_compile_features(falkana PRIVATE cxx_std_17)
 target_link_libraries(falkana PRIVATE falkana_gameplay axmol cpp_android_spec android log)

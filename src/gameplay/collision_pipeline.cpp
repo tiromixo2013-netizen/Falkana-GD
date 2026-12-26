@@ -3,6 +3,57 @@
 #include <cmath>
 
 namespace falkana::gameplay {
+
+CollisionObjectAction classifyCollisionObjectType(int objectType) noexcept {
+    switch (objectType) {
+    case 0:
+    case 0x15: return CollisionObjectAction::DeferredPrimary;
+    case 2:
+    case 0x2f: return CollisionObjectAction::DeferredSecondary;
+    case 3: return CollisionObjectAction::GravityNormal;
+    case 4: return CollisionObjectAction::GravityInverted;
+    case 5:
+    case 0x13:
+    case 0x1a:
+    case 0x29: return CollisionObjectAction::FlyMode;
+    case 6: return CollisionObjectAction::CubeMode;
+    case 8:
+    case 9:
+    case 0x22:
+    case 0x2c: return CollisionObjectAction::Bump;
+    case 10: return CollisionObjectAction::GravityBump;
+    case 0xb:
+    case 0xc:
+    case 0xd:
+    case 0x1d:
+    case 0x20:
+    case 0x23:
+    case 0x24:
+    case 0x25:
+    case 0x26:
+    case 0x2b: return CollisionObjectAction::Ring;
+    case 0xe: return CollisionObjectAction::FlipGravityOn;
+    case 0xf: return CollisionObjectAction::FlipGravityOff;
+    case 0x10: return CollisionObjectAction::RollMode;
+    case 0x11: return CollisionObjectAction::MiniMode;
+    case 0x12: return CollisionObjectAction::NormalScale;
+    case 0x14:
+    case 0x2d: return CollisionObjectAction::Trigger;
+    case 0x16:
+    case 0x1f: return CollisionObjectAction::CoinPickup;
+    case 0x17: return CollisionObjectAction::DualModeOn;
+    case 0x18: return CollisionObjectAction::DualModeOff;
+    case 0x19: return CollisionObjectAction::Slope;
+    case 0x1b: return CollisionObjectAction::RobotMode;
+    case 0x1c: return CollisionObjectAction::Teleport;
+    case 0x1e: return CollisionObjectAction::SpawnTrigger;
+    case 0x21: return CollisionObjectAction::SpiderMode;
+    case 0x28: return CollisionObjectAction::TouchObject;
+    case 0x2a: return CollisionObjectAction::ReverseGravity;
+    case 0x2e: return CollisionObjectAction::SpecialRing;
+    default: return CollisionObjectAction::Ignored;
+    }
+}
 std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
     const CollisionQuery& query,
     const std::vector<CollisionCandidate>& objects,

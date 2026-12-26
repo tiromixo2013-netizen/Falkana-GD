@@ -17,7 +17,7 @@ struct MoveActionStepCallbacks {
     std::function<void()> followActions;
     std::function<void(float, bool)> areaActions;
     std::function<void()> quickUpdateChangedObjects;
-    bool dualPlayerMode{};
+    bool editorMode{};
     std::size_t changedObjectCount{};
 };
 

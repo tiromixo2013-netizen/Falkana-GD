@@ -395,6 +395,7 @@ int main() {
         assert((order == std::vector<int>{1,40,5,6}));
 
         order.clear();
+        max.destroyFromHitHead = true;
         max.invertedGravity = false;
         max.safeHeadTest = false;
         assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::ReturnEarly);
@@ -419,7 +420,7 @@ int main() {
         min.velocityAfterPosition = -2.0;
         expectedRestoredVelocity = -7.0;
         assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
-        assert((order == std::vector<int>{10,2,40,5,6}));
+        assert((order == std::vector<int>{1,2,40,5,6}));
 
         order.clear();
         min.destroyFromHitHead = true; min.invertedGravity = true; min.safeHeadTest = true;

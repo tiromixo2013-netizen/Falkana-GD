@@ -103,3 +103,69 @@ The existing `updateJumpVariables` byte-copy port at `src/gameplay/player_object
 ## Next large batch
 
 Continue with a helper/XREF + field-layout batch for the six routines above, and recover the full caller/branch context for `updateJump` and `updateMove`. In parallel, map the collision response family (`collidedWithObjectInternal`, `hitGround`, directional contact updates) against the typed movement state. Only then replace the callback seams with source-backed implementations.
+
+
+## Second-pass helper resolution (cross-checked against the original functions.csv and decompiled helper bodies)
+
+The helper address names materially sharpen the interpretation of the movement assembly:
+
+| Android VA | Resolved function | Relevance |
+|---|---|---|
+| `0x00722AD0` | `PlayerObject::setYVelocity(double,int)` | Used repeatedly by `updateJump`, ring and spider paths. |
+| `0x00722B10` | `PlayerObject::addToYVelocity(double,int)` | Adds to the stored vertical velocity through `setYVelocity`. |
+| `0x00723F90` | `PlayerObject::flipMod()` | Returns +1 or -1 according to gravity flag `+0x997`. |
+| `0x00723F78` | `PlayerObject::gameEventTriggered(int,int)` | Forwards events through game-layer pointer `+0xC18`; no-op if absent. |
+| `0x00725304` | `PlayerObject::playerIsFallingBugged()` | Falling predicate with alternate paths for orientation/other flags. |
+| `0x007252D0` | `PlayerObject::playerIsFalling(float)` | Compares stored Y velocity `+0x978` against threshold, inverted when `+0x997` is set. |
+| `0x007253BC` | `PlayerObject::isFlying()` | Mode predicate used by jump logic. |
+| `0x00723198` | `PlayerObject::getModifiedSlopeYVel()` | Reads `+0xA70`, `+0x580`, and `+0x98C` to derive a slope-adjusted Y velocity. |
+| `0x00722CDC` | `PlayerObject::incrementJumps()` | Jump-count state update. |
+| `0x00726638` | `PlayerObject::isInNormalMode()` | Mode predicate used by both movement and jump. |
+| `0x00726688` | `PlayerObject::animatePlatformerJump(float)` | Presentation-side platformer jump animation. |
+| `0x0072A2C4` | `PlayerObject::doReversePlayer(bool)` | Reverse-player state transition, sprite/art updates and rotation handling. |
+| `0x0072447C` | `PlayerObject::reverseMod()` | Returns +1 or -1 based on reverse flag `+0x99A`. |
+| `0x0072ADF8` | `PlayerObject::playDynamicSpiderRun()` | Spider movement animation path. |
+| `0x00734B88` | `PlayerObject::spiderTestJump(bool)` | Higher-level spider jump wrapper; calls internal test and emits event 0x12. |
+| `0x0072A060` | `PlayerObject::placeStreakPoint()` | Called by gravity flip; presentation/streak side effect. |
+| `0x00729C40` | `PlayerObject::updatePlayerScale()` | Scale update during gravity change. |
+| `0x0072683C` | `PlayerObject::updatePlayerArt()` | Art update during gravity change. |
+| `0x007295B0` | `PlayerObject::activateStreak()` | Streak presentation. |
+| `0x00722EF8` | `PlayerObject::resetCollisionLog(bool)` | Collision-log reset during gravity change. |
+| `0x00959B0C` | `GJBaseGameLayer::flipGravity(PlayerObject*,bool,bool)` | Game-layer side of gravity inversion, called repeatedly by ringJump. |
+| `0x009589AC` | `GJBaseGameLayer::staticObjectsInRect(CCRect,bool)` | Spider tests query nearby static objects. |
+| `0x00959440` | `GJBaseGameLayer::damagingObjectsInRect(CCRect,bool)` | Spider tests also query nearby damaging objects. |
+| `0x0097F874` | `GJBaseGameLayer::checkCameraLimitAfterTeleport(PlayerObject*,float)` | Called in spider test paths. |
+
+### Confirmed velocity semantics
+
+The decompiled helper bodies establish:
+- `setYVelocity` stores the vertical velocity at byte offset `+0x978`. It first truncates the input to an integer and, when fractional, reconstructs the fractional part using binary constant `DAT_00722B00`. Do not replace this with a plain assignment until the constant and exact floating-point behavior are reproduced.
+- `addToYVelocity` is exactly a read-modify-write: current `double` at `+0x978` plus the incoming delta, passed through `setYVelocity`. Therefore every call inherits the integer/fraction normalization above.
+- `flipMod` returns +1 when `+0x997 == 0`, otherwise -1.
+- `reverseMod` returns +1 when `+0x99A == 0`, otherwise -1.
+- `playerIsFalling(float threshold)` compares `+0x978` to the threshold with the comparison direction reversed under gravity flag `+0x997`.
+- `playerIsFallingBugged` takes a different branch when any of `+0x99B`, `+0xB40`, `+0x99C`, or `+0x549` is set; otherwise it uses `+0x7A8`, `+0xA69`, and gravity flag `+0x997`. Keep it as its own predicate; do not collapse it into `playerIsFalling`.
+
+This resolves the key interpretation of `+0x978) as the vertical-velocity storage used by the recovered helper, and `+0x997) as the gravity-direction flag used by the sign modifier. It does **not** resolve all other offsets in the six large functions.
+
+### Spider test implications
+
+The X and Y spider-test routines are not just arithmetic jump helpers. Their resolved calls show both perform:
+- Iteration over Cocos `CCArray` collections (`count`, `objectAtIndex`);
+- nearby-object queries through `staticObjectsInRect` and `damagingObjectsInRect`;
+- rectangle construction/intersection and min/max coordinate tests;
+- portal Y-limit queries;
+- gravity inversion and velocity changes;
+- circle-wave, sprite/action, particle, and player-flash effects;
+- camera-limit checks after teleport-like repositioning.
+
+Thus the correct port boundary is a deterministic geometry/object-query core plus explicit callbacks for game-layer queries, state transitions, and presentation. A pure mathematical spider-jump replacement would omit a large part of the original behavior.
+
+### Updated priority order for implementation
+
+1. Implement and unit-test the now-resolved velocity primitives (`setYVelocity`, `addToYVelocity`, `flipMod`, `reverseMod`, falling predicates), preserving the integer/fraction normalization constant exactly.
+2. Build a typed field map for `+0x978`, `+0x997`, `+0x99A`, and the shared movement flags using all six routines and the member-access CSV.
+3. Recover `updateJump` control-flow regions around the verified velocity helper calls; separate core state/math from event and animation calls.
+4. Recover `updateMove` regions around reverse-player, platformer exit, spider-run, and rotation helpers; identify which temporary container paths are string/animation state and which affect gameplay.
+5. Reconstruct spider X/Y tests as a paired object-query pipeline with source-backed geometry tests and game-layer adapter contracts.
+6. Only then replace the existing generic callbacks in the production gameplay controller.

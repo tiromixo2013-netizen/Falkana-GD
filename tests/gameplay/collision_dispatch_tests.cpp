@@ -62,6 +62,10 @@ int main() {
         portalCalls.push_back(flipped ? 3 : 4);
         assert(value);
     };
+    portal.togglePlayerScale = [&](bool mini, bool value) {
+        portalCalls.push_back(mini ? 4 : 3);
+        assert(value);
+    };
     portal.playShine = [&] { portalCalls.push_back(5); };
     portal.objectCallback5c0 = [&] { portalCalls.push_back(6); };
     portal.objectCallback5f0 = [&] { portalCalls.push_back(60); };
@@ -102,7 +106,7 @@ int main() {
     mode.canActivate = [&] { modeCalls.push_back(1); return true; };
     mode.playerWillSwitchMode = [&] { modeCalls.push_back(2); };
     mode.capturePortalPosition = [&] { modeCalls.push_back(3); };
-    mode.switchToFlyMode = [&](int id) { modeCalls.push_back(100 + id); };
+    mode.switchToFlyMode = [&](int id, bool instant) { assert(!instant); modeCalls.push_back(100 + id); };
     mode.switchedToMode = [&](int id) { modeCalls.push_back(200 + id); };
     mode.modeDidChange = [&] { modeCalls.push_back(4); };
     mode.switchToRollMode = [&] { modeCalls.push_back(5); };

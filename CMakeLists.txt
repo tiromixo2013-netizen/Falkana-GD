@@ -13,6 +13,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_movement_damping.cpp
   src/gameplay/player_velocity_step.cpp
   src/gameplay/player_reverse_transition.cpp
+  src/gameplay/player_mode_transition.cpp
   src/gameplay/player_collision_contacts.cpp
   src/gameplay/player_collision_store.cpp
   src/gameplay/player_fall_predicates.cpp
@@ -69,6 +70,7 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_player_movement_damping_tests tests/gameplay/player_movement_damping_tests.cpp)
   add_executable(falkana_player_velocity_step_tests tests/gameplay/player_velocity_step_tests.cpp)
   add_executable(falkana_player_reverse_transition_tests tests/gameplay/player_reverse_transition_tests.cpp)
+  add_executable(falkana_player_mode_transition_tests tests/gameplay/player_mode_transition_tests.cpp)
   target_link_libraries(falkana_player_update_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_update_tests COMMAND falkana_player_update_tests)
   target_link_libraries(falkana_player_move_delta_tests PRIVATE falkana_gameplay)
@@ -78,7 +80,9 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_player_velocity_step_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_velocity_step_tests COMMAND falkana_player_velocity_step_tests)
   target_link_libraries(falkana_player_reverse_transition_tests PRIVATE falkana_gameplay)
+  target_link_libraries(falkana_player_mode_transition_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_reverse_transition_tests COMMAND falkana_player_reverse_transition_tests)
+  add_test(NAME falkana_player_mode_transition_tests COMMAND falkana_player_mode_transition_tests)
 
   add_executable(falkana_player_collision_contacts_tests tests/gameplay/player_collision_contacts_tests.cpp)
   add_executable(falkana_player_collision_store_tests tests/gameplay/player_collision_store_tests.cpp)
@@ -159,6 +163,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_player_movement_damping_tests
       falkana_player_velocity_step_tests
       falkana_player_reverse_transition_tests
+      falkana_player_mode_transition_tests
       falkana_player_collision_contacts_tests
       falkana_player_collision_store_tests
       falkana_player_fall_predicates_tests

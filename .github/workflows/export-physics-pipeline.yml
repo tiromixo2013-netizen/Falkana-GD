@@ -144,7 +144,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: gameplay-physics-targeted-export
-          path: analysis-output/physics-pipeline/
+          path: analysis-output/gameplay-pipeline/
           if-no-files-found: error
           retention-days: 14
 

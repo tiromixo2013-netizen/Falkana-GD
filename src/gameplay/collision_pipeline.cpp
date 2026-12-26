@@ -82,7 +82,7 @@ void GroundContactSystem::hit(GroundContactState& state,
     state.fieldAe9 = false;
 
     if (callbacks.playerIsFalling && callbacks.gameEventTriggered) {
-        if (callbacks.playerIsFalling(-14.0f)) callbacks.gameEventTriggered(5, static_cast<std::uint32_t>(eventId));
+        if (callbacks.playerIsFalling(-14.0f)) callbacks.gameEventTriggered(5, eventId);
         else if (callbacks.playerIsFalling(-8.0f)) callbacks.gameEventTriggered(4, static_cast<std::uint32_t>(eventId));
         else if (callbacks.playerIsFalling(-4.0f)) callbacks.gameEventTriggered(3, static_cast<std::uint32_t>(eventId));
         else if (callbacks.playerIsFalling(-1.0f))

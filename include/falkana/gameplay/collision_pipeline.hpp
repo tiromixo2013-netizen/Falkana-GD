@@ -83,7 +83,7 @@ struct GroundContactState {
 struct GroundContactCallbacks {
     // Mirrors the original playerIsFalling(-14/-8/-4/-1) checks and gameEventTriggered.
     std::function<bool(float)> playerIsFalling;
-    std::function<void(int eventId, std::uint32_t objectId)> gameEventTriggered;
+    std::function<void(int eventId, std::int32_t eventMaterial)> gameEventTriggered;
 };
 class GroundContactSystem {
 public:

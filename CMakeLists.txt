@@ -30,6 +30,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_object_state.cpp
   src/gameplay/game_object_slope.cpp
   src/gameplay/game_object_rect.cpp
+  src/gameplay/game_layer_time_warp.cpp
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp
   src/gameplay/player_boundary_collision.cpp
@@ -140,6 +141,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_player_boundary_collision_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_boundary_collision_tests COMMAND falkana_player_boundary_collision_tests)
 
+  add_executable(falkana_game_layer_time_warp_tests tests/gameplay/game_layer_time_warp_tests.cpp)
+  target_link_libraries(falkana_game_layer_time_warp_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_game_layer_time_warp_tests COMMAND falkana_game_layer_time_warp_tests)
+
   add_executable(falkana_game_object_rect_tests tests/gameplay/game_object_rect_tests.cpp)
   target_link_libraries(falkana_game_object_rect_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_game_object_rect_tests COMMAND falkana_game_object_rect_tests)
@@ -207,6 +212,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_player_object_state_tests
       falkana_game_object_slope_tests
       falkana_game_object_rect_tests
+      falkana_game_layer_time_warp_tests
       falkana_game_layer_move_actions_tests
       falkana_game_layer_frame_step_tests
       falkana_game_layer_substep_planner_tests

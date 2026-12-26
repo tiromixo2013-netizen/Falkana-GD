@@ -320,7 +320,7 @@ BoundaryContactFlow PortalBoundaryContactSystem::resolve(
         // fallback requires the +0x991/+0x95D reference pair.
         const bool restoreFromStick = stick &&
             in.velocityBefore > in.velocityAfterPosition;
-        const bool restoreFromReference = !restoreFromStick &&
+        const bool restoreFromReference = !push && !restoreFromStick &&
             in.portalSpan > 0.0f && !in.invertedGravity &&
             in.specialGroundReferencePresent;
         if ((restoreFromStick || restoreFromReference) && cb.setYVelocity) {
@@ -350,7 +350,7 @@ BoundaryContactFlow PortalBoundaryContactSystem::resolve(
         // inverted gravity is distinct from the normal-gravity stick path.
         const bool restoreFromStick = stick &&
             in.velocityBefore < in.velocityAfterPosition;
-        const bool restoreFromReference = !restoreFromStick &&
+        const bool restoreFromReference = !push && !restoreFromStick &&
             in.portalSpan < 0.0f && in.invertedGravity &&
             in.specialGroundReferencePresent;
         if ((restoreFromStick || restoreFromReference) && cb.setYVelocity) {

@@ -1,0 +1,86 @@
+name: Extract GD engine and game boundary
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Optional existing Ghidra APK-analysis run ID"
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  boundary-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+      - name: Select and download existing Ghidra artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED_RUN_ID" ]; then
+            run_id="$REQUESTED_RUN_ID"
+            artifact_name="falkana-gd-apk-analysis-$run_id"
+          else
+            artifact_json=""
+            for page in $(seq 1 10); do
+              page_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&page=$page")"
+              artifact_json="$(printf '%s\n%s' "$artifact_json" "$page_json")"
+              page_count="$(printf '%s' "$page_json" | jq '.artifacts | length')"
+              [ "$page_count" -lt 100 ] && break
+            done
+            artifact_name="$(printf '%s\n' "$artifact_json" | jq -sr '[.[] | .artifacts[]? | select(.expired == false and (.name | startswith("falkana-gd-apk-analysis-")))] | sort_by(.created_at) | last | .name // empty')"
+            run_id="$(printf '%s\n' "$artifact_json" | jq -sr --arg name "$artifact_name" '[.[] | .artifacts[]? | select(.name == $name) | .workflow_run.id] | first // empty')"
+          fi
+          test -n "$run_id" && test -n "$artifact_name"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact_name" --dir /tmp/gd-source
+          test -s /tmp/gd-source/ELF-Analysis/libcocos2dcpp.so
+      - name: Install Ghidra
+        env:
+          GH_API_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, zipfile
+          headers={"Accept":"application/vnd.github+json","User-Agent":"Falkana-GD-boundary-export"}
+          if os.environ.get("GH_API_TOKEN"): headers["Authorization"]="Bearer "+os.environ["GH_API_TOKEN"]
+          req=urllib.request.Request("https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest",headers=headers)
+          with urllib.request.urlopen(req,timeout=60) as r: release=json.load(r)
+          assets=[a for a in release["assets"] if a["name"].endswith(".zip") and "_PUBLIC_" in a["name"]]
+          if not assets: raise SystemExit("Official Ghidra ZIP not found")
+          archive=pathlib.Path("/tmp/ghidra.zip")
+          req=urllib.request.Request(assets[0]["browser_download_url"],headers={"User-Agent":"Falkana-GD-boundary-export"})
+          with urllib.request.urlopen(req,timeout=240) as src, archive.open("wb") as dst:
+              while True:
+                  b=src.read(1024*1024)
+                  if not b: break
+                  dst.write(b)
+          with zipfile.ZipFile(archive) as z: z.extractall("/opt")
+          homes=sorted(p for p in pathlib.Path("/opt").glob("ghidra_*") if p.is_dir())
+          if not homes: raise SystemExit("Ghidra home missing")
+          pathlib.Path("/tmp/ghidra-home").write_text(str(homes[-1]))
+          PY
+      - name: Export engine/game namespaces and cross-boundary references
+        run: |
+          set -euo pipefail
+          GHIDRA_HOME="$(cat /tmp/ghidra-home)"
+          find "$GHIDRA_HOME" -type f -name "*.sh" -exec chmod u+x {} +
+          chmod u+x "$GHIDRA_HOME/support/analyzeHeadless" "$GHIDRA_HOME/support/launch.sh"
+          find "$GHIDRA_HOME/Ghidra" -type f \( -name decompile -o -name demangler_gnu_v2_41 \) -exec chmod u+x {} +
+          mkdir -p /tmp/gd-boundary-project analysis-output/engine-game-boundary
+          "$GHIDRA_HOME/support/analyzeHeadless" /tmp/gd-boundary-project GD2081Boundary             -import /tmp/gd-source/ELF-Analysis/libcocos2dcpp.so -overwrite             -analysisTimeoutPerFile 3600             -scriptPath "$GITHUB_WORKSPACE/tools/ghidra"             -postScript ExportEngineGameBoundary "$GITHUB_WORKSPACE/analysis-output/engine-game-boundary"
+          test -s analysis-output/engine-game-boundary/engine_game_functions.csv
+          test -s analysis-output/engine-game-boundary/engine_game_call_edges.csv
+          cat analysis-output/engine-game-boundary/engine_game_boundary_summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gd-engine-game-boundary
+          path: analysis-output/engine-game-boundary/
+          if-no-files-found: error

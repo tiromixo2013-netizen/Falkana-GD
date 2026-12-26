@@ -54,23 +54,24 @@ public:
         const CollisionCallbacks&);
 };
 
-// Preserves the original immediate-candidate reverse traversal and bounds refresh seam.
-// Deferred object types (0 and 0x15) remain owned by the separate special-candidate path.
-struct CollisionImmediatePassCallbacks {
+// checkCollisions consumes the type-0/type-0x15 deferred list in reverse
+// insertion order, refreshing the player's bounds after each accepted object.
+// Immediate candidates from collisionCheckObjects are handled during its
+// forward source-vector scan and must not pass through this reverse iterator.
+struct CollisionDeferredPassCallbacks {
     std::function<bool(const CollisionCandidate&, const CollisionQuery&)> canResolve;
     std::function<void(const CollisionCandidate&)> resolve;
     std::function<void(CollisionQuery&)> refreshPlayerBounds;
 };
-struct CollisionImmediatePassResult {
+struct CollisionDeferredPassResult {
     std::size_t collected{};
     std::size_t resolved{};
 };
-class CollisionImmediatePass {
+class CollisionDeferredObjectPass {
 public:
-    [[nodiscard]] static CollisionImmediatePassResult run(
-        CollisionQuery query, const std::vector<CollisionCandidate>& objects,
-        const CollisionCallbacks& collectionCallbacks,
-        const CollisionImmediatePassCallbacks& passCallbacks);
+    [[nodiscard]] static CollisionDeferredPassResult run(
+        CollisionQuery query, const std::vector<CollisionCandidate>& deferredObjects,
+        const CollisionDeferredPassCallbacks& passCallbacks);
 };
 
 struct GroundContactState {

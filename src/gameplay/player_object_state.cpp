@@ -60,34 +60,34 @@ void PlayerObjectStatePort::updateStaticForce(
 
 void PlayerObjectStatePort::updateStateVariables(
     PlayerObjectTransientState& state) noexcept {
-    --state.noAutoJumpTimer;
-    --state.allowDartSlideTimer;
-    --state.flipBlockTimer;
-    --state.allowHeadHitTimer;
-    --state.groundHitTimer;
-    --state.boostXTimer;
-    --state.boostYTimer;
+    --state.stateNoAutoJump;
+    --state.stateDartSlide;
+    --state.stateFlipGravity;
+    --state.stateHitHead;
+    --state.stateOnGround;
+    --state.stateBoostX;
+    --state.stateBoostY;
     --state.maybeStateForce2;
-    --state.scaleChangeTimer;
-    --state.forceTimer;
-    state.forceVector = {};
-    state.activeForceIDs.clear();
+    --state.stateScale;
+    --state.stateForce;
+    state.stateForceVector = {};
+    state.jumpPadRelated.clear();
 }
 
 void PlayerObjectStatePort::resetStateVariables(
     PlayerObjectTransientState& state) noexcept {
-    state.noAutoJumpTimer = 0;
-    state.allowDartSlideTimer = 0;
-    state.flipBlockTimer = 0;
-    state.allowHeadHitTimer = 0;
-    state.groundHitTimer = 0;
-    state.boostXTimer = 0;
-    state.boostYTimer = 0;
+    state.stateNoAutoJump = 0;
+    state.stateDartSlide = 0;
+    state.stateFlipGravity = 0;
+    state.stateHitHead = 0;
+    state.stateOnGround = 0;
+    state.stateBoostX = 0;
+    state.stateBoostY = 0;
     state.maybeStateForce2 = 0;
-    state.scaleChangeTimer = 0;
-    state.forceTimer = 0;
-    state.forceVector = {};
-    state.activeForceIDs.clear();
+    state.stateScale = 0;
+    state.stateForce = 0;
+    state.stateForceVector = {};
+    state.jumpPadRelated.clear();
 }
 
 } // namespace falkana::gameplay

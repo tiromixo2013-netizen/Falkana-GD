@@ -18,6 +18,17 @@ The separate iArtie repository was also inspected at https://github.com/iArtie/G
 
 That repository has no declared license in GitHub metadata. Its code was used only as a read-only cross-reference; no iArtie source was copied into Falkana. The implementation in this batch is derived from the separately MIT-licensed, manually verified reconstruction listed above.
 
+## Cross-check against fresh Android ARM64 Ghidra run 48
+
+The new APK analysis independently confirms the ported methods and resolves the raw state mapping:
+
+- `updatePlayerForce`: Ghidra `0x00729028`, ELF VA `0x00629028`, successful decompilation. It sets byte `+0x92A`; writes vertical velocity at `+0x978`; when byte `+0xB40` is set, writes horizontal velocity at `+0xAC8` and sets byte `+0xB64`. This matches the typed force-state gates used by the port.
+- `updateStaticForce`: Ghidra `0x007290A0`, ELF VA `0x006290A0`, successful decompilation. It confirms the zero-force reset branch, `ccpForAngle(rotation * radiansPerDegree)`, vector normalization, sideways swap from byte `+0x99B`, and delegation to `updatePlayerForce`.
+- `updateStateVariables`: Ghidra `0x00732174`, ELF VA `0x00632174`, successful decompilation. It decrements ten 32-bit counters at `+0xB44`, `+0xB48`, `+0xB50`, `+0xB4C`, `+0xAAC`, `+0xAB4`, `+0xAB8`, `+0xABC`, `+0xAC0`, and `+0xB58`; clears the point at `+0xB5C`; and clears/reinitializes the `std::map<int,bool>` tree rooted at `+0xB68`.
+- `resetStateVariables`: Ghidra `0x00732260`, ELF VA `0x00632260`, successful decompilation; same fields, reset to zero, with the same map clear/reinitialization.
+
+The Ghidra output confirms that the map must be a map and not a vector of IDs. The current pure state struct retains field names for readability but intentionally does not claim a packed `PlayerObject` layout.
+
 ## What is ported
 
 | GD 2.2081 method | Falkana port | Behavior retained |

@@ -174,6 +174,30 @@ struct GroundContactCallbacks {
 // Reconstructs the top-level ordering of GJBaseGameLayer::checkCollisions.
 // The callbacks are engine adapters for boundary geometry and the immediate
 // collisionCheckObjects bucket scan; the two deferred passes remain native.
+enum class BoundaryContactFlow : std::uint8_t { Continue, ReturnEarly };
+struct LowerBoundaryContactInput {
+    bool crossed{};
+    bool invertedGravity{}; // PlayerObject +0x997
+    bool groundSuppressed{}; // PlayerObject +0x9F4
+    bool safeFlip{}; // result of PlayerObject::isSafeFlip
+    float playerX{};
+    float boundaryY{}; // computed fVar39 in checkCollisions
+};
+struct LowerBoundaryContactCallbacks {
+    std::function<void(float x, float y)> setPlayerPosition;
+    std::function<void(bool safeFlip)> hitGround;
+    std::function<void(int collideMode, int secondary)> updateCollide;
+    std::function<void()> clearField9e4;
+};
+class BoundaryContactSystem {
+public:
+    // Implements the first lower-boundary branch in checkCollisions:
+    // normal gravity lands unless +0x9F4 suppresses it; inverted gravity
+    // uses isSafeFlip and returns from checkCollisions after a safe landing.
+    [[nodiscard]] static BoundaryContactFlow resolveLowerBoundary(
+        const LowerBoundaryContactInput&, const LowerBoundaryContactCallbacks&);
+};
+
 struct CheckCollisionsCallbacks {
     std::function<void()> preCollision;
     // true means the original routine takes an early return from a boundary hit.

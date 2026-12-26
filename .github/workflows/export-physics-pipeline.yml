@@ -122,16 +122,16 @@ jobs:
             -import /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so -overwrite \
             -analysisTimeoutPerFile 3600 \
             -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
-            -postScript ExportPhysicsPipeline "$GITHUB_WORKSPACE/analysis-output/physics-pipeline"
-          test -s analysis-output/physics-pipeline/gameplay_pipeline_summary.csv
+            -postScript ExportPhysicsPipeline "$GITHUB_WORKSPACE/analysis-output/gameplay-pipeline"
+          test -s analysis-output/gameplay-pipeline/physics_pipeline_summary.csv
           {
             echo "# GD 2.2081 gameplay and physics export"
             echo "- Source Ghidra run: $SOURCE_RUN_ID"
             echo "- Ghidra version: $(basename "$GHIDRA_HOME")"
-            echo "- Targets requested: 17"
+            echo "- Targets requested: 35"
             echo
             echo "## Export summary"
-            cat analysis-output/physics-pipeline/physics_pipeline_summary.csv
+            cat analysis-output/gameplay-pipeline/physics_pipeline_summary.csv
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload physics pipeline export

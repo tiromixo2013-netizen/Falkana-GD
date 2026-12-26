@@ -157,7 +157,7 @@ bool dispatchGravityCollisionObject(
     }
     if (cb.capturePortalPosition) cb.capturePortalPosition();
     // The original only reads GameObject +0x4FE when +0x404 is false.
-    const bool extra = !portal && cb.gravityExtraFlag ? cb.gravityExtraFlag() : false;
+    const std::optional<bool> extra = (!portal && cb.gravityExtraFlag)\n        ? std::optional<bool>{cb.gravityExtraFlag()} : std::nullopt;
     if (cb.flipGravity) cb.flipGravity(inverted, extra);
     if (cb.playShine) cb.playShine();
     if (cb.objectCallback5f0) cb.objectCallback5f0();

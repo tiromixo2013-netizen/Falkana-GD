@@ -168,3 +168,19 @@ This helper deliberately starts after the preceding branch logic has prepared w2
 - The literal at Ghidra 0x00735D00 (ELF 0x00635D00) is float 0.8000000119. The path multiplies the float-converted vertical velocity by this literal, converts the result back to double, and calls setYVelocity with reason 10.
 - If +0xC18 (event manager) is non-null, it then dispatches gameEventTriggered(20, 0).
 - Added FlyingGravityFlipTransition with callback seams for flipGravity, setYVelocity and event dispatch; tests assert the float arithmetic and callback order. CI #140–#142 are validating this slice; it is not marked verified until a run completes successfully.
+
+
+## Targeted Ghidra recovery run 51990002252 — normalized P-code evidence
+
+The second-pass recovery workflow completed successfully on 2026-12-26. It targeted this function at Ghidra address 0x00734C40 and exported:
+
+- Full raw ARM64 assembly (27,689 bytes).
+- Normalized High P-code (483,078 bytes) in `0x00734c40_updateJump_normalize.pcode.txt`.
+- Before/after local-variable metadata (784 bytes each).
+- Caller/callee cross-references (2,365 bytes).
+
+The recovery summary reports `FINAL_STATUS PCODE`, not C. The original C decompiler still did not emit C source, and the local-type reset count was zero. This confirms the previous size-lock recovery attempt did not unlock C output; however, the normalized P-code is a much richer control/data-flow representation than assembly alone. It is suitable for basic-block, branch, memory-offset, and helper-call reconstruction.
+
+P-code entry signature: `undefined updateJump(PlayerObject * this, float param_1)`. The P-code listing retains original instruction addresses and operations such as LOAD, STORE, FLOAT_MULT, FLOAT2FLOAT, MULTIEQUAL, and CBRANCH. Keep float/double widths and branch destinations intact when translating it. Do not treat P-code temporaries as source-level variables without data-flow validation.
+
+Artifact: workflow run https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51990002252 (artifact `falkana-targeted-ghidra-recovery-51990002252`). The normalized P-code artifact is the authoritative new evidence for the next updateJump translation slices; the earlier instruction-level reconstruction above remains the semantic map, not a complete function body.

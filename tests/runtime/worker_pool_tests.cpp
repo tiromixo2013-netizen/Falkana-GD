@@ -1,6 +1,5 @@
 #include "falkana/runtime/worker_pool.hpp"
 
-#include <array>
 #include <atomic>
 #include <cassert>
 #include <cstddef>
@@ -10,31 +9,33 @@
 int main() {
     using falkana::runtime::WorkerPool;
 
-    WorkerPool::Options sixWorkers;
-    sixWorkers.maxWorkerThreads = 6;
-    sixWorkers.reserveOneCoreForSystem = true;
-    assert(WorkerPool::recommendedWorkerCount(8, sixWorkers) == 6);
-    assert(WorkerPool::recommendedWorkerCount(6, sixWorkers) == 4);
-    assert(WorkerPool::recommendedWorkerCount(1, sixWorkers) == 0);
-    assert(WorkerPool::recommendedWorkerCount(0, sixWorkers) == 2);
+    WorkerPool::Options allCores;
+    assert(WorkerPool::recommendedWorkerCount(8, allCores) == 7);
+    assert(WorkerPool::recommendedWorkerCount(6, allCores) == 5);
+    assert(WorkerPool::recommendedWorkerCount(4, allCores) == 3);
+    assert(WorkerPool::recommendedWorkerCount(2, allCores) == 1);
+    assert(WorkerPool::recommendedWorkerCount(1, allCores) == 0);
+    assert(WorkerPool::recommendedWorkerCount(0, allCores) == 3);
 
-    WorkerPool::Options fullEightCore;
-    fullEightCore.maxWorkerThreads = 7;
-    fullEightCore.reserveOneCoreForSystem = false;
-    assert(WorkerPool::recommendedWorkerCount(8, fullEightCore) == 7);
-    assert(WorkerPool::recommendedWorkerCount(6, fullEightCore) == 5);
+    WorkerPool::Options reserveSystemCore;
+    reserveSystemCore.maxWorkerThreads = 7;
+    reserveSystemCore.reserveOneCoreForSystem = true;
+    assert(WorkerPool::recommendedWorkerCount(8, reserveSystemCore) == 6);
+    assert(WorkerPool::recommendedWorkerCount(6, reserveSystemCore) == 4);
 
-    WorkerPool pool(sixWorkers);
-    assert(pool.workerCount() <= 6U);
-    assert(pool.workerCount() <= 6U);
+    WorkerPool::Options capped;
+    capped.maxWorkerThreads = 2;
+    assert(WorkerPool::recommendedWorkerCount(8, capped) == 2);
+
+    WorkerPool pool(allCores);
+    assert(pool.workerCount() <= 7U);
 
     constexpr std::size_t itemCount = 10003;
     std::vector<std::atomic<unsigned>> visits(itemCount);
     for (auto& visit : visits) visit.store(0U);
     pool.parallelFor(itemCount, 64U, [&visits](std::size_t begin, std::size_t end) {
-        for (std::size_t i = begin; i < end; ++i) {
+        for (std::size_t i = begin; i < end; ++i)
             visits[i].fetch_add(1U, std::memory_order_relaxed);
-        }
     });
     for (const auto& visit : visits) assert(visit.load() == 1U);
 

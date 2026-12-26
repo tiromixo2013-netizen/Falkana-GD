@@ -180,6 +180,63 @@ int main() {
         secondaryQuery, {secA}, false, true, postCallbacks);
     assert(!noSecondaryHit.collisionDetected && noSecondaryHit.postCollisionInvoked && postFlag);
 
+    // PlayerObject::updateCollide uses rect half-extents and flipMod for
+    // vertical contacts; top/bottom extrema reverse when gravity is inverted.
+    PlayerCollisionContactState contactState;
+    std::vector<std::pair<PlayerCollisionDirection, int>> storedContacts;
+    PlayerCollisionContactCallbacks contactCallbacks;
+    contactCallbacks.storeCollision = [&](PlayerCollisionDirection dir, int id) {
+        storedContacts.emplace_back(dir, id);
+    };
+    PlayerCollisionContactInput contactInput;
+    contactInput.playerX = 20.0f;
+    contactInput.playerY = 30.0f;
+    contactInput.rectWidth = 12.0f;
+    contactInput.rectHeight = 20.0f;
+    contactInput.flipMod = 1;
+    contactInput.objectUniqueId = 77;
+    contactInput.objectPointer = 0x7700U;
+    PlayerCollisionContactSystem::update(contactState, contactInput,
+        PlayerCollisionDirection::Top, contactCallbacks);
+    assert(contactState.collidedTopMinY == 40.0f);
+    assert(contactState.uniqueId == 77);
+    assert(storedContacts.size() == 1 && storedContacts.back().first == PlayerCollisionDirection::Top);
+
+    contactInput.playerY = 32.0f;
+    PlayerCollisionContactSystem::update(contactState, contactInput,
+        PlayerCollisionDirection::Top, contactCallbacks);
+    assert(contactState.collidedTopMinY == 40.0f); // normal gravity keeps minimum top Y
+
+    contactInput.upsideDown = true;
+    PlayerCollisionContactSystem::update(contactState, contactInput,
+        PlayerCollisionDirection::Top, contactCallbacks);
+    assert(contactState.collidedTopMinY == 42.0f); // inverted gravity keeps maximum top Y
+
+    contactInput.playerY = 30.0f;
+    PlayerCollisionContactSystem::update(contactState, contactInput,
+        PlayerCollisionDirection::Bottom, contactCallbacks);
+    assert(contactState.collidedBottomMaxY == 20.0f);
+    contactInput.upsideDown = false;
+    contactInput.playerX = 20.0f;
+    PlayerCollisionContactSystem::update(contactState, contactInput,
+        PlayerCollisionDirection::Left, contactCallbacks);
+    assert(contactState.collidedLeftMaxX == 14.0f);
+    assert(contactState.collidingWithLeft == 0x7700U && contactState.collidingWithRight == 0);
+    contactInput.objectUniqueId = 88;
+    contactInput.objectPointer = 0x8800U;
+    PlayerCollisionContactSystem::update(contactState, contactInput,
+        PlayerCollisionDirection::Right, contactCallbacks);
+    assert(contactState.collidedRightMinX == 26.0f);
+    assert(contactState.collidingWithRight == 0x8800U && contactState.collidingWithLeft == 0);
+
+    // Null object clears the current unique ID and does not store a collision.
+    const auto storedBeforeNull = storedContacts.size();
+    contactInput.objectUniqueId = 99;
+    contactInput.objectPointer = 0;
+    PlayerCollisionContactSystem::update(contactState, contactInput,
+        PlayerCollisionDirection::Top, contactCallbacks);
+    assert(contactState.uniqueId == 0 && storedContacts.size() == storedBeforeNull);
+
     GroundContactState state; state.verticalVelocity=-12;
     int eventId=0;
     GroundContactCallbacks callbacks;

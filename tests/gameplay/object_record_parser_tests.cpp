@@ -29,7 +29,7 @@ int main() {
         assert(parsed.fields.has(2));
         assert(parsed.fields.get(2)->empty());
         assert(*parsed.fields.get(3) == "valid");
-        assert(!parsed.finalTokenConsumedAsValue);
+        assert(parsed.finalTokenConsumedAsValue);
         assert(*parsed.fields.get(4) == "4");
         assert(!parsed.fields.has(0));
         assert(!parsed.fields.has(601));

@@ -23,7 +23,7 @@ int main() {
     {
         const auto parsed = parseObjectRecord(
             "1,first,2,,1,last,0,ignored,601,ignored,3,valid,4");
-        assert(parsed.assignedFieldCount == 3);
+        assert(parsed.assignedFieldCount == 4);
         assert(parsed.ignoredFieldCount == 2);
         assert(*parsed.fields.get(1) == "last");
         assert(parsed.fields.has(2));
@@ -51,13 +51,14 @@ int main() {
 
     {
         const auto parsed = parseObjectRecord("1");
-        assert(parsed.assignedFieldCount == 0);
-        assert(parsed.trailingKeyWithoutValue);
+        assert(parsed.assignedFieldCount == 1);
+        assert(parsed.finalTokenConsumedAsValue);
+        assert(*parsed.fields.get(1) == "1");
     }
 
     {
         const auto parsed = parseObjectRecord("");
         assert(parsed.assignedFieldCount == 0);
-        assert(!parsed.trailingKeyWithoutValue);
+        assert(!parsed.finalTokenConsumedAsValue);
     }
 }

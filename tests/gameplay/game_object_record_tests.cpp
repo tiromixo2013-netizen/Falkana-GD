@@ -37,6 +37,19 @@ int main() {
     assert(decoded.detailColorKeyIndex == 13);
     assert(decoded.groupParents == "4.5.6");
 
+    assert(mapSerializedObjectIdToFactoryKey(0x068) == 0x393);
+    assert(mapSerializedObjectIdToFactoryKey(0x0DD) == 899);
+    assert(mapSerializedObjectIdToFactoryKey(0x2A3) == 0x6C6);
+    assert(mapSerializedObjectIdToFactoryKey(0x2A4) == 0x6C7);
+    assert(mapSerializedObjectIdToFactoryKey(0x2A5) == 0x6C8);
+    assert(mapSerializedObjectIdToFactoryKey(0x2CD) == 899);
+    assert(mapSerializedObjectIdToFactoryKey(0x2CE) == 899);
+    assert(mapSerializedObjectIdToFactoryKey(0x3F0) == 0x50C);
+    assert(mapSerializedObjectIdToFactoryKey(0x7AC) == 0x7AC);
+    assert(mapSerializedObjectIdToFactoryKey(0x7DB) == 0x7AC);
+    assert(mapSerializedObjectIdToFactoryKey(0x7DC) == 0x7DC);
+    assert(mapSerializedObjectIdToFactoryKey(915) == 915);
+
     const auto partial = decodeGameObjectRecordCommonFields(
         parseObjectRecord("1,42,2,,103,0").fields);
     assert(partial.objectId == 42);

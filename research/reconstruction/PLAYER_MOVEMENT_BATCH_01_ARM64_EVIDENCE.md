@@ -201,3 +201,22 @@ Therefore `setYVelocity` quantizes the fractional part to the nearest 0.001, wit
 The raw ARM64 confirms `x0=this` and `d0=velocity` for `setYVelocity` and `addToYVelocity`. The Ghidra pseudo-signatures display a trailing integer parameter used as the object address in the decompiler's reconstructed C expression; do not copy that artifact as a real C++ parameter. The source-level member signatures are one double argument (plus implicit `this`).
 
 This resolves the earlier address discrepancy and the `DAT_00722B00` constant. No binary mismatch is indicated by this check.
+
+
+### Additional exact movement helper: getCurrentXVelocity
+
+The matching ELF disassembly at ELF VA `0x00622B1C` (Ghidra VA `0x00722B1C`) resolves another important helper called by the original `PlayerObject::update`:
+- If byte flag `this+0xB40` is nonzero, return the stored double at `this+0xAC8`.
+- Otherwise, load float `this+0x9CC`, convert it to double, load double `this+0x798`, multiply in double precision, and return that result.
+
+This confirms the exact branch already represented by `PlayerMoveDeltaMath::currentXVelocity` in `src/gameplay/player_move_delta.cpp`. It also clarifies that `+0xAC8` is the alternate current-X-velocity source under `+0xB40), without assigning broader names to those flags.
+
+### Existing code cross-check
+
+The current branch already contains source-backed implementations for:
+- `PlayerCollisionContacts::setYVelocity/addToYVelocity` with the 1000.0 scale and nearest/ties-away quantization;
+- `PlayerFallPredicates::isFalling/isFallingBugged`;
+- `PlayerMoveDeltaMath::currentXVelocity` and the initial `updateMove` delta-scaling prefix;
+- a partial `PlayerJumpVelocityMath` path for the non-flying branch, including the constants `0.9581990242f` and `0.6000000238f`.
+
+These are useful verified subroutines, but they do not amount to full `updateMove` or `updateJump` parity. The next implementation should expand from these proven primitives rather than duplicate or replace them.

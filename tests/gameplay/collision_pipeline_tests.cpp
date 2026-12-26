@@ -3,7 +3,7 @@
 using namespace falkana::gameplay;
 int main() {
     CollisionCandidate solid{{1,{{0,0},{10,10}},true,true},1};
-    solid.groundEventId = 1; // GameObject +0x3E6; body.id is the separate +0x384 key.
+    solid.groundEventId = 42; // GameObject +0x3E6; body.id is the separate +0x384 key.
     CollisionCandidate skipType{{2,{{0,0},{10,10}},true,true},7};
     CollisionCandidate defer{{3,{{0,0},{10,10}},true,true},0};
     defer.gameObjectPointer = 0x11110000U;
@@ -48,10 +48,10 @@ int main() {
     int eventId=0;
     GroundContactCallbacks callbacks;
     callbacks.playerIsFalling=[](float threshold){ return threshold == -4.0f; };
-    callbacks.gameEventTriggered=[&](int id,std::uint32_t objectId){ eventId=id; assert(objectId==1); };
+    callbacks.gameEventTriggered=[&](int id,std::uint32_t objectId){ eventId=id; assert(objectId==42); };
     GroundContactSystem::hit(state,&solid,false,callbacks);
     assert(state.field9e4 && state.fieldA01 && state.field7c8 && state.fieldAac==2);
-    assert(state.verticalVelocity==0 && state.lastGroundEventId==1 && eventId==3);
+    assert(state.verticalVelocity==0 && state.lastGroundEventId==42 && eventId==3);
 
     GroundContactState boundaryState;
     boundaryState.verticalVelocity = -6.0f;

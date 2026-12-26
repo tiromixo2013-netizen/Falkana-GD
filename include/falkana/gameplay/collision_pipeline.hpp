@@ -178,8 +178,9 @@ struct CheckCollisionsCallbacks {
     std::function<void()> preCollision;
     // true means the original routine takes an early return from a boundary hit.
     std::function<bool(CollisionQuery&)> resolveBoundaryContacts;
-    // true means collisionCheckObjects requested an early return.
-    std::function<bool(CollisionQuery&)> scanImmediateBuckets;
+    // collisionCheckObjects is called for each bucket; its own return is not
+    // propagated by checkCollisions, so this stage cannot short-circuit.
+    std::function<void(CollisionQuery&)> scanImmediateBuckets;
     std::function<CollisionDeferredPassResult(CollisionQuery&)> runPrimaryDeferred;
     std::function<void()> removePlacedCheckpoint;
     std::function<CollisionSecondaryPassResult(CollisionQuery&)> runSecondaryDeferred;

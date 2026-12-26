@@ -201,6 +201,47 @@ struct GroundContactState {
     float movingGroundY{}; // PlayerObject +0xC34
     float playerY{};
 };
+// Engine-neutral landing presentation facts. These are explicit adapter inputs,
+// not guessed PlayerObject offsets; Axmol owns the concrete particle/animation calls.
+struct GroundContactPresentationInput {
+    bool notFlipped{};
+    bool onGround2{};
+    bool levelFlipping{};
+    bool hidden{};
+    bool isDart{};
+    bool justPlacedStreak{};
+    bool dashing{};
+    bool robotMode{};
+    bool spiderMode{};
+    bool ballMode{};
+    bool ballRotationActive{};
+    bool flying{};
+    bool onSlope{};
+    bool wasOnSlope{};
+    bool checkpointRequested{};
+    float rotationDegrees{};
+};
+struct GroundContactPresentationCallbacks {
+    std::function<void()> toggleLandParticleSelection;
+    std::function<void()> emitLandParticles;
+    std::function<void()> placeStreakPoint;
+    std::function<void()> runRobotLandingAnimation;
+    std::function<void()> runSpiderLandingAnimation;
+    std::function<void()> stopBallRotation;
+    std::function<void()> runBallRotation;
+    std::function<void()> stopPlayerRotation;
+    std::function<void()> saveLastGroundedPosition;
+    std::function<void()> deactivateStreak;
+    std::function<void()> allowCheckpoint;
+};
+// Replays the presentation/checkpoint tail observed in the 2.2081 hitGround
+// reference. All engine-specific operations are callbacks and execute in source order.
+class GroundContactPresentationSystem {
+public:
+    static void run(const GroundContactPresentationInput&,
+                    const GroundContactPresentationCallbacks&) noexcept;
+};
+
 struct GroundContactCallbacks {
     // Mirrors the original playerIsFalling(-14/-8/-4/-1) checks and gameEventTriggered.
     std::function<bool(float)> playerIsFalling;

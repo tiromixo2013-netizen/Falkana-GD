@@ -53,18 +53,17 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
     return result;
 }
 
-CollisionImmediatePassResult CollisionImmediatePass::run(
-    CollisionQuery query, const std::vector<CollisionCandidate>& objects,
-    const CollisionCallbacks& collectionCallbacks,
-    const CollisionImmediatePassCallbacks& passCallbacks) {
-    CollisionImmediatePassResult result{};
-    const auto candidates = CollisionCandidatePipeline::collect(
-        query, objects, collectionCallbacks);
-    result.collected = candidates.size();
+CollisionDeferredPassResult CollisionDeferredObjectPass::run(
+    CollisionQuery query, const std::vector<CollisionCandidate>& deferredObjects,
+    const CollisionDeferredPassCallbacks& passCallbacks) {
+    CollisionDeferredPassResult result{};
+    result.collected = deferredObjects.size();
 
-    // checkCollisions processes the immediate candidate array from the end.
-    for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
-        const CollisionCandidate& candidate = **it;
+    // checkCollisions walks the type-0/type-0x15 list from count-1 down to 0.
+    // The candidate list is already the deferred queue; do not re-run the
+    // immediate collisionCheckObjects filters or its object-type dispatcher.
+    for (auto it = deferredObjects.rbegin(); it != deferredObjects.rend(); ++it) {
+        const CollisionCandidate& candidate = *it;
         const bool eligible = passCallbacks.canResolve
             ? passCallbacks.canResolve(candidate, query)
             : query.playerBounds.overlaps(candidate.body.bounds);

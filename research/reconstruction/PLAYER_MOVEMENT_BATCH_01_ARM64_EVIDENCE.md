@@ -171,11 +171,33 @@ Thus the correct port boundary is a deterministic geometry/object-query core plu
 6. Only then replace the existing generic callbacks in the production gameplay controller.
 
 
-## Binary/address consistency audit (must be resolved before extracting constants)
+## Binary/address consistency audit — resolved
 
-A local check of `ELF-Analysis/libcocos2dcpp.so` inside the analysis ZIP found that its bytes at the Ghidra-exported function VAs do not match the preserved ARM64 listings. For example, the ELF disassembly at `0x00722AD0` is inside an unrelated `GameLevelManager::downloadUserMessage` routine, whereas the Ghidra function index/listing identifies `PlayerObject::setYVelocity` at that address. The ELF view at `0x00734C40` likewise does not begin with the preserved `updateJump` prologue.
+The Ghidra project uses an image base of `0x00100000`, while the ELF program headers use virtual address zero. Thus the corresponding ELF VA is:
 
-Therefore:
-- The decompiled helper bodies and function index remain useful as Ghidra evidence, but the packaged ELF must not be used to read raw constants or validate instruction bytes until the exact input binary is matched.
-- Do not resolve `DAT_00722B00` from the mismatching ELF. The `setYVelocity` normalization constant remains unresolved.
-- Before the next implementation pass, extract `lib/arm64-v8a/libcocos2dcpp.so` from the exact APK whose SHA-256 is `51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0`, then compare its hash and disassembly at all six entry VAs against the Ghidra exports. If it differs, identify the correct ELF used for the Ghidra project and regenerate only the affected export/manifest.
+`ELF_VA = Ghidra_VA - 0x00100000`
+
+The initial mismatch was caused by comparing the Ghidra address directly against the ELF VA. After applying the image-base adjustment:
+- Ghidra `0x00722AD0` maps to ELF `0x00622AD0`, which disassembles as `PlayerObject::setYVelocity(double)`.
+- Ghidra `0x00734C40` maps to ELF `0x00634C40`, which begins with the preserved `PlayerObject::updateJump(float)` prologue.
+- Ghidra `0x0072B290` maps to ELF `0x0062B290`, which begins with the preserved `PlayerObject::updateMove(float)` prologue.
+
+### Recovered setYVelocity quantization constant and exact operation
+
+The matching ELF literal at ELF VA `0x00622B00` (Ghidra VA `0x00722B00`) is the IEEE-754 double `1000.0`.
+
+The ARM64 sequence for `PlayerObject::setYVelocity` is:
+1. `fcvtzs w1,d0`: convert the input double to a signed integer, truncating toward zero.
+2. `scvtf d1,w1`: convert that integer back to double.
+3. If the input differs from that integer, subtract the integer part.
+4. Multiply the fractional remainder by `1000.0`.
+5. `frinta`: round the scaled fraction to an integer using round-to-nearest, ties-away-from-zero.
+6. Divide by `1000.0), add the integer part, and store the result as a double at `this+0x978`.
+
+Therefore `setYVelocity` quantizes the fractional part to the nearest 0.001, with ties away from zero. `addToYVelocity` loads the current double at `+0x978`, adds the incoming double, and tail-branches to `setYVelocity`, so it applies the same quantization.
+
+### ABI correction
+
+The raw ARM64 confirms `x0=this` and `d0=velocity` for `setYVelocity` and `addToYVelocity`. The Ghidra pseudo-signatures display a trailing integer parameter used as the object address in the decompiler's reconstructed C expression; do not copy that artifact as a real C++ parameter. The source-level member signatures are one double argument (plus implicit `this`).
+
+This resolves the earlier address discrepancy and the `DAT_00722B00` constant. No binary mismatch is indicated by this check.

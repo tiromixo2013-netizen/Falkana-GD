@@ -95,6 +95,52 @@ int main() {
     assert((portalCalls == std::vector<int>{1}));
     assert(!dispatchPortalCollisionObject(0x13, portal));
 
+
+    // Mode portals preserve pre-switch, mode action, shine, +0x5F0 order.
+    std::vector<int> modeCalls;
+    CollisionModeDispatchCallbacks mode;
+    mode.canActivate = [&] { modeCalls.push_back(1); return true; };
+    mode.playerWillSwitchMode = [&] { modeCalls.push_back(2); };
+    mode.capturePortalPosition = [&] { modeCalls.push_back(3); };
+    mode.switchToFlyMode = [&](int id) { modeCalls.push_back(100 + id); };
+    mode.switchedToMode = [&](int id) { modeCalls.push_back(200 + id); };
+    mode.modeDidChange = [&] { modeCalls.push_back(4); };
+    mode.switchToRollMode = [&] { modeCalls.push_back(5); };
+    mode.switchToRobotMode = [&] { modeCalls.push_back(6); };
+    mode.switchToSpiderMode = [&] { modeCalls.push_back(7); };
+    mode.playShine = [&] { modeCalls.push_back(8); };
+    mode.objectCallback5f0 = [&] { modeCalls.push_back(9); };
+
+    for (int id : {5, 0x13, 0x1a, 0x29}) {
+        modeCalls.clear();
+        assert(dispatchModeCollisionObject(id, mode));
+        assert((modeCalls == std::vector<int>{1, 2, 100 + id, 8, 9}));
+    }
+    modeCalls.clear();
+    mode.modeTransitionGate = true;
+    assert(dispatchModeCollisionObject(0x1a, mode));
+    assert(dispatchModeCollisionObject(0x29, mode));
+    assert(modeCalls.empty());
+    mode.modeTransitionGate = false;
+
+    modeCalls.clear();
+    assert(dispatchModeCollisionObject(6, mode));
+    assert((modeCalls == std::vector<int>{1, 2, 3, 206, 4, 8, 9}));
+    modeCalls.clear();
+    assert(dispatchModeCollisionObject(0x10, mode));
+    assert((modeCalls == std::vector<int>{1, 2, 5, 8, 9}));
+    modeCalls.clear();
+    assert(dispatchModeCollisionObject(0x1b, mode));
+    assert((modeCalls == std::vector<int>{1, 2, 6, 8, 9}));
+    modeCalls.clear();
+    assert(dispatchModeCollisionObject(0x21, mode));
+    assert((modeCalls == std::vector<int>{1, 2, 7, 8, 9}));
+    modeCalls.clear();
+    mode.canActivate = [&] { modeCalls.push_back(1); return false; };
+    assert(dispatchModeCollisionObject(6, mode));
+    assert((modeCalls == std::vector<int>{1}));
+    assert(!dispatchModeCollisionObject(0x20, mode));
+
     // Missing adapter callbacks are valid: the dispatcher remains null-safe.
     assert(dispatchImmediateCollisionObject(8, {}));
     assert(dispatchImmediateCollisionObject(0x19, {}));

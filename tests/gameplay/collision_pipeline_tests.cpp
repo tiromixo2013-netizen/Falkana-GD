@@ -3,6 +3,7 @@
 using namespace falkana::gameplay;
 int main() {
     CollisionCandidate solid{{1,{{0,0},{10,10}},true,true},1};
+    solid.groundEventId = 1; // GameObject +0x3E6; body.id is the separate +0x384 key.
     CollisionCandidate skipType{{2,{{0,0},{10,10}},true,true},7};
     CollisionCandidate defer{{3,{{0,0},{10,10}},true,true},0};
     defer.gameObjectPointer = 0x11110000U;
@@ -50,7 +51,7 @@ int main() {
     callbacks.gameEventTriggered=[&](int id,std::uint32_t objectId){ eventId=id; assert(objectId==1); };
     GroundContactSystem::hit(state,&solid,false,callbacks);
     assert(state.field9e4 && state.fieldA01 && state.field7c8 && state.fieldAac==2);
-    assert(state.verticalVelocity==0 && state.lastGroundObjectId==1 && eventId==3);
+    assert(state.verticalVelocity==0 && state.lastGroundEventId==1 && eventId==3);
 
     GroundContactState boundaryState;
     boundaryState.verticalVelocity = -6.0f;
@@ -62,8 +63,14 @@ int main() {
     };
     GroundContactSystem::hitBoundary(boundaryState, true, callbacks);
     assert(boundaryState.verticalVelocity == 0.0f);
-    assert(!boundaryState.hasGroundObject && boundaryState.lastGroundObjectId == 0);
+    assert(!boundaryState.hasGroundObject && boundaryState.lastGroundEventId == 0);
     assert(boundaryState.field9e4 && !boundaryState.fieldA01);
     assert(boundaryState.field7c8 && boundaryState.fieldAac == 2);
     assert(boundaryObjectId == 0 && eventId == 4);
+
+    CollisionCandidate signedEvent = solid;
+    signedEvent.groundEventId = -7;
+    GroundContactState signedState;
+    GroundContactSystem::hit(signedState, &signedEvent, true);
+    assert(signedState.lastGroundEventId == -7);
 }

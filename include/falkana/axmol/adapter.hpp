@@ -125,7 +125,7 @@ inline Point visibleOrigin(const Director& value) {
 inline float screenRight(const Director& value) {
     const auto origin = value.getVisibleOrigin();
     const auto extent = value.getVisibleSize();
-    return origin.x + extent.width;
+    return origin.x + extent.x;
 }
 
 inline FiniteAction* delay(float seconds) {

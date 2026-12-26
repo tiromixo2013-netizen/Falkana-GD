@@ -10,7 +10,7 @@ int main() {
         const auto parsed = parseObjectRecord("1,915,2,120.5,3,-44,103,1");
         assert(parsed.assignedFieldCount == 4);
         assert(parsed.ignoredFieldCount == 0);
-        assert(!parsed.trailingKeyWithoutValue);
+        assert(!parsed.finalTokenConsumedAsValue);
         assert(parsed.fields.has(1));
         assert(*parsed.fields.get(1) == "915");
         assert(*parsed.fields.get(2) == "120.5");
@@ -29,7 +29,8 @@ int main() {
         assert(parsed.fields.has(2));
         assert(parsed.fields.get(2)->empty());
         assert(*parsed.fields.get(3) == "valid");
-        assert(parsed.trailingKeyWithoutValue);
+        assert(!parsed.finalTokenConsumedAsValue);
+        assert(*parsed.fields.get(4) == "4");
         assert(!parsed.fields.has(0));
         assert(!parsed.fields.has(601));
     }

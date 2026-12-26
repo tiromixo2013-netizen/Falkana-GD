@@ -73,19 +73,20 @@ void GroundContactSystem::hit(GroundContactState& state,
                               bool param2,
                               const GroundContactCallbacks& callbacks) noexcept {
     // The original reads a signed 16-bit GameObject field at +0x3e6.
-    const std::uint32_t objectId = object ? object->body.id : 0;
-    state.lastGroundObjectId = objectId;
+    const std::int32_t eventId = object
+        ? static_cast<std::int32_t>(object->groundEventId) : 0;
+    state.lastGroundEventId = eventId;
     state.hasGroundObject = object != nullptr;
     state.fieldAf8 = false;
     state.verticalVelocity = 0.0f;
     state.fieldAe9 = false;
 
     if (callbacks.playerIsFalling && callbacks.gameEventTriggered) {
-        if (callbacks.playerIsFalling(-14.0f)) callbacks.gameEventTriggered(5, objectId);
-        else if (callbacks.playerIsFalling(-8.0f)) callbacks.gameEventTriggered(4, objectId);
-        else if (callbacks.playerIsFalling(-4.0f)) callbacks.gameEventTriggered(3, objectId);
+        if (callbacks.playerIsFalling(-14.0f)) callbacks.gameEventTriggered(5, static_cast<std::uint32_t>(eventId));
+        else if (callbacks.playerIsFalling(-8.0f)) callbacks.gameEventTriggered(4, static_cast<std::uint32_t>(eventId));
+        else if (callbacks.playerIsFalling(-4.0f)) callbacks.gameEventTriggered(3, static_cast<std::uint32_t>(eventId));
         else if (callbacks.playerIsFalling(-1.0f))
-            callbacks.gameEventTriggered(state.field9e4 ? 1 : 2, objectId);
+            callbacks.gameEventTriggered(state.field9e4 ? 1 : 2, static_cast<std::uint32_t>(eventId));
     }
 
     // Directly observed state writes near the end of PlayerObject::hitGround.

@@ -25,6 +25,13 @@ enum class Stage : std::size_t {
     PlayerUpdate,
     PlayerUpdateMove,
     PlayerUpdateJump,
+    DynamicObjectActions,
+    TransformActions,
+    RotationActions,
+    MoveActions,
+    PlayerFollowActions,
+    AdvancedFollowActions,
+    FollowActions,
     Count
 };
 
@@ -40,7 +47,14 @@ constexpr std::array<char const*, static_cast<std::size_t>(Stage::Count)> kNames
     "GJBaseGameLayer::checkCollisions",
     "PlayerObject::update",
     "PlayerObject::updateMove",
-    "PlayerObject::updateJump"
+    "PlayerObject::updateJump",
+    "GJBaseGameLayer::processDynamicObjectActions",
+    "GJBaseGameLayer::processTransformActions",
+    "GJBaseGameLayer::processRotationActions",
+    "GJBaseGameLayer::processMoveActions",
+    "GJBaseGameLayer::processPlayerFollowActions",
+    "GJBaseGameLayer::processAdvancedFollowActions",
+    "GJBaseGameLayer::processFollowActions"
 };
 
 struct Counters {
@@ -169,6 +183,48 @@ class $modify(PhysicsProfilerBase, GJBaseGameLayer) {
         if (!g_profileActive) return GJBaseGameLayer::processAreaActions(dt, visibleFrame);
         Scope scope(Stage::AreaActions);
         GJBaseGameLayer::processAreaActions(dt, visibleFrame);
+    }
+
+    void processDynamicObjectActions(int groupID, float dt) {
+        if (!g_profileActive) return GJBaseGameLayer::processDynamicObjectActions(groupID, dt);
+        Scope scope(Stage::DynamicObjectActions);
+        GJBaseGameLayer::processDynamicObjectActions(groupID, dt);
+    }
+
+    void processTransformActions(bool visibleFrame) {
+        if (!g_profileActive) return GJBaseGameLayer::processTransformActions(visibleFrame);
+        Scope scope(Stage::TransformActions);
+        GJBaseGameLayer::processTransformActions(visibleFrame);
+    }
+
+    void processRotationActions() {
+        if (!g_profileActive) return GJBaseGameLayer::processRotationActions();
+        Scope scope(Stage::RotationActions);
+        GJBaseGameLayer::processRotationActions();
+    }
+
+    void processMoveActions() {
+        if (!g_profileActive) return GJBaseGameLayer::processMoveActions();
+        Scope scope(Stage::MoveActions);
+        GJBaseGameLayer::processMoveActions();
+    }
+
+    void processPlayerFollowActions(float dt) {
+        if (!g_profileActive) return GJBaseGameLayer::processPlayerFollowActions(dt);
+        Scope scope(Stage::PlayerFollowActions);
+        GJBaseGameLayer::processPlayerFollowActions(dt);
+    }
+
+    void processAdvancedFollowActions(float dt) {
+        if (!g_profileActive) return GJBaseGameLayer::processAdvancedFollowActions(dt);
+        Scope scope(Stage::AdvancedFollowActions);
+        GJBaseGameLayer::processAdvancedFollowActions(dt);
+    }
+
+    void processFollowActions() {
+        if (!g_profileActive) return GJBaseGameLayer::processFollowActions();
+        Scope scope(Stage::FollowActions);
+        GJBaseGameLayer::processFollowActions();
     }
 
     void processAreaEffects(

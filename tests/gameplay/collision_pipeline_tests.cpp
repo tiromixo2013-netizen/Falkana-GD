@@ -293,4 +293,46 @@ int main() {
     assert(reverseGravity.gameEventId == 0x34 && reverseGravity.capturePortalPosition);
     assert(describeCollisionObjectDispatch(0x27).action == CollisionObjectAction::Ignored);
 
+
+    // checkCollisions top-level phase ordering (ARM64 0x994970).
+    {
+        CollisionQuery frameQuery{{{0,0},{10,10}},{{5,5},{10,10},0},false};
+        std::vector<int> phases;
+        CheckCollisionsCallbacks frame;
+        frame.preCollision = [&] { phases.push_back(1); };
+        frame.resolveBoundaryContacts = [&](CollisionQuery&) { phases.push_back(2); return false; };
+        frame.scanImmediateBuckets = [&](CollisionQuery&) { phases.push_back(3); return false; };
+        frame.runPrimaryDeferred = [&](CollisionQuery&) {
+            phases.push_back(4);
+            return CollisionDeferredPassResult{};
+        };
+        frame.removePlacedCheckpoint = [&] { phases.push_back(5); };
+        frame.runSecondaryDeferred = [&](CollisionQuery&) {
+            phases.push_back(6);
+            CollisionSecondaryPassResult result{};
+            result.postCollisionInvoked = true;
+            return result;
+        };
+        const auto frameResult = CheckCollisionsPipeline::run(frameQuery, frame);
+        assert((phases == std::vector<int>{1,2,3,4,5,6}));
+        assert(!frameResult.returnedEarly && frameResult.primaryPassInvoked);
+        assert(frameResult.checkpointRemoved && frameResult.secondaryPassInvoked);
+
+        // A boundary collision returns before either object queue is scanned.
+        phases.clear();
+        frame.resolveBoundaryContacts = [&](CollisionQuery&) { phases.push_back(2); return true; };
+        const auto boundaryResult = CheckCollisionsPipeline::run(frameQuery, frame);
+        assert((phases == std::vector<int>{1,2}));
+        assert(boundaryResult.returnedEarly && boundaryResult.collisionDetected);
+
+        // An immediate collision returns before deferred queues/checkpoint.
+        phases.clear();
+        frame.resolveBoundaryContacts = [&](CollisionQuery&) { phases.push_back(2); return false; };
+        frame.scanImmediateBuckets = [&](CollisionQuery&) { phases.push_back(3); return true; };
+        const auto immediateResult = CheckCollisionsPipeline::run(frameQuery, frame);
+        assert((phases == std::vector<int>{1,2,3}));
+        assert(immediateResult.returnedEarly && !immediateResult.primaryPassInvoked);
+    }
+
+
 }

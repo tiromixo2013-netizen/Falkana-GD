@@ -86,10 +86,14 @@ The next factory stage should consume `ObjectRecordFields` and produce typed eng
 - `include/falkana/gameplay/object_record_parser.hpp`
 - `src/gameplay/object_record_parser.cpp`
 - `tests/gameplay/object_record_parser_tests.cpp`
-- CMake target and CTest registration
+- `include/falkana/gameplay/game_object_record.hpp`
+- `src/gameplay/game_object_record.cpp`
+- `tests/gameplay/game_object_record_tests.cpp`
+- CMake targets and CTest registration for both parser and typed projection
 - `.github/workflows/validate-object-record-parser.yml`
+- `.github/workflows/validate-game-object-record.yml`
 
-The parser tests cover valid IDs, IDs 1..600 bounds, empty values, duplicate overwrite, invalid/out-of-range keys, atoi-style numeric prefixes, the original final-token edge case and empty records.
+The parser tests cover valid IDs, IDs 1..600 bounds, empty values, duplicate overwrite, invalid/out-of-range keys, atoi-style numeric prefixes, the original final-token edge case and empty records. A second engine-neutral projection now decodes the Geode-confirmed common fields (object ID, position, flips, rotation, editor layers, Z layer/order, group-parent state, groups, high-detail flag, scales, and main/detail color-key indices) into optional typed values without inventing defaults. The typed projection also has local strict C++17 compile/test coverage.
 
 A local strict C++17 compile using `-Wall -Wextra -Wpedantic -Werror` passed after correcting a formatting warning. GitHub Actions validation was also triggered; its final result must be checked separately.
 

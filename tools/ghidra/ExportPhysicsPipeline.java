@@ -40,7 +40,16 @@ public class ExportPhysicsPipeline extends ghidra.app.script.GhidraScript {
         {"0096e35c", "GJBaseGameLayer_processRotationActions"},
         {"00963088", "GJBaseGameLayer_processMoveActions"},
         {"009631a0", "GJBaseGameLayer_moveObjectsSilent"},
-        {"00962808", "GJBaseGameLayer_rotateObject"}
+        {"00962808", "GJBaseGameLayer_rotateObject"},
+        {"00960b04", "GJBaseGameLayer_getTargetGroup"},
+        {"00960b2c", "GJBaseGameLayer_getTargetGroupOrigin"},
+        {"0095846c", "GJBaseGameLayer_getEnterEasingValue"},
+        {"00972c54", "GJBaseGameLayer_transformAreaObjects"},
+        {"00971a90", "GJBaseGameLayer_rotateAreaObjects"},
+        {"009bf590", "GJEffectManager_activeColorForIndex"},
+        {"00681070", "GameToolbox_multipliedColorValue"},
+        {"00680df0", "GameToolbox_transformColor"},
+        {"006812c0", "GameToolbox_getMultipliedHSV"},
     };
 
     private String safe(String s) {

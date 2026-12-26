@@ -1,0 +1,136 @@
+name: Export GD 2.2081 Physics Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Optional Ghidra APK-analysis run ID. Leave blank to use the newest available analysis artifact."
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  export-physics-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout reconstruction tools
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+
+      - name: Validate export script
+        run: |
+          set -euo pipefail
+          test -s tools/ghidra/ExportPhysicsPipeline.java
+          grep -q '0099d808' tools/ghidra/ExportPhysicsPipeline.java
+          grep -q '00734c40' tools/ghidra/ExportPhysicsPipeline.java
+
+      - name: Select and download existing Ghidra APK-analysis artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED_RUN_ID" ]; then
+            run_id="$REQUESTED_RUN_ID"
+            artifact_name="falkana-gd-apk-analysis-$run_id"
+          else
+            artifact_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100")"
+            artifact_name="$(printf '%s' "$artifact_json" | jq -r '[.artifacts[] | select(.expired == false and (.name | startswith("falkana-gd-apk-analysis-")))] | sort_by(.created_at) | last | .name // empty')"
+            run_id="$(printf '%s' "$artifact_json" | jq -r --arg name "$artifact_name" '.artifacts[] | select(.name == $name) | .workflow_run.id' | head -n1)"
+          fi
+          [ -n "$run_id" ] && [ "$run_id" != "null" ] && [ -n "$artifact_name" ] || {
+            echo "No unexpired falkana-gd-apk-analysis artifact found."
+            exit 1
+          }
+          echo "Using source run: $run_id"
+          echo "Source artifact: $artifact_name"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact_name" --dir /tmp/ghidra-source
+          test -s /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so
+          echo "SOURCE_RUN_ID=$run_id" >> "$GITHUB_ENV"
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install official Ghidra
+        env:
+          GH_API_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, zipfile
+          api = "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
+          headers = {"Accept": "application/vnd.github+json", "User-Agent": "Falkana-GD-physics-export"}
+          token = os.environ.get("GH_API_TOKEN", "")
+          if token:
+              headers["Authorization"] = "Bearer " + token
+          with urllib.request.urlopen(urllib.request.Request(api, headers=headers), timeout=60) as response:
+              release = json.load(response)
+          assets = [asset for asset in release["assets"] if asset["name"].endswith(".zip") and "_PUBLIC_" in asset["name"]]
+          if not assets:
+              raise SystemExit("Official Ghidra release ZIP not found.")
+          archive = pathlib.Path("/tmp/ghidra-physics.zip")
+          request = urllib.request.Request(assets[0]["browser_download_url"], headers={"User-Agent": "Falkana-GD-physics-export"})
+          with urllib.request.urlopen(request, timeout=240) as source, archive.open("wb") as target:
+              while True:
+                  block = source.read(1024 * 1024)
+                  if not block:
+                      break
+                  target.write(block)
+          with zipfile.ZipFile(archive) as package:
+              package.extractall("/opt")
+          homes = [path for path in pathlib.Path("/opt").glob("ghidra_*") if path.is_dir()]
+          if not homes:
+              raise SystemExit("Ghidra extraction directory missing.")
+          home = sorted(homes)[-1]
+          pathlib.Path("/tmp/ghidra-physics-home").write_text(str(home))
+          print("Installed", release["tag_name"], "at", home)
+          PY
+
+      - name: Run focused physics and trigger export
+        run: |
+          set -euo pipefail
+          GHIDRA_HOME="$(cat /tmp/ghidra-physics-home)"
+          ANALYZE="$GHIDRA_HOME/support/analyzeHeadless"
+          find "$GHIDRA_HOME" -type f -name "*.sh" -exec chmod u+x {} +
+          chmod u+x "$ANALYZE" "$GHIDRA_HOME/support/launch.sh"
+          for native_tool in \
+            "$GHIDRA_HOME/Ghidra/Features/Decompiler/os/linux_x86_64/decompile" \
+            "$GHIDRA_HOME/GPL/DemanglerGnu/os/linux_x86_64/demangler_gnu_v2_41"; do
+            test -f "$native_tool" || { echo "Missing Ghidra native helper: $native_tool"; exit 1; }
+            chmod u+x "$native_tool"
+          done
+          mkdir -p /tmp/ghidra-physics-project analysis-output/physics-pipeline
+          "$ANALYZE" /tmp/ghidra-physics-project GD2081PhysicsPipeline \
+            -import /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so -overwrite \
+            -analysisTimeoutPerFile 3600 \
+            -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+            -postScript ExportPhysicsPipeline "$GITHUB_WORKSPACE/analysis-output/physics-pipeline"
+          test -s analysis-output/physics-pipeline/physics_pipeline_summary.csv
+          {
+            echo "# GD 2.2081 physics pipeline export"
+            echo "- Source Ghidra run: $SOURCE_RUN_ID"
+            echo "- Ghidra version: $(basename "$GHIDRA_HOME")"
+            echo "- Targets requested: 12"
+            echo
+            echo "## Export summary"
+            cat analysis-output/physics-pipeline/physics_pipeline_summary.csv
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload physics pipeline export
+        uses: actions/upload-artifact@v4
+        with:
+          name: physics-pipeline-targeted-export
+          path: analysis-output/physics-pipeline/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove temporary binary and project
+        if: always()
+        run: rm -rf /tmp/ghidra-source /tmp/ghidra-physics-project /tmp/ghidra-physics.zip

@@ -147,6 +147,41 @@ public:
         const CollisionDeferredPassCallbacks& passCallbacks);
 };
 
+enum class PlayerCollisionDirection : std::uint8_t { Top, Bottom, Left, Right };
+
+// Reconstructed PlayerObject::updateCollide and its four directional helpers.
+// Geometry is supplied from getObjectRect()/getPosition(); object identity is
+// kept separate from the collision dictionary key used by CollisionCandidate.
+struct PlayerCollisionContactInput {
+    float playerX{};
+    float playerY{};
+    float rectWidth{};
+    float rectHeight{};
+    int flipMod{1};
+    bool upsideDown{};
+    int objectUniqueId{};
+    std::uintptr_t objectPointer{};
+};
+struct PlayerCollisionContactState {
+    int uniqueId{};
+    float collidedTopMinY{};
+    float collidedBottomMaxY{};
+    float collidedLeftMaxX{};
+    float collidedRightMinX{};
+    std::uintptr_t collidingWithLeft{};
+    std::uintptr_t collidingWithRight{};
+};
+struct PlayerCollisionContactCallbacks {
+    std::function<void(PlayerCollisionDirection, int uniqueId)> storeCollision;
+};
+class PlayerCollisionContactSystem {
+public:
+    static void update(PlayerCollisionContactState&,
+                       const PlayerCollisionContactInput&,
+                       PlayerCollisionDirection,
+                       const PlayerCollisionContactCallbacks&) noexcept;
+};
+
 struct GroundContactState {
     std::int32_t lastGroundEventId{};
     bool hasGroundObject{};

@@ -6,6 +6,13 @@ namespace falkana::gameplay {
 
 // Engine-independent inputs for GameObject::getObjectRect(float,float).
 // Flags remain raw semantic gates until the full GameObject layout is mapped.
+struct GameObjectRect {
+    Vec2 origin{};
+    Vec2 size{};
+
+    [[nodiscard]] Aabb normalizedBounds() const noexcept;
+};
+
 struct GameObjectRectInputs {
     float baseWidth{};
     float baseHeight{};
@@ -22,7 +29,7 @@ struct GameObjectRectInputs {
 class GameObjectRectPort {
 public:
     // Port of GameObject::getObjectRect(float,float), ELF VA 0x00647E88.
-    static Aabb getObjectRect(const GameObjectRectInputs&) noexcept;
+    static GameObjectRect getObjectRect(const GameObjectRectInputs&) noexcept;
 };
 
 } // namespace falkana::gameplay

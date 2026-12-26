@@ -376,7 +376,7 @@ int main() {
         max.safeHeadTest = true; max.playerX = 3.0f; max.boundaryY = 21.0f;
         max.velocityBefore = 3.0; max.velocityAfterPosition = -2.0;
         max.invertedGravity = true; max.canStickToGround = true;
-        max.portalSpanNonZero = true;
+        max.portalSpan = 50.0f;
         assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::Continue);
         assert((order == std::vector<int>{1,3,4,5,6}));
 

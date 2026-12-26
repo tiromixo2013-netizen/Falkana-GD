@@ -189,6 +189,40 @@ struct LowerBoundaryContactCallbacks {
     std::function<void(int collideMode, int secondary)> updateCollide;
     std::function<void()> clearField9e4;
 };
+enum class PortalBoundarySide : std::uint8_t { Maximum, Minimum };
+struct PortalBoundaryContactInput {
+    PortalBoundarySide side{PortalBoundarySide::Maximum};
+    bool crossed{};
+    bool headTestEnabled{}; // PlayerObject +0x989
+    bool destroyFromHitHead{};
+    bool invertedGravity{}; // PlayerObject +0x997
+    bool safeHeadTest{};
+    bool canStickToGround{};
+    bool portalSpanNonZero{}; // getMaxPortalY - (layer +0x784)
+    bool groundHeightsDiffer{}; // layer +0x1A8 != +0x1AC
+    bool dualOrSpecialState{}; // PlayerObject +0x991 || +0x99C
+    float playerX{};
+    float boundaryY{};
+    double velocityBefore{};
+    double velocityAfterPosition{};
+};
+struct PortalBoundaryContactCallbacks {
+    std::function<void(float x, float y)> setPlayerPosition;
+    std::function<void(bool safeFlip)> hitGround;
+    std::function<void()> pushDown;
+    std::function<void(int collideMode, int secondary)> updateCollide;
+    std::function<void(double)> setYVelocity;
+    std::function<void()> clearHeadTestFlag;
+};
+// Replays the max/min portal-boundary response after the adapter has evaluated
+// the original virtual predicates and geometric comparisons. Callback order,
+// velocity restoration predicates, and early-return branches mirror 0x994970.
+class PortalBoundaryContactSystem {
+public:
+    [[nodiscard]] static BoundaryContactFlow resolve(
+        const PortalBoundaryContactInput&, const PortalBoundaryContactCallbacks&);
+};
+
 class BoundaryContactSystem {
 public:
     // Implements the first lower-boundary branch in checkCollisions:

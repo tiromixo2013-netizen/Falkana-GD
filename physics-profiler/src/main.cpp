@@ -32,6 +32,12 @@ enum class Stage : std::size_t {
     PlayerFollowActions,
     AdvancedFollowActions,
     FollowActions,
+    MoveObjectsSilent,
+    RotateObject,
+    AreaFadeGroupAction,
+    AreaTintGroupAction,
+    AreaRotateGroupAction,
+    AreaTransformGroupAction,
     Count
 };
 
@@ -54,7 +60,13 @@ constexpr std::array<char const*, static_cast<std::size_t>(Stage::Count)> kNames
     "GJBaseGameLayer::processMoveActions",
     "GJBaseGameLayer::processPlayerFollowActions",
     "GJBaseGameLayer::processAdvancedFollowActions",
-    "GJBaseGameLayer::processFollowActions"
+    "GJBaseGameLayer::processFollowActions",
+    "GJBaseGameLayer::moveObjectsSilent",
+    "GJBaseGameLayer::rotateObject",
+    "GJBaseGameLayer::processAreaFadeGroupAction",
+    "GJBaseGameLayer::processAreaTintGroupAction",
+    "GJBaseGameLayer::processAreaRotateGroupAction",
+    "GJBaseGameLayer::processAreaTransformGroupAction"
 };
 
 struct Counters {
@@ -225,6 +237,52 @@ class $modify(PhysicsProfilerBase, GJBaseGameLayer) {
         if (!g_profileActive) return GJBaseGameLayer::processFollowActions();
         Scope scope(Stage::FollowActions);
         GJBaseGameLayer::processFollowActions();
+    }
+
+    void moveObjectsSilent(int groupID, double x, double y) {
+        if (!g_profileActive) return GJBaseGameLayer::moveObjectsSilent(groupID, x, y);
+        Scope scope(Stage::MoveObjectsSilent);
+        GJBaseGameLayer::moveObjectsSilent(groupID, x, y);
+    }
+
+    void rotateObject(GameObject* object, float angle) {
+        if (!g_profileActive) return GJBaseGameLayer::rotateObject(object, angle);
+        Scope scope(Stage::RotateObject);
+        GJBaseGameLayer::rotateObject(object, angle);
+    }
+
+    void processAreaFadeGroupAction(
+        cocos2d::CCArray* objects, EnterEffectInstance* effect, cocos2d::CCPoint center, bool visibleFrame
+    ) {
+        if (!g_profileActive) return GJBaseGameLayer::processAreaFadeGroupAction(objects, effect, center, visibleFrame);
+        Scope scope(Stage::AreaFadeGroupAction);
+        GJBaseGameLayer::processAreaFadeGroupAction(objects, effect, center, visibleFrame);
+    }
+
+    void processAreaTintGroupAction(
+        cocos2d::CCArray* objects, EnterEffectInstance* effect, cocos2d::CCPoint center, bool visibleFrame
+    ) {
+        if (!g_profileActive) return GJBaseGameLayer::processAreaTintGroupAction(objects, effect, center, visibleFrame);
+        Scope scope(Stage::AreaTintGroupAction);
+        GJBaseGameLayer::processAreaTintGroupAction(objects, effect, center, visibleFrame);
+    }
+
+    void processAreaRotateGroupAction(
+        cocos2d::CCArray* objects, EnterEffectInstance* effect, cocos2d::CCPoint center,
+        int a, int b, int c, int d, int e, bool f, bool g
+    ) {
+        if (!g_profileActive) return GJBaseGameLayer::processAreaRotateGroupAction(objects, effect, center, a, b, c, d, e, f, g);
+        Scope scope(Stage::AreaRotateGroupAction);
+        GJBaseGameLayer::processAreaRotateGroupAction(objects, effect, center, a, b, c, d, e, f, g);
+    }
+
+    void processAreaTransformGroupAction(
+        cocos2d::CCArray* objects, EnterEffectInstance* effect, cocos2d::CCPoint center,
+        int a, int b, int c, int d, int e, bool f, bool g
+    ) {
+        if (!g_profileActive) return GJBaseGameLayer::processAreaTransformGroupAction(objects, effect, center, a, b, c, d, e, f, g);
+        Scope scope(Stage::AreaTransformGroupAction);
+        GJBaseGameLayer::processAreaTransformGroupAction(objects, effect, center, a, b, c, d, e, f, g);
     }
 
     void processAreaEffects(

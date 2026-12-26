@@ -38,7 +38,11 @@ struct CollisionCallbacks {
     std::function<Aabb(const CollisionCandidate&)> collisionBounds;
     std::function<bool(const CollisionCandidate&)> circleOverlap;
     std::function<bool(const CollisionCandidate&)> canTouch;
+    // GameObject types 0 and 0x15 use GJBaseGameLayer queue +0x3200.
     std::function<void(const CollisionCandidate&)> queueDeferred;
+    // Types 2 and 0x2F use a distinct queue at +0x3220 and are tested
+    // after the immediate-object pass in GJBaseGameLayer::checkCollisions.
+    std::function<void(const CollisionCandidate&)> queueDeferredSecondary;
 };
 
 class CollisionCandidatePipeline {

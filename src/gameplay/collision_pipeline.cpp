@@ -305,7 +305,7 @@ BoundaryContactFlow PortalBoundaryContactSystem::resolve(
         if (push && !in.safeHeadTest) return BoundaryContactFlow::ReturnEarly;
 
         const bool stick = in.invertedGravity &&
-                           in.canStickToGround && in.portalSpanNonZero;
+                           in.canStickToGround && in.portalSpan != 0.0f;
         if (cb.setPlayerPosition) cb.setPlayerPosition(in.playerX, in.boundaryY);
         if (push) {
             if (cb.pushDown) cb.pushDown();
@@ -313,8 +313,17 @@ BoundaryContactFlow PortalBoundaryContactSystem::resolve(
             cb.hitGround(!in.invertedGravity);
         }
         if (cb.updateCollide) cb.updateCollide(inverted, 0);
-        if (stick && in.velocityBefore > in.velocityAfterPosition &&
-            cb.setYVelocity) {
+
+        // Original bVar8 path: inverted + canStick + nonzero span restores
+        // only when the saved velocity is greater than the post-position one.
+        // Otherwise (or when that path is inactive), the signed positive-span
+        // fallback requires the +0x991/+0x95D reference pair.
+        const bool restoreFromStick = stick &&
+            in.velocityBefore > in.velocityAfterPosition;
+        const bool restoreFromReference = !restoreFromStick &&
+            in.portalSpan > 0.0f && !in.invertedGravity &&
+            in.specialGroundReferencePresent;
+        if ((restoreFromStick || restoreFromReference) && cb.setYVelocity) {
             cb.setYVelocity(in.velocityBefore);
         }
     } else {
@@ -324,7 +333,7 @@ BoundaryContactFlow PortalBoundaryContactSystem::resolve(
         if (push && !in.safeHeadTest) return BoundaryContactFlow::ReturnEarly;
 
         const bool stick = !in.invertedGravity &&
-                           in.canStickToGround && in.portalSpanNonZero;
+                           in.canStickToGround && in.portalSpan != 0.0f;
         float y = in.boundaryY;
         if (!push && !in.canStickToGround && in.groundHeightsDiffer) y += 1.0f;
 
@@ -336,8 +345,15 @@ BoundaryContactFlow PortalBoundaryContactSystem::resolve(
             cb.hitGround(in.invertedGravity);
         }
         if (cb.updateCollide) cb.updateCollide(!inverted, 0);
-        if (stick && in.velocityBefore < in.velocityAfterPosition &&
-            cb.setYVelocity) {
+
+        // Minimum-boundary counterpart: signed negative-span fallback while
+        // inverted gravity is distinct from the normal-gravity stick path.
+        const bool restoreFromStick = stick &&
+            in.velocityBefore < in.velocityAfterPosition;
+        const bool restoreFromReference = !restoreFromStick &&
+            in.portalSpan < 0.0f && in.invertedGravity &&
+            in.specialGroundReferencePresent;
+        if ((restoreFromStick || restoreFromReference) && cb.setYVelocity) {
             cb.setYVelocity(in.velocityBefore);
         }
     }

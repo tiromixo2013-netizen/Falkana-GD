@@ -424,6 +424,73 @@ CheckCollisionsResult CheckCollisionsPipeline::run(
     return result;
 }
 
+void PlayerCollisionContactSystem::update(
+    PlayerCollisionContactState& state,
+    const PlayerCollisionContactInput& in,
+    PlayerCollisionDirection direction,
+    const PlayerCollisionContactCallbacks& callbacks) noexcept {
+    const float halfHeight = in.rectHeight * 0.5f;
+    const float halfWidth = in.rectWidth * 0.5f;
+    const int uniqueId = in.objectPointer ? in.objectUniqueId : 0;
+    state.uniqueId = uniqueId;
+
+    auto store = [&] {
+        if (uniqueId && callbacks.storeCollision)
+            callbacks.storeCollision(direction, uniqueId);
+    };
+
+    switch (direction) {
+    case PlayerCollisionDirection::Top: {
+        const float y = in.playerY + static_cast<float>(in.flipMod) * halfHeight;
+        if (state.collidedTopMinY == 0.0f) {
+            state.collidedTopMinY = y;
+        } else if (in.upsideDown) {
+            if (state.collidedTopMinY < y) state.collidedTopMinY = y;
+        } else if (state.collidedTopMinY > y) {
+            state.collidedTopMinY = y;
+        }
+        store();
+        break;
+    }
+    case PlayerCollisionDirection::Bottom: {
+        const float y = in.playerY - static_cast<float>(in.flipMod) * halfHeight;
+        if (state.collidedBottomMaxY == 0.0f) {
+            state.collidedBottomMaxY = y;
+        } else if (in.upsideDown) {
+            if (state.collidedBottomMaxY > y) state.collidedBottomMaxY = y;
+        } else if (state.collidedBottomMaxY < y) {
+            state.collidedBottomMaxY = y;
+        }
+        store();
+        break;
+    }
+    case PlayerCollisionDirection::Left: {
+        float x = in.playerX - halfWidth;
+        if (state.collidedLeftMaxX != 0.0f && state.collidedLeftMaxX >= x)
+            x = state.collidedLeftMaxX;
+        state.collidedLeftMaxX = x;
+        if (uniqueId) {
+            store();
+            state.collidingWithLeft = in.objectPointer;
+            state.collidingWithRight = 0;
+        }
+        break;
+    }
+    case PlayerCollisionDirection::Right: {
+        float x = in.playerX + halfWidth;
+        if (state.collidedRightMinX != 0.0f && state.collidedRightMinX <= x)
+            x = state.collidedRightMinX;
+        state.collidedRightMinX = x;
+        if (uniqueId) {
+            store();
+            state.collidingWithRight = in.objectPointer;
+            state.collidingWithLeft = 0;
+        }
+        break;
+    }
+    }
+}
+
 void GroundContactSystem::hit(GroundContactState& state,
                               const CollisionCandidate* object,
                               bool param2,

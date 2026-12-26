@@ -21,6 +21,9 @@ struct CollisionCandidate {
     Obb orientedBounds{};
     // Live Android GameObject* address. Keep separate from body.id (the collision key).
     std::uintptr_t gameObjectPointer{};
+    // Signed GameObject +0x3E6, used by PlayerObject::hitGround for landing events.
+    // This is distinct from body.id (GameObject +0x384, collision dictionary key).
+    std::int16_t groundEventId{};
 };
 
 struct CollisionQuery {
@@ -67,7 +70,7 @@ public:
 };
 
 struct GroundContactState {
-    std::uint32_t lastGroundObjectId{};
+    std::int32_t lastGroundEventId{};
     bool hasGroundObject{};
     bool fieldAe9{};
     bool fieldAf8{};

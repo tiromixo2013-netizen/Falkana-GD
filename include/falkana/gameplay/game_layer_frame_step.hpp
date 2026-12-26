@@ -43,6 +43,8 @@ struct GameLayerFrameStepOptions {
     float deltaSeconds{};
     std::size_t activePlayerCount{1};
     bool firstSubstep{};
+    bool halfTick{true}; // original GJBaseGameLayer half-tick branch
+    bool suppressPlayerSimulationBranch{}; // raw +0x32AA gate
     bool updateSpawnObjects{true};
     bool updateRotations{true};
     bool savePositions{true};

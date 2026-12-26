@@ -18,10 +18,10 @@ double GameObjectSlopePort::slopeYPos(
     const float slopeFloat = geometry.boxOffset.y / geometry.boxOffset.x;
     const double slope = static_cast<double>(slopeFloat);
     const double xValue = static_cast<double>(x);
-    const double minX = static_cast<double>(geometry.objectRect.min.x);
-    const double maxX = static_cast<double>(geometry.objectRect.max.x);
-    const double minY = static_cast<double>(geometry.objectRect.min.y);
-    const double maxY = static_cast<double>(geometry.objectRect.max.y);
+    const double minX = static_cast<double>(geometry.objectRect.origin.x);
+    const double maxX = static_cast<double>(geometry.objectRect.origin.x + geometry.objectRect.size.x);
+    const double minY = static_cast<double>(geometry.objectRect.origin.y);
+    const double maxY = static_cast<double>(geometry.objectRect.origin.y + geometry.objectRect.size.y);
 
     double y{};
     if (minX < xValue) {
@@ -44,10 +44,12 @@ double GameObjectSlopePort::slopeYPos(
 }
 
 double GameObjectSlopePort::slopeYPosForRect(
-    const GameObjectSlopeGeometry& geometry, const Aabb& queryRect) noexcept {
+    const GameObjectSlopeGeometry& geometry, const GameObjectRect& queryRect) noexcept {
     // ARM64 overload chooses minX when orientationFlag != floorTop.
     const bool useMinX = geometry.orientationFlag != geometry.floorTop;
-    return slopeYPos(geometry, useMinX ? queryRect.min.x : queryRect.max.x);
+    const float queryMinX = queryRect.origin.x;
+    const float queryMaxX = queryRect.origin.x + queryRect.size.x;
+    return slopeYPos(geometry, useMinX ? queryMinX : queryMaxX);
 }
 
 } // namespace falkana::gameplay

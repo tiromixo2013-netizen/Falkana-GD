@@ -161,3 +161,15 @@ The instrumentation should start with an outer `GJBaseGameLayer::update(float)` 
 Geode Android base-address API cross-check:
 - The current Geode SDK declares `geode::base::get()` on Android and implements it by locating `JNI_OnLoad` in the game library with `dlsym`, then using `dladdr` to obtain the image base.
 - This gives the profiler a supported module-base primitive; it does **not** by itself prove that a Ghidra virtual address is a simple RVA. Before a manual hook is enabled, compare the ELF PT_LOAD/image base and the Ghidra memory map, then verify the resolved address lies inside the expected executable segment. Add a fail-closed check and disable the probe if any check fails.
+
+
+## Physics CPU Profiler mod scaffold (2026-12-26)
+
+Added a standalone Geode mod under `physics-profiler/`, separate from the Falkana gameplay-core reconstruction library:
+- Target: Android64, Geometry Dash 2.2081, Geode v5.11.2.
+- Hooks: `GJBaseGameLayer::update`, `getModifiedDelta`, `processCommands`, `processMoveActionsStep`, `processAreaActions`, `processAreaEffects`, `checkCollisions`; `GJEffectManager::prepareMoveActions` and `postMoveActions`; `PlayerObject::update`, `updateMove`, and `updateJump`.
+- Measurement: call count, inclusive nanoseconds, exclusive nanoseconds (subtracting nested child scopes), and maximum observed duration; output every three seconds to the Geode log.
+- Active only during the current PlayLayer's update; no TPS/delta/physics/collision/rendering changes.
+- Android ARM64 ELF LOAD segment begins at virtual address 0; the Ghidra addresses are inside the executable LOAD segment. The mod currently uses Geode's generated binding hooks rather than raw address hooks, so it does not hardcode these offsets.
+- Workflow: `.github/workflows/build-physics-profiler.yml` builds Android64 using `geode-sdk/build-geode-mod`, Geode v5.11.2.
+- Status: source and workflow committed; build has not yet been run or validated. Trigger the workflow manually from Actions, then inspect compiler output before installing. The profiler must be treated as experimental until it builds and survives a device test.

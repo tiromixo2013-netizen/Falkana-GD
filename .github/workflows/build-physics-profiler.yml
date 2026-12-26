@@ -1,0 +1,40 @@
+name: Build Physics CPU Profiler (Android64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - "physics-profiler/**"
+      - ".github/workflows/build-physics-profiler.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+
+      - name: Build Geode mod for Android64 / GD 2.2081
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          path: physics-profiler
+          target: Android64
+          sdk: v5.11.2
+          build-config: RelWithDebInfo
+          export-debug: true
+
+      - name: Upload installable Geode package
+        uses: actions/upload-artifact@v4
+        with:
+          name: physics-cpu-profiler-android64
+          path: ${{ steps.build.outputs.build-output }}
+          if-no-files-found: error
+          retention-days: 30

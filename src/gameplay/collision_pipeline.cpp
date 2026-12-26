@@ -547,6 +547,45 @@ void GroundContactSystem::hit(GroundContactState& state,
     state.fieldAac = 2;
 }
 
+void GroundContactPresentationSystem::run(
+    const GroundContactPresentationInput& in,
+    const GroundContactPresentationCallbacks& cb) noexcept {
+    if (!in.notFlipped && !in.onGround2 && !in.levelFlipping && !in.hidden) {
+        if (cb.toggleLandParticleSelection) cb.toggleLandParticleSelection();
+        if (cb.emitLandParticles) cb.emitLandParticles();
+    }
+
+    if (!in.justPlacedStreak && cb.placeStreakPoint) cb.placeStreakPoint();
+
+    if (!in.onGround2 && !in.dashing) {
+        if (in.robotMode && cb.runRobotLandingAnimation)
+            cb.runRobotLandingAnimation();
+        else if (in.spiderMode && cb.runSpiderLandingAnimation)
+            cb.runSpiderLandingAnimation();
+    }
+
+    if (in.ballMode) {
+        if (in.ballRotationActive) {
+            if (cb.stopBallRotation) cb.stopBallRotation();
+        } else if (cb.runBallRotation) {
+            cb.runBallRotation();
+        }
+    }
+
+    if (!in.flying && !in.onSlope && !in.wasOnSlope &&
+        std::fmod(in.rotationDegrees, 90.0f) != 0.0f &&
+        cb.stopPlayerRotation) {
+        cb.stopPlayerRotation();
+    }
+
+    if (cb.saveLastGroundedPosition) cb.saveLastGroundedPosition();
+
+    if (!in.flying && in.checkpointRequested) {
+        if (cb.deactivateStreak) cb.deactivateStreak();
+        if (cb.allowCheckpoint) cb.allowCheckpoint();
+    }
+}
+
 void GroundContactSystem::hitBoundary(
     GroundContactState& state, bool safeFlip,
     const GroundContactCallbacks& callbacks) noexcept {

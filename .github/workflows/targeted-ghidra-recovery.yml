@@ -1,0 +1,122 @@
+name: Targeted Ghidra Gameplay Recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Existing verified Android64 Ghidra run to reuse
+        required: true
+        default: "51981815514"
+        type: string
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - "tools/ghidra/TargetedGameplayRecovery.java"
+      - ".github/workflows/targeted-ghidra-recovery.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: targeted-ghidra-gameplay-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  targeted-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+
+      - name: Install Java, Ghidra helpers and GitHub CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openjdk-21-jdk-headless unzip zip curl jq gh
+          java -version
+          gh --version
+
+      - name: Download verified Android64 library from Ghidra run 48
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          SOURCE_RUN: ${{ inputs.source_run_id || '51981815514' }}
+        run: |
+          set -euo pipefail
+          test -n "${GH_TOKEN:-}" || { echo "GH_SECRETS_TOKEN is required to reuse the verified run artifact."; exit 1; }
+          mkdir -p /tmp/ghidra-source
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name "falkana-gd-apk-analysis-$SOURCE_RUN" --dir /tmp/ghidra-source
+          test -s /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so
+          sha256sum /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so
+          ls -lh /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so
+
+      - name: Install latest official Ghidra release
+        env:
+          GH_API_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, zipfile
+          api = "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
+          headers = {"Accept":"application/vnd.github+json","User-Agent":"Falkana-GD-targeted-recovery"}
+          token = os.environ.get("GH_API_TOKEN", "")
+          if token:
+              headers["Authorization"] = "Bearer " + token
+          with urllib.request.urlopen(urllib.request.Request(api, headers=headers), timeout=60) as r:
+              release = json.load(r)
+          assets = [a for a in release["assets"] if a["name"].endswith(".zip") and "_PUBLIC_" in a["name"]]
+          if not assets:
+              raise SystemExit("No official public Ghidra ZIP asset found.")
+          target = pathlib.Path("/tmp/ghidra.zip")
+          req = urllib.request.Request(assets[0]["browser_download_url"], headers={"User-Agent":"Falkana-GD-targeted-recovery"})
+          with urllib.request.urlopen(req, timeout=120) as src, target.open("wb") as dst:
+              while True:
+                  block = src.read(1024*1024)
+                  if not block: break
+                  dst.write(block)
+          with zipfile.ZipFile(target) as z:
+              z.extractall("/opt")
+          dirs = [p for p in pathlib.Path("/opt").glob("ghidra_*") if p.is_dir()]
+          if not dirs:
+              raise SystemExit("Ghidra installation directory not found.")
+          ghidra = sorted(dirs)[-1]
+          pathlib.Path("/tmp/ghidra-home").write_text(str(ghidra))
+          print("Installed", release["tag_name"], "at", ghidra)
+          PY
+
+      - name: Run targeted decompilation with type-lock diagnostics and recovery passes
+        run: |
+          set -euo pipefail
+          GHIDRA_HOME="$(cat /tmp/ghidra-home)"
+          ANALYZE="$GHIDRA_HOME/support/analyzeHeadless"
+          DECOMPILER="$GHIDRA_HOME/Ghidra/Features/Decompiler/os/linux_x86_64/decompile"
+          DEMANGLER="$GHIDRA_HOME/GPL/DemanglerGnu/os/linux_x86_64/demangler_gnu_v2_41"
+          find "$GHIDRA_HOME" -type f -name "*.sh" -exec chmod u+x {} +
+          chmod u+x "$ANALYZE" "$DECOMPILER" "$DEMANGLER"
+          mkdir -p /tmp/ghidra-targeted-project /tmp/targeted-recovery-output
+          "$ANALYZE" /tmp/ghidra-targeted-project GD2081Targeted \
+            -import /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so -overwrite \
+            -analysisTimeoutPerFile 3600 \
+            -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+            -postScript "TargetedGameplayRecovery" /tmp/targeted-recovery-output
+          test -s /tmp/targeted-recovery-output/TARGETED_RECOVERY_SUMMARY.txt
+          cat /tmp/targeted-recovery-output/TARGETED_RECOVERY_SUMMARY.txt
+
+      - name: Package targeted recovery output
+        if: always()
+        run: |
+          if [ -d /tmp/targeted-recovery-output ]; then
+            zip -qr "/tmp/Falkana-Targeted-Ghidra-Recovery-${GITHUB_RUN_ID}.zip" /tmp/targeted-recovery-output
+          fi
+
+      - name: Upload targeted recovery artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: falkana-targeted-ghidra-recovery-${{ github.run_id }}
+          path: /tmp/targeted-recovery-output/
+          if-no-files-found: warn
+          retention-days: 30

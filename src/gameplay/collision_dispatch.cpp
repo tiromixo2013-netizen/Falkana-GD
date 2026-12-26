@@ -86,4 +86,56 @@ bool dispatchPortalCollisionObject(
     }
 }
 
+
+bool dispatchModeCollisionObject(
+    int objectType, const CollisionModeDispatchCallbacks& callbacks) {
+    switch (objectType) {
+    case 5:
+    case 0x13:
+    case 0x1a:
+    case 0x29: {
+        if ((objectType == 0x1a || objectType == 0x29) &&
+            callbacks.modeTransitionGate) return true;
+        if (!callbacks.canActivate || !callbacks.canActivate()) return true;
+        if (callbacks.playerWillSwitchMode) callbacks.playerWillSwitchMode();
+        if (callbacks.switchToFlyMode) callbacks.switchToFlyMode(objectType);
+        if (callbacks.playShine) callbacks.playShine();
+        if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
+        return true;
+    }
+    case 6:
+        if (!callbacks.canActivate || !callbacks.canActivate()) return true;
+        if (callbacks.playerWillSwitchMode) callbacks.playerWillSwitchMode();
+        if (callbacks.capturePortalPosition) callbacks.capturePortalPosition();
+        if (callbacks.switchedToMode) callbacks.switchedToMode(6);
+        if (callbacks.modeDidChange) callbacks.modeDidChange();
+        if (callbacks.playShine) callbacks.playShine();
+        if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
+        return true;
+    case 0x10:
+        if (!callbacks.canActivate || !callbacks.canActivate()) return true;
+        if (callbacks.playerWillSwitchMode) callbacks.playerWillSwitchMode();
+        if (callbacks.switchToRollMode) callbacks.switchToRollMode();
+        if (callbacks.playShine) callbacks.playShine();
+        if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
+        return true;
+    case 0x1b:
+        if (!callbacks.canActivate || !callbacks.canActivate()) return true;
+        if (callbacks.playerWillSwitchMode) callbacks.playerWillSwitchMode();
+        if (callbacks.switchToRobotMode) callbacks.switchToRobotMode();
+        if (callbacks.playShine) callbacks.playShine();
+        if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
+        return true;
+    case 0x21:
+        if (!callbacks.canActivate || !callbacks.canActivate()) return true;
+        if (callbacks.playerWillSwitchMode) callbacks.playerWillSwitchMode();
+        if (callbacks.switchToSpiderMode) callbacks.switchToSpiderMode();
+        if (callbacks.playShine) callbacks.playShine();
+        if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace falkana::gameplay

@@ -26,6 +26,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_object_update_jump_variables.cpp
   src/gameplay/player_object_ground_reference.cpp
   src/gameplay/player_object_reset_collision_values.cpp
+  # Batch 09: verified PlayerObject state ports
   src/gameplay/player_object_state.cpp
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp

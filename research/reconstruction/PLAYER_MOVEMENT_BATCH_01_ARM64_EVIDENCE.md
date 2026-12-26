@@ -169,3 +169,13 @@ Thus the correct port boundary is a deterministic geometry/object-query core plu
 4. Recover `updateMove` regions around reverse-player, platformer exit, spider-run, and rotation helpers; identify which temporary container paths are string/animation state and which affect gameplay.
 5. Reconstruct spider X/Y tests as a paired object-query pipeline with source-backed geometry tests and game-layer adapter contracts.
 6. Only then replace the existing generic callbacks in the production gameplay controller.
+
+
+## Binary/address consistency audit (must be resolved before extracting constants)
+
+A local check of `ELF-Analysis/libcocos2dcpp.so` inside the analysis ZIP found that its bytes at the Ghidra-exported function VAs do not match the preserved ARM64 listings. For example, the ELF disassembly at `0x00722AD0` is inside an unrelated `GameLevelManager::downloadUserMessage` routine, whereas the Ghidra function index/listing identifies `PlayerObject::setYVelocity` at that address. The ELF view at `0x00734C40` likewise does not begin with the preserved `updateJump` prologue.
+
+Therefore:
+- The decompiled helper bodies and function index remain useful as Ghidra evidence, but the packaged ELF must not be used to read raw constants or validate instruction bytes until the exact input binary is matched.
+- Do not resolve `DAT_00722B00` from the mismatching ELF. The `setYVelocity` normalization constant remains unresolved.
+- Before the next implementation pass, extract `lib/arm64-v8a/libcocos2dcpp.so` from the exact APK whose SHA-256 is `51a49f68c7b241031ee66c00121d9c2f8feb74ac583f12d4b5006c47b31947b0`, then compare its hash and disassembly at all six entry VAs against the Ghidra exports. If it differs, identify the correct ELF used for the Ghidra project and regenerate only the affected export/manifest.

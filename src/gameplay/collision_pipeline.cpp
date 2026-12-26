@@ -1,5 +1,6 @@
 #include "falkana/gameplay/collision_pipeline.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace falkana::gameplay {
 std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(

@@ -30,6 +30,17 @@ struct CollisionCandidate {
     bool groupDisabled{};
 };
 
+// Exact object-type dispatch families recovered from Android 2.2081
+// GJBaseGameLayer::collisionCheckObjects (ELF VA 0x98B734).
+enum class CollisionObjectAction : std::uint8_t {
+    Ignored, DeferredPrimary, DeferredSecondary, GravityNormal, GravityInverted,
+    FlyMode, CubeMode, Bump, GravityBump, Ring, FlipGravityOn, FlipGravityOff,
+    RollMode, MiniMode, NormalScale, Trigger, CoinPickup, DualModeOn,
+    DualModeOff, Slope, RobotMode, Teleport, SpawnTrigger, SpiderMode,
+    TouchObject, ReverseGravity, SpecialRing
+};
+[[nodiscard]] CollisionObjectAction classifyCollisionObjectType(int objectType) noexcept;
+
 struct CollisionQuery {
     Aabb playerBounds{};
     Obb playerObb{};

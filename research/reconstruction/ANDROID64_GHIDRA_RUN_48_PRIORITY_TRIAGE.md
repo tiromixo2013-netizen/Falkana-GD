@@ -86,3 +86,37 @@ These are ports of successfully decompiled methods or corrections to already-exi
 - Android ARM64 gameplay core cross-build: passed for the pre-Batch-14 commit.
 - Full Axmol/Vulkan `libfalkana.so` link gate: ABI and Axmol symbol verification passed for the pre-Batch-14 commit.
 - The final Batch-14 coordinator revision is undergoing a fresh standalone and Android/Axmol CI run; its result must be checked before treating that revision as accepted.
+
+
+## Run 49 refresh and targeted P-code recovery (2026-12-26)
+
+The newer full Ghidra workflow completed successfully:
+
+- Workflow run: https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51989457986
+- Artifact: `falkana-gd-apk-analysis-51989457986` (artifact ID 17929583291)
+- Original `libcocos2dcpp.so` SHA-256 remains `dda3752ab3a912fd2293561e157ecc98eca799056abd9223a331c1c514175df7` (19,077,352 bytes).
+- Function inventory: 26,587 entries; 26,434 successful decompilations; 153 failures.
+- Priority-class coverage is unchanged: PlayerObject 211/229; GJBaseGameLayer 432/436; GameObject 258/258; PlayLayer 130/133; GameManager 160/161; EffectGameObject 34/34; RingObject 14/14.
+- The 26 priority failures remain the same bounded queue listed above; no priority-class failure count was reduced by the full run.
+
+A separate targeted second-pass workflow also completed successfully:
+
+- Workflow run: https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51990002252
+- Artifact: `falkana-targeted-ghidra-recovery-51990002252` (artifact ID 17928772831).
+- Eight functions were targeted: `updateMove`, `updateJump`, `ringJump`, `spiderTestJumpX`, `spiderTestJumpY`, `startDashing`, `teleportPlayer`, and `playSpiderDashEffect`.
+- All eight produced normalized High P-code plus assembly, variable metadata, and xrefs. All eight report `FINAL_STATUS PCODE`; none produced C. Local-type reset count was zero for each.
+- The two highest-value P-code exports are `updateMove` (667,995 bytes) and `updateJump` (483,078 bytes). Their individual reconstruction notes were updated with exact artifact evidence.
+
+Interpretation: run 49 confirms the overall decompilation yield but does not remove the core PlayerObject failures. The targeted pass did produce complete intermediate control/data-flow evidence for the priority functions, but it did not convert them into C. Continue by translating verified basic blocks into typed C++ modules and regression tests; do not copy P-code mechanically or label these functions fully recovered.
+
+## Android Axmol/Vulkan shared-library link gate
+
+The latest full Android ARM64 link gate completed successfully:
+
+- Workflow run: https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51989838201
+- Artifact: `falkana-android-arm64-shared` (artifact ID 17927774037).
+- Output: `libfalkana.so`, ABI `arm64-v8a`, API 26, NDK 27.2.12479018.
+- Renderer: Vulkan only (`AX_RENDER_API=vk`); Axmol static engine commit `41d1979b406518176f86ac459470850dbef92e77`.
+- The build info explicitly scopes this as JNI-load and Axmol-link proof, not a complete Geometry Dash replacement library or installable APK.
+
+The standalone gameplay test result remains 36/36 passing on the prior gameplay-core run. The successful shared-library link validates integration/linkage of the current gameplay core with Axmol; it does not establish runtime parity or a finished GD 2.2081 replacement.

@@ -36,8 +36,9 @@ void GameLayerFrameStep::run(
         invoke(callbacks.updateCollisionBlocks);
 
     if (!options.suppressPlayerSimulationBranch) {
-        if (options.activePlayerCount > 1)
-            invoke(callbacks.synchronizeDualPlayerControlState);
+        // The secondary PlayerObject receives these two field copies even when
+        // dual mode is inactive; only its update/collision pass is conditional.
+        invoke(callbacks.synchronizeSecondaryPlayerControlState);
         // ARM64 order: internal actions for every active player first, then
         // update/collision/special for player 1 followed by player 2.
         for (std::size_t player = 0; player < options.activePlayerCount; ++player)

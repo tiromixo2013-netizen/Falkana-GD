@@ -58,12 +58,24 @@ CollisionDeferredPassResult CollisionDeferredObjectPass::run(
     const CollisionDeferredPassCallbacks& passCallbacks) {
     CollisionDeferredPassResult result{};
     result.collected = deferredObjects.size();
+    bool movingContext = passCallbacks.movingCollisionContextEnabled;
 
     // checkCollisions walks the type-0/type-0x15 list from count-1 down to 0.
     // The candidate list is already the deferred queue; do not re-run the
     // immediate collisionCheckObjects filters or its object-type dispatcher.
     for (auto it = deferredObjects.rbegin(); it != deferredObjects.rend(); ++it) {
         const CollisionCandidate& candidate = *it;
+        const bool groupDisabled = passCallbacks.isGroupDisabled
+            ? passCallbacks.isGroupDisabled(candidate)
+            : candidate.groupDisabled;
+        if (groupDisabled) continue;
+
+        // Exact order: group-disabled gate, optional moving-object test, then
+        // current cached player-vs-object rectangle overlap.
+        if (movingContext && candidate.movingObjectCount > 0 && passCallbacks.testForMoving) {
+            movingContext = !passCallbacks.testForMoving(candidate, passCallbacks.deltaSeconds);
+        }
+
         const bool eligible = passCallbacks.canResolve
             ? passCallbacks.canResolve(candidate, query)
             : query.playerBounds.overlaps(candidate.body.bounds);
@@ -74,6 +86,7 @@ CollisionDeferredPassResult CollisionDeferredObjectPass::run(
         if (passCallbacks.refreshPlayerBounds)
             passCallbacks.refreshPlayerBounds(query);
     }
+    result.movingCollisionContextRemaining = movingContext;
     return result;
 }
 

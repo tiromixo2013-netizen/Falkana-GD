@@ -72,24 +72,45 @@ void GroundContactSystem::hit(GroundContactState& state,
                               const CollisionCandidate* object,
                               bool param2,
                               const GroundContactCallbacks& callbacks) noexcept {
-    // The original reads a signed 16-bit GameObject field at +0x3e6.
+    // ARM64: signed GameObject +0x3E6 is sign-extended into PlayerObject +0x9C4.
     const std::int32_t eventId = object
         ? static_cast<std::int32_t>(object->groundEventId) : 0;
     state.lastGroundEventId = eventId;
-    state.hasGroundObject = object != nullptr;
     state.fieldAf8 = false;
+
+    // The game-event block is guarded by GJBaseGameLayer* (+0xC18) and !+0x994.
+    if (state.gameLayerPresent && !state.field994) {
+        if (callbacks.playerIsFalling && callbacks.gameEventTriggered) {
+            if (callbacks.playerIsFalling(-14.0f)) {
+                callbacks.gameEventTriggered(5, eventId);
+            } else if (callbacks.playerIsFalling(-8.0f)) {
+                callbacks.gameEventTriggered(4, eventId);
+            } else if (callbacks.playerIsFalling(-4.0f)) {
+                callbacks.gameEventTriggered(3, eventId);
+            } else if (callbacks.playerIsFalling(-1.0f)) {
+                callbacks.gameEventTriggered(state.field9e4 ? 1 : 2, eventId);
+            }
+        }
+
+        // +0xC34 stores the moving-ground Y reference. These are exact binary
+        // float thresholds recovered from DAT_0072D658/65C/660 and 7.5f.
+        if (state.movingGroundY != 0.0f) {
+            const float delta = std::abs(state.movingGroundY - state.playerY);
+            if (callbacks.gameEventTriggered && delta > 0.0f) {
+                if (delta > 450.0f) callbacks.gameEventTriggered(0x44, eventId);
+                else if (delta > 300.0f) callbacks.gameEventTriggered(0x43, eventId);
+                else if (delta > 150.0f) callbacks.gameEventTriggered(0x42, eventId);
+                else if (delta > 7.5f) callbacks.gameEventTriggered(0x41, eventId);
+            }
+            state.movingGroundY = 0.0f;
+        }
+    }
+
+    // setYVelocity(0.0, type) and the +0xAE9 clear are unconditional.
     state.verticalVelocity = 0.0f;
     state.fieldAe9 = false;
 
-    if (callbacks.playerIsFalling && callbacks.gameEventTriggered) {
-        if (callbacks.playerIsFalling(-14.0f)) callbacks.gameEventTriggered(5, eventId);
-        else if (callbacks.playerIsFalling(-8.0f)) callbacks.gameEventTriggered(4, static_cast<std::uint32_t>(eventId));
-        else if (callbacks.playerIsFalling(-4.0f)) callbacks.gameEventTriggered(3, static_cast<std::uint32_t>(eventId));
-        else if (callbacks.playerIsFalling(-1.0f))
-            callbacks.gameEventTriggered(state.field9e4 ? 1 : 2, static_cast<std::uint32_t>(eventId));
-    }
-
-    // Directly observed state writes near the end of PlayerObject::hitGround.
+    // Preserve the pre-hit +0x9E4 value for landing side effects below.
     state.field9e4 = true;
     state.fieldA01 = !param2;
     state.field7c8 = true;

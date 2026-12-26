@@ -170,6 +170,6 @@ Added a standalone Geode mod under `physics-profiler/`, separate from the Falkan
 - Hooks: `GJBaseGameLayer::update`, `getModifiedDelta`, `processCommands`, `processMoveActionsStep`, `processAreaActions`, `processAreaEffects`, `checkCollisions`; `GJEffectManager::prepareMoveActions` and `postMoveActions`; `PlayerObject::update`, `updateMove`, and `updateJump`.
 - Measurement: call count, inclusive nanoseconds, exclusive nanoseconds (subtracting nested child scopes), and maximum observed duration; output every three seconds to the Geode log.
 - Active only during the current PlayLayer's update; no TPS/delta/physics/collision/rendering changes.
-- Android ARM64 ELF LOAD segment begins at virtual address 0; the Ghidra addresses are inside the executable LOAD segment. The mod currently uses Geode's generated binding hooks rather than raw address hooks, so it does not hardcode these offsets.
+- The mod uses Geode's generated 2.2081 binding hooks rather than raw Android address hooks, so it does not hardcode Ghidra offsets. The ELF/Ghidra address mapping remains a separate validation task for any future raw-address instrumentation.
 - Workflow: `.github/workflows/build-physics-profiler.yml` builds Android64 using `geode-sdk/build-geode-mod`, Geode v5.11.2.
 - Status: source and workflow committed; build has not yet been run or validated. Trigger the workflow manually from Actions, then inspect compiler output before installing. The profiler must be treated as experimental until it builds and survives a device test.

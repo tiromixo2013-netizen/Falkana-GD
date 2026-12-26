@@ -75,6 +75,24 @@ Do not infer field names for the remaining numeric keys solely from their raw of
 - Color-channel key indices are written to GameObject offsets `0x518` and `0x51C`. The Geode 2.2081 declaration order maps these exact offsets to `m_mainColorKeyIndex` and `m_detailColorKeyIndex` (properties 155 and 156), not to the separate `m_activeMainColorID` / `m_activeDetailColorID` fields. The corresponding PlayLayer allocator counter is at `this + 0x3A38`.
 - The 601-slot parsing scratch vectors are temporary per-record structures; the durable gameplay state is the created GameObject and PlayLayer registration state.
 
+
+## Factory-key remapping recovered from GameObject::objectFromVector
+
+Before calling `GameObject::createWithKey`, the Android64 body remaps these serialized object IDs:
+
+| Serialized ID | Factory key |
+|---:|---:|
+| `0x068` | `0x393` |
+| `0x0DD` | `899` |
+| `0x2A3` | `0x6C6` |
+| `0x2A4` | `0x6C7` |
+| `0x2A5` | `0x6C8` |
+| `0x2CD`, `0x2CE` | `899` |
+| `0x3F0` | `0x50C` |
+| `0x7AC..0x7DB` | `0x7AC` |
+
+All other IDs pass through unchanged. This mapping is now implemented as the engine-neutral `mapSerializedObjectIdToFactoryKey` function and covered by boundary tests for the remapped range.
+
 ## Engine-separation decision
 
 The parser now lives in Falkana's engine-neutral gameplay namespace. It uses only standard C++ containers and strings; it includes no Cocos or Axmol headers and owns no scene objects.
@@ -93,7 +111,7 @@ The next factory stage should consume `ObjectRecordFields` and produce typed eng
 - `.github/workflows/validate-object-record-parser.yml`
 - `.github/workflows/validate-game-object-record.yml`
 
-The parser tests cover valid IDs, IDs 1..600 bounds, empty values, duplicate overwrite, invalid/out-of-range keys, atoi-style numeric prefixes, the original final-token edge case and empty records. A second engine-neutral projection now decodes the Geode-confirmed common fields (object ID, position, flips, rotation, editor layers, Z layer/order, group-parent state, groups, high-detail flag, scales, and main/detail color-key indices) into optional typed values without inventing defaults. The typed projection also has local strict C++17 compile/test coverage.
+The parser tests cover valid IDs, IDs 1..600 bounds, empty values, duplicate overwrite, invalid/out-of-range keys, atoi-style numeric prefixes, the original final-token edge case and empty records. A second engine-neutral projection now decodes the Geode-confirmed common fields (object ID, position, flips, rotation, editor layers, Z layer/order, group-parent state, groups, high-detail flag, scales, and main/detail color-key indices) into optional typed values without inventing defaults. The typed projection and factory-key remap tests also pass local strict C++17 compilation and execution.
 
 A local strict C++17 compile using `-Wall -Wextra -Wpedantic -Werror` passed after correcting a formatting warning. GitHub Actions validation was also triggered; its final result must be checked separately.
 

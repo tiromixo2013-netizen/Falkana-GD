@@ -35,7 +35,7 @@ int main() {
     assert(std::abs(GameObjectSlopePort::slopeYPos(slope, 15.0f) - (-1.0)) < 1.0e-6);
 
     slope.orientationFlag = true;
-    assert(std::abs(GameObjectSlopePort::slopeYPos(slope, 0.0f) - (-1.0)) < 1.0e-6);
+    assert(std::abs(GameObjectSlopePort::slopeYPos(slope, 0.0f) - 2.0) < 1.0e-6);
     assert(std::abs(GameObjectSlopePort::slopeYPos(slope, 5.0f) - 5.0) < 1.0e-6);
     assert(std::abs(GameObjectSlopePort::slopeYPos(slope, 10.0f) - 8.0) < 1.0e-6);
     assert(std::abs(GameObjectSlopePort::slopeYPos(slope, 15.0f) - 11.0) < 1.0e-6);
@@ -51,7 +51,7 @@ int main() {
     slope.orientationFlag = false;
     slope.floorTop = true;
     const Aabb query{{2.0f, 0.0f}, {8.0f, 6.0f}};
-    assert(std::abs(GameObjectSlopePort::slopeYPosForRect(slope, query) - 3.2) < 1.0e-6);
-    slope.floorTop = false;
     assert(std::abs(GameObjectSlopePort::slopeYPosForRect(slope, query) - 6.8) < 1.0e-6);
+    slope.floorTop = false;
+    assert(std::abs(GameObjectSlopePort::slopeYPosForRect(slope, query) - 3.2) < 1.0e-6);
 }

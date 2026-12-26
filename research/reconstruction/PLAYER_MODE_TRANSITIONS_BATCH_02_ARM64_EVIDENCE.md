@@ -11,16 +11,16 @@ This pass groups eight player-mode transitions, scale toggling, and dash initiat
 | Routine | Android VA | Body bytes | Instruction lines |
 |---|---:|---:|---:|
 | `togglePlayerScale` | `0x0072DCC4` |  — | 223 |
-| `toggleSwingMode` | `0x00730828` | — | 144 |
-| `toggleSpiderMode` | `0x00730BB4` | — | 212 |
-| `toggleFlyMode` | `0x00730F50` | — | 176 |
-| `toggleDartMode` | `0x007314A8` | — | 163 |
-| `toggleBirdMode` | `0x00731214` | — | 164 |
-| `toggleRollMode` | `0x0073173C` | — | 87 |
-| `toggleRobotMode` | `0x00731898` | — | 234 |
-| `startDashing(DashRingObject*)` | `0x0072A718` | — | 402 |
+| `toggleSwingMode(bool,bool)` | `0x00730828` | 568 | 144 |
+| `toggleSpiderMode(bool,bool)` | `0x00730BB4` | 840 | 212 |
+| `toggleFlyMode(bool,bool)` | `0x00730F50` | 696 | 176 |
+| `toggleDartMode(bool,bool)` | `0x007314A8` | 644 | 163 |
+| `toggleBirdMode(bool,bool)` | `0x00731214` | 648 | 164 |
+| `toggleRollMode(bool,bool)` | `0x0073173C` | 340 | 87 |
+| `toggleRobotMode(bool,bool)` | `0x00731898` | 928 | 234 |
+| `startDashing(DashRingObject*)` | `0x0072A718` | 1,600 | 402 |
 
-The body-size column is intentionally omitted here because the targeted assembly headers, not the function index, are the authoritative source for the sizes in this batch. The preserved exports are under `Ghidra-Decompilation/libcocos2dcpp/disassembly/`.
+The function index records all nine routines as decompiler failures (type/size recovery issue), while the instruction listings remain available. Body sizes above are from `functions.csv`; instruction-line counts are from the preserved ARM64 exports. The preserved exports are under `Ghidra-Decompilation/libcocos2dcpp/disassembly/`.
 
 ## Cross-routine structure
 

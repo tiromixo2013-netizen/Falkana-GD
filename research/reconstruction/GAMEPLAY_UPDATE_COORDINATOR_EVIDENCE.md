@@ -22,7 +22,7 @@ The decompiled `update` body establishes this broad order within its simulation 
 6. Capture player movement deltas/velocities and prepare move actions.
 7. Run `processMoveActionsStep`, then effect-manager post-move actions.
 8. Call the game-layer post-move virtual hook.
-9. Run `PlayerObject::updateInternalActions` for all active players first; then run each player's virtual `update`, `checkCollisions`, and `updateSpecial` in player order. This is not an interleaved per-player internal-actions/update sequence.
+9. In dual-player mode, first copy the two 8-byte control-state fields at player offsets `+0x9A8` and `+0x9B0` from player 1 to player 2. Then run `PlayerObject::updateInternalActions` for all active players; only after that run each player's virtual `update`, `checkCollisions`, and `updateSpecial` in player order. This is not an interleaved per-player internal-actions/update sequence.
 10. In the player-simulation branch, update spawn objects only on the half-tick; update rotations, saved positions, and portal bounds each time. Update collision blocks on the half-tick before the player-simulation branch decision.
 11. Run effect-manager post-collision work, player-repulsion checks, state-object processing, and `GJGameState::processStateTriggers` when either the half-tick is active or raw layer byte `+0x32AA` selects the alternate branch.
 12. Update tween actions, camera, game-layer virtual hooks, checkpoint tests, and other presentation/state hooks.
@@ -66,3 +66,5 @@ The full decompilation of `GJGameState::processStateTriggers()` at `0x0095699C` 
 The original `GJBaseGameLayer::update(float)` body at Ghidra `0x0099D808` confirms the exact dual-player ordering: call `updateInternalActions` for player 1, then player 2 if active; then call player 1's virtual `update`, collision check, and `updateSpecial`; then do the same for player 2. The previous typed coordinator interleaved player 2's internal-actions call after player 1's full update/collision block. `GameLayerFrameStep` now uses two loops to match the original order.
 
 The same body shows that `updateSpawnObjects` and `updateCollisionBlocks` are half-tick gated. Post-collision effects, repulsion, state objects, and state triggers execute when the half-tick is set **or** raw byte `+0x32AA` selects the alternate path. The typed options now expose `halfTick` and `suppressPlayerSimulationBranch` rather than guessing a semantic name for `+0x32AA`. Regression tests cover the two-player order, no-half-tick path, and the suppressed-player-simulation path.
+
+The typed `GameLayerFrameStep` now exposes `synchronizeDualPlayerControlState` and invokes it only when two or more players are active, before the all-player internal-actions pass. The host adapter owns the exact field copy; the coordinator preserves its call location.

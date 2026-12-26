@@ -42,6 +42,7 @@ int main() {
     options.deltaSeconds=0.125f;
     options.activePlayerCount=2;
     options.firstSubstep=true;
+    options.halfTick=true;
     GameLayerFrameStep::run(options,cb);
     const std::vector<int> expected{0,1,2,3,4,5,6,7,8,9,10,11,12,13,
         14,16,18,20,15,17,19,21,22,23,24,25,26,27,28,29,30,31,32,33,34};
@@ -49,6 +50,7 @@ int main() {
 
     order.clear();
     options.firstSubstep=false;
+    options.halfTick=false;
     options.updateSpawnObjects=false;
     options.updateRotations=false;
     options.savePositions=false;
@@ -61,4 +63,21 @@ int main() {
     GameLayerFrameStep::run(options,cb);
     assert(order.front()==0 && order[1]==1 && order[2]==4);
     assert(order.back()==33);
+    assert(std::find(order.begin(), order.end(), 22) == order.end());
+    assert(std::find(order.begin(), order.end(), 26) == order.end());
+    assert(std::find(order.begin(), order.end(), 27) == order.end());
+
+    order.clear();
+    options.suppressPlayerSimulationBranch=true;
+    options.halfTick=false;
+    options.updateSpawnObjects=true;
+    options.updateRotations=true;
+    options.savePositions=true;
+    options.updatePortals=true;
+    options.updateCollisionBlocks=true;
+    options.processStateTriggers=true;
+    options.updateCamera=true;
+    options.testCheckpoints=true;
+    GameLayerFrameStep::run(options,cb);
+    assert((order == std::vector<int>{0,1,4,5,6,7,9,10,11,12,13,27,28,29,30,31,32,33,34}));
 }

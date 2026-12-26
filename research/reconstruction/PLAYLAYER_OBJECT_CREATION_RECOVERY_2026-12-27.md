@@ -35,7 +35,7 @@ Observed behavior:
   - Type `0x1F`: calls `StartPosObject::loadSettingsFromString`; when selected by the object's virtual type query, stores at most three objects in the temporary coin array and also adds the object to the PlayLayer.
   - Type `0x811`: calls `ParticleGameObject::updateParticleStruct`.
   - Type `0x16`: object admission is conditional on the recovered game-level setting flag.
-- Initializes primary/secondary color-channel IDs through a PlayLayer-owned dictionary. Missing keys allocate a small ref-counted Cocos object containing the next color index; the resulting IDs are written into object fields at offsets `0x518` and `0x51C`. For objects already carrying an ID, the layer's next-ID counter is advanced to remain above it.
+- Initializes primary/secondary color-channel IDs through a PlayLayer-owned dictionary. Missing keys allocate a small ref-counted Cocos object containing the next color index; the resulting color-key indices are written into `GameObject::m_mainColorKeyIndex` / `m_detailColorKeyIndex` at offsets `0x518` and `0x51C` (Geode properties 155/156). These are distinct from the separate active main/detail color ID members. For objects already carrying an ID, the layer's next-ID counter is advanced to remain above it.
 - Admits the remaining eligible objects through `PlayLayer::addObject`.
 - Updates the processed-record index and progress field at `0x3254`. When all records have been processed, it calls `createObjectsFromSetupFinished`, sets progress to 1.0, and calls `setupHasCompleted`.
 

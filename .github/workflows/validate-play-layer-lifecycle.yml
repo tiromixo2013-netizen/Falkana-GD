@@ -1,0 +1,29 @@
+name: Validate PlayLayer lifecycle reconstruction
+
+on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - CMakeLists.txt
+      - include/falkana/gameplay/play_layer_lifecycle.hpp
+      - src/gameplay/play_layer_lifecycle.cpp
+      - tests/gameplay/play_layer_lifecycle_tests.cpp
+      - .github/workflows/validate-play-layer-lifecycle.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gameplay-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DFALKANA_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Run regression tests
+        run: ctest --test-dir build --output-on-failure

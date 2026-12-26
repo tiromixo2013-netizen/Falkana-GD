@@ -59,9 +59,9 @@ int main() {
     CollisionCandidate disabled = later;
     disabled.body.id = 50;
     disabled.groupDisabled = true;
-    CollisionCandidate moving = earlier;
-    moving.body.id = 51;
-    moving.movingObjectCount = 1;
+    CollisionCandidate movingCandidate = earlier;
+    movingCandidate.body.id = 51;
+    movingCandidate.movingObjectCount = 1;
     int movingChecks = 0;
     CollisionDeferredPassCallbacks movingPass;
     movingPass.movingCollisionContextEnabled = true;
@@ -75,17 +75,17 @@ int main() {
     movingPass.resolve = [&](const CollisionCandidate& candidate) {
         assert(candidate.body.id == 51);
     };
-    auto movingResult = CollisionDeferredObjectPass::run(q, {moving, disabled}, movingPass);
+    auto movingResult = CollisionDeferredObjectPass::run(q, {movingCandidate, disabled}, movingPass);
     assert(movingChecks == 1);
     assert(movingResult.collected == 2 && movingResult.resolved == 1);
     assert(!movingResult.movingCollisionContextRemaining);
 
     // Once testForMoving returns true, later moving candidates do not retest.
-    CollisionCandidate movingEarlier = moving;
+    CollisionCandidate movingEarlier = movingCandidate;
     movingEarlier.body.id = 52;
     movingPass.resolve = [](const CollisionCandidate&) {};
     movingChecks = 0;
-    auto movingResult2 = CollisionDeferredObjectPass::run(q, {movingEarlier, moving}, movingPass);
+    auto movingResult2 = CollisionDeferredObjectPass::run(q, {movingEarlier, movingCandidate}, movingPass);
     assert(movingChecks == 1);
     assert(!movingResult2.movingCollisionContextRemaining);
 

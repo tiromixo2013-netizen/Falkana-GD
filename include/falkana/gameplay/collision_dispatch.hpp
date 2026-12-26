@@ -1,5 +1,6 @@
 #pragma once
 #include <functional>
+#include <optional>
 
 namespace falkana::gameplay {
 
@@ -65,10 +66,10 @@ struct CollisionGravityDispatchCallbacks {
     std::function<bool()> canActivate;
     std::function<bool()> playerGravityInverted;
     std::function<bool()> portalBoolean; // GameObject +0x404
-    std::function<bool()> gravityExtraFlag; // GameObject +0x4FE; adapter resolves only when portalBoolean is false
+    std::function<bool()> gravityExtraFlag; // GameObject +0x4FE; read only when +0x404 is false
     std::function<void(bool)> setLayerGravityState; // GJBaseGameLayer vtable +0x598
     std::function<void()> capturePortalPosition; // GameObject vtable +0xC0
-    std::function<void(bool inverted, bool extraFlag)> flipGravity;
+    std::function<void(bool inverted, std::optional<bool> extraFlag)> flipGravity;
     std::function<void()> playShine;
     std::function<void()> objectCallback5f0;
     std::function<void(int eventId)> gameEvent;

@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - name: Configure repository object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout reconstruction tools
         uses: actions/checkout@v4
         with:

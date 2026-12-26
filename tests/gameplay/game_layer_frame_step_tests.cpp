@@ -21,23 +21,24 @@ int main() {
     cb.processMoveActions=[&]{order.push_back(11);};
     cb.effectsPostMove=[&]{order.push_back(12);};
     cb.layerPostMove=[&]{order.push_back(13);};
-    cb.updatePlayerInternalActions=[&](std::size_t p){order.push_back(14+static_cast<int>(p));};
-    cb.updatePlayer=[&](std::size_t p){order.push_back(16+static_cast<int>(p));};
-    cb.checkPlayerCollisions=[&](std::size_t p){order.push_back(18+static_cast<int>(p));};
-    cb.updatePlayerSpecial=[&](std::size_t p){order.push_back(20+static_cast<int>(p));};
-    cb.updateSpawnObjects=[&]{order.push_back(22);};
-    cb.updateRotations=[&]{order.push_back(23);};
-    cb.saveObjectPositions=[&]{order.push_back(24);};
-    cb.updatePortalBounds=[&]{order.push_back(25);};
-    cb.updateCollisionBlocks=[&]{order.push_back(26);};
-    cb.effectsPostCollision=[&]{order.push_back(27);};
-    cb.checkPlayerRepulsion=[&]{order.push_back(28);};
-    cb.processStateObjects=[&]{order.push_back(29);};
-    cb.processStateTriggers=[&]{order.push_back(30);};
-    cb.updateTweenActions=[&]{order.push_back(31);};
-    cb.updateCamera=[&]{order.push_back(32);};
-    cb.layerPostSimulation=[&]{order.push_back(33);};
-    cb.testCheckpoints=[&]{order.push_back(34);};
+    cb.synchronizeDualPlayerControlState=[&]{order.push_back(14);};
+    cb.updatePlayerInternalActions=[&](std::size_t p){order.push_back(15+static_cast<int>(p));};
+    cb.updatePlayer=[&](std::size_t p){order.push_back(17+static_cast<int>(p));};
+    cb.checkPlayerCollisions=[&](std::size_t p){order.push_back(19+static_cast<int>(p));};
+    cb.updatePlayerSpecial=[&](std::size_t p){order.push_back(21+static_cast<int>(p));};
+    cb.updateSpawnObjects=[&]{order.push_back(23);};
+    cb.updateRotations=[&]{order.push_back(24);};
+    cb.saveObjectPositions=[&]{order.push_back(25);};
+    cb.updatePortalBounds=[&]{order.push_back(26);};
+    cb.updateCollisionBlocks=[&]{order.push_back(27);};
+    cb.effectsPostCollision=[&]{order.push_back(28);};
+    cb.checkPlayerRepulsion=[&]{order.push_back(29);};
+    cb.processStateObjects=[&]{order.push_back(30);};
+    cb.processStateTriggers=[&]{order.push_back(31);};
+    cb.updateTweenActions=[&]{order.push_back(32);};
+    cb.updateCamera=[&]{order.push_back(33);};
+    cb.layerPostSimulation=[&]{order.push_back(34);};
+    cb.testCheckpoints=[&]{order.push_back(35);};
 
     GameLayerFrameStepOptions options;
     options.deltaSeconds=0.125f;
@@ -46,7 +47,7 @@ int main() {
     options.halfTick=true;
     GameLayerFrameStep::run(options,cb);
     const std::vector<int> expected{0,1,2,3,4,5,6,7,8,9,10,11,12,13,
-        14,15,16,18,20,17,19,21,22,23,24,25,26,27,28,29,30,31,32,33,34};
+        14,15,16,17,19,21,18,20,22,23,24,25,26,27,28,29,30,31,32,33,34,35};
     assert(order==expected);
 
     order.clear();
@@ -63,7 +64,7 @@ int main() {
     options.activePlayerCount=1;
     GameLayerFrameStep::run(options,cb);
     assert(order.front()==0 && order[1]==1 && order[2]==4);
-    assert(order.back()==33);
+    assert(order.back()==34);
     assert(std::find(order.begin(), order.end(), 22) == order.end());
     assert(std::find(order.begin(), order.end(), 26) == order.end());
     assert(std::find(order.begin(), order.end(), 27) == order.end());
@@ -80,5 +81,5 @@ int main() {
     options.updateCamera=true;
     options.testCheckpoints=true;
     GameLayerFrameStep::run(options,cb);
-    assert((order == std::vector<int>{0,1,4,5,6,7,9,10,11,12,13,27,28,29,30,31,32,33,34}));
+    assert((order == std::vector<int>{0,1,4,5,6,7,9,10,11,12,13,28,29,30,31,32,33,34,35}));
 }

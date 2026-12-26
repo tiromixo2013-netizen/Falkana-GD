@@ -1,4 +1,4 @@
-name: Export GD 2.2081 Physics Pipeline
+name: Export GD 2.2081 Gameplay and Physics Pipeline
 
 on:
   push:
@@ -37,6 +37,8 @@ jobs:
           test -s tools/ghidra/ExportPhysicsPipeline.java
           grep -q '0099d808' tools/ghidra/ExportPhysicsPipeline.java
           grep -q '00734c40' tools/ghidra/ExportPhysicsPipeline.java
+          grep -q '006e5fd0' tools/ghidra/ExportPhysicsPipeline.java
+          grep -q '006dc284' tools/ghidra/ExportPhysicsPipeline.java
 
       - name: Select and download existing Ghidra APK-analysis artifact
         env:
@@ -102,7 +104,7 @@ jobs:
           print("Installed", release["tag_name"], "at", home)
           PY
 
-      - name: Run focused physics and trigger export
+      - name: Run focused gameplay lifecycle, physics and trigger export
         run: |
           set -euo pipefail
           GHIDRA_HOME="$(cat /tmp/ghidra-physics-home)"
@@ -115,18 +117,18 @@ jobs:
             test -f "$native_tool" || { echo "Missing Ghidra native helper: $native_tool"; exit 1; }
             chmod u+x "$native_tool"
           done
-          mkdir -p /tmp/ghidra-physics-project analysis-output/physics-pipeline
+          mkdir -p /tmp/ghidra-physics-project analysis-output/gameplay-pipeline
           "$ANALYZE" /tmp/ghidra-physics-project GD2081PhysicsPipeline \
             -import /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so -overwrite \
             -analysisTimeoutPerFile 3600 \
             -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
             -postScript ExportPhysicsPipeline "$GITHUB_WORKSPACE/analysis-output/physics-pipeline"
-          test -s analysis-output/physics-pipeline/physics_pipeline_summary.csv
+          test -s analysis-output/physics-pipeline/gameplay_pipeline_summary.csv
           {
-            echo "# GD 2.2081 physics pipeline export"
+            echo "# GD 2.2081 gameplay and physics export"
             echo "- Source Ghidra run: $SOURCE_RUN_ID"
             echo "- Ghidra version: $(basename "$GHIDRA_HOME")"
-            echo "- Targets requested: 12"
+            echo "- Targets requested: 17"
             echo
             echo "## Export summary"
             cat analysis-output/physics-pipeline/physics_pipeline_summary.csv
@@ -135,7 +137,7 @@ jobs:
       - name: Upload physics pipeline export
         uses: actions/upload-artifact@v4
         with:
-          name: physics-pipeline-targeted-export
+          name: gameplay-physics-targeted-export
           path: analysis-output/physics-pipeline/
           if-no-files-found: error
           retention-days: 14

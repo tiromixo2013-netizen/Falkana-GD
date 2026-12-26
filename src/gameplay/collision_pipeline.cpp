@@ -290,11 +290,7 @@ CheckCollisionsResult CheckCollisionsPipeline::run(
 
     // collisionCheckObjects is called for each spatial bucket before the
     // reverse-order type-0/type-0x15 deferred pass.
-    if (callbacks.scanImmediateBuckets && callbacks.scanImmediateBuckets(query)) {
-        result.returnedEarly = true;
-        result.collisionDetected = true;
-        return result;
-    }
+    if (callbacks.scanImmediateBuckets) callbacks.scanImmediateBuckets(query);
 
     if (callbacks.runPrimaryDeferred) {
         (void)callbacks.runPrimaryDeferred(query);

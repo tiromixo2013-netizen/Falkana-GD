@@ -17,6 +17,15 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
             if (callbacks.queueDeferred) callbacks.queueDeferred(object);
             continue;
         }
+        // The Android 2.2081 binary stores types 2 and 0x2F in a second,
+        // independent pending list (+0x3218/+0x3220). They bypass the normal
+        // canCollide/rect/circle/OBB/canTouch pipeline and are checked later
+        // by a separate pass in GJBaseGameLayer::checkCollisions.
+        if (object.objectType == 2 || object.objectType == 0x2f) {
+            if (callbacks.queueDeferredSecondary)
+                callbacks.queueDeferredSecondary(object);
+            continue;
+        }
         if (callbacks.canCollide && !callbacks.canCollide(object)) continue;
 
         // Keep the type-specific rectangle selection at the engine boundary.

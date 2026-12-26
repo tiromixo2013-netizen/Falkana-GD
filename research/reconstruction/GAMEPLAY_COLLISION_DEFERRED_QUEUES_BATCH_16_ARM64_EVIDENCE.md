@@ -66,3 +66,19 @@ The run49 body at `0x994970` was re-opened and the primary deferred loop (after 
 Batch 17 adds explicit candidate snapshots for the signed moving-object count and group-disabled state, injectable live group-disabled and `testForMoving` callbacks, the initial moving-context input, and the remaining context in the pass result. Tests cover group-disabled short-circuiting, the moving-test call order/argument, and the one-way context clear after a successful moving test.
 
 The engine adapter must populate the initial context from the observed `PlayerObject +0x5F0` / `+0x648` relationship, supply the real `testForMoving` and `collidedWithObject` calls, and refresh the actual player rectangle through the callback. This remains a logic port with engine callbacks, not yet a live Geode/Axmol PlayerObject binding.
+
+## Batch 18 — separate secondary queue pass (types 2 and 0x2F)
+
+The tail of Ghidra's `GJBaseGameLayer::checkCollisions` at `0x994970` was inspected directly from the preserved decompilation. After the primary reverse queue and placed-checkpoint removal, the secondary queue is processed independently:
+
+1. Refresh the player's collision rectangle through vtable slot `+0x520` and call PlayerObject vtable slot `+0x610` once before scanning.
+2. Iterate `GJBaseGameLayer +0x3220` in forward insertion order using count `+0x3218`.
+3. Skip `GameObject::getGroupDisabled()` objects.
+4. Read `GameObject::getObjectRectPointer()`. If `GameObject +0x374 <= 0`, use inclusive rectangle-edge overlap. Otherwise call `playerCircleCollision(layer, player, object)`.
+5. If overlap passes and byte `GameObject +0x2E8` is set, perform two-way `OBB2D::overlaps1Way` when the rotated-collision setting at `GJBaseGameLayer +0xE08 +0x1B7` is false OR the circle radius is non-positive. Both directions must pass.
+6. On the first collision, if `param_3` is true, return success without the layer callback. Otherwise call GJBaseGameLayer vtable slot `+0x500` with (layer, player, object), then return success. In either early-return path, `PlayerObject::postCollision` is not called.
+7. Only if no secondary candidate collides, call `PlayerObject::postCollision(player, deltaSeconds, layer +0x3778)` and return false.
+
+Batch 18 introduces `CollisionSecondaryObjectPass`, deliberately separate from the primary reverse pass. Its callbacks expose the one-time +0x610 preparation, group-disabled query, object-rect lookup, circle test, two-way OBB predicate, layer callback, and postCollision hook. Tests cover forward order/first-hit behavior, disabled-object skipping, both early-return modes, circle-vs-rectangle selection, OBB rejection, and the exact setting/radius OBB gate.
+
+This is still an engine-independent pass with callbacks. The Axmol adapter must bind the actual vtable operations and object state before this becomes live runtime behavior.

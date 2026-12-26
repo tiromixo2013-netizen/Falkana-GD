@@ -142,8 +142,11 @@ int main() {
         obbWasChecked = true;
         return false;
     };
+    bool obbPostCollisionInvoked = false;
+    obbCallbacks.postCollision = [&](bool) { obbPostCollisionInvoked = true; };
     auto obbMiss = CollisionSecondaryObjectPass::run(secondaryQuery, {secObb}, true, false, obbCallbacks);
     assert(obbWasChecked && !obbMiss.collisionDetected && obbMiss.postCollisionInvoked);
+    assert(obbPostCollisionInvoked);
 
     // If rotated-collision setting is enabled and the object is not a circle,
     // the source gate still requires OBB SAT.

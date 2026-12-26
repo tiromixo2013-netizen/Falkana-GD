@@ -52,3 +52,17 @@ The regression test now passes type 0 and type `0x15` deferred objects and verif
 This batch repairs the classification and pass-ownership boundary only. It does not claim the complete deferred processing passes or the large type-specific action switch are ported. Next: implement and test the exact `checkCollisions` deferred-pass eligibility rules, then recover the `collisionCheckObjects` object-type dispatch table (portals, rings, triggers, slopes, coins, dual portals, teleporters, etc.) behind explicit engine callbacks.
 
 Do not merge the two deferred queues, process both in the same direction, or route type 2/`0x2F` through the ordinary `canCollide` path.
+
+## Batch 17 — exact primary deferred-pass gates
+
+The run49 body at `0x994970` was re-opened and the primary deferred loop (after the spatial-bucket scan and extra-object list) was translated in source order:
+
+1. The loop walks the primary queue from `count - 1` down to zero.
+2. `GameObject::getGroupDisabled()` is checked first; disabled objects are skipped without calling `testForMoving` or collision resolution.
+3. If the player moving-collision context is still enabled and signed short `GameObject +0x480 > 0`, call `PlayerObject::testForMoving(player, deltaSeconds, object)`. The context is then overwritten with the logical negation of that return value. Once a call returns true, later moving objects do not call it in this pass.
+4. Compare the cached player rectangle edges against `GameObject::getObjectRectPointer()`. The rejection conditions are strict (`player.maxX < object.minX`, etc.), so edge-touching counts as overlap.
+5. On overlap, call `PlayerObject::collidedWithObject(player, deltaSeconds, object)`, then fetch the player's current rectangle again and refresh all four cached edges before continuing.
+
+Batch 17 adds explicit candidate snapshots for the signed moving-object count and group-disabled state, injectable live group-disabled and `testForMoving` callbacks, the initial moving-context input, and the remaining context in the pass result. Tests cover group-disabled short-circuiting, the moving-test call order/argument, and the one-way context clear after a successful moving test.
+
+The engine adapter must populate the initial context from the observed `PlayerObject +0x5F0` / `+0x648` relationship, supply the real `testForMoving` and `collidedWithObject` calls, and refresh the actual player rectangle through the callback. This remains a logic port with engine callbacks, not yet a live Geode/Axmol PlayerObject binding.

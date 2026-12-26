@@ -75,8 +75,17 @@ inline Point toLocal(const Node& node, const Point& value) {
     return node.convertToNodeSpace(value);
 }
 inline Action* run(Node& node, Action* action) { return node.runAction(action); }
+inline Action* actionByTag(Node& node, int tag) { return node.getActionByTag(tag); }
+inline void stopActionByTag(Node& node, int tag) { node.stopActionByTag(tag); }
 inline void stopAll(Node& node) { node.stopAllActions(); }
 inline void scheduleUpdate(Node& node) { node.scheduleUpdate(); }
+inline void sortChildren(Node& node) { node.sortAllChildren(); }
+inline void removeChildByTag(Node& node, int tag, bool cleanup = true) {
+    node.removeChildByTag(tag, cleanup);
+}
+inline void removeAllChildren(Node& node, bool cleanup = true) {
+    node.removeAllChildrenWithCleanup(cleanup);
+}
 inline void setDrawOrder(Node& node, int order) { node.setLocalZOrder(order); }
 inline int drawOrder(const Node& node) { return node.getLocalZOrder(); }
 
@@ -111,10 +120,21 @@ inline Size visibleSize(const Director& value) {
 inline Point visibleOrigin(const Director& value) {
     return value.getVisibleOrigin();
 }
+// Geometry Dash's recovered getScreenRight call is represented as the
+// right edge of Axmol's visible rectangle, not a Cocos Director call.
+inline float screenRight(const Director& value) {
+    const auto origin = value.getVisibleOrigin();
+    const auto extent = value.getVisibleSize();
+    return origin.x + extent.width;
+}
 
 inline FiniteAction* delay(float seconds) {
     return ax::DelayTime::create(seconds);
 }
+inline Action* scaleTo(float seconds, float x, float y) {
+    return ax::ScaleTo::create(seconds, x, y);
+}
+inline Action* hide() { return ax::Hide::create(); }
 inline FiniteAction* callback(std::function<void()> fn) {
     return ax::CallFunc::create(std::move(fn));
 }

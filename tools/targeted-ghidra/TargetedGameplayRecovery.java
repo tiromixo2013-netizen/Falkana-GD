@@ -104,7 +104,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
                 Iterator<PcodeOpAST> ops = high.getPcodeOps();
                 while (ops.hasNext() && !monitor.isCancelled()) {
                     PcodeOpAST op = ops.next();
-                    pcode.append(op.getSeqnum().getTarget()).append(" ").append(op.toString()).append("\\n");
+                    pcode.append(op.getSeqnum().getTarget()).append(" ").append(op.toString()).append("\n");
                 }
                 attempt.pcode = pcode.toString();
             }
@@ -135,11 +135,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                 w.write("# target=" + fn.getParentNamespace().getName() + "::" + fn.getName() + "\n");
                 w.write("# signature=" + fn.getSignature().getPrototypeString() + "\n");
-                Iterator<PcodeOpAST> ops = high.getPcodeOps();
-                while (ops.hasNext() && !monitor.isCancelled()) {
-                    PcodeOpAST op = ops.next();
-                    w.write(op.getSeqnum().getTarget() + " " + op.toString() + "\n");
-                }
+                w.write(result.pcode);
             }
             println("PCODE_SUCCESS " + fn.getName() + " style=" + style);
             return "PCODE";

@@ -53,4 +53,37 @@ bool dispatchImmediateCollisionObject(
     }
 }
 
+
+bool dispatchPortalCollisionObject(
+    int objectType, const CollisionPortalDispatchCallbacks& callbacks) {
+    switch (objectType) {
+    case 0xe:
+    case 0xf: {
+        if (callbacks.editorPortalGate) return true;
+        if (!callbacks.canActivate || !callbacks.canActivate()) return true;
+        if (callbacks.capturePortalPosition) callbacks.capturePortalPosition();
+        if (callbacks.toggleFlipped) {
+            callbacks.toggleFlipped(objectType == 0xe, callbacks.portalBoolean);
+        }
+        if (callbacks.playShine) callbacks.playShine();
+        if (callbacks.objectCallback5c0) callbacks.objectCallback5c0();
+        if (callbacks.gameEvent) callbacks.gameEvent(objectType == 0xe ? 0x35 : 0x36);
+        return true;
+    }
+    case 0x11:
+    case 0x12:
+        if (!callbacks.canActivate || !callbacks.canActivate()) return true;
+        if (callbacks.capturePortalPosition) callbacks.capturePortalPosition();
+        if (callbacks.togglePlayerScale) {
+            callbacks.togglePlayerScale(objectType == 0x11, callbacks.portalBoolean);
+        }
+        if (callbacks.playShine) callbacks.playShine();
+        if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
+        if (callbacks.gameEvent) callbacks.gameEvent(objectType == 0x11 ? 0x37 : 0x38);
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace falkana::gameplay

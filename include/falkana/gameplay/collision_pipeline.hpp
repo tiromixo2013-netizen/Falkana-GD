@@ -41,6 +41,31 @@ enum class CollisionObjectAction : std::uint8_t {
 };
 [[nodiscard]] CollisionObjectAction classifyCollisionObjectType(int objectType) noexcept;
 
+enum class CollisionActivationGuard : std::uint8_t {
+    None, CanActivate, CanActivateUnlessEditor, CanActivateUnlessModeTransition,
+    TriggerIdNotPreviouslyTriggered, EditorAndTriggerIdNotPreviouslyTriggered
+};
+
+// Per-case facts recovered from the original switch. This is deliberately
+// metadata, not an engine action: the Axmol adapter must bind each callback.
+struct CollisionObjectDispatchInfo {
+    CollisionObjectAction action{CollisionObjectAction::Ignored};
+    CollisionActivationGuard guard{CollisionActivationGuard::None};
+    std::int8_t modeId{-1};
+    std::int16_t gameEventId{-1};
+    bool capturePortalPosition{};
+    bool callPlayerWillSwitchMode{};
+    bool playShine{};
+    bool activateObject{};
+    bool consumeObject{};
+    bool destroyObject{};
+    bool refreshPlayerBoundsAfter{};
+    bool conditionalUniqueCoinPickup{};
+    bool transientDualModeFlag{};
+};
+[[nodiscard]] CollisionObjectDispatchInfo describeCollisionObjectDispatch(int objectType) noexcept;
+
+
 struct CollisionQuery {
     Aabb playerBounds{};
     Obb playerObb{};

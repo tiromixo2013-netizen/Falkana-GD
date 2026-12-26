@@ -219,7 +219,8 @@ struct PortalBoundaryContactInput {
     bool invertedGravity{}; // PlayerObject +0x997
     bool safeHeadTest{};
     bool canStickToGround{};
-    bool portalSpanNonZero{}; // getMaxPortalY - (layer +0x784)
+    float portalSpan{}; // getMaxPortalY - (layer +0x784), preserve sign
+    bool specialGroundReferencePresent{}; // PlayerObject +0x991 && +0x95D
     bool groundHeightsDiffer{}; // layer +0x1A8 != +0x1AC
     bool dualOrSpecialState{}; // PlayerObject +0x991 || +0x99C
     float playerX{};

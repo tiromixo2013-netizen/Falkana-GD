@@ -1,0 +1,56 @@
+#include "falkana/gameplay/collision_dispatch.hpp"
+
+namespace falkana::gameplay {
+
+bool dispatchImmediateCollisionObject(
+    int objectType, const ImmediateCollisionDispatchCallbacks& callbacks) {
+    switch (objectType) {
+    case 8:
+    case 9:
+    case 0x22:
+    case 0x2c:
+        if (callbacks.bumpPlayer) callbacks.bumpPlayer();
+        return true;
+
+    case 10:
+        if (callbacks.gravBumpPlayer) callbacks.gravBumpPlayer();
+        return true;
+
+    case 0xb:
+    case 0xc:
+    case 0xd:
+    case 0x1d:
+    case 0x20:
+    case 0x23:
+    case 0x24:
+    case 0x25:
+    case 0x26:
+    case 0x2b:
+        if (callbacks.playerTouchedRing) callbacks.playerTouchedRing();
+        return true;
+
+    case 0x14:
+    case 0x2d:
+        if (callbacks.playerTouchedTrigger) callbacks.playerTouchedTrigger();
+        return true;
+
+    case 0x19:
+        if (callbacks.collidedWithSlope) callbacks.collidedWithSlope();
+        if (callbacks.refreshPlayerBounds) callbacks.refreshPlayerBounds();
+        return true;
+
+    case 0x28:
+        if (callbacks.touchedObject) callbacks.touchedObject();
+        return true;
+
+    case 0x2e:
+        if (callbacks.playerTouchedRing) callbacks.playerTouchedRing();
+        if (callbacks.refreshPlayerBounds) callbacks.refreshPlayerBounds();
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+} // namespace falkana::gameplay

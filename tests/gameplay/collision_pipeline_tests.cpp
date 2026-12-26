@@ -367,14 +367,14 @@ int main() {
         cb.updateCollide = [&](int mode, int secondary) {
             assert(secondary == 0); order.push_back(mode == 1 ? 4 : 40);
         };
-        cb.setYVelocity = [&](double v) { assert(v == -7.0); order.push_back(5); };
+        cb.setYVelocity = [&](double v) { assert(v == 3.0); order.push_back(5); };
         cb.clearHeadTestFlag = [&] { order.push_back(6); };
 
         PortalBoundaryContactInput max{};
         max.side = PortalBoundarySide::Maximum;
         max.crossed = true; max.destroyFromHitHead = true;
         max.safeHeadTest = true; max.playerX = 3.0f; max.boundaryY = 21.0f;
-        max.velocityBefore = -7.0; max.velocityAfterPosition = -2.0;
+        max.velocityBefore = 3.0; max.velocityAfterPosition = -2.0;
         max.invertedGravity = true; max.canStickToGround = true;
         max.portalSpanNonZero = true;
         assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::Continue);

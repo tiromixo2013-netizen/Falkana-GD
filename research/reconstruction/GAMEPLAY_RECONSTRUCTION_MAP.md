@@ -128,3 +128,13 @@ The focused Ghidra workflow completed successfully on run `51872666762`. Artifac
 ### Next engineering step
 
 Add low-overhead runtime counters/timers around the per-substep stages (especially prepare-move, each action processor, area effects/actions, player update, and collision as a separate comparison category). Record invocation counts and inclusive/exclusive CPU time per rendered frame, plus active command/effect/object counts. Compare a light level against Skeletal Shenanigans and Astralith while holding 240 TPS constant. Optimize the measured dominant path while preserving simulation semantics and audio synchronization.
+
+
+### Player update assembly findings
+
+The successful `PlayerObject::update` decompilation confirms calls to `updateJump` and `updateMove` on conditional branches, plus `updateJumpVariables`, state-variable updates and rotation/animation work. The two large leaf routines remain unavailable as C because of Ghidra's type-size conflict, but their full assembly and call references are in the artifact:
+
+- `updateMove` (0x0072B290): calls `cosf`, `memcmp`, `rand`, `clampf`, rotation conversion/update helpers, mode/reverse-player helpers, animation/tween helpers, and multiple `operator.delete` sites. These calls are branch-dependent; the presence of `operator.delete` does not establish per-tick allocation/free churn.
+- `updateJump` (0x00734C40): calls `rand`, falling/flying/movement-state predicates, gravity/velocity setters, jump-count helpers, slope velocity, spider/platformer jump helpers, event/animation functions, and rotation helpers. The `rand` call is present in the body, but its frequency and runtime cost are not yet known.
+
+Next reverse-engineering pass should recover readable pseudocode for these two routines by resolving the conflicting Ghidra symbol/data types, then map the hot branches to Geode SDK types and hooks. Do not replace these routines with guessed C++ based only on the assembly call list.

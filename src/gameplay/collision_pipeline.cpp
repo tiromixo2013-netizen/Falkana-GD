@@ -77,6 +77,7 @@ void GroundContactSystem::hit(GroundContactState& state,
         ? static_cast<std::int32_t>(object->groundEventId) : 0;
     state.lastGroundEventId = eventId;
     state.fieldAf8 = false;
+    const double preHitVelocity = state.verticalVelocity;
 
     // The game-event block is guarded by GJBaseGameLayer* (+0xC18) and !+0x994.
     if (state.gameLayerPresent && !state.field994) {

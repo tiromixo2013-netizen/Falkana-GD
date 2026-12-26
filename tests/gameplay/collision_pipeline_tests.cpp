@@ -42,15 +42,16 @@ int main() {
     assert(deferredPointer==0x11110000U);
     assert(found[1]->gameObjectPointer==0x22220000U);
 
-    CollisionCandidate later{{5,{{0,0},{10,10}},true,true},1};
-    CollisionCandidate earlier{{6,{{0,0},{10,10}},true,true},1};
+    // checkCollisions processes the 0/0x15 deferred queue in reverse order.
+    CollisionCandidate later{{5,{{0,0},{10,10}},true,true},0};
+    CollisionCandidate earlier{{6,{{0,0},{10,10}},true,true},0x15};
     std::vector<int> order;
-    CollisionImmediatePassCallbacks pass;
+    CollisionDeferredPassCallbacks pass;
     pass.resolve=[&](const CollisionCandidate& candidate) {
         order.push_back(static_cast<int>(candidate.body.id));
     };
     pass.refreshPlayerBounds=[&](CollisionQuery&) { order.push_back(-1); };
-    auto passResult=CollisionImmediatePass::run(q,{later,earlier},cb,pass);
+    auto passResult=CollisionDeferredObjectPass::run(q,{later,earlier},pass);
     assert(passResult.collected==2 && passResult.resolved==2);
     assert((order==std::vector<int>{6,-1,5,-1}));
 

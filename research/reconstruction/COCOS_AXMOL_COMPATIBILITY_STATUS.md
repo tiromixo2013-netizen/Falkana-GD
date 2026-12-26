@@ -4,35 +4,36 @@ Pinned Axmol revision: `41d1979b406518176f86ac459470850dbef92e77`
 Pinned Geode bindings: `3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa`  
 Target ABI: Android `arm64-v8a`
 
-## Current architecture change
+## Current architecture
 
-The old source-compatibility facade that exposed `cocos2d::CC*` aliases has been removed from the active branch. The deleted headers were:
+The old source-compatibility facade exposing `cocos2d::CC*` aliases has been removed from the active branch. The replacement is `include/falkana/axmol/adapter.hpp`, namespace `falkana::axmol_adapter`, using Axmol-native types directly.
 
-- `include/falkana/compat/cocos2d_types.hpp`
-- `include/falkana/compat/cocos2d_math.hpp`
-- `include/falkana/compat/cocos2d_node_compat.hpp`
-- `include/falkana/compat/cocos2d_action_compat.hpp`
-- `include/falkana/compat/cocos2d_director_compat.hpp`
-- `include/falkana/compat/cocos2d_texture_compat.hpp`
+The Android target compiles `android-integration/src/axmol/adapter.cpp`; CMake no longer includes a Cocos-named adapter source. The gameplay core remains engine-neutral and does not include Axmol headers. Axmol dependencies are confined to the Android engine boundary.
 
-The replacement boundary is `include/falkana/axmol/adapter.hpp`, in namespace `falkana::axmol_adapter`. It exposes Axmol-native types (`ax::Node`, `ax::Sprite`, `ax::Vec2`, `ax::Rect`, `ax::Director`, etc.) and explicit adapter functions. It contains no Cocos namespace or `CC*` aliases.
+## Axmol-native calls now covered by the compile probe
 
-The Android shared library now compiles `android-integration/src/axmol/adapter.cpp` against the pinned Axmol headers. Its CMake target no longer compiles a Cocos-named compatibility source.
+- Geometry: `ax::Vec2`, `ax::Size`, `ax::Rect`, vector length/distance/normalization/component multiply/clamp.
+- Scene graph: position, scale, rotation, visibility, opacity, local Z order, world/local conversion, child snapshot, child lookup, child removal, remove-all, detach, sorting.
+- Actions: delay, callable callback, sequence, scale-to, hide, run action, lookup by tag, stop by tag, stop all.
+- Director/view: canvas size, pixel canvas size, visible size/origin, visible right edge.
+- Resources: sprite creation, texture-cache access, image loading.
 
-## Important distinction
+The recovered `CCDirector::getScreenRight` use is represented as the right edge of Axmol's visible rectangle (`visibleOrigin.x + visibleSize.x`). This is an explicit source-level mapping, not a Cocos ABI alias.
 
-This removes the Cocos compatibility facade from Falkana's new runtime boundary; it does **not** mean every recovered Geometry Dash call site has already been rewritten or that the game is fully ported. Recovered original functions still need their Cocos-dependent behavior reconstructed as engine-neutral gameplay logic plus Axmol-specific rendering, input, action, resource, and lifecycle adapters.
+## Build verification
 
-No Cocos binary ABI compatibility is attempted. Do not reintroduce `cocos2d::CC*` aliases into gameplay headers.
+The Cocos-facade removal and first Axmol-native boundary passed Android ARM64 shared-library build, ELF ABI checks, Vulkan configuration checks, and Axmol symbol-link verification in run [52019117359](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52019117359).
 
-## Remaining Axmol integration work
+A second build is running for the expanded action/child/screen-edge adapter probe: [52020127244](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52020127244). Its result is not yet known.
 
-1. Compile and verify the new adapter against the exact pinned Axmol revision on Android CI.
-2. Implement verified sprite/frame/texture, label, animation, and blend behavior with Axmol-native APIs.
-3. Implement input/event routing, scheduler semantics, and resource lifetime without Cocos autorelease assumptions.
-4. Reconstruct selector-based callbacks as explicit callables only after identifying each original target method and lifetime.
-5. Rebuild recovered Geometry Dash scene/layer entry points on Axmol and verify actual stage startup.
+## Semantic work still required
 
-## Verification boundary
+A compile probe does not prove runtime parity. The remaining work is not to recreate Cocos classes, but to port each recovered behavior into native Axmol or engine-neutral Falkana code:
 
-A successful shared-library link proves the Axmol adapter compiles and links; it does not prove runtime parity or that Geometry Dash's recovered scene graph is connected. Android CI is pending for this adapter migration.
+1. Sprite display frames, texture atlas behavior, blend/color state, and resource search-path/lifetime semantics.
+2. Selector callbacks: identify each real target method and lifetime, then create safe Axmol callables; never translate selectors mechanically.
+3. Cocos array/list ownership and mutation semantics: replace each call site with an explicit typed container and verified iteration/order behavior.
+4. Input dispatch and touch coordinate conversion, scheduling/timing, scene lifecycle, and cleanup.
+5. Rebuild actual Geometry Dash scene/layer entry points and connect recovered gameplay state to the Axmol scene.
+
+The original decompilation and function index may still contain Cocos names because they are evidence describing the original binary. They are not runtime dependencies and should not be edited to erase evidence. No Cocos binary ABI compatibility is claimed, and no complete Geometry Dash replacement/APK is claimed.

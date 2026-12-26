@@ -12,10 +12,11 @@ namespace falkana::runtime {
 class WorkerPool {
 public:
     struct Options {
-        // Six workers is the default: one game/main thread plus room for OS work.
-        // Set to seven for an eight-core benchmark (main + seven workers).
-        std::size_t maxWorkerThreads{6};
-        bool reserveOneCoreForSystem{true};
+        // Aggressive default: on an 8-logical-core device, use seven workers
+        // plus the calling/game thread. The OS may still schedule other work.
+        // Lower maxWorkerThreads on thermally constrained or latency-sensitive devices.
+        std::size_t maxWorkerThreads{7};
+        bool reserveOneCoreForSystem{false};
     };
 
     explicit WorkerPool(Options options);

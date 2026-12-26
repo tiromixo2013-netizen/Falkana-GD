@@ -257,4 +257,40 @@ int main() {
     GroundContactState signedState;
     GroundContactSystem::hit(signedState, &signedEvent, true);
     assert(signedState.lastGroundEventId == -7);
+
+    // Batch 20: preserve original per-case guards and side-effect metadata.
+    const auto gravityPortal = describeCollisionObjectDispatch(3);
+    assert(gravityPortal.action == CollisionObjectAction::GravityNormal);
+    assert(gravityPortal.guard == CollisionActivationGuard::CanActivate);
+    assert(gravityPortal.gameEventId == 0x32 && gravityPortal.capturePortalPosition);
+    assert(gravityPortal.playShine && gravityPortal.activateObject);
+
+    const auto editorFlip = describeCollisionObjectDispatch(0xe);
+    assert(editorFlip.guard == CollisionActivationGuard::CanActivateUnlessEditor);
+    assert(editorFlip.gameEventId == 0x35 && editorFlip.capturePortalPosition);
+
+    const auto transitionPortal = describeCollisionObjectDispatch(0x1a);
+    assert(transitionPortal.guard == CollisionActivationGuard::CanActivateUnlessModeTransition);
+    assert(transitionPortal.modeId == 0x1a && transitionPortal.callPlayerWillSwitchMode);
+
+    const auto coin = describeCollisionObjectDispatch(0x16);
+    assert(coin.guard == CollisionActivationGuard::CanActivateUnlessEditor);
+    assert(coin.gameEventId == 0x3e && coin.conditionalUniqueCoinPickup);
+    assert(coin.activateObject && coin.consumeObject && coin.destroyObject);
+
+    const auto spawn = describeCollisionObjectDispatch(0x1e);
+    assert(spawn.guard == CollisionActivationGuard::TriggerIdNotPreviouslyTriggered);
+    assert(spawn.gameEventId == 0x3f && spawn.destroyObject);
+
+    const auto dualOn = describeCollisionObjectDispatch(0x17);
+    const auto dualOff = describeCollisionObjectDispatch(0x18);
+    assert(dualOn.transientDualModeFlag && dualOn.gameEventId == 0x39);
+    assert(!dualOff.transientDualModeFlag && dualOff.gameEventId == 0x3a);
+
+    const auto teleport = describeCollisionObjectDispatch(0x1c);
+    assert(teleport.gameEventId == 0x3b && teleport.refreshPlayerBoundsAfter);
+    const auto reverseGravity = describeCollisionObjectDispatch(0x2a);
+    assert(reverseGravity.gameEventId == 0x34 && reverseGravity.capturePortalPosition);
+    assert(describeCollisionObjectDispatch(0x27).action == CollisionObjectAction::Ignored);
+
 }

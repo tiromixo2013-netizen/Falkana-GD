@@ -33,6 +33,8 @@ void GameLayerFrameStep::run(
     invoke(callbacks.layerPostMove);
 
     if (!options.suppressPlayerSimulationBranch) {
+        if (options.activePlayerCount > 1)
+            invoke(callbacks.synchronizeDualPlayerControlState);
         // ARM64 order: internal actions for every active player first, then
         // update/collision/special for player 1 followed by player 2.
         for (std::size_t player = 0; player < options.activePlayerCount; ++player)

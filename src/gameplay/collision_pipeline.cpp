@@ -276,6 +276,30 @@ CollisionSecondaryPassResult CollisionSecondaryObjectPass::run(
     return result;
 }
 
+BoundaryContactFlow BoundaryContactSystem::resolveLowerBoundary(
+    const LowerBoundaryContactInput& input,
+    const LowerBoundaryContactCallbacks& callbacks) {
+    if (!input.crossed) return BoundaryContactFlow::Continue;
+
+    if (!input.invertedGravity) {
+        if (!input.groundSuppressed) {
+            if (callbacks.setPlayerPosition)
+                callbacks.setPlayerPosition(input.playerX, input.boundaryY);
+            if (callbacks.hitGround) callbacks.hitGround(false);
+            if (callbacks.updateCollide) callbacks.updateCollide(1, 0);
+        }
+        return BoundaryContactFlow::Continue;
+    }
+
+    if (!input.safeFlip) return BoundaryContactFlow::Continue;
+    if (callbacks.setPlayerPosition)
+        callbacks.setPlayerPosition(input.playerX, input.boundaryY);
+    if (callbacks.hitGround) callbacks.hitGround(true);
+    if (callbacks.updateCollide) callbacks.updateCollide(0, 0);
+    if (callbacks.clearField9e4) callbacks.clearField9e4();
+    return BoundaryContactFlow::ReturnEarly;
+}
+
 CheckCollisionsResult CheckCollisionsPipeline::run(
     CollisionQuery& query, const CheckCollisionsCallbacks& callbacks) {
     CheckCollisionsResult result{};

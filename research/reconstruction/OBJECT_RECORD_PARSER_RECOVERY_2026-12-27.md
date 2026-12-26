@@ -44,10 +44,17 @@ The indexed string-vector offsets in `GameObject::objectFromVector` map to field
 | 4 | `0x020` | Boolean flip input |
 | 5 | `0x028` | Boolean flip input |
 | 6 | `0x030` | Rotation input |
-| 24 | `0x0C0` | Input passed to `setCustomZLayer` |
-| 25 | `0x0C8` | Integer copied to GameObject offset `0x458` |
-| 26 | `0x0D0` | Input sent through a virtual setter |
-| 33 | `0x108` | Input sent through a virtual setter |
+| 20 | `0x0A0` | Geode property 20: `GameObject::m_editorLayer` (short) |
+| 24 | `0x0C0` | Geode property 24: `GameObject::m_zLayer`; passed to `setCustomZLayer` |
+| 25 | `0x0C8` | Geode property 25: `GameObject::m_zOrder`; copied to GameObject offset `0x458` |
+| 33 | `0x108` | Input sent through a virtual setter; semantic name still unconfirmed |
+| 57 | `0x1C8` | Geode property 57: group list; passed to `loadGroupsFromString` |
+| 61 | `0x1E8` | Geode property 61: `GameObject::m_editorLayer2` (short) |
+| 103 | `0x338` | Geode property 103: `GameObject::m_isHighDetail`; factory writes it to byte offset `0x4DB` |
+| 128 | `0x400` | Geode property 128: `GameObject::m_scaleX` |
+| 129 | `0x408` | Geode property 129: `GameObject::m_scaleY` |
+| 155 | `0x4D8` | Geode property 155: `GameObject::m_mainColorKeyIndex` |
+| 156 | `0x4E0` | Geode property 156: `GameObject::m_detailColorKeyIndex`
 
 Do not infer field names for the remaining numeric keys solely from their raw offsets. The Geode 2.2081 Broma declarations provide the matching type/member vocabulary, while Android ARM64 reads/writes and constructor evidence must establish the exact layout mapping.
 
@@ -65,7 +72,7 @@ Do not infer field names for the remaining numeric keys solely from their raw of
 - Pending records are held in PlayLayer's vector at `this + 0x37A8`; current index is at `this + 0x37CC`.
 - Per-call work count is calculated from total records and a divisor based on `floor(total / 1000) + 10`, capped by a binary constant loaded from `0x006DDB0C`. The constant's numeric value remains to be extracted; do not replace this with a guessed batch cap.
 - The loop creates each object through `objectFromVector`, then handles StartPos, particle object type `0x811`, object type `0x16` gating, color-channel IDs, and PlayLayer registration.
-- Color-channel IDs are written to GameObject offsets `0x518` and `0x51C`; raw member-access evidence and Geode's `m_activeMainColorID` / `m_activeDetailColorID` declarations support these as the active main/detail color IDs. The corresponding PlayLayer allocator counter is at `this + 0x3A38`.
+- Color-channel key indices are written to GameObject offsets `0x518` and `0x51C`. The Geode 2.2081 declaration order maps these exact offsets to `m_mainColorKeyIndex` and `m_detailColorKeyIndex` (properties 155 and 156), not to the separate `m_activeMainColorID` / `m_activeDetailColorID` fields. The corresponding PlayLayer allocator counter is at `this + 0x3A38`.
 - The 601-slot parsing scratch vectors are temporary per-record structures; the durable gameplay state is the created GameObject and PlayLayer registration state.
 
 ## Engine-separation decision

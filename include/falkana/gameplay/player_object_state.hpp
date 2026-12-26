@@ -47,6 +47,9 @@ public:
 
     // Port of verified 2.2081 PlayerObject::updateStateVariables.
     static void updateStateVariables(PlayerObjectTransientState&) noexcept;
+
+    // Port of verified 2.2081 PlayerObject::resetStateVariables.
+    static void resetStateVariables(PlayerObjectTransientState&) noexcept;
 };
 
 } // namespace falkana::gameplay

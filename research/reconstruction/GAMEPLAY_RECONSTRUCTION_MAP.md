@@ -138,3 +138,21 @@ The successful `PlayerObject::update` decompilation confirms calls to `updateJum
 - `updateJump` (0x00734C40): calls `rand`, falling/flying/movement-state predicates, gravity/velocity setters, jump-count helpers, slope velocity, spider/platformer jump helpers, event/animation functions, and rotation helpers. The `rand` call is present in the body, but its frequency and runtime cost are not yet known.
 
 Next reverse-engineering pass should recover readable pseudocode for these two routines by resolving the conflicting Ghidra symbol/data types, then map the hot branches to Geode SDK types and hooks. Do not replace these routines with guessed C++ based only on the assembly call list.
+
+
+## Geode 2.2081 binding cross-check (2026-12-26)
+
+Cross-checked the recovered function signatures against `geode-sdk/bindings`, `bindings/2.2081/GeometryDash.bro`. This supplies authoritative C++ prototypes for the instrumentation design:
+
+- `GJBaseGameLayer::update(float dt)` is virtual.
+- `GJBaseGameLayer::processAreaActions(float dt, bool visibleFrame)`.
+- `GJBaseGameLayer::processAreaEffects(gd::vector<EnterEffectInstance>* effects, GJAreaActionType type, float dt, bool visibleFrame)`.
+- `GJBaseGameLayer::processMoveActionsStep(float dt, bool visibleFrame)`.
+- `GJBaseGameLayer::processCommands(float dt, bool isHalfTick, bool isLastTick)`.
+- `GJBaseGameLayer::checkCollisions(PlayerObject* object, float dt, bool ignoreDamage)`.
+- `GJBaseGameLayer::getModifiedDelta(float dt)` returns `double`.
+- `GJEffectManager::prepareMoveActions(float dt, bool intermediate)` and `GJEffectManager::postMoveActions()`.
+
+Important limitation: the .bro entries expose Windows/macOS/iOS/M1 addresses, not Android ARM64 addresses. Their signatures are useful for type/ABI cross-checking, but those non-Android offsets must never be copied into an Android hook. Android hook addresses must come from the matching 2.2081 ARM64 ELF/Ghidra export, and the module-base calculation plus calling convention must be verified before enabling any manual address hook.
+
+The instrumentation should start with an outer `GJBaseGameLayer::update(float)` frame wrapper, then add the internal timing probes using the verified Android addresses and signatures. Record inclusive and exclusive timing separately; `processMoveActionsStep` is a dispatcher, so summing its inclusive time with its children would double-count. No profiler mod has been built or installed yet.

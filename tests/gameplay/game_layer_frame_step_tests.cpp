@@ -64,6 +64,7 @@ int main() {
     options.activePlayerCount=1;
     GameLayerFrameStep::run(options,cb);
     assert(order.front()==0 && order[1]==1 && order[2]==4);
+    assert(order[11] == 14); // secondary-player controls copied even with one active player
     assert(order.back()==34);
     assert(std::find(order.begin(), order.end(), 22) == order.end());
     assert(std::find(order.begin(), order.end(), 26) == order.end());

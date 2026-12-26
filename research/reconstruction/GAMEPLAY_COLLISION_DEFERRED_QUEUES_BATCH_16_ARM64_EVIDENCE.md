@@ -108,3 +108,27 @@ Implemented `CollisionObjectAction classifyCollisionObjectType(int)` in the engi
 This batch adds a type-to-action taxonomy and regression coverage. It does NOT yet execute each action's side effects or reproduce per-case eligibility guards, event IDs, player-state mutations, shine effects, trigger destruction, or vtable calls. Those remain the next implementation layer and must be wired through verified Geode/Axmol adapters. In particular, some families share a high-level action but have distinct original guards; the taxonomy intentionally does not erase those distinctions from the evidence.
 
 Tests cover all grouped aliases above plus deferred families and ignored cases.
+
+
+## Batch 20 — immediate collision side-effect metadata
+
+Source: the full Ghidra body for `GJBaseGameLayer::collisionCheckObjects`, ELF VA `0x98B734`. This batch extends Batch 19's taxonomy with a per-original-type descriptor (`describeCollisionObjectDispatch`) so shared action families no longer imply shared guards or side effects.
+
+The descriptor records the recovered activation guard, mode identifier where applicable, game-event ID, portal-position capture, `playerWillSwitchMode`, shine, object activation/consumption/destruction, post-collision player-bounds refresh, unique-coin conditional, and the transient dual-mode flag. Important exact distinctions include:
+
+- Type 3 / 4: `canBeActivatedByPlayer`; flip normal/inverted gravity; capture portal position and portal pointer; shine; invoke portal vtable +0x5F0; events 0x32 / 0x33. The normal/inverted branch also conditionally calls layer vtable +0x598 based on player dual state and portal +0x404.
+- Type 5 / 0x13: `canBeActivatedByPlayer`, `playerWillSwitchMode`, then `switchToFlyMode` with the original object type as mode argument; shine and portal vtable +0x5F0.
+- Type 6: same activation and pre-switch callback, capture portal position, `switchedToMode(6)`, `modeDidChange()`, shine, portal vtable +0x5F0.
+- Type 0x1A / 0x29: additionally require layer byte +0x310E == 0 before activation; they use the fly-mode switch path with the original type.
+- Types 0x10 / 0x1B / 0x21: activation + `playerWillSwitchMode`, then roll/robot/spider-specific switch routine; shine and portal vtable +0x5F0.
+- Types 0x0E / 0x0F: require editor byte +0x310C == 0 and activation; capture portal position; toggle flipped state; shine; portal vtable +0x5C0; events 0x35 / 0x36.
+- Types 0x11 / 0x12: activation; capture portal position; toggle mini/normal scale; shine; portal vtable +0x5F0; events 0x37 / 0x38.
+- Type 0x16: only when layer byte +0x3250 == 0; portal vtable +0x500 then +0x5C0, destroy object, perform unique-coin check and conditional pickup, event 0x3E.
+- Type 0x1F: same editor gate; trigger-ID de-duplication gates vtable +0x500, unique-coin pickup and event 0x3E; object consumption/destruction still occurs on the non-editor path even when the trigger ID was already seen.
+- Type 0x1E: trigger-ID de-duplication gates ID storage, optional spawn remap when object +0x3F4 == 0x4F4, vtable +0x500 and event 0x3F. Portal vtable +0x5C0 and object destruction occur even when the trigger ID was already seen.
+- Type 0x17 / 0x18: capture portal position; dual-mode toggle on/off; type 0x17 brackets the call with manager byte +0xA78 = 1 then 0; shine; portal vtable +0x5C0; events 0x39 / 0x3A.
+- Type 0x1C: activation; event 0x3B occurs before `teleportPlayer`; then player collision bounds are refreshed.
+- Type 0x2A: activation; reverse current gravity; capture portal position; shine; portal vtable +0x5F0; event 0x34.
+- Type 0x19 (slope) and 0x2E (special ring) refresh player bounds after their handler. Regular bump/ring/trigger/touch families dispatch to their dedicated routines without the portal side-effect sequence.
+
+The code added here is a data contract for the future adapter, not an execution engine. It does not yet invoke these handlers, reproduce the full branch-local state mutation, or bind the raw object vtable slots to Axmol. Some branch details (for example type 3/4 dual-layer notification and spawn remap allocation) remain explicit adapter work. The tests assert representative guard/event/side-effect distinctions and the ignored 0x27 case.

@@ -73,6 +73,32 @@ struct CollisionDeferredPassCallbacks {
     std::function<void(const CollisionCandidate&)> resolve;
     std::function<void(CollisionQuery&)> refreshPlayerBounds;
 };
+// Separate forward pass for types 2 and 0x2F (layer queue +0x3220).
+// It is not PlayerObject::collidedWithObject and must not share primary-pass ordering.
+struct CollisionSecondaryPassCallbacks {
+    // Refresh the player's rectangle, then invoke PlayerObject vtable +0x610.
+    std::function<void(CollisionQuery&)> preparePlayerCollision;
+    std::function<bool(const CollisionCandidate&)> isGroupDisabled;
+    std::function<Aabb(const CollisionCandidate&)> objectBounds;
+    std::function<bool(const CollisionCandidate&)> circleOverlap;
+    std::function<bool(const CollisionCandidate&, const CollisionQuery&)> orientedOverlap;
+    std::function<void(const CollisionCandidate&)> onLayerCollision;
+    std::function<void(bool)> postCollision; // PlayerObject::postCollision(..., layer +0x3778)
+};
+struct CollisionSecondaryPassResult {
+    std::size_t examined{};
+    bool collisionDetected{};
+    bool layerCallbackInvoked{};
+    bool postCollisionInvoked{};
+};
+class CollisionSecondaryObjectPass {
+public:
+    [[nodiscard]] static CollisionSecondaryPassResult run(
+        CollisionQuery query, const std::vector<CollisionCandidate>& deferredObjects,
+        bool returnCollision, bool postCollisionFlag,
+        const CollisionSecondaryPassCallbacks& callbacks);
+};
+
 struct CollisionDeferredPassResult {
     std::size_t collected{};
     std::size_t resolved{};

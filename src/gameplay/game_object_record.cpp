@@ -68,4 +68,21 @@ GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(
     return result;
 }
 
+int mapSerializedObjectIdToFactoryKey(int serializedObjectId) noexcept {
+    switch (serializedObjectId) {
+    case 0x068: return 0x393;
+    case 0x0DD: return 899;
+    case 0x2A3: return 0x6C6;
+    case 0x2A4: return 0x6C7;
+    case 0x2A5: return 0x6C8;
+    case 0x2CD:
+    case 0x2CE: return 899;
+    case 0x3F0: return 0x50C;
+    default:
+        if (serializedObjectId >= 0x7AC && serializedObjectId <= 0x7DB)
+            return 0x7AC;
+        return serializedObjectId;
+    }
+}
+
 } // namespace falkana::gameplay

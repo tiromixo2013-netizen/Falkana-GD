@@ -25,7 +25,7 @@ int main() {
     callbacks.areaActions = [&](float, bool finalStep) {
         areaFinal = finalStep; order.push_back(9);
     };
-    callbacks.dualPlayerMode = true;
+    callbacks.editorMode = true;
     callbacks.changedObjectCount = 2;
     callbacks.quickUpdateChangedObjects = [&] { order.push_back(10); };
 
@@ -34,7 +34,7 @@ int main() {
     assert(transformFinal && areaFinal);
 
     order.clear();
-    callbacks.dualPlayerMode = false;
+    callbacks.editorMode = false;
     GameLayerMoveActionStep::run(0.25f, false, callbacks);
     assert((order == std::vector<int>{0,1,2,3,4,5,6,7,8,9}));
     assert(!transformFinal && !areaFinal);

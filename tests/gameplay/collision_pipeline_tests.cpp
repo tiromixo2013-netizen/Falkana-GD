@@ -337,6 +337,54 @@ int main() {
 
 
 
+    // Max/min portal boundary responses: preserve distinct velocity and
+    // ground-contact predicates, pushDown path, and safe-head early return.
+    {
+        std::vector<int> order;
+        PortalBoundaryContactCallbacks cb;
+        cb.setPlayerPosition = [&](float x, float y) {
+            assert(x == 3.0f); order.push_back(y == 21.0f ? 1 : 10);
+        };
+        cb.hitGround = [&](bool flip) { order.push_back(flip ? 2 : 20); };
+        cb.pushDown = [&] { order.push_back(3); };
+        cb.updateCollide = [&](int mode, int secondary) {
+            assert(secondary == 0); order.push_back(mode == 1 ? 4 : 40);
+        };
+        cb.setYVelocity = [&](double v) { assert(v == -7.0); order.push_back(5); };
+        cb.clearHeadTestFlag = [&] { order.push_back(6); };
+
+        PortalBoundaryContactInput max{};
+        max.side = PortalBoundarySide::Maximum;
+        max.crossed = true; max.destroyFromHitHead = true;
+        max.safeHeadTest = true; max.playerX = 3.0f; max.boundaryY = 21.0f;
+        max.velocityBefore = -7.0; max.velocityAfterPosition = -2.0;
+        max.invertedGravity = true; max.canStickToGround = true;
+        max.portalSpanNonZero = true;
+        assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::Continue);
+        assert((order == std::vector<int>{1,3,4,5,6}));
+
+        order.clear();
+        max.invertedGravity = false;
+        max.safeHeadTest = false;
+        assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::ReturnEarly);
+        assert(order.empty());
+
+        order.clear();
+        PortalBoundaryContactInput min{};
+        min.side = PortalBoundarySide::Minimum;
+        min.crossed = true; min.playerX = 3.0f; min.boundaryY = 20.0f;
+        min.groundHeightsDiffer = true;
+        min.velocityBefore = -7.0; min.velocityAfterPosition = -2.0;
+        min.canStickToGround = false;
+        assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
+        assert((order == std::vector<int>{10,20,40,6}));
+
+        order.clear();
+        min.destroyFromHitHead = true; min.safeHeadTest = true;
+        assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
+        assert((order == std::vector<int>{10,3,40,6}));
+    }
+
     // Lower boundary branch from checkCollisions: exact landing callback order.
     {
         std::vector<int> boundaryOrder;

@@ -16,6 +16,72 @@ float overlapY(const Aabb& a, const Aabb& b) noexcept {
 }
 }
 
+SlopeSupportTraversalResult PlayerObjectCollisionResolver::traverseSlopeSupport(
+    const Aabb& inputRect, const Aabb& playerRect,
+    const std::vector<SlopeSupportCandidate>& candidates,
+    const SlopeSupportTraversalGates& gates,
+    const SlopeSupportTraversalCallbacks& callbacks) noexcept {
+    SlopeSupportTraversalResult r{};
+    if (!finiteBox(inputRect) || !finiteBox(playerRect) ||
+        !callbacks.intersectsInputRect || !callbacks.intersectsPlayerRect ||
+        !callbacks.slopeYPos || !callbacks.slopeFloorTop) return r;
+    if (gates.mode994 && gates.signedB48 < 1) return r;
+    if (!gates.mode988 && !gates.mode989 && !gates.hasMode6E0) return r;
+    r.traversalEnabled = true;
+    r.scanAllCandidates = gates.mode988 || gates.mode989 || !gates.trackedObjectAvailable;
+    const double lo = inputRect.min.y;
+    const double hi = inputRect.max.y;
+    for (const auto& c : candidates) {
+        ++r.candidatesVisited;
+        if (!c.modeEligible || (!r.scanAllCandidates && !c.trackedObject)) continue;
+        // The binary performs two distinct virtual +0x528 rectangle queries.
+        if (!callbacks.intersectsInputRect(c.objectId, inputRect)) continue;
+        if (!callbacks.intersectsPlayerRect(c.objectId, playerRect)) continue;
+        const double y = callbacks.slopeYPos(c.objectId, inputRect);
+        if (!std::isfinite(y)) continue;
+        const bool floorTop = callbacks.slopeFloorTop(c.objectId);
+        const double ym2 = y - 2.0, yp2 = y + 2.0;
+        ++r.qualifyingCandidates;
+        const auto floorBranch = [&]() {
+            r.bVar6 = true; r.bVar4 = true;
+            if (r.bVar5) { r.stoppedEarly = true; return true; }
+            return false;
+        };
+        if (yp2 < hi) {
+            if (ym2 <= lo) {
+                if (!floorTop) {
+                    r.bVar6 = true;
+                    if (c.trackedObject && floorBranch()) break;
+                    continue;
+                }
+                if (floorBranch()) break;
+                continue;
+            }
+            r.bVar6 = true;
+            if (r.bVar4 && r.bVar5) { r.stoppedEarly = true; break; }
+            continue;
+        }
+        if (!floorTop) {
+            if (ym2 <= lo) {
+                r.bVar5 = true; r.bVar6 = true;
+                if (c.trackedObject && floorBranch()) break;
+            } else {
+                r.bVar6 = true; r.bVar5 = true;
+            }
+            if (r.bVar4 && r.bVar5) { r.stoppedEarly = true; break; }
+            continue;
+        }
+        if (c.trackedObject) r.bVar5 = true;
+        if (lo < ym2) {
+            r.bVar6 = true;
+            if (r.bVar4 && r.bVar5) { r.stoppedEarly = true; break; }
+            continue;
+        }
+        if (floorBranch()) break;
+    }
+    return r;
+}
+
 SlopeSupportProbeResult PlayerObjectCollisionResolver::probeSlopeSupport(
     const Aabb& playerCurrent, const Aabb& playerPrevious,
     const std::vector<SlopeSupportCandidate>& candidates,

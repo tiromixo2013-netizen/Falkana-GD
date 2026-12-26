@@ -2,6 +2,20 @@
 #include <cassert>
 using namespace falkana::gameplay;
 int main() {
+    assert(classifyCollisionObjectType(0) == CollisionObjectAction::DeferredPrimary);
+    assert(classifyCollisionObjectType(0x15) == CollisionObjectAction::DeferredPrimary);
+    assert(classifyCollisionObjectType(2) == CollisionObjectAction::DeferredSecondary);
+    assert(classifyCollisionObjectType(0x2f) == CollisionObjectAction::DeferredSecondary);
+    for (int type : {8, 9, 0x22, 0x2c})
+        assert(classifyCollisionObjectType(type) == CollisionObjectAction::Bump);
+    for (int type : {0xb, 0xc, 0xd, 0x1d, 0x20, 0x23, 0x24, 0x25, 0x26, 0x2b})
+        assert(classifyCollisionObjectType(type) == CollisionObjectAction::Ring);
+    for (int type : {5, 0x13, 0x1a, 0x29})
+        assert(classifyCollisionObjectType(type) == CollisionObjectAction::FlyMode);
+    assert(classifyCollisionObjectType(0x1e) == CollisionObjectAction::SpawnTrigger);
+    assert(classifyCollisionObjectType(0x1f) == CollisionObjectAction::CoinPickup);
+    assert(classifyCollisionObjectType(0x27) == CollisionObjectAction::Ignored);
+    assert(classifyCollisionObjectType(0x7f) == CollisionObjectAction::Ignored);
     CollisionCandidate solid{{1,{{0,0},{10,10}},true,true},1};
     solid.groundEventId = 42; // GameObject +0x3E6; body.id is the separate +0x384 key.
     CollisionCandidate skipType{{2,{{0,0},{10,10}},true,true},7};

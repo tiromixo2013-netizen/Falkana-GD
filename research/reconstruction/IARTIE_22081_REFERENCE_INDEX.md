@@ -29,7 +29,11 @@ An index-only map of function names and source line locations was generated from
 
 The iArtie repository has no declared license in GitHub repository metadata, so its source is not copied into Falkana. It is used only as a read-only reverse-engineering cross-reference alongside the pinned Geode 2.2081 bindings and the Android ARM64 Ghidra output.
 
-Some entries are incomplete. In particular, the indexed `GameObject::slopeYPos` implementation is an explicit TODO returning `0.0`; it is not a usable implementation and must not be ported. Any method used as behavioral evidence must be inspected individually and checked against the target Android binary.
+Some iArtie entries are incomplete. In particular, its `GameObject::slopeYPos` implementation is an explicit TODO returning `0.0`; it is not usable and was not ported. Ghidra run 48 independently recovered the actual Android 2.2081 `GameObject::slopeYPos` bodies; see `GAMEOBJECT_SLOPE_Y_POS_BATCH_11_ARM64_EVIDENCE.md`. Any method used as behavioral evidence must be inspected individually and checked against the target Android binary.
+
+## Current Ghidra 48 status
+
+The fresh Android ARM64 inventory confirms `PlayerObject::updateMove` (Ghidra `0x0072B290`, 5,224 bytes) and `PlayerObject::updateJump` (`0x00734C40`, 4,224 bytes) are indexed but failed C decompilation. Their raw ARM64 disassembly is present in the new artifact. In contrast, `PlayerObject::updatePlayerForce`, `updateStaticForce`, `updateStateVariables`, `resetStateVariables`, `GJBaseGameLayer::update`, `processMoveActionsStep`, `updateTimeWarp`, and the three `GameObject::slopeYPos` overloads decompiled successfully.
 
 ## Immediate next targets
 

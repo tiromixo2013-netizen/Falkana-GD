@@ -55,6 +55,40 @@ int main() {
     assert(passResult.collected==2 && passResult.resolved==2);
     assert((order==std::vector<int>{6,-1,5,-1}));
 
+    // checkCollisions skips group-disabled entries before moving checks.
+    CollisionCandidate disabled = later;
+    disabled.body.id = 50;
+    disabled.groupDisabled = true;
+    CollisionCandidate moving = earlier;
+    moving.body.id = 51;
+    moving.movingObjectCount = 1;
+    int movingChecks = 0;
+    CollisionDeferredPassCallbacks movingPass;
+    movingPass.movingCollisionContextEnabled = true;
+    movingPass.deltaSeconds = 1.0f / 60.0f;
+    movingPass.testForMoving = [&](const CollisionCandidate& candidate, float dt) {
+        assert(candidate.body.id == 51);
+        assert(dt == 1.0f / 60.0f);
+        ++movingChecks;
+        return true;
+    };
+    movingPass.resolve = [&](const CollisionCandidate& candidate) {
+        assert(candidate.body.id == 51);
+    };
+    auto movingResult = CollisionDeferredObjectPass::run(q, {moving, disabled}, movingPass);
+    assert(movingChecks == 1);
+    assert(movingResult.collected == 2 && movingResult.resolved == 1);
+    assert(!movingResult.movingCollisionContextRemaining);
+
+    // Once testForMoving returns true, later moving candidates do not retest.
+    CollisionCandidate movingEarlier = moving;
+    movingEarlier.body.id = 52;
+    movingPass.resolve = [](const CollisionCandidate&) {};
+    movingChecks = 0;
+    auto movingResult2 = CollisionDeferredObjectPass::run(q, {movingEarlier, moving}, movingPass);
+    assert(movingChecks == 1);
+    assert(!movingResult2.movingCollisionContextRemaining);
+
     GroundContactState state; state.verticalVelocity=-12;
     int eventId=0;
     GroundContactCallbacks callbacks;

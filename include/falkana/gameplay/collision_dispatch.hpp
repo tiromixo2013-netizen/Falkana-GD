@@ -45,7 +45,7 @@ struct CollisionModeDispatchCallbacks {
     std::function<bool()> canActivate;
     std::function<void()> playerWillSwitchMode;
     std::function<void()> capturePortalPosition;
-    std::function<void(int modeId)> switchToFlyMode;
+    std::function<void(int modeId, bool)> switchToFlyMode;
     std::function<void(int modeId)> switchedToMode;
     std::function<void()> modeDidChange;
     std::function<void()> switchToRollMode;

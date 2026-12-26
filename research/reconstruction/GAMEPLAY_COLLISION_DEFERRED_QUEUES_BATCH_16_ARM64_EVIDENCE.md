@@ -84,3 +84,27 @@ Batch 18 introduces `CollisionSecondaryObjectPass`, deliberately separate from t
 This is still an engine-independent pass with callbacks. The Axmol adapter must bind the actual vtable operations and object state before this becomes live runtime behavior.
 
 The no-hit tail forwards the exact boolean at `GJBaseGameLayer +0x3778` into `PlayerObject::postCollision(player, deltaSeconds, flag)`. The pass API therefore carries this flag explicitly rather than hiding it in an adapter closure; tests assert it is forwarded only on the no-collision path.
+
+
+## Batch 19 — recovered immediate object-type dispatcher
+
+Source: Android 2.2081 Ghidra decompilation, `GJBaseGameLayer::collisionCheckObjects`, ELF VA `0x98B734`, source switch after `canTouchObject`.
+
+Implemented `CollisionObjectAction classifyCollisionObjectType(int)` in the engine-independent gameplay core. It preserves the distinct dispatch families observed in the original switch:
+
+- Gravity portals: 3 / 4.
+- Flight/cube/roll/robot/spider mode portals: 5, 6, 0x10, 0x13, 0x1A, 0x1B, 0x21, 0x29.
+- Bump and gravity-bump: 8, 9, 0x22, 0x2C / 10.
+- Ring family: 0x0B, 0x0C, 0x0D, 0x1D, 0x20, 0x23–0x26, 0x2B; special ring 0x2E remains distinct.
+- Gravity flip: 0x0E / 0x0F; reverse gravity 0x2A.
+- Scale: 0x11 / 0x12.
+- Triggers: 0x14 / 0x2D; spawn trigger 0x1E.
+- Coin/item pickup paths: 0x16 / 0x1F.
+- Dual mode: 0x17 / 0x18.
+- Slope: 0x19; teleport: 0x1C; touched object: 0x28.
+- Deferred queues remain separate: 0 / 0x15 primary; 2 / 0x2F secondary.
+- Type 0x27 is explicitly ignored, matching the empty switch case. Unknown types map to Ignored.
+
+This batch adds a type-to-action taxonomy and regression coverage. It does NOT yet execute each action's side effects or reproduce per-case eligibility guards, event IDs, player-state mutations, shine effects, trigger destruction, or vtable calls. Those remain the next implementation layer and must be wired through verified Geode/Axmol adapters. In particular, some families share a high-level action but have distinct original guards; the taxonomy intentionally does not erase those distinctions from the evidence.
+
+Tests cover all grouped aliases above plus deferred families and ignored cases.

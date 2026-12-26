@@ -1,16 +1,20 @@
 name: Build standalone gameplay C++ core
-# Revalidate the latest collision API declarations on every source update.
+# Revalidate gameplay and runtime scheduling on every relevant source update.
 
 on:
   push:
     branches:
       - toolchain/reverse-engineering-lab
+      - feat/full-core-physics-scheduler
     paths:
       - '.clang-tidy'
       - 'CMakeLists.txt'
       - 'include/falkana/gameplay/**'
+      - 'include/falkana/runtime/**'
       - 'src/gameplay/**'
+      - 'src/runtime/**'
       - 'tests/gameplay/**'
+      - 'tests/runtime/**'
       - '.github/workflows/gameplay-core-cpp.yml'
   workflow_dispatch:
 

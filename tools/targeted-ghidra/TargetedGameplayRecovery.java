@@ -32,7 +32,11 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         {"00736864", "PlayerObject", "spiderTestJumpX"},
         {"0072A718", "PlayerObject", "startDashing"},
         {"00989B64", "GJBaseGameLayer", "teleportPlayer"},
-        {"00726D9C", "PlayerObject", "playSpiderDashEffect"}
+        {"00726D9C", "PlayerObject", "playSpiderDashEffect"},
+        {"0072E7D8", "PlayerObject", "flipGravity"},
+        {"0098A348", "GJBaseGameLayer", "toggleDualMode"},
+        {"0098B734", "GJBaseGameLayer", "collisionCheckObjects"},
+        {"00994970", "GJBaseGameLayer", "checkCollisions"}
     };
 
     private String safe(String value) {

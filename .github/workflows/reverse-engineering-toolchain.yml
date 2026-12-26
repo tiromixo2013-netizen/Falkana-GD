@@ -180,7 +180,7 @@ jobs:
 
       - name: Analyze every ARM64 shared library with Ghidra
         env:
-          DECOMPILE_ALL: ${{ github.event.inputs.decompile_all || 'false' }}
+          DECOMPILE_ALL: ${{ github.event.inputs.decompile_all || 'true' }}
         run: |
           set -euo pipefail
           GHIDRA_HOME="$(cat /tmp/ghidra-home)"

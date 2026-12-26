@@ -65,3 +65,24 @@ No functions were indexed under the exact namespaces `EffectObject` or `MovingOb
 5. **Do not infer a body from a Geode declaration.** Geode fixes the signature and class contract; ARM64 disassembly establishes the implementation and offsets.
 
 The 26 failed priority functions total 69,400 bytes of machine code. This is the bounded priority queue, not the total amount of C/C++ source remaining in the project.
+
+
+## Recovery work added from the successful Ghidra bodies
+
+The following implementation batches have been added to the Falkana branch after run 48:
+
+- **Batch 09 — PlayerObject state/force:** `updatePlayerForce`, `updateStaticForce`, `updateStateVariables`, and `resetStateVariables`; mapped against the exact ARM64 offsets and `std::map<int,bool>` clear.
+- **Batch 10 — move-action gate:** corrected the changed-object quick-update condition to editor mode (+0x310C) and positive changed-object count (+0xF2C).
+- **Batch 11 — GameObject slope geometry:** `slopeWallLeft`, `slopeFloorTop`, `slopeYPos(float)`, and the rectangle-edge overload; uses float division, ARM64 fused arithmetic, and signed CCRect geometry.
+- **Batch 12 — GameObject rectangle:** `getObjectRect(float,float)` calculation, including absolute-vs-signed scale, per-axis multipliers, box offset, dimension swap, and signed CCRect output.
+- **Batch 13 — time warp:** exact 0.1–2.0 clamp and the exact-1.0 apply callback.
+- **Batch 14 — frame coordinator:** corrected dual-player internal-action ordering, secondary-player state copy, half-tick collision-block order, and post-collision branch gating from `GJBaseGameLayer::update`.
+
+These are ports of successfully decompiled methods or corrections to already-existing coordinators. They do not reduce the 26 failed decompilation entries listed above; the main remaining blockers are still `PlayerObject::updateMove` and `updateJump`, followed by the transition and teleport routines.
+
+## Validation status
+
+- Standalone gameplay C++ core: **36/36 tests passed**, Clang-Tidy and build passed for the pre-Batch-14 commit.
+- Android ARM64 gameplay core cross-build: passed for the pre-Batch-14 commit.
+- Full Axmol/Vulkan `libfalkana.so` link gate: ABI and Axmol symbol verification passed for the pre-Batch-14 commit.
+- The final Batch-14 coordinator revision is undergoing a fresh standalone and Android/Axmol CI run; its result must be checked before treating that revision as accepted.

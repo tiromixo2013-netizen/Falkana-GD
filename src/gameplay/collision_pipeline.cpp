@@ -54,6 +54,87 @@ CollisionObjectAction classifyCollisionObjectType(int objectType) noexcept {
     default: return CollisionObjectAction::Ignored;
     }
 }
+
+CollisionObjectDispatchInfo describeCollisionObjectDispatch(int objectType) noexcept {
+    CollisionObjectDispatchInfo info{};
+    info.action = classifyCollisionObjectType(objectType);
+    switch (objectType) {
+    case 3: case 4:
+        info.guard = CollisionActivationGuard::CanActivate;
+        info.gameEventId = objectType == 3 ? 0x32 : 0x33;
+        info.capturePortalPosition = info.playShine = info.activateObject = true;
+        break;
+    case 5: case 0x13: case 0x1a: case 0x29:
+        info.guard = (objectType == 0x1a || objectType == 0x29)
+            ? CollisionActivationGuard::CanActivateUnlessModeTransition
+            : CollisionActivationGuard::CanActivate;
+        info.modeId = static_cast<std::int8_t>(objectType);
+        info.callPlayerWillSwitchMode = info.playShine = info.activateObject = true;
+        break;
+    case 6:
+        info.guard = CollisionActivationGuard::CanActivate;
+        info.modeId = 6;
+        info.capturePortalPosition = info.playShine = info.activateObject = true;
+        break;
+    case 8: case 9: case 0x22: case 0x2c: case 10:
+    case 0xb: case 0xc: case 0xd: case 0x1d: case 0x20:
+    case 0x23: case 0x24: case 0x25: case 0x26: case 0x2b:
+    case 0x2e: case 0x14: case 0x2d: case 0x19: case 0x28:
+        break;
+    case 0xe: case 0xf:
+        info.guard = CollisionActivationGuard::CanActivateUnlessEditor;
+        info.gameEventId = objectType == 0xe ? 0x35 : 0x36;
+        info.capturePortalPosition = info.playShine = info.activateObject = true;
+        break;
+    case 0x10: case 0x1b: case 0x21:
+        info.guard = CollisionActivationGuard::CanActivate;
+        info.callPlayerWillSwitchMode = info.playShine = true;
+        info.modeId = static_cast<std::int8_t>(objectType);
+        break;
+    case 0x11: case 0x12:
+        info.guard = CollisionActivationGuard::CanActivate;
+        info.gameEventId = objectType == 0x11 ? 0x37 : 0x38;
+        info.capturePortalPosition = info.playShine = info.activateObject = true;
+        break;
+    case 0x16:
+        info.guard = CollisionActivationGuard::CanActivateUnlessEditor;
+        info.gameEventId = 0x3e;
+        info.activateObject = info.consumeObject = info.destroyObject = true;
+        info.conditionalUniqueCoinPickup = true;
+        break;
+    case 0x17: case 0x18:
+        info.guard = CollisionActivationGuard::CanActivate;
+        info.gameEventId = objectType == 0x17 ? 0x39 : 0x3a;
+        info.capturePortalPosition = info.playShine = info.activateObject = true;
+        info.transientDualModeFlag = objectType == 0x17;
+        break;
+    case 0x1c:
+        info.guard = CollisionActivationGuard::CanActivate;
+        info.gameEventId = 0x3b;
+        info.activateObject = info.refreshPlayerBoundsAfter = true;
+        break;
+    case 0x1e:
+        info.guard = CollisionActivationGuard::TriggerIdNotPreviouslyTriggered;
+        info.gameEventId = 0x3f;
+        info.activateObject = info.consumeObject = info.destroyObject = true;
+        break;
+    case 0x1f:
+        info.guard = CollisionActivationGuard::EditorAndTriggerIdNotPreviouslyTriggered;
+        info.gameEventId = 0x3e;
+        info.activateObject = info.consumeObject = info.destroyObject = true;
+        info.conditionalUniqueCoinPickup = true;
+        break;
+    case 0x2a:
+        info.guard = CollisionActivationGuard::CanActivate;
+        info.gameEventId = 0x34;
+        info.capturePortalPosition = info.playShine = info.activateObject = true;
+        break;
+    default:
+        break;
+    }
+    return info;
+}
+
 std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
     const CollisionQuery& query,
     const std::vector<CollisionCandidate>& objects,

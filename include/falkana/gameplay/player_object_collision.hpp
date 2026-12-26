@@ -55,6 +55,34 @@ struct SlopeSupportCandidate {
     bool trackedObject{};
 };
 
+// Exact independent state accumulated by the support-list loop in
+// PlayerObject::collidedWithObjectInternal (ELF VA 0x0062EA78).
+struct SlopeSupportTraversalGates {
+    bool mode994{};
+    std::int32_t signedB48{};
+    bool mode988{};
+    bool mode989{};
+    bool hasMode6E0{};
+    bool trackedObjectAvailable{};
+};
+
+struct SlopeSupportTraversalCallbacks {
+    std::function<bool(std::uint32_t, const Aabb&)> intersectsInputRect;
+    std::function<bool(std::uint32_t, const Aabb&)> intersectsPlayerRect;
+    std::function<float(std::uint32_t, const Aabb&)> slopeYPos;
+    std::function<bool(std::uint32_t)> slopeFloorTop;
+};
+
+struct SlopeSupportTraversalResult {
+    bool bVar4{};
+    bool bVar5{};
+    bool bVar6{};
+    bool traversalEnabled{};
+    bool scanAllCandidates{};
+    bool stoppedEarly{};
+    std::uint32_t candidatesVisited{};
+    std::uint32_t qualifyingCandidates{};
+};
 struct SlopeSupportProbeResult {
     bool found{};
     bool floorTop{};
@@ -80,6 +108,12 @@ public:
         PlayerObjectCollisionState&, const PlayerObjectCollisionFrame&,
         std::uint32_t objectId,
         const PlayerObjectCollisionCallbacks& = {}) noexcept;
+
+    [[nodiscard]] static SlopeSupportTraversalResult traverseSlopeSupport(
+        const Aabb& inputRect, const Aabb& playerRect,
+        const std::vector<SlopeSupportCandidate>& candidates,
+        const SlopeSupportTraversalGates& gates,
+        const SlopeSupportTraversalCallbacks& callbacks) noexcept;
 
     // Evidence-based support-list probe; slopeYAtPlayer supplies the engine-specific
     // slopeYPos/slopeFloorTop calculation. This probe is not yet wired into resolve.

@@ -23,12 +23,15 @@ void axmolAdapterCompileProbe() noexcept {
     (void)rect(0.0f, 0.0f, 10.0f, 20.0f);
     (void)delay(0.1f);
     (void)callback([] {});
+    (void)scaleTo(0.2f, 1.0f, 1.0f);
+    (void)hide();
     (void)sprite("slidergroove2.png");
     if (auto* instance = director()) {
         (void)canvasSize(*instance);
         (void)pixelCanvasSize(*instance);
         (void)visibleSize(*instance);
         (void)visibleOrigin(*instance);
+        (void)screenRight(*instance);
     }
     if (auto* cache = textureCache()) (void)loadTexture(*cache, "slidergroove2.png");
     auto* parent = Node::create();
@@ -37,6 +40,8 @@ void axmolAdapterCompileProbe() noexcept {
         parent->addChild(child, 3, 77);
         setPosition(*child, point(12.0f, 18.0f));
         (void)position(*child);
+        (void)actionByTag(*child, 5);
+        stopActionByTag(*child, 5);
         setScale(*child, 1.25f);
         setScale(*child, 1.0f, 1.5f);
         setRotation(*child, 45.0f);
@@ -53,6 +58,9 @@ void axmolAdapterCompileProbe() noexcept {
         (void)drawOrder(*child);
         stopAll(*child);
         scheduleUpdate(*child);
+        sortChildren(*parent);
+        removeChildByTag(*parent, 77, false);
+        removeAllChildren(*parent, true);
         detach(*child, false);
     }
 }

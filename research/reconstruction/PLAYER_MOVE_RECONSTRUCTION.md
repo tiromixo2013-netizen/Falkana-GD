@@ -152,3 +152,19 @@ At 0x0072B6D8–0x0072B700, the updateMove routine applies a conditional base-ve
 - `FMADD D0,D13,D4,D0` adds that signed acceleration to the base and stores the new double at +0xAC8.
 
 Added `PlayerVelocityStep` with these four exact gates, the optional 0.8 base scaling, and `std::fma` for the original fused operation. The upstream calculation that chooses D13 (including the curved-angle/slope cases and its caps) remains a separate unfinished slice; this module accepts that selected acceleration as an explicit input rather than guessing it.
+
+
+## Targeted Ghidra recovery run 51990002252 — normalized P-code evidence
+
+The second-pass recovery workflow completed successfully on 2026-12-26. For `PlayerObject::updateMove(float)` at Ghidra address 0x0072B290 it exported:
+
+- Full raw ARM64 assembly (34,834 bytes).
+- Normalized High P-code (667,995 bytes) in `0x0072b290_updateMove_normalize.pcode.txt`.
+- Before/after local-variable metadata (1,425 bytes each).
+- Caller/callee cross-references (1,942 bytes).
+
+The recovery summary reports `FINAL_STATUS PCODE`, not C; local-type reset count was zero. Thus the C decompiler failure remains, but the normalized P-code now exposes the complete operation stream, branch targets, memory loads/stores, and helper calls. Preserve this as the source for reconstructing the full CFG; do not linearize the address windows listed above or collapse mode-specific branches.
+
+P-code entry signature: `undefined updateMove(PlayerObject * this, float param_1)`. The listing begins by reading +0x9CC (float), converting it to double, loading +0x798 (double), and multiplying them, matching the entry-time scaling already documented. It also preserves the optional cosine branch and the later +0xAC8 velocity state updates. The next implementation should partition the P-code into basic blocks and compare each recovered slice against the existing typed C++ helpers before adding new behavior.
+
+Artifact: workflow run https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/51990002252 (artifact `falkana-targeted-ghidra-recovery-51990002252`). This is new evidence, not a complete source-level implementation or a parity claim.

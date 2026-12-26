@@ -35,7 +35,8 @@ public class ExportTargetedTimingFunction extends ghidra.app.script.GhidraScript
         Address address = toAddr(Long.parseUnsignedLong(targetAddress.replaceFirst("^0x", ""), 16));
         Function fn = currentProgram.getFunctionManager().getFunctionAt(address);
         if (fn == null) {
-            fn = getGlobalFunctions(targetName).length > 0 ? getGlobalFunctions(targetName)[0] : null;
+            java.util.List<Function> matches = getGlobalFunctions(targetName);
+            fn = matches.isEmpty() ? null : matches.get(0);
         }
         if (fn == null) {
             throw new IllegalStateException("Target function not found: " + targetName + " @ " + address);

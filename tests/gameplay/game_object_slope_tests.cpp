@@ -25,7 +25,7 @@ int main() {
     assert(!GameObjectSlopePort::slopeFloorTop(7));
 
     GameObjectSlopeGeometry slope;
-    slope.objectRect = {{0.0f, 2.0f}, {10.0f, 8.0f}};
+    slope.objectRect = {{0.0f, 2.0f}, {10.0f, 6.0f}};
     slope.boxOffset = {10.0f, 6.0f}; // original float slope = 0.6
     slope.orientationFlag = false;
 
@@ -50,7 +50,7 @@ int main() {
     slope.applyFloorTopCorrection = false;
     slope.orientationFlag = false;
     slope.floorTop = true;
-    const Aabb query{{2.0f, 0.0f}, {8.0f, 6.0f}};
+    const GameObjectRect query{{2.0f, 0.0f}, {6.0f, 6.0f}};
     assert(std::abs(GameObjectSlopePort::slopeYPosForRect(slope, query) - 6.8) < 1.0e-6);
     slope.floorTop = false;
     assert(std::abs(GameObjectSlopePort::slopeYPosForRect(slope, query) - 3.2) < 1.0e-6);

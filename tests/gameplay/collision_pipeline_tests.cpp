@@ -48,7 +48,7 @@ int main() {
     int eventId=0;
     GroundContactCallbacks callbacks;
     callbacks.playerIsFalling=[](float threshold){ return threshold == -4.0f; };
-    callbacks.gameEventTriggered=[&](int id,std::uint32_t objectId){ eventId=id; assert(objectId==42); };
+    callbacks.gameEventTriggered=[&](int id,std::int32_t objectId){ eventId=id; assert(objectId==42); };
     GroundContactSystem::hit(state,&solid,false,callbacks);
     assert(state.field9e4 && state.fieldA01 && state.field7c8 && state.fieldAac==2);
     assert(state.verticalVelocity==0 && state.lastGroundEventId==42 && eventId==3);
@@ -57,7 +57,7 @@ int main() {
     boundaryState.verticalVelocity = -6.0f;
     std::uint32_t boundaryObjectId = 99;
     callbacks.playerIsFalling = [](float threshold) { return threshold == -8.0f; };
-    callbacks.gameEventTriggered = [&](int id, std::uint32_t objectId) {
+    callbacks.gameEventTriggered = [&](int id, std::int32_t objectId) {
         eventId = id;
         boundaryObjectId = objectId;
     };
@@ -67,6 +67,54 @@ int main() {
     assert(boundaryState.field9e4 && !boundaryState.fieldA01);
     assert(boundaryState.field7c8 && boundaryState.fieldAac == 2);
     assert(boundaryObjectId == 0 && eventId == 4);
+
+    // Moving-platform reference thresholds recovered from the Android ELF:
+    // 7.5, 150, 300, and 450, with strict greater-than comparisons.
+    GroundContactState moving;
+    moving.movingGroundY = 200.0f;
+    moving.playerY = 0.0f;
+    moving.verticalVelocity = -6.0;
+    moving.flipMod = -1;
+    moving.fieldA70 = 17.25;
+    std::vector<int> movingEvents;
+    GroundContactCallbacks movingCallbacks;
+    movingCallbacks.gameEventTriggered = [&](int id, std::int32_t material) {
+        assert(material == 42);
+        movingEvents.push_back(id);
+    };
+    GroundContactSystem::hit(moving, &solid, false, movingCallbacks);
+    assert((movingEvents == std::vector<int>{0x42}));
+    assert(moving.movingGroundY == 0.0f);
+    // -6 * -1 <= 5 is false; the saved-velocity branch must not fire.
+    assert(!moving.field999 && moving.field9e8 == 0.0);
+
+    GroundContactState largeDelta;
+    largeDelta.movingGroundY = 500.0f;
+    largeDelta.playerY = 0.0f;
+    std::vector<int> largeEvents;
+    movingCallbacks.gameEventTriggered = [&](int id, std::int32_t) {
+        largeEvents.push_back(id);
+    };
+    GroundContactSystem::hit(largeDelta, &solid, true, movingCallbacks);
+    assert((largeEvents == std::vector<int>{0x44}));
+
+    GroundContactState gated;
+    gated.gameLayerPresent = false;
+    gated.movingGroundY = 200.0f;
+    gated.playerY = 0.0f;
+    std::vector<int> gatedEvents;
+    movingCallbacks.gameEventTriggered = [&](int id, std::int32_t) {
+        gatedEvents.push_back(id);
+    };
+    GroundContactSystem::hit(gated, &solid, true, movingCallbacks);
+    assert(gatedEvents.empty() && gated.movingGroundY == 200.0f);
+
+    GroundContactState savedVelocity;
+    savedVelocity.verticalVelocity = -6.0;
+    savedVelocity.flipMod = 1;
+    savedVelocity.fieldA70 = 23.5;
+    GroundContactSystem::hit(savedVelocity, &solid, true);
+    assert(savedVelocity.field999 && savedVelocity.field9e8 == 23.5);
 
     CollisionCandidate signedEvent = solid;
     signedEvent.groundEventId = -7;

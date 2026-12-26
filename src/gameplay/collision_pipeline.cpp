@@ -74,12 +74,15 @@ CollisionObjectDispatchInfo describeCollisionObjectDispatch(int objectType) noex
     case 6:
         info.guard = CollisionActivationGuard::CanActivate;
         info.modeId = 6;
-        info.capturePortalPosition = info.playShine = info.activateObject = true;
+        info.capturePortalPosition = info.callPlayerWillSwitchMode = info.playShine = info.activateObject = true;
+        break;
+    case 0x19: case 0x2e:
+        info.refreshPlayerBoundsAfter = true;
         break;
     case 8: case 9: case 0x22: case 0x2c: case 10:
     case 0xb: case 0xc: case 0xd: case 0x1d: case 0x20:
     case 0x23: case 0x24: case 0x25: case 0x26: case 0x2b:
-    case 0x2e: case 0x14: case 0x2d: case 0x19: case 0x28:
+    case 0x14: case 0x2d: case 0x28:
         break;
     case 0xe: case 0xf:
         info.guard = CollisionActivationGuard::CanActivateUnlessEditor;
@@ -88,7 +91,7 @@ CollisionObjectDispatchInfo describeCollisionObjectDispatch(int objectType) noex
         break;
     case 0x10: case 0x1b: case 0x21:
         info.guard = CollisionActivationGuard::CanActivate;
-        info.callPlayerWillSwitchMode = info.playShine = true;
+        info.callPlayerWillSwitchMode = info.playShine = info.activateObject = true;
         info.modeId = static_cast<std::int8_t>(objectType);
         break;
     case 0x11: case 0x12:

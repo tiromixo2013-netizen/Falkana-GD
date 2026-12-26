@@ -1,6 +1,12 @@
 name: Export GD 2.2081 Physics Pipeline
 
 on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - .github/workflows/export-physics-pipeline.yml
+      - tools/ghidra/ExportPhysicsPipeline.java
   workflow_dispatch:
     inputs:
       source_run_id:

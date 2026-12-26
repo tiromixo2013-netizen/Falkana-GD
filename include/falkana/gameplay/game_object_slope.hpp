@@ -1,6 +1,6 @@
 #pragma once
 
-#include "falkana/gameplay/physics.hpp"
+#include "falkana/gameplay/game_object_rect.hpp"
 
 #include <cstdint>
 
@@ -9,7 +9,7 @@ namespace falkana::gameplay {
 // Inputs decoded from GameObject::slopeYPos(float) in the 2.2081 ARM64 binary.
 // Keep the two raw flags explicit until the full GameObject member map is complete.
 struct GameObjectSlopeGeometry {
-    Aabb objectRect{};
+    GameObjectRect objectRect{};
     Vec2 boxOffset{}; // getBoxOffset() return: x in .x, y in .y
     bool orientationFlag{}; // raw GameObject byte +0x428
     bool applyFloorTopCorrection{}; // raw GameObject byte +0x430
@@ -29,7 +29,7 @@ public:
 
     // Port of GameObject::slopeYPos(CCRect), selecting the original edge X.
     static double slopeYPosForRect(const GameObjectSlopeGeometry&,
-                                   const Aabb& queryRect) noexcept;
+                                   const GameObjectRect& queryRect) noexcept;
 };
 
 } // namespace falkana::gameplay

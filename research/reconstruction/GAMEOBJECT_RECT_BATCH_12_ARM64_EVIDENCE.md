@@ -22,7 +22,7 @@ The successful Ghidra body establishes this operation order:
 5. If byte +0x378 is set, swap the calculated width and height.
 6. Obtain the object's position through the virtual getter at vtable slot +0x540, add the box offset, and construct the rectangle centered on that point.
 
-The pure C++ port accepts the engine-derived position and box offset explicitly. It preserves the raw flags as named gates rather than assigning unverified semantic field names.
+The pure C++ port returns CCRect-style `origin` and **signed** `size` rather than forcing the result into a normalized AABB. This preserves negative dimensions when byte +0x355 is clear and a scale is negative. A separate `normalizedBounds()` helper is provided only for callers that explicitly need an AABB. The port accepts engine-derived position and box offset explicitly and preserves the raw flags as named gates rather than assigning unverified semantic field names.
 
 ## Tests and boundary
 

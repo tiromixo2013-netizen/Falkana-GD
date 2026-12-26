@@ -39,6 +39,8 @@ enum class Stage : std::size_t {
     AreaTintGroupAction,
     AreaRotateGroupAction,
     AreaTransformGroupAction,
+    TransformAreaObjects,
+    EnterEasingValue,
     RGBColorBlend,
     HSVColorTransform,
     Count
@@ -70,6 +72,8 @@ constexpr std::array<char const*, static_cast<std::size_t>(Stage::Count)> kNames
     "GJBaseGameLayer::processAreaTintGroupAction",
     "GJBaseGameLayer::processAreaRotateGroupAction",
     "GJBaseGameLayer::processAreaTransformGroupAction",
+    "GJBaseGameLayer::transformAreaObjects",
+    "GJBaseGameLayer::getEnterEasingValue",
     "GameToolbox::multipliedColorValue [RGB]",
     "GameToolbox::transformColor [HSV]"
 };
@@ -288,6 +292,25 @@ class $modify(PhysicsProfilerBase, GJBaseGameLayer) {
         if (!g_profileActive) return GJBaseGameLayer::processAreaTransformGroupAction(objects, effect, center, a, b, c, d, e, f, g);
         Scope scope(Stage::AreaTransformGroupAction);
         GJBaseGameLayer::processAreaTransformGroupAction(objects, effect, center, a, b, c, d, e, f, g);
+    }
+
+    void transformAreaObjects(
+        GameObject* object, cocos2d::CCArray* objects,
+        float scaleX, float scaleY, bool reset
+    ) {
+        if (!g_profileActive) {
+            return GJBaseGameLayer::transformAreaObjects(object, objects, scaleX, scaleY, reset);
+        }
+        Scope scope(Stage::TransformAreaObjects);
+        GJBaseGameLayer::transformAreaObjects(object, objects, scaleX, scaleY, reset);
+    }
+
+    float getEnterEasingValue(float value, int easingType, float easingRate, int easingBuffer) {
+        if (!g_profileActive) {
+            return GJBaseGameLayer::getEnterEasingValue(value, easingType, easingRate, easingBuffer);
+        }
+        Scope scope(Stage::EnterEasingValue);
+        return GJBaseGameLayer::getEnterEasingValue(value, easingType, easingRate, easingBuffer);
     }
 
     void processAreaEffects(

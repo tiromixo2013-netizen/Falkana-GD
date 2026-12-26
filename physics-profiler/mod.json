@@ -1,0 +1,13 @@
+{
+  "geode": "v5.11.2",
+  "gd": {
+    "android": "2.2081"
+  },
+  "id": "falkana.physics-cpu-profiler",
+  "name": "Physics CPU Profiler",
+  "version": "v0.1.0",
+  "developer": "Falkana",
+  "description": "Low-overhead CPU timing counters for Geometry Dash 2.2081 physics and trigger update stages.",
+  "tags": ["utility", "development"],
+  "dependencies": {}
+}

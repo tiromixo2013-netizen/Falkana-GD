@@ -19,19 +19,19 @@ void expect(const PlayerModeTransitionPlan& plan,
 }
 
 int main() {
-    expect(PlayerModeTransition::planForTargetType(0x05U),
+    expect(PlayerModeTransition::planForTargetType(PlayerPortalType::ShipPortal),
         {M::Bird,M::Roll,M::Dart,M::Robot,M::Spider,M::Swing});
-    expect(PlayerModeTransition::planForTargetType(0x13U),
+    expect(PlayerModeTransition::planForTargetType(PlayerPortalType::UfoPortal),
         {M::Fly,M::Roll,M::Dart,M::Robot,M::Spider,M::Swing});
-    expect(PlayerModeTransition::planForTargetType(0x10U),
+    expect(PlayerModeTransition::planForTargetType(PlayerPortalType::BallPortal),
         {M::Fly,M::Bird,M::Dart,M::Robot,M::Spider,M::Swing});
-    expect(PlayerModeTransition::planForTargetType(0x1AU),
+    expect(PlayerModeTransition::planForTargetType(PlayerPortalType::WavePortal),
         {M::Fly,M::Bird,M::Roll,M::Robot,M::Spider,M::Swing});
-    expect(PlayerModeTransition::planForTargetType(0x1BU),
+    expect(PlayerModeTransition::planForTargetType(PlayerPortalType::RobotPortal),
         {M::Fly,M::Bird,M::Roll,M::Dart,M::Spider,M::Swing});
-    expect(PlayerModeTransition::planForTargetType(0x21U),
+    expect(PlayerModeTransition::planForTargetType(PlayerPortalType::SpiderPortal),
         {M::Fly,M::Bird,M::Roll,M::Dart,M::Robot,M::Swing});
-    expect(PlayerModeTransition::planForTargetType(0x29U),
+    expect(PlayerModeTransition::planForTargetType(PlayerPortalType::SwingPortal),
         {M::Fly,M::Bird,M::Roll,M::Dart,M::Robot,M::Spider});
     expect(PlayerModeTransition::planForTargetType(0xFFFFFFFFU),
         {M::Fly,M::Bird,M::Roll,M::Dart,M::Robot,M::Spider,M::Swing});

@@ -9,12 +9,19 @@ int main() {
     defer.gameObjectPointer = 0x11110000U;
     CollisionCandidate special{{4,{{100,100},{110,110}},true,true},0x19};
     special.specialRectType19=true;
+    CollisionCandidate deferredSolid{{7,{{0,0},{10,10}},true,true},2};
+    CollisionCandidate deferredHazard{{8,{{0,0},{10,10}},true,true},0x2f};
     special.gameObjectPointer = 0x22220000U;
     CollisionQuery q{{{1,1},{2,2}},{{1.5f,1.5f},{1,1},0},false};
-    int deferred=0, specialRectCalls=0, ordinaryRectCalls=0;
+    int deferred=0, deferredSecondary=0, specialRectCalls=0, ordinaryRectCalls=0;
     std::uintptr_t deferredPointer=0;
+    std::vector<std::uint32_t> secondaryIds;
     CollisionCallbacks cb;
     cb.queueDeferred=[&](const CollisionCandidate& candidate){++deferred; deferredPointer=candidate.gameObjectPointer;};
+    cb.queueDeferredSecondary=[&](const CollisionCandidate& candidate) {
+        ++deferredSecondary;
+        secondaryIds.push_back(candidate.body.id);
+    };
     cb.collisionBounds=[&](const CollisionCandidate& candidate) {
         if(candidate.specialRectType19) {
             ++specialRectCalls;
@@ -23,12 +30,15 @@ int main() {
         ++ordinaryRectCalls;
         return candidate.body.bounds;
     };
-    const std::vector<CollisionCandidate> candidates{solid,skipType,defer,special};
+    const std::vector<CollisionCandidate> candidates{
+        solid,skipType,defer,special,deferredSolid,deferredHazard};
     auto found=CollisionCandidatePipeline::collect(q,candidates,cb);
     assert(found.size()==2);
     assert(found[0]->body.id==1);
     assert(found[1]->body.id==4);
-    assert(deferred==1 && specialRectCalls==1 && ordinaryRectCalls==0);
+    assert(deferred==1 && deferredSecondary==2);
+    assert((secondaryIds==std::vector<std::uint32_t>{7,8}));
+    assert(specialRectCalls==1 && ordinaryRectCalls==0);
     assert(deferredPointer==0x11110000U);
     assert(found[1]->gameObjectPointer==0x22220000U);
 

@@ -138,4 +138,77 @@ bool dispatchModeCollisionObject(
     }
 }
 
+
+bool dispatchGravityCollisionObject(
+    int objectType, const CollisionGravityDispatchCallbacks& cb) {
+    if (objectType != 3 && objectType != 4 && objectType != 0x2a) return false;
+    if (!cb.canActivate || !cb.canActivate()) return true;
+    const bool portal = cb.portalBoolean ? cb.portalBoolean() : false;
+    bool inverted = objectType == 3;
+    if (objectType == 0x2a) {
+        inverted = !(cb.playerGravityInverted && cb.playerGravityInverted());
+    }
+    if (!portal) {
+        if (objectType == 3 && cb.playerGravityInverted &&
+            !cb.playerGravityInverted() && cb.setLayerGravityState) cb.setLayerGravityState(true);
+        if (objectType == 4 && cb.playerGravityInverted &&
+            cb.playerGravityInverted() && cb.setLayerGravityState) cb.setLayerGravityState(false);
+        if (objectType == 0x2a && cb.setLayerGravityState) cb.setLayerGravityState(inverted);
+    }
+    if (cb.capturePortalPosition) cb.capturePortalPosition();
+    // The original only reads GameObject +0x4FE when +0x404 is false.
+    const bool extra = !portal && cb.gravityExtraFlag ? cb.gravityExtraFlag() : false;
+    if (cb.flipGravity) cb.flipGravity(inverted, extra);
+    if (cb.playShine) cb.playShine();
+    if (cb.objectCallback5f0) cb.objectCallback5f0();
+    if (cb.gameEvent) cb.gameEvent(objectType == 3 ? 0x32 : objectType == 4 ? 0x33 : 0x34);
+    return true;
+}
+
+bool dispatchTeleportCollisionObject(
+    int objectType, const CollisionTeleportDispatchCallbacks& cb) {
+    if (objectType != 0x1c) return false;
+    if (!cb.canActivate || !cb.canActivate()) return true;
+    if (cb.gameEvent) cb.gameEvent(0x3b);
+    if (cb.teleportPlayer) cb.teleportPlayer();
+    if (cb.refreshPlayerBounds) cb.refreshPlayerBounds();
+    return true;
+}
+
+bool dispatchTriggerCollisionObject(
+    int objectType, const CollisionTriggerDispatchCallbacks& cb) {
+    if (objectType != 0x16 && objectType != 0x1e && objectType != 0x1f) return false;
+    if (objectType == 0x16) {
+        if (cb.editorCoinGate) return true;
+        if (cb.effectCallback500) cb.effectCallback500();
+        if (cb.objectCallback5c0) cb.objectCallback5c0();
+        if (cb.destroyObject) cb.destroyObject();
+        if ((!cb.hasUniqueCoin || !cb.hasUniqueCoin()) && cb.pickupItem) cb.pickupItem();
+        if (cb.gameEvent) cb.gameEvent(0x3e);
+        return true;
+    }
+    if (objectType == 0x1e) {
+        if (!cb.hasBeenTriggered || !cb.hasBeenTriggered()) {
+            if (cb.storeTriggeredId) cb.storeTriggeredId();
+            if (cb.isSpawnTriggerType4f4 && cb.isSpawnTriggerType4f4() &&
+                cb.updateRemapKeys) cb.updateRemapKeys();
+            if (cb.effectCallback500) cb.effectCallback500();
+            if (cb.gameEvent) cb.gameEvent(0x3f);
+        }
+        if (cb.objectCallback5c0) cb.objectCallback5c0();
+        if (cb.destroyObject) cb.destroyObject();
+        return true;
+    }
+    if (cb.editorCoinGate) return true;
+    if (!cb.hasBeenTriggered || !cb.hasBeenTriggered()) {
+        if (cb.storeTriggeredId) cb.storeTriggeredId();
+        if (cb.effectCallback500) cb.effectCallback500();
+        if ((!cb.hasUniqueCoin || !cb.hasUniqueCoin()) && cb.pickupItem) cb.pickupItem();
+        if (cb.gameEvent) cb.gameEvent(0x3e);
+    }
+    if (cb.objectCallback5c0) cb.objectCallback5c0();
+    if (cb.destroyObject) cb.destroyObject();
+    return true;
+}
+
 } // namespace falkana::gameplay

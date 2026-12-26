@@ -28,6 +28,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/player_object_reset_collision_values.cpp
   # Batch 09: verified PlayerObject state ports
   src/gameplay/player_object_state.cpp
+  src/gameplay/game_object_slope.cpp
   src/gameplay/player_modifiers.cpp
   src/gameplay/ground_object_state.cpp
   src/gameplay/player_boundary_collision.cpp
@@ -138,6 +139,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_player_boundary_collision_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_boundary_collision_tests COMMAND falkana_player_boundary_collision_tests)
 
+  add_executable(falkana_game_object_slope_tests tests/gameplay/game_object_slope_tests.cpp)
+  target_link_libraries(falkana_game_object_slope_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_game_object_slope_tests COMMAND falkana_game_object_slope_tests)
+
   add_executable(falkana_player_object_state_tests tests/gameplay/player_object_state_tests.cpp)
   target_link_libraries(falkana_player_object_state_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_player_object_state_tests COMMAND falkana_player_object_state_tests)
@@ -195,6 +200,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_player_boundary_collision_tests
       falkana_player_object_collision_tests
       falkana_player_object_state_tests
+      falkana_game_object_slope_tests
       falkana_game_layer_move_actions_tests
       falkana_game_layer_frame_step_tests
       falkana_game_layer_substep_planner_tests

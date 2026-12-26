@@ -119,3 +119,46 @@ Merge the mode-transition field map with batch 01's movement map, then recover:
 5. corresponding Geode 2.2081 class member declarations for types and signatures only (Android addresses must remain from this ELF's Ghidra output).
 
 The production C++ movement callbacks remain intentionally unmodified until this combined map is complete.
+
+
+## Central mode-transition coordinator recovered from successful decompilation
+
+The function index confirms `PlayerObject::switchedToMode(GameObjectType)` at Ghidra VA `0x00730A6C` (328 bytes, decompilation succeeded). Its body is preserved in the full-library decompilation and establishes a central **mode shutdown sequence**: it calls the relevant mode toggles with `(false,false)` before the destination portal's mode is enabled by the caller.
+
+The branch keys and shutdown call order are:
+
+| `GameObjectType` value passed to `switchedToMode` | Mode-disable calls observed |
+|---:|---|
+| `0x05` | Bird → Roll → Dart → Robot; then Spider; then Swing except where the shared branch returns early |
+| `0x13` | Fly → Bird → Roll → Dart → Robot → Spider → Swing |
+| `0x10` | Fly → Bird → Dart → Robot → Spider → Swing |
+| `0x1A` | Fly → Bird → Roll → Robot → Spider → Swing |
+| `0x1B` | Fly → Bird → Roll → Dart → Spider → Swing |
+| `0x21` | Fly → Bird → Roll → Dart → Robot → Spider; then Swing |
+| `0x29` | Fly → Bird → Roll → Dart → Robot → Spider; return without the final Swing disable |
+
+These values are recorded as raw enum values from the Android binary. Do not assign human-readable portal names until cross-checked against the exact 2.2081 `GameObjectType` enum and all relevant switch callers.
+
+### Small but important state setters
+
+- `PlayerObject::togglePlatformerMode(bool)` at `0x00722134` (8 bytes) writes its argument directly to byte flag `this+0xB40`. The `getCurrentXVelocity()` helper uses this same flag to choose between the normal speed product and the stored `+0xAC8` velocity. This is a verified connection between platformer-mode state and horizontal velocity selection.
+- `PlayerObject::updatePlayerScale()` at `0x00729C40` (80 bytes) stops internal action type 6 through the action manager at `+0xC28`, then calls the object's virtual scale setters with the float at `+0x9C8` for both X and Y. This is the bridge between gameplay scale state and the engine's node scale.
+- `PlayerObject::modeDidChange()` at `0x00726BFC` (36 bytes) calls `updatePlayerArt()` and `updateDashArt()`. It is a presentation refresh hook, not the central physics-state setter.
+- `PlayerObject::updatePlayerFrame(int)` at `0x00727A68` clamps the player icon index to `0..0x1E5`, stores a nonzero selection at `+0x608`, loads the icon through GameManager, then replaces player, secondary, and glow sprite frames and updates sprite-extra content. This is clearly an asset/presentation responsibility for the Axmol adapter.
+- `PlayerObject::updatePlayerShipFrame(int)` at `0x007284CC` clamps the ship index to `1..0xA9`, loads the ship icon, and updates ship, secondary, and glow frames. It is analogous presentation logic, not gameplay movement.
+
+### Game-layer switch wrappers
+
+The successful decompilations also identify:
+- `GJBaseGameLayer::switchToSpiderMode` at `0x00959DC0` (108 bytes): invokes `PlayerObject::switchedToMode` with raw type `0x21`, processes the camera object, then enables Spider mode. The `noEffects` argument is selected from the camera object's field at `+0x404` when one is returned.
+- `GJBaseGameLayer::switchToRobotMode` at `0x00959D54` (108 bytes): follows the same pattern with raw type `0x1B`, then enables Robot mode and propagates the same `+0x404` no-effects flag.
+
+The decompiler's C-like parameter naming/order for these non-static member functions is unreliable; use the exact Geode 2.2081 prototypes and ARM64 register setup when writing wrappers.
+
+## Port architecture consequence
+
+Implement the mode transition as two explicit stages:
+1. **Core transition:** destination GameObjectType, ordered disabling of incompatible modes, platformer flag, gravity/scale/velocity state, and any gameplay collision-state reset.
+2. **Engine presentation:** icon/frame selection, glow/dash art, streaks, particles, fire animations, and sprite scaling.
+
+Keep the exact disable-call order from `switchedToMode`; it is observable and may trigger cleanup in each individual mode toggle. Do not replace it with a set of independent parallel toggles.

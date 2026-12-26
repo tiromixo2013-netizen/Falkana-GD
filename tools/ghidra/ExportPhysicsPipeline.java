@@ -31,7 +31,16 @@ public class ExportPhysicsPipeline extends ghidra.app.script.GhidraScript {
         {"00966168", "GJBaseGameLayer_getModifiedDelta"},
         {"0073f4d8", "PlayerObject_update"},
         {"0072b290", "PlayerObject_updateMove"},
-        {"00734c40", "PlayerObject_updateJump"}
+        {"00734c40", "PlayerObject_updateJump"},
+        {"00961abc", "GJBaseGameLayer_processAreaFadeGroupAction"},
+        {"00961e40", "GJBaseGameLayer_processAreaTintGroupAction"},
+        {"009724c8", "GJBaseGameLayer_processAreaRotateGroupAction"},
+        {"00973818", "GJBaseGameLayer_processAreaTransformGroupAction"},
+        {"0096ea88", "GJBaseGameLayer_processTransformActions"},
+        {"0096e35c", "GJBaseGameLayer_processRotationActions"},
+        {"00963088", "GJBaseGameLayer_processMoveActions"},
+        {"009631a0", "GJBaseGameLayer_moveObjectsSilent"},
+        {"00962808", "GJBaseGameLayer_rotateObject"}
     };
 
     private String safe(String s) {

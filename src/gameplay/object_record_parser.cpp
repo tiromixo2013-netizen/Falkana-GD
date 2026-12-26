@@ -23,21 +23,32 @@ ObjectRecordParseResult parseObjectRecord(std::string_view record) {
 
     while (cursor < record.size()) {
         const auto keyEnd = record.find(',', cursor);
-        if (keyEnd == std::string_view::npos) {
-            result.trailingKeyWithoutValue = true;
-            break;
-        }
-
-        const std::string keyText(record.substr(cursor, keyEnd - cursor));
-        const int fieldId = std::atoi(keyText.c_str());
-        cursor = keyEnd + 1;
-
-        const auto valueEnd = record.find(',', cursor);
-        const auto value = record.substr(
+        const auto keyText = record.substr(
             cursor,
-            valueEnd == std::string_view::npos
+            keyEnd == std::string_view::npos
                 ? std::string_view::npos
-                : valueEnd - cursor);
+                : keyEnd - cursor);
+        const std::string ownedKey(keyText);
+        const int fieldId = std::atoi(ownedKey.c_str());
+
+        // The original tokenizer toggles to the value phase even when no
+        // comma follows the final key token. In that edge case it consumes
+        // that same remaining token as the value instead of dropping it.
+        if (keyEnd == std::string_view::npos)
+            result.finalTokenConsumedAsValue = true;
+        else
+            cursor = keyEnd + 1;
+
+        const auto valueEnd = keyEnd == std::string_view::npos
+            ? std::string_view::npos
+            : record.find(',', cursor);
+        const auto value = keyEnd == std::string_view::npos
+            ? keyText
+            : record.substr(
+                  cursor,
+                  valueEnd == std::string_view::npos
+                      ? std::string_view::npos
+                      : valueEnd - cursor);
 
         if (fieldId >= kObjectRecordMinFieldId &&
             fieldId <= kObjectRecordMaxFieldId) {
@@ -50,7 +61,8 @@ ObjectRecordParseResult parseObjectRecord(std::string_view record) {
             ++result.ignoredFieldCount;
         }
 
-        if (valueEnd == std::string_view::npos) {
+        if (keyEnd == std::string_view::npos ||
+            valueEnd == std::string_view::npos) {
             break;
         }
         cursor = valueEnd + 1;

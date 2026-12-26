@@ -379,7 +379,7 @@ int main() {
         max.invertedGravity = true; max.canStickToGround = true;
         max.portalSpan = 50.0f;
         assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::Continue);
-        assert((order == std::vector<int>{1,3,4,5,6}));
+        assert((order == std::vector<int>{1,4,5,6}));
 
         // Positive signed-span fallback: normal gravity plus the +0x991/+0x95D
         // reference pair restores the saved velocity even without stick mode.

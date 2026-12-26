@@ -39,4 +39,25 @@ struct CollisionPortalDispatchCallbacks {
 [[nodiscard]] bool dispatchPortalCollisionObject(
     int objectType, const CollisionPortalDispatchCallbacks& callbacks);
 
+
+struct CollisionModeDispatchCallbacks {
+    bool modeTransitionGate{}; // GJBaseGameLayer +0x310E blocks types 0x1A/0x29.
+    std::function<bool()> canActivate;
+    std::function<void()> playerWillSwitchMode;
+    std::function<void()> capturePortalPosition;
+    std::function<void(int modeId)> switchToFlyMode;
+    std::function<void(int modeId)> switchedToMode;
+    std::function<void()> modeDidChange;
+    std::function<void()> switchToRollMode;
+    std::function<void()> switchToRobotMode;
+    std::function<void()> switchToSpiderMode;
+    std::function<void()> playShine;
+    std::function<void()> objectCallback5f0;
+};
+
+// Mode-portal cases from the original switch. The fly-mode IDs are preserved
+// (5, 0x13, 0x1A, 0x29); all mode paths preserve callback ordering.
+[[nodiscard]] bool dispatchModeCollisionObject(
+    int objectType, const CollisionModeDispatchCallbacks& callbacks);
+
 } // namespace falkana::gameplay

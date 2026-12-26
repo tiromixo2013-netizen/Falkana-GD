@@ -1,0 +1,34 @@
+name: Falkana Cocos-Free Runtime Audit
+
+on:
+  push:
+    branches: [toolchain/reverse-engineering-lab]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'android-integration/**'
+      - 'CMakeLists.txt'
+      - 'tools/reconstruction/check_no_cocos_runtime.py'
+      - '.github/workflows/cocos-runtime-audit.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'android-integration/**'
+      - 'CMakeLists.txt'
+      - 'tools/reconstruction/check_no_cocos_runtime.py'
+      - '.github/workflows/cocos-runtime-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cocos-free-runtime:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Check Falkana runtime for Cocos2d-x dependencies
+        run: python3 tools/reconstruction/check_no_cocos_runtime.py

@@ -276,6 +276,59 @@ CollisionSecondaryPassResult CollisionSecondaryObjectPass::run(
     return result;
 }
 
+BoundaryContactFlow PortalBoundaryContactSystem::resolve(
+    const PortalBoundaryContactInput& in,
+    const PortalBoundaryContactCallbacks& cb) {
+    if (!in.crossed) return BoundaryContactFlow::Continue;
+
+    const int inverted = in.invertedGravity ? 1 : 0;
+    if (in.side == PortalBoundarySide::Maximum) {
+        // Max portal: destroyFromHitHead && !inverted selects pushDown.
+        const bool push = in.destroyFromHitHead && !in.invertedGravity;
+        if (push && !in.safeHeadTest) return BoundaryContactFlow::ReturnEarly;
+
+        const bool stick = in.invertedGravity &&
+                           in.canStickToGround && in.portalSpanNonZero;
+        if (cb.setPlayerPosition) cb.setPlayerPosition(in.playerX, in.boundaryY);
+        if (push) {
+            if (cb.pushDown) cb.pushDown();
+        } else if (in.velocityAfterPosition > 0.0 && cb.hitGround) {
+            cb.hitGround(!in.invertedGravity);
+        }
+        if (cb.updateCollide) cb.updateCollide(inverted, 0);
+        if (stick && in.velocityBefore > in.velocityAfterPosition &&
+            cb.setYVelocity) {
+            cb.setYVelocity(in.velocityBefore);
+        }
+    } else {
+        // Min portal: the +1 Y correction is used only when sticking is
+        // unavailable and the two layer ground-height references differ.
+        const bool push = in.destroyFromHitHead && !in.invertedGravity;
+        if (push && !in.safeHeadTest) return BoundaryContactFlow::ReturnEarly;
+
+        const bool stick = !in.invertedGravity &&
+                           in.canStickToGround && in.portalSpanNonZero;
+        float y = in.boundaryY;
+        if (!push && !in.canStickToGround && in.groundHeightsDiffer) y += 1.0f;
+
+        if (cb.setPlayerPosition) cb.setPlayerPosition(in.playerX, y);
+        if (push) {
+            if (cb.pushDown) cb.pushDown();
+        } else if ((!in.dualOrSpecialState || in.velocityAfterPosition < 0.0) &&
+                   cb.hitGround) {
+            cb.hitGround(in.invertedGravity);
+        }
+        if (cb.updateCollide) cb.updateCollide(!inverted, 0);
+        if (stick && in.velocityBefore < in.velocityAfterPosition &&
+            cb.setYVelocity) {
+            cb.setYVelocity(in.velocityBefore);
+        }
+    }
+
+    if (cb.clearHeadTestFlag) cb.clearHeadTestFlag();
+    return BoundaryContactFlow::Continue;
+}
+
 BoundaryContactFlow BoundaryContactSystem::resolveLowerBoundary(
     const LowerBoundaryContactInput& input,
     const LowerBoundaryContactCallbacks& callbacks) {

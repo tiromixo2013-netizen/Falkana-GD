@@ -9,6 +9,18 @@ namespace falkana::gameplay {
 
 // The toggle calls made by PlayerObject::switchedToMode(GameObjectType).
 // These are ordered side-effect calls, not independent state bits.
+// Exact 2.2081 GameObjectType values for portal targets handled by
+// PlayerObject::switchedToMode. Values cross-checked with Geode's 2.2081 enum.
+enum class PlayerPortalType : std::uint32_t {
+    ShipPortal = 0x05,
+    BallPortal = 0x10,
+    UfoPortal = 0x13,
+    WavePortal = 0x1A,
+    RobotPortal = 0x1B,
+    SpiderPortal = 0x21,
+    SwingPortal = 0x29
+};
+
 enum class PlayerModeToggle : std::uint8_t {
     Fly,
     Bird,
@@ -46,6 +58,10 @@ public:
 
     [[nodiscard]] static PlayerModeTransitionPlan planForTargetType(
         std::uint32_t rawGameObjectType) noexcept;
+    [[nodiscard]] static PlayerModeTransitionPlan planForTargetType(
+        PlayerPortalType type) noexcept {
+        return planForTargetType(static_cast<std::uint32_t>(type));
+    }
 
     // Dispatches the original ordered shutdown calls (false, false).
     static void dispatchShutdown(

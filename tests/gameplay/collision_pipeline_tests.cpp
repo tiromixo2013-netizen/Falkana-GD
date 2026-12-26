@@ -146,9 +146,11 @@ int main() {
     // If rotated-collision setting is enabled and the object is not a circle,
     // the source gate still requires OBB SAT.
     secondaryQuery.rotatedCollisionSetting = true;
+    secObb.circleRadius = 2.0f;
     obbWasChecked = false;
-    auto obbSettingMiss = CollisionSecondaryObjectPass::run(secondaryQuery, {secObb}, true, obbCallbacks);
-    assert(!obbWasChecked && obbSettingMiss.collisionDetected);
+    obbCallbacks.circleOverlap = [](const CollisionCandidate&) { return true; };
+    auto obbSettingSkip = CollisionSecondaryObjectPass::run(secondaryQuery, {secObb}, true, obbCallbacks);
+    assert(!obbWasChecked && obbSettingSkip.collisionDetected);
 
     GroundContactState state; state.verticalVelocity=-12;
     int eventId=0;

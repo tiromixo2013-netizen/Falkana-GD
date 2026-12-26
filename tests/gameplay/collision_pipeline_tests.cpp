@@ -358,6 +358,7 @@ int main() {
     // ground-contact predicates, pushDown path, and safe-head early return.
     {
         std::vector<int> order;
+        double expectedRestoredVelocity = 3.0;
         PortalBoundaryContactCallbacks cb;
         cb.setPlayerPosition = [&](float x, float y) {
             assert(x == 3.0f); order.push_back(y == 21.0f ? 1 : 10);
@@ -367,7 +368,7 @@ int main() {
         cb.updateCollide = [&](int mode, int secondary) {
             assert(secondary == 0); order.push_back(mode == 1 ? 4 : 40);
         };
-        cb.setYVelocity = [&](double v) { assert(v == 3.0); order.push_back(5); };
+        cb.setYVelocity = [&](double v) { assert(v == expectedRestoredVelocity); order.push_back(5); };
         cb.clearHeadTestFlag = [&] { order.push_back(6); };
 
         PortalBoundaryContactInput max{};
@@ -379,6 +380,19 @@ int main() {
         max.portalSpan = 50.0f;
         assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::Continue);
         assert((order == std::vector<int>{1,3,4,5,6}));
+
+        // Positive signed-span fallback: normal gravity plus the +0x991/+0x95D
+        // reference pair restores the saved velocity even without stick mode.
+        order.clear();
+        max.destroyFromHitHead = false;
+        max.invertedGravity = false;
+        max.canStickToGround = false;
+        max.specialGroundReferencePresent = true;
+        max.velocityBefore = 6.0;
+        max.velocityAfterPosition = -2.0;
+        expectedRestoredVelocity = 6.0;
+        assert(PortalBoundaryContactSystem::resolve(max, cb) == BoundaryContactFlow::Continue);
+        assert((order == std::vector<int>{1,40,5,6}));
 
         order.clear();
         max.invertedGravity = false;
@@ -395,6 +409,17 @@ int main() {
         min.canStickToGround = false;
         assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
         assert((order == std::vector<int>{1,20,40,6}));
+
+        // Negative signed-span fallback is the inverted-gravity counterpart.
+        order.clear();
+        min.invertedGravity = true;
+        min.specialGroundReferencePresent = true;
+        min.portalSpan = -50.0f;
+        min.velocityBefore = -7.0;
+        min.velocityAfterPosition = -2.0;
+        expectedRestoredVelocity = -7.0;
+        assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
+        assert((order == std::vector<int>{10,2,40,5,6}));
 
         order.clear();
         min.destroyFromHitHead = true; min.invertedGravity = true; min.safeHeadTest = true;

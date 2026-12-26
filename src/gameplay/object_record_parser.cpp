@@ -50,8 +50,9 @@ ObjectRecordParseResult parseObjectRecord(std::string_view record) {
             ++result.ignoredFieldCount;
         }
 
-        if (valueEnd == std::string_view::npos)
+        if (valueEnd == std::string_view::npos) {
             break;
+        }
         cursor = valueEnd + 1;
     }
 

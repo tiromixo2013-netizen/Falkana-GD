@@ -193,7 +193,6 @@ enum class PortalBoundarySide : std::uint8_t { Maximum, Minimum };
 struct PortalBoundaryContactInput {
     PortalBoundarySide side{PortalBoundarySide::Maximum};
     bool crossed{};
-    bool headTestEnabled{}; // PlayerObject +0x989
     bool destroyFromHitHead{};
     bool invertedGravity{}; // PlayerObject +0x997
     bool safeHeadTest{};

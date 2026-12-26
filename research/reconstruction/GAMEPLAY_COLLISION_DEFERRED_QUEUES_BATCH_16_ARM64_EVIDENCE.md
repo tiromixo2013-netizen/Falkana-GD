@@ -82,3 +82,5 @@ The tail of Ghidra's `GJBaseGameLayer::checkCollisions` at `0x994970` was inspec
 Batch 18 introduces `CollisionSecondaryObjectPass`, deliberately separate from the primary reverse pass. Its callbacks expose the one-time +0x610 preparation, group-disabled query, object-rect lookup, circle test, two-way OBB predicate, layer callback, and postCollision hook. Tests cover forward order/first-hit behavior, disabled-object skipping, both early-return modes, circle-vs-rectangle selection, OBB rejection, and the exact setting/radius OBB gate.
 
 This is still an engine-independent pass with callbacks. The Axmol adapter must bind the actual vtable operations and object state before this becomes live runtime behavior.
+
+The no-hit tail forwards the exact boolean at `GJBaseGameLayer +0x3778` into `PlayerObject::postCollision(player, deltaSeconds, flag)`. The pass API therefore carries this flag explicitly rather than hiding it in an adapter closure; tests assert it is forwarded only on the no-collision path.

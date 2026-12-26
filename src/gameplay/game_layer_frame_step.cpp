@@ -32,23 +32,36 @@ void GameLayerFrameStep::run(
     invoke(callbacks.effectsPostMove);
     invoke(callbacks.layerPostMove);
 
-    for (std::size_t player = 0; player < options.activePlayerCount; ++player) {
-        invoke(callbacks.updatePlayerInternalActions, player);
-        invoke(callbacks.updatePlayer, player);
-        invoke(callbacks.checkPlayerCollisions, player);
-        invoke(callbacks.updatePlayerSpecial, player);
+    if (!options.suppressPlayerSimulationBranch) {
+        // ARM64 order: internal actions for every active player first, then
+        // update/collision/special for player 1 followed by player 2.
+        for (std::size_t player = 0; player < options.activePlayerCount; ++player)
+            invoke(callbacks.updatePlayerInternalActions, player);
+
+        for (std::size_t player = 0; player < options.activePlayerCount; ++player) {
+            invoke(callbacks.updatePlayer, player);
+            invoke(callbacks.checkPlayerCollisions, player);
+            invoke(callbacks.updatePlayerSpecial, player);
+        }
+
+        if (options.updateSpawnObjects && options.halfTick)
+            invoke(callbacks.updateSpawnObjects);
+        if (options.updateRotations) invoke(callbacks.updateRotations);
+        if (options.savePositions) invoke(callbacks.saveObjectPositions);
+        if (options.updatePortals) invoke(callbacks.updatePortalBounds);
     }
 
-    if (options.updateSpawnObjects) invoke(callbacks.updateSpawnObjects);
-    if (options.updateRotations) invoke(callbacks.updateRotations);
-    if (options.savePositions) invoke(callbacks.saveObjectPositions);
-    if (options.updatePortals) invoke(callbacks.updatePortalBounds);
-    if (options.updateCollisionBlocks) invoke(callbacks.updateCollisionBlocks);
+    if (options.updateCollisionBlocks && options.halfTick)
+        invoke(callbacks.updateCollisionBlocks);
 
-    invoke(callbacks.effectsPostCollision);
-    invoke(callbacks.checkPlayerRepulsion);
-    invoke(callbacks.processStateObjects);
-    if (options.processStateTriggers) invoke(callbacks.processStateTriggers);
+    // Ghidra shows this branch when halfTick is set OR raw +0x32AA suppresses
+    // the player-simulation branch.
+    if (options.halfTick || options.suppressPlayerSimulationBranch) {
+        invoke(callbacks.effectsPostCollision);
+        invoke(callbacks.checkPlayerRepulsion);
+        invoke(callbacks.processStateObjects);
+        if (options.processStateTriggers) invoke(callbacks.processStateTriggers);
+    }
     invoke(callbacks.updateTweenActions);
     if (options.updateCamera) invoke(callbacks.updateCamera);
     invoke(callbacks.layerPostSimulation);

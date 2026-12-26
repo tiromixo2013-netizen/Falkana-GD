@@ -3,7 +3,7 @@
 #include "falkana/gameplay/physics.hpp"
 
 #include <cstdint>
-#include <vector>
+#include <map>
 
 namespace falkana::gameplay {
 
@@ -20,20 +20,20 @@ struct PlayerObjectForceState {
 };
 
 // Timers decremented by PlayerObject::updateStateVariables each game update.
-// forceVector and activeForceIDs are cleared in the same call.
+// The original transient force vector and jump-pad bookkeeping map are cleared too.
 struct PlayerObjectTransientState {
-    std::int32_t noAutoJumpTimer{};
-    std::int32_t allowDartSlideTimer{};
-    std::int32_t flipBlockTimer{};
-    std::int32_t allowHeadHitTimer{};
-    std::int32_t groundHitTimer{};
-    std::int32_t boostXTimer{};
-    std::int32_t boostYTimer{};
+    std::int32_t stateNoAutoJump{};
+    std::int32_t stateDartSlide{};
+    std::int32_t stateFlipGravity{};
+    std::int32_t stateHitHead{};
+    std::int32_t stateOnGround{};
+    std::int32_t stateBoostX{};
+    std::int32_t stateBoostY{};
     std::int32_t maybeStateForce2{};
-    std::int32_t scaleChangeTimer{};
-    std::int32_t forceTimer{};
-    Vec2 forceVector{};
-    std::vector<std::int32_t> activeForceIDs;
+    std::int32_t stateScale{};
+    std::int32_t stateForce{};
+    Vec2 stateForceVector{};
+    std::map<std::int32_t, bool> jumpPadRelated;
 };
 
 class PlayerObjectStatePort {

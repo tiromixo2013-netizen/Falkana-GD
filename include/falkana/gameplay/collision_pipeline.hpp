@@ -24,6 +24,10 @@ struct CollisionCandidate {
     // Signed GameObject +0x3E6, used by PlayerObject::hitGround for landing events.
     // This is distinct from body.id (GameObject +0x384, collision dictionary key).
     std::int16_t groundEventId{};
+    // GameObject +0x480 is a signed short; positive values enable testForMoving.
+    std::int16_t movingObjectCount{};
+    // Snapshot of GameObject::getGroupDisabled() for the deferred pass.
+    bool groupDisabled{};
 };
 
 struct CollisionQuery {
@@ -59,6 +63,12 @@ public:
 // Immediate candidates from collisionCheckObjects are handled during its
 // forward source-vector scan and must not pass through this reverse iterator.
 struct CollisionDeferredPassCallbacks {
+    // Initial PlayerObject moving-collision context: PlayerObject +0x5F0 != 0
+    // selects the live +0x648 state. A successful testForMoving clears it.
+    bool movingCollisionContextEnabled{};
+    float deltaSeconds{};
+    std::function<bool(const CollisionCandidate&)> isGroupDisabled;
+    std::function<bool(const CollisionCandidate&, float)> testForMoving;
     std::function<bool(const CollisionCandidate&, const CollisionQuery&)> canResolve;
     std::function<void(const CollisionCandidate&)> resolve;
     std::function<void(CollisionQuery&)> refreshPlayerBounds;
@@ -66,6 +76,7 @@ struct CollisionDeferredPassCallbacks {
 struct CollisionDeferredPassResult {
     std::size_t collected{};
     std::size_t resolved{};
+    bool movingCollisionContextRemaining{};
 };
 class CollisionDeferredObjectPass {
 public:

@@ -12,12 +12,18 @@ This batch ports three small, independently testable Geometry Dash 2.2081 method
 
 The source project describes its complex reconstructions as manually verified by overriding the original function in-game. The exact source bodies used here are `updatePlayerForce`, `updateStaticForce`, and `updateStateVariables`.
 
+## Cross-reference against the iArtie 2.2081 decompilation
+
+The separate iArtie repository was also inspected at https://github.com/iArtie/GD-2.2081-Decompiled (commit `8e11e6ee9774a27d548955403c3b7aad63a593cb` for `PlayerObject.cpp`). Its `updateStateVariables` body independently confirms the ten decrementing state counters, the force-vector reset, and clearing the jump-pad bookkeeping map. Its header identifies that bookkeeping as `std::map<int, bool>`, which is why the Falkana port uses a map rather than a flat ID list.
+
+That repository has no declared license in GitHub metadata. Its code was used only as a read-only cross-reference; no iArtie source was copied into Falkana. The implementation in this batch is derived from the separately MIT-licensed, manually verified reconstruction listed above.
+
 ## What is ported
 
 | GD 2.2081 method | Falkana port | Behavior retained |
 |---|---|---|
 | `PlayerObject::updatePlayerForce(CCPoint,bool)` | `PlayerObjectStatePort::updatePlayerForce` | uncaps velocity; additive/non-additive Y velocity; platformer X velocity and affected-by-forces flag |
-| `PlayerObject::updateStaticForce(float,float,bool)` | `PlayerObjectStatePort::updateStaticForce` | angle-to-vector conversion, normalization, sideways axis swap, additive force, zero-force reset branch |
+| `PlayerObject::updateStaticForce(float,float,bool)` | `PlayerObjectStatePort::updateStaticForce` | Cocos-style float angle-to-vector conversion, normalization, sideways axis swap, additive force, zero-force reset branch |
 | `PlayerObject::updateStateVariables()` | `PlayerObjectStatePort::updateStateVariables` | decrements all ten listed timers; clears force vector and active force IDs |
 
 ## Deliberate boundary

@@ -1,0 +1,29 @@
+name: Validate object record parser
+
+on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - CMakeLists.txt
+      - include/falkana/gameplay/object_record_parser.hpp
+      - src/gameplay/object_record_parser.cpp
+      - tests/gameplay/object_record_parser_tests.cpp
+      - .github/workflows/validate-object-record-parser.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DFALKANA_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -R object_record_parser

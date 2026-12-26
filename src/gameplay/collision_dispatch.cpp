@@ -75,7 +75,7 @@ bool dispatchPortalCollisionObject(
         if (!callbacks.canActivate || !callbacks.canActivate()) return true;
         if (callbacks.capturePortalPosition) callbacks.capturePortalPosition();
         if (callbacks.togglePlayerScale) {
-            callbacks.togglePlayerScale(objectType == 0x11, callbacks.portalBoolean);
+            callbacks.togglePlayerScale(objectType == 0x12, callbacks.portalBoolean);
         }
         if (callbacks.playShine) callbacks.playShine();
         if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
@@ -98,7 +98,7 @@ bool dispatchModeCollisionObject(
             callbacks.modeTransitionGate) return true;
         if (!callbacks.canActivate || !callbacks.canActivate()) return true;
         if (callbacks.playerWillSwitchMode) callbacks.playerWillSwitchMode();
-        if (callbacks.switchToFlyMode) callbacks.switchToFlyMode(objectType);
+        if (callbacks.switchToFlyMode) callbacks.switchToFlyMode(objectType, false);
         if (callbacks.playShine) callbacks.playShine();
         if (callbacks.objectCallback5f0) callbacks.objectCallback5f0();
         return true;

@@ -145,6 +145,85 @@ int main() {
     assert((modeCalls == std::vector<int>{1}));
     assert(!dispatchModeCollisionObject(0x20, mode));
 
+
+    // Gravity portals: layer state gate, capture, flip, shine, +0x5F0, event.
+    std::vector<int> gravityCalls;
+    bool gravityInverted = false;
+    CollisionGravityDispatchCallbacks gravity;
+    gravity.canActivate = [&] { gravityCalls.push_back(1); return true; };
+    gravity.playerGravityInverted = [&] { return gravityInverted; };
+    gravity.portalBoolean = [] { return false; };
+    gravity.gravityExtraFlag = [&] { gravityCalls.push_back(3); return true; };
+    gravity.setLayerGravityState = [&](bool value) { gravityCalls.push_back(value ? 2 : 20); };
+    gravity.capturePortalPosition = [&] { gravityCalls.push_back(4); };
+    gravity.flipGravity = [&](bool inverted, bool extra) {
+        gravityCalls.push_back(inverted ? 5 : 50);
+        assert(extra);
+    };
+    gravity.playShine = [&] { gravityCalls.push_back(6); };
+    gravity.objectCallback5f0 = [&] { gravityCalls.push_back(7); };
+    gravity.gameEvent = [&](int id) { gravityCalls.push_back(id); };
+    assert(dispatchGravityCollisionObject(3, gravity));
+    assert((gravityCalls == std::vector<int>{1, 2, 4, 3, 5, 6, 7, 0x32}));
+    gravityCalls.clear();
+    gravityInverted = true;
+    assert(dispatchGravityCollisionObject(4, gravity));
+    assert((gravityCalls == std::vector<int>{1, 20, 4, 3, 50, 6, 7, 0x33}));
+    gravityCalls.clear();
+    assert(dispatchGravityCollisionObject(0x2a, gravity));
+    assert((gravityCalls == std::vector<int>{1, 20, 4, 3, 5, 6, 7, 0x34}));
+    gravityCalls.clear();
+    gravity.portalBoolean = [] { return true; };
+    assert(dispatchGravityCollisionObject(3, gravity));
+    assert((gravityCalls == std::vector<int>{1, 4, 5, 6, 7, 0x32}));
+    assert(!dispatchGravityCollisionObject(0x29, gravity));
+
+    // Teleport event is emitted before teleport; bounds refresh follows it.
+    std::vector<int> teleportCalls;
+    CollisionTeleportDispatchCallbacks teleport;
+    teleport.canActivate = [&] { teleportCalls.push_back(1); return true; };
+    teleport.gameEvent = [&](int id) { teleportCalls.push_back(id); };
+    teleport.teleportPlayer = [&] { teleportCalls.push_back(2); };
+    teleport.refreshPlayerBounds = [&] { teleportCalls.push_back(3); };
+    assert(dispatchTeleportCollisionObject(0x1c, teleport));
+    assert((teleportCalls == std::vector<int>{1, 0x3b, 2, 3}));
+    assert(!dispatchTeleportCollisionObject(0x1d, teleport));
+
+    // Coin: effect, +0x5C0, destroy, unique check/pickup, then event.
+    std::vector<int> triggerCalls;
+    CollisionTriggerDispatchCallbacks trigger;
+    trigger.effectCallback500 = [&] { triggerCalls.push_back(1); };
+    trigger.objectCallback5c0 = [&] { triggerCalls.push_back(2); };
+    trigger.destroyObject = [&] { triggerCalls.push_back(3); };
+    trigger.hasUniqueCoin = [&] { triggerCalls.push_back(4); return false; };
+    trigger.pickupItem = [&] { triggerCalls.push_back(5); };
+    trigger.gameEvent = [&](int id) { triggerCalls.push_back(id); };
+    assert(dispatchTriggerCollisionObject(0x16, trigger));
+    assert((triggerCalls == std::vector<int>{1, 2, 3, 4, 5, 0x3e}));
+
+    // Spawn trigger runs its one-shot body only once, but always calls +0x5C0/destroy.
+    triggerCalls.clear();
+    bool alreadyTriggered = false;
+    trigger.hasBeenTriggered = [&] { triggerCalls.push_back(10); return alreadyTriggered; };
+    trigger.storeTriggeredId = [&] { triggerCalls.push_back(11); alreadyTriggered = true; };
+    trigger.isSpawnTriggerType4f4 = [&] { triggerCalls.push_back(12); return true; };
+    trigger.updateRemapKeys = [&] { triggerCalls.push_back(13); };
+    assert(dispatchTriggerCollisionObject(0x1e, trigger));
+    assert((triggerCalls == std::vector<int>{10, 11, 12, 13, 1, 0x3f, 2, 3}));
+    triggerCalls.clear();
+    assert(dispatchTriggerCollisionObject(0x1e, trigger));
+    assert((triggerCalls == std::vector<int>{10, 2, 3}));
+
+    // Consumption: editor gate blocks all; triggered IDs skip one-shot actions.
+    triggerCalls.clear();
+    trigger.editorCoinGate = true;
+    assert(dispatchTriggerCollisionObject(0x1f, trigger));
+    assert(triggerCalls.empty());
+    trigger.editorCoinGate = false;
+    assert(dispatchTriggerCollisionObject(0x1f, trigger));
+    assert((triggerCalls == std::vector<int>{10, 2, 3}));
+    assert(!dispatchTriggerCollisionObject(0x20, trigger));
+
     // Missing adapter callbacks are valid: the dispatcher remains null-safe.
     assert(dispatchImmediateCollisionObject(8, {}));
     assert(dispatchImmediateCollisionObject(0x19, {}));

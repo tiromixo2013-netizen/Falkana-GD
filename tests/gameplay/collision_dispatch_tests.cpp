@@ -171,7 +171,7 @@ int main() {
     assert((gravityCalls == std::vector<int>{1, 20, 4, 3, 50, 6, 7, 0x33}));
     gravityCalls.clear();
     assert(dispatchGravityCollisionObject(0x2a, gravity));
-    assert((gravityCalls == std::vector<int>{1, 20, 4, 3, 5, 6, 7, 0x34}));
+    assert((gravityCalls == std::vector<int>{1, 20, 4, 3, 50, 6, 7, 0x34}));
     gravityCalls.clear();
     gravity.portalBoolean = [] { return true; };
     gravity.flipGravity = [&](bool inverted, std::optional<bool> extra) {

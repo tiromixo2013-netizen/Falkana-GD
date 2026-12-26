@@ -276,6 +276,48 @@ CollisionSecondaryPassResult CollisionSecondaryObjectPass::run(
     return result;
 }
 
+CheckCollisionsResult CheckCollisionsPipeline::run(
+    CollisionQuery& query, const CheckCollisionsCallbacks& callbacks) {
+    CheckCollisionsResult result{};
+    if (callbacks.preCollision) callbacks.preCollision();
+
+    // Vertical floor/ceiling handling occurs before any object bucket scans.
+    if (callbacks.resolveBoundaryContacts && callbacks.resolveBoundaryContacts(query)) {
+        result.returnedEarly = true;
+        result.collisionDetected = true;
+        return result;
+    }
+
+    // collisionCheckObjects is called for each spatial bucket before the
+    // reverse-order type-0/type-0x15 deferred pass.
+    if (callbacks.scanImmediateBuckets && callbacks.scanImmediateBuckets(query)) {
+        result.returnedEarly = true;
+        result.collisionDetected = true;
+        return result;
+    }
+
+    if (callbacks.runPrimaryDeferred) {
+        (void)callbacks.runPrimaryDeferred(query);
+        result.primaryPassInvoked = true;
+    }
+
+    // The checkpoint is removed after the primary deferred list, before the
+    // independent forward-order type-2/type-0x2F pass.
+    if (callbacks.removePlacedCheckpoint) {
+        callbacks.removePlacedCheckpoint();
+        result.checkpointRemoved = true;
+    }
+
+    if (callbacks.runSecondaryDeferred) {
+        const CollisionSecondaryPassResult secondary =
+            callbacks.runSecondaryDeferred(query);
+        result.secondaryPassInvoked = true;
+        result.collisionDetected = secondary.collisionDetected;
+        result.returnedEarly = secondary.collisionDetected;
+    }
+    return result;
+}
+
 void GroundContactSystem::hit(GroundContactState& state,
                               const CollisionCandidate* object,
                               bool param2,

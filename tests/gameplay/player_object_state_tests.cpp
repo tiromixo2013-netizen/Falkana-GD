@@ -57,4 +57,30 @@ int main() {
     assert(transient.forceTimer == 1);
     assert(transient.forceVector.x == 0.0f && transient.forceVector.y == 0.0f);
     assert(transient.activeForceIDs.empty());
+
+    transient.noAutoJumpTimer = 10;
+    transient.allowDartSlideTimer = 9;
+    transient.flipBlockTimer = 8;
+    transient.allowHeadHitTimer = 7;
+    transient.groundHitTimer = 6;
+    transient.boostXTimer = 5;
+    transient.boostYTimer = 4;
+    transient.maybeStateForce2 = 3;
+    transient.scaleChangeTimer = 2;
+    transient.forceTimer = 1;
+    transient.forceVector = {4.0f, 5.0f};
+    transient.activeForceIDs = {1, 2};
+    PlayerObjectStatePort::resetStateVariables(transient);
+    assert(transient.noAutoJumpTimer == 0);
+    assert(transient.allowDartSlideTimer == 0);
+    assert(transient.flipBlockTimer == 0);
+    assert(transient.allowHeadHitTimer == 0);
+    assert(transient.groundHitTimer == 0);
+    assert(transient.boostXTimer == 0);
+    assert(transient.boostYTimer == 0);
+    assert(transient.maybeStateForce2 == 0);
+    assert(transient.scaleChangeTimer == 0);
+    assert(transient.forceTimer == 0);
+    assert(transient.forceVector.x == 0.0f && transient.forceVector.y == 0.0f);
+    assert(transient.activeForceIDs.empty());
 }

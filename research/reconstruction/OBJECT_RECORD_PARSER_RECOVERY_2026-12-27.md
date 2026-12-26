@@ -24,7 +24,7 @@ For every pair:
 3. Store the associated value string at that numeric slot in a 601-slot string vector.
 4. Mark the same slot present in a parallel 601-slot pointer/presence vector.
 5. If a key repeats, the later value overwrites the earlier slot.
-6. A dangling final key without a following value is not assigned.
+6. If the final token is reached while the scanner expects a key but no comma follows it, the original toggle-based tokenizer reuses that same remaining token as the value for the parsed key. For example, the one-token string `1` produces field 1 with value `1`; this odd edge behavior is now preserved.
 7. Out-of-range and non-numeric keys do not populate a slot.
 
 The factory signature confirms the parallel inputs:
@@ -82,7 +82,7 @@ The next factory stage should consume `ObjectRecordFields` and produce typed eng
 - CMake target and CTest registration
 - `.github/workflows/validate-object-record-parser.yml`
 
-The parser tests cover valid IDs, IDs 1..600 bounds, empty values, duplicate overwrite, invalid/out-of-range keys, atoi-style numeric prefixes, dangling keys and empty records.
+The parser tests cover valid IDs, IDs 1..600 bounds, empty values, duplicate overwrite, invalid/out-of-range keys, atoi-style numeric prefixes, the original final-token edge case and empty records.
 
 A local strict C++17 compile using `-Wall -Wextra -Wpedantic -Werror` passed after correcting a formatting warning. GitHub Actions validation was also triggered; its final result must be checked separately.
 

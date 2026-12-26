@@ -78,7 +78,11 @@ struct GroundContactState {
     bool fieldA01{};
     bool field7c8{};
     int fieldAac{};
-    float verticalVelocity{};
+    double verticalVelocity{};
+    int flipMod{1};
+    bool field999{};
+    double field9e8{};
+    double fieldA70{};
     bool gameLayerPresent{true};
     bool field994{};
     float movingGroundY{}; // PlayerObject +0xC34

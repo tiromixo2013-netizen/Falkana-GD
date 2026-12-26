@@ -21,7 +21,7 @@ int main() {
     cb.processMoveActions=[&]{order.push_back(11);};
     cb.effectsPostMove=[&]{order.push_back(12);};
     cb.layerPostMove=[&]{order.push_back(13);};
-    cb.synchronizeDualPlayerControlState=[&]{order.push_back(14);};
+    cb.synchronizeSecondaryPlayerControlState=[&]{order.push_back(14);};
     cb.updatePlayerInternalActions=[&](std::size_t p){order.push_back(15+static_cast<int>(p));};
     cb.updatePlayer=[&](std::size_t p){order.push_back(17+static_cast<int>(p));};
     cb.checkPlayerCollisions=[&](std::size_t p){order.push_back(19+static_cast<int>(p));};

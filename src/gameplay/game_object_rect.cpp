@@ -5,7 +5,14 @@
 
 namespace falkana::gameplay {
 
-Aabb GameObjectRectPort::getObjectRect(
+Aabb GameObjectRect::normalizedBounds() const noexcept {
+    const float x2 = origin.x + size.x;
+    const float y2 = origin.y + size.y;
+    return {{std::min(origin.x, x2), std::min(origin.y, y2)},
+            {std::max(origin.x, x2), std::max(origin.y, y2)}};
+}
+
+GameObjectRect GameObjectRectPort::getObjectRect(
     const GameObjectRectInputs& input) noexcept {
     float width{};
     float height{};
@@ -31,10 +38,7 @@ Aabb GameObjectRectPort::getObjectRect(
     const float halfWidth = width * 0.5f;
     const float halfHeight = height * 0.5f;
 
-    return {
-        {center.x - halfWidth, center.y - halfHeight},
-        {center.x + halfWidth, center.y + halfHeight}
-    };
+    return {{center.x - halfWidth, center.y - halfHeight}, {width, height}};
 }
 
 } // namespace falkana::gameplay

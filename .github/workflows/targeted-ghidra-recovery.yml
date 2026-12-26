@@ -28,6 +28,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
+      - name: Set Git object format for Falkana
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout
         uses: actions/checkout@v4
         with:

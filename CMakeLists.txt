@@ -40,6 +40,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/game_layer_move_actions.cpp
   # Batch 14: dual-player control sync
   # Batch 14: collision blocks before player simulation
+  # Batch 14: secondary-player control copy
   src/gameplay/game_layer_frame_step.cpp
   src/gameplay/game_layer_substep_planner.cpp
   src/gameplay/state_trigger_queue.cpp

@@ -198,7 +198,7 @@ Therefore `setYVelocity` quantizes the fractional part to the nearest 0.001, wit
 
 ### ABI correction
 
-The raw ARM64 confirms `x0=this` and `d0=velocity` for `setYVelocity` and `addToYVelocity`. The Ghidra pseudo-signatures display a trailing integer parameter used as the object address in the decompiler's reconstructed C expression; do not copy that artifact as a real C++ parameter. The source-level member signatures are one double argument (plus implicit `this`).
+The raw ARM64 confirms `x0=this` and `d0=velocity` for `setYVelocity` and `addToYVelocity`. The 2.2081 Geode binding declares the real member signatures as `setYVelocity(double velocity, int type)` and `addToYVelocity(double yVelocity, int type)`. Register `w1` carries the `type` argument, but the observed ARM64 bodies do not use it: `setYVelocity` overwrites `w1` with the integer conversion of `d0`, and `addToYVelocity` does not use the type before tail-branching. The Ghidra C-like output incorrectly models the second parameter as the object pointer in its expression; use the binding signature for the source-level prototype and the ARM64 register flow for the actual implementation.
 
 This resolves the earlier address discrepancy and the `DAT_00722B00` constant. No binary mismatch is indicated by this check.
 
@@ -220,3 +220,28 @@ The current branch already contains source-backed implementations for:
 - a partial `PlayerJumpVelocityMath` path for the non-flying branch, including the constants `0.9581990242f` and `0.6000000238f`.
 
 These are useful verified subroutines, but they do not amount to full `updateMove` or `updateJump` parity. The next implementation should expand from these proven primitives rather than duplicate or replace them.
+
+
+## Geode 2.2081 signature cross-check
+
+The exact `bindings/2.2081/GeometryDash.bro` class declaration confirms the Android-independent source-level method prototypes:
+- `double getCurrentXVelocity()`
+- `void setYVelocity(double velocity, int type)`
+- `void addToYVelocity(double yVelocity, int type)`
+- `void flipGravity(bool flip, bool noEffects)`
+- `void ringJump(RingObject* object, bool skipCheck)`
+- `void spiderTestJump(bool dynamic)`
+- `void spiderTestJumpInternal(bool dynamic)`
+- `void spiderTestJumpX(bool dynamic)`
+- `void spiderTestJumpY(bool dynamic)`
+- `void startDashing(DashRingObject* object)`
+- `void togglePlayerScale(bool enable, bool noEffects)`
+- `void toggleSwingMode(bool enable, bool noEffects)`
+- `void toggleSpiderMode(bool enable, bool noEffects)`
+- `void toggleFlyMode(bool enable, bool noEffects)`
+- `void toggleDartMode(bool enable, bool noEffects)`
+- `void toggleBirdMode(bool enable, bool noEffects)`
+- `void toggleRollMode(bool enable, bool noEffects)`
+- `void toggleRobotMode(bool enable, bool noEffects)`
+
+The Geode binding is used here for names, parameter types, and member prototypes only. Its Windows/macOS/iOS/M1 addresses are not Android ARM64 addresses and must not be copied into native Android hooks.

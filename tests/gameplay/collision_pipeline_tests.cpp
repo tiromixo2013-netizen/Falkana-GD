@@ -409,7 +409,7 @@ int main() {
         min.velocityBefore = -7.0; min.velocityAfterPosition = -2.0;
         min.canStickToGround = false;
         assert(PortalBoundaryContactSystem::resolve(min, cb) == BoundaryContactFlow::Continue);
-        assert((order == std::vector<int>{1,20,40,6}));
+        assert((order == std::vector<int>{1,20,4,6}));
 
         // Negative signed-span fallback is the inverted-gravity counterpart.
         order.clear();

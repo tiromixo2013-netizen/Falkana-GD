@@ -3,6 +3,7 @@
 #include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/GameToolbox.hpp>
+#include <Geode/modify/GameObject.hpp>
 
 #include <array>
 #include <atomic>
@@ -43,6 +44,8 @@ enum class Stage : std::size_t {
     EnterEasingValue,
     RGBColorBlend,
     HSVColorTransform,
+    ObjectRect,
+    OrientedBoxUpdate,
     Count
 };
 
@@ -75,7 +78,9 @@ constexpr std::array<char const*, static_cast<std::size_t>(Stage::Count)> kNames
     "GJBaseGameLayer::transformAreaObjects",
     "GJBaseGameLayer::getEnterEasingValue",
     "GameToolbox::multipliedColorValue [RGB]",
-    "GameToolbox::transformColor [HSV]"
+    "GameToolbox::transformColor [HSV]",
+    "GameObject::getObjectRect",
+    "GameObject::updateOrientedBox"
 };
 
 struct Counters {
@@ -364,6 +369,20 @@ class $modify(PhysicsProfilerPlayer, PlayerObject) {
         if (!g_profileActive) return PlayerObject::updateJump(dt);
         Scope scope(Stage::PlayerUpdateJump);
         PlayerObject::updateJump(dt);
+    }
+};
+
+class $modify(PhysicsProfilerObjects, GameObject) {
+    cocos2d::CCRect const& getObjectRect() {
+        if (!g_profileActive) return GameObject::getObjectRect();
+        Scope scope(Stage::ObjectRect);
+        return GameObject::getObjectRect();
+    }
+
+    void updateOrientedBox() {
+        if (!g_profileActive) return GameObject::updateOrientedBox();
+        Scope scope(Stage::OrientedBoxUpdate);
+        GameObject::updateOrientedBox();
     }
 };
 

@@ -22,9 +22,9 @@ The decompiled `update` body establishes this broad order within its simulation 
 6. Capture player movement deltas/velocities and prepare move actions.
 7. Run `processMoveActionsStep`, then effect-manager post-move actions.
 8. Call the game-layer post-move virtual hook.
-9. Update player internal actions; run each player's update; call `checkCollisions`; then `PlayerObject::updateSpecial`.
-10. Update spawn objects, rotations, saved positions, portal bounds, and collision-block data as required by the substep mode.
-11. Run effect-manager post-collision work, player-repulsion checks, state-object processing, and `GJGameState::processStateTriggers` on the relevant branch.
+9. Run `PlayerObject::updateInternalActions` for all active players first; then run each player's virtual `update`, `checkCollisions`, and `updateSpecial` in player order. This is not an interleaved per-player internal-actions/update sequence.
+10. In the player-simulation branch, update spawn objects only on the half-tick; update rotations, saved positions, and portal bounds each time. Update collision blocks on the half-tick before the player-simulation branch decision.
+11. Run effect-manager post-collision work, player-repulsion checks, state-object processing, and `GJGameState::processStateTriggers` when either the half-tick is active or raw layer byte `+0x32AA` selects the alternate branch.
 12. Update tween actions, camera, game-layer virtual hooks, checkpoint tests, and other presentation/state hooks.
 
 This is a call-order map, not a replacement implementation. Some branches are gated by raw flags at offsets such as `0x32aa`, `0x32b8`, `0x3250`, and `0x412`; their meanings remain unresolved.
@@ -40,7 +40,7 @@ This is a call-order map, not a replacement implementation. Some branches are ga
 7. `processAdvancedFollowActions(delta)`
 8. `processFollowActions()`
 9. `processAreaActions(delta, finalStep)`
-10. In dual-player mode, quick-update each changed object position when the changed-object count is positive.
+10. In editor mode (raw byte `+0x310C`), quick-update changed object positions when the changed-object count at `+0xF2C` is positive.
 
 This order can be ported as a typed callback coordinator without inventing the internal transform/follow algorithms.
 
@@ -60,3 +60,9 @@ This order can be ported as a typed callback coordinator without inventing the i
 ## State-trigger queue cleanup port
 
 The full decompilation of `GJGameState::processStateTriggers()` at `0x0095699C` shows a strict comparison: it advances while `currentStateIndex <= entry.triggerIndex`, and removes the first entry only when `currentStateIndex > entry.triggerIndex`. It repeats from the head, decrementing the queue count per removed node. `StateTriggerQueue::removeExpired` ports this ordered-prefix cleanup and deliberately retains entries equal to the current index. This recovers queue cleanup only; trigger execution and insertion remain outside this routine's evidence.
+
+## Frame-step coordinator correction (run 48)
+
+The original `GJBaseGameLayer::update(float)` body at Ghidra `0x0099D808` confirms the exact dual-player ordering: call `updateInternalActions` for player 1, then player 2 if active; then call player 1's virtual `update`, collision check, and `updateSpecial`; then do the same for player 2. The previous typed coordinator interleaved player 2's internal-actions call after player 1's full update/collision block. `GameLayerFrameStep` now uses two loops to match the original order.
+
+The same body shows that `updateSpawnObjects` and `updateCollisionBlocks` are half-tick gated. Post-collision effects, repulsion, state objects, and state triggers execute when the half-tick is set **or** raw byte `+0x32AA` selects the alternate path. The typed options now expose `halfTick` and `suppressPlayerSimulationBranch` rather than guessing a semantic name for `+0x32AA`. Regression tests cover the two-player order, no-half-tick path, and the suppressed-player-simulation path.

@@ -156,3 +156,8 @@ Cross-checked the recovered function signatures against `geode-sdk/bindings`, `b
 Important limitation: the .bro entries expose Windows/macOS/iOS/M1 addresses, not Android ARM64 addresses. Their signatures are useful for type/ABI cross-checking, but those non-Android offsets must never be copied into an Android hook. Android hook addresses must come from the matching 2.2081 ARM64 ELF/Ghidra export, and the module-base calculation plus calling convention must be verified before enabling any manual address hook.
 
 The instrumentation should start with an outer `GJBaseGameLayer::update(float)` frame wrapper, then add the internal timing probes using the verified Android addresses and signatures. Record inclusive and exclusive timing separately; `processMoveActionsStep` is a dispatcher, so summing its inclusive time with its children would double-count. No profiler mod has been built or installed yet.
+
+
+Geode Android base-address API cross-check:
+- The current Geode SDK declares `geode::base::get()` on Android and implements it by locating `JNI_OnLoad` in the game library with `dlsym`, then using `dladdr` to obtain the image base.
+- This gives the profiler a supported module-base primitive; it does **not** by itself prove that a Ghidra virtual address is a simple RVA. Before a manual hook is enabled, compare the ELF PT_LOAD/image base and the Ghidra memory map, then verify the resolved address lies inside the expected executable segment. Add a fail-closed check and disable the probe if any check fails.

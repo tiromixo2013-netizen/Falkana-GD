@@ -24,32 +24,37 @@ int main() {
 
     auto rect = GameObjectRectPort::getObjectRect(input);
     // 20*2*0.5 = 20; 10*3*2 = 60; center=(103,46).
-    near(rect.min.x, 93.0f);
-    near(rect.max.x, 113.0f);
-    near(rect.min.y, 16.0f);
-    near(rect.max.y, 76.0f);
+    near(rect.origin.x, 93.0f);
+    near(rect.origin.y, 16.0f);
+    near(rect.size.x, 20.0f);
+    near(rect.size.y, 60.0f);
 
     input.scaleX = -2.0f;
     input.scaleY = -3.0f;
     input.absoluteScaleMode = false;
     rect = GameObjectRectPort::getObjectRect(input);
-    near(rect.min.x, 113.0f);
-    near(rect.max.x, 93.0f);
-    near(rect.min.y, 76.0f);
-    near(rect.max.y, 16.0f);
+    near(rect.origin.x, 113.0f);
+    near(rect.origin.y, 76.0f);
+    near(rect.size.x, -20.0f);
+    near(rect.size.y, -60.0f);
+    const auto normalized = rect.normalizedBounds();
+    near(normalized.min.x, 93.0f);
+    near(normalized.max.x, 113.0f);
+    near(normalized.min.y, 16.0f);
+    near(normalized.max.y, 76.0f);
 
     input.absoluteScaleMode = true;
     rect = GameObjectRectPort::getObjectRect(input);
-    near(rect.min.x, 93.0f);
-    near(rect.max.x, 113.0f);
-    near(rect.min.y, 16.0f);
-    near(rect.max.y, 76.0f);
+    near(rect.origin.x, 93.0f);
+    near(rect.origin.y, 16.0f);
+    near(rect.size.x, 20.0f);
+    near(rect.size.y, 60.0f);
 
     input.swapDimensions = true;
     rect = GameObjectRectPort::getObjectRect(input);
     // Width and height are swapped after multipliers: 60 x 20.
-    near(rect.min.x, 73.0f);
-    near(rect.max.x, 133.0f);
-    near(rect.min.y, 36.0f);
-    near(rect.max.y, 56.0f);
+    near(rect.origin.x, 73.0f);
+    near(rect.origin.y, 36.0f);
+    near(rect.size.x, 60.0f);
+    near(rect.size.y, 20.0f);
 }

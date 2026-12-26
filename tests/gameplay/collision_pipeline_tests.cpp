@@ -316,6 +316,37 @@ int main() {
     GroundContactSystem::hit(signedState, &signedEvent, true);
     assert(signedState.lastGroundEventId == -7);
 
+    // hitGround presentation tail: callback ordering and source guards.
+    GroundContactPresentationInput presentation;
+    presentation.notFlipped = false;
+    presentation.onGround2 = false;
+    presentation.robotMode = true;
+    presentation.ballMode = true;
+    presentation.ballRotationActive = true;
+    presentation.rotationDegrees = 45.0f;
+    presentation.checkpointRequested = true;
+    std::vector<int> presentationOrder;
+    GroundContactPresentationCallbacks presentationCallbacks;
+    presentationCallbacks.toggleLandParticleSelection = [&] { presentationOrder.push_back(1); };
+    presentationCallbacks.emitLandParticles = [&] { presentationOrder.push_back(2); };
+    presentationCallbacks.placeStreakPoint = [&] { presentationOrder.push_back(3); };
+    presentationCallbacks.runRobotLandingAnimation = [&] { presentationOrder.push_back(4); };
+    presentationCallbacks.stopBallRotation = [&] { presentationOrder.push_back(5); };
+    presentationCallbacks.stopPlayerRotation = [&] { presentationOrder.push_back(6); };
+    presentationCallbacks.saveLastGroundedPosition = [&] { presentationOrder.push_back(7); };
+    presentationCallbacks.deactivateStreak = [&] { presentationOrder.push_back(8); };
+    presentationCallbacks.allowCheckpoint = [&] { presentationOrder.push_back(9); };
+    GroundContactPresentationSystem::run(presentation, presentationCallbacks);
+    assert((presentationOrder == std::vector<int>{1,2,3,4,5,6,7,8,9}));
+
+    presentationOrder.clear();
+    presentation.notFlipped = true;
+    presentation.justPlacedStreak = true;
+    presentation.dashing = true;
+    presentation.flying = true;
+    GroundContactPresentationSystem::run(presentation, presentationCallbacks);
+    assert((presentationOrder == std::vector<int>{5,7}));
+
     // Batch 20: preserve original per-case guards and side-effect metadata.
     const auto gravityPortal = describeCollisionObjectDispatch(3);
     assert(gravityPortal.action == CollisionObjectAction::GravityNormal);

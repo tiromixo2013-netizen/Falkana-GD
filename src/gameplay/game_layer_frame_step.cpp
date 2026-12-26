@@ -32,6 +32,9 @@ void GameLayerFrameStep::run(
     invoke(callbacks.effectsPostMove);
     invoke(callbacks.layerPostMove);
 
+    if (options.updateCollisionBlocks && options.halfTick)
+        invoke(callbacks.updateCollisionBlocks);
+
     if (!options.suppressPlayerSimulationBranch) {
         if (options.activePlayerCount > 1)
             invoke(callbacks.synchronizeDualPlayerControlState);
@@ -52,9 +55,6 @@ void GameLayerFrameStep::run(
         if (options.savePositions) invoke(callbacks.saveObjectPositions);
         if (options.updatePortals) invoke(callbacks.updatePortalBounds);
     }
-
-    if (options.updateCollisionBlocks && options.halfTick)
-        invoke(callbacks.updateCollisionBlocks);
 
     // Ghidra shows this branch when halfTick is set OR raw +0x32AA suppresses
     // the player-simulation branch.

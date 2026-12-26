@@ -171,6 +171,32 @@ struct GroundContactCallbacks {
     std::function<bool(float)> playerIsFalling;
     std::function<void(int eventId, std::int32_t eventMaterial)> gameEventTriggered;
 };
+// Reconstructs the top-level ordering of GJBaseGameLayer::checkCollisions.
+// The callbacks are engine adapters for boundary geometry and the immediate
+// collisionCheckObjects bucket scan; the two deferred passes remain native.
+struct CheckCollisionsCallbacks {
+    std::function<void()> preCollision;
+    // true means the original routine takes an early return from a boundary hit.
+    std::function<bool(CollisionQuery&)> resolveBoundaryContacts;
+    // true means collisionCheckObjects requested an early return.
+    std::function<bool(CollisionQuery&)> scanImmediateBuckets;
+    std::function<CollisionDeferredPassResult(CollisionQuery&)> runPrimaryDeferred;
+    std::function<void()> removePlacedCheckpoint;
+    std::function<CollisionSecondaryPassResult(CollisionQuery&)> runSecondaryDeferred;
+};
+struct CheckCollisionsResult {
+    bool returnedEarly{};
+    bool collisionDetected{};
+    bool primaryPassInvoked{};
+    bool secondaryPassInvoked{};
+    bool checkpointRemoved{};
+};
+class CheckCollisionsPipeline {
+public:
+    [[nodiscard]] static CheckCollisionsResult run(
+        CollisionQuery& query, const CheckCollisionsCallbacks& callbacks);
+};
+
 class GroundContactSystem {
 public:
     // param2 is the original hitGround bool; it controls the flip/landing state.

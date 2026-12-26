@@ -104,3 +104,27 @@ It targets the update loop, trigger/move-action functions, delta/substep helpers
 - a CSV summary with function address, name, body size and decompile status.
 
 This is an export utility only; it does not patch the original game or claim to profile runtime CPU time. Run it from the existing Ghidra headless post-script stage with one argument for the output directory. The next workflow integration should invoke this script against the same analyzed `libcocos2dcpp.so` program and upload the resulting directory as an artifact.
+
+
+## Exported physics-pipeline findings (2026-12-26)
+
+The focused Ghidra workflow completed successfully on run `51872666762`. Artifact: `physics-pipeline-targeted-export` (artifact ID `17882342006`). The export contains all 12 requested targets, including C output for 10 functions and preserved ARM64 assembly/XREF output for all 12.
+
+### Confirmed call frequency / pipeline structure
+
+- `GJBaseGameLayer::update` calls `prepareMoveActions`, `processMoveActionsStep`, and `postMoveActions` inside its internal substep loop. These are therefore repeated per simulation substep, not merely once per rendered frame.
+- `processMoveActionsStep` calls, in sequence, `processDynamicObjectActions(1)`, `processTransformActions`, `processRotationActions`, `processDynamicObjectActions(0)`, `processMoveActions`, `processPlayerFollowActions`, `processAdvancedFollowActions`, `processFollowActions`, and `processAreaActions`. If dual-player/multi-object modes are enabled, further work can occur around the player path.
+- `processAreaActions` calls `processAreaEffects` three times for effect categories 2, 1, and 0 before iterating its pending GameObject list. It then updates per-object position/transform state, rect dirtiness, and its working lists.
+- `processAreaEffects` contains a sort path over its `EnterEffectInstance` vector (introsort plus insertion-sort handling) when the vector is non-empty, then iterates the instances and their area-action arrays. This is a strong static candidate for repeated CPU cost when many active area effects exist. It is not yet a measured hotspot.
+- `prepareMoveActions` clears/reinitializes multiple hash-table/vector/tree-backed working structures, walks linked command collections, resets/recycles `CCMoveCNode` objects, and iterates a contiguous `GroupCommandObject2` command range to step commands and populate move-command maps/vectors. Some paths include hash lookup/insertion and vector growth; this suggests command-count- and allocation-sensitive CPU work inside every substep.
+- `processMoveActionsStep` also iterates a pending move-command list and calls `tryGetMoveCommandNode` for each entry before dispatching the action processors above.
+
+### Decompiler status and evidence limits
+
+- Successfully decompiled: `GJBaseGameLayer::update`, `prepareMoveActions`, `processAreaEffects`, `processAreaActions`, `processMoveActionsStep`, `postMoveActions`, `processCommands`, `shouldUseSubstepForButton`, `getModifiedDelta`, and `PlayerObject::update`.
+- `PlayerObject::updateMove` (0x0072B290, 5,224-byte body) and `PlayerObject::updateJump` (0x00734C40, 4,224-byte body) still fail Ghidra decompilation with `Overriding symbol with different type size`. Their full ARM64 assembly and XREF exports were preserved; this is a tooling/type-recovery issue, not missing machine code.
+- The current export is static analysis. It does not measure wall-clock CPU time, prove which candidate dominates, or justify changing physics tick rate.
+
+### Next engineering step
+
+Add low-overhead runtime counters/timers around the per-substep stages (especially prepare-move, each action processor, area effects/actions, player update, and collision as a separate comparison category). Record invocation counts and inclusive/exclusive CPU time per rendered frame, plus active command/effect/object counts. Compare a light level against Skeletal Shenanigans and Astralith while holding 240 TPS constant. Optimize the measured dominant path while preserving simulation semantics and audio synchronization.

@@ -55,6 +55,11 @@ struct GameObjectRecordCommonFields {
     const ObjectRecordFields& fields);
 
 // Exact special-ID remaps observed before GameObject::createWithKey.
+// param_4 is an opaque original factory mode flag. The ARM64 body rejects
+// high-detail records only when this flag is true.
+[[nodiscard]] bool shouldCreateGameObjectRecord(
+    const GameObjectRecordCommonFields& fields, bool param4) noexcept;
+
 [[nodiscard]] int mapSerializedObjectIdToFactoryKey(int serializedObjectId) noexcept;
 
 } // namespace falkana::gameplay

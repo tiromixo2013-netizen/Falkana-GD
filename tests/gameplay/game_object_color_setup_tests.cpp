@@ -1,0 +1,61 @@
+#include "falkana/gameplay/game_object_color_setup.hpp"
+
+#include <array>
+#include <cassert>
+
+using namespace falkana::gameplay;
+
+int main() {
+    const std::array<int, 8> lookup{11, 22, 0, 44, 55, 66, 77, 88};
+
+    const auto normalFields = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("21,7,22,8").fields);
+    const auto normal = planGameObjectColorSetup(normalFields, lookup, true, true);
+    assert(normal.assignments.size() == 2);
+    assert(normal.assignments[0].target == GameObjectColorTarget::base);
+    assert(normal.assignments[0].colorId == 7);
+    assert(!normal.assignments[0].fromLegacySelector);
+    assert(normal.assignments[1].target == GameObjectColorTarget::detail);
+    assert(normal.assignments[1].colorId == 8);
+
+    const auto clampedFields = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("21,-5,22,1102").fields);
+    const auto clamped = planGameObjectColorSetup(clampedFields, lookup, true, true);
+    assert(clamped.assignments.size() == 1);
+    assert(clamped.assignments[0].target == GameObjectColorTarget::detail);
+    assert(clamped.assignments[0].colorId == 1101);
+
+    const auto selectorFields = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("19,2,21,7,22,8").fields);
+    const auto selector = planGameObjectColorSetup(selectorFields, lookup, true, true);
+    assert(selector.assignments.size() == 1);
+    assert(selector.assignments[0].target == GameObjectColorTarget::detail);
+    assert(selector.assignments[0].colorId == 22);
+    assert(selector.assignments[0].fromLegacySelector);
+
+    const auto baseFallback = planGameObjectColorSetup(
+        selectorFields, lookup, true, false);
+    assert(baseFallback.assignments.size() == 1);
+    assert(baseFallback.assignments[0].target == GameObjectColorTarget::base);
+
+    const auto zeroSelectorValue = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("19,3").fields);
+    assert(planGameObjectColorSetup(zeroSelectorValue, lookup, true, true)
+               .assignments.empty());
+
+    const auto invalidSelector = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("19,9,21,7").fields);
+    assert(planGameObjectColorSetup(invalidSelector, lookup, true, true)
+               .assignments.empty());
+
+    const std::array<int, 8> negativeLookup{0, -12, 0, 0, 0, 0, 0, 0};
+    const auto negativeSelector = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("19,2").fields);
+    const auto negative = planGameObjectColorSetup(
+        negativeSelector, negativeLookup, true, false);
+    assert(negative.assignments.size() == 1);
+    assert(negative.assignments[0].colorId == 0);
+    assert(negative.assignments[0].fromLegacySelector);
+
+    return 0;
+}

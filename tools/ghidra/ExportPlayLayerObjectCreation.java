@@ -91,12 +91,31 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         println("Exported GameObject color selector table at " + base);
     }
 
+    private void exportFactoryFloatConstants(Path out) throws Exception {
+        String[][] constants = {
+            {"DAT_00756200", "00756200"},
+            {"DAT_00756208", "00756208"}
+        };
+        try (BufferedWriter writer = Files.newBufferedWriter(
+                out.resolve("gameobject_factory_float_constants.csv"), StandardCharsets.UTF_8)) {
+            writer.write("symbol,address,value_decimal,value_hex\\n");
+            for (String[] item : constants) {
+                Address address = toAddr(item[1]);
+                float value = currentProgram.getMemory().getFloat(address);
+                writer.write(item[0] + "," + address + "," + value + "," +
+                    Float.toHexString(value) + "\\n");
+            }
+        }
+        println("Exported GameObject factory float constants.");
+    }
+
     @Override public void run() throws Exception {
         String[] args = getScriptArgs();
         if (args.length < 1) throw new IllegalArgumentException("Usage: <output-directory>");
         Path out = Paths.get(args[0]);
         Files.createDirectories(out);
         exportColorSelectorTable(out);
+        exportFactoryFloatConstants(out);
         Map<String,Function> targets = new LinkedHashMap<>();
         FunctionManager fm = currentProgram.getFunctionManager();
         Function init = fm.getFunctionAt(toAddr("006e5fd0"));

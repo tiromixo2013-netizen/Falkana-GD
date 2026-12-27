@@ -6,7 +6,10 @@
 using namespace falkana::gameplay;
 
 int main() {
-    const std::array<int, 8> lookup{11, 22, 0, 44, 55, 66, 77, 88};
+    const auto& lookup = kGameObjectLegacyColorSelectorLookup;
+
+    assert(kGameObjectFactoryDefaultY == 90.0F);
+    assert(kGameObjectFactoryYOffset == 0.0F);
 
     const auto normalFields = decodeGameObjectRecordCommonFields(
         parseObjectRecord("21,7,22,8").fields);
@@ -30,7 +33,7 @@ int main() {
     const auto selector = planGameObjectColorSetup(selectorFields, lookup, true, true);
     assert(selector.assignments.size() == 1);
     assert(selector.assignments[0].target == GameObjectColorTarget::detail);
-    assert(selector.assignments[0].colorId == 22);
+    assert(selector.assignments[0].colorId == 1006);
     assert(selector.assignments[0].fromLegacySelector);
 
     const auto baseFallback = planGameObjectColorSetup(

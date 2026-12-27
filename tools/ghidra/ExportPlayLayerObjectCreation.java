@@ -154,6 +154,31 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         println("Exported HSV 16-byte default aggregates.");
     }
 
+    private void exportObjectToolboxStringBlocks(Path out) throws Exception {
+        Address lower = toAddr("00fc0000");
+        Address upper = toAddr("00fe0000");
+        try (BufferedWriter manifest = Files.newBufferedWriter(
+                out.resolve("objecttoolbox_string_blocks.txt"), StandardCharsets.UTF_8)) {
+            for (MemoryBlock block : currentProgram.getMemory().getBlocks()) {
+                Address start = block.getStart();
+                Address end = block.getEnd();
+                if (end.compareTo(lower) < 0 || start.compareTo(upper) >= 0) continue;
+                Address selectedStart = start.compareTo(lower) < 0 ? lower : start;
+                Address selectedEnd = end.compareTo(upper) >= 0 ? upper.subtract(1) : end;
+                long length = selectedEnd.subtract(selectedStart) + 1;
+                manifest.write(block.getName() + " " + selectedStart + "-" + selectedEnd +
+                    " length=" + length + " initialized=" + block.isInitialized() + "\\n");
+                if (!block.isInitialized() || length <= 0 || length > 2_000_000) continue;
+                byte[] raw = new byte[(int) length];
+                currentProgram.getMemory().getBytes(selectedStart, raw);
+                String filename = "objecttoolbox_strings_" + selectedStart + ".bin";
+                Files.write(out.resolve(filename), raw);
+                manifest.write("  file=" + filename + "\\n");
+            }
+        }
+        println("Exported initialized string-data blocks used by ObjectToolbox::init.");
+    }
+
     private void exportFactoryFloatConstants(Path out) throws Exception {
         String[][] constants = {
             {"DAT_00756200", "00756200"},
@@ -181,6 +206,7 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         Files.createDirectories(out);
         exportColorSelectorTable(out);
         exportFactoryFloatConstants(out);
+        exportObjectToolboxStringBlocks(out);
         exportHSVDelimiterStrings(out);
         exportHSVDefaultAggregates(out);
         Map<String,Function> targets = new LinkedHashMap<>();

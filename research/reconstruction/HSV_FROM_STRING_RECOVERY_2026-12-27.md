@@ -40,7 +40,7 @@ The follow-up Ghidra export artifact `17983582356` confirms:
 
 Implemented `parseHSVFromString` in `include/falkana/gameplay/hsv_from_string.hpp` and `src/gameplay/hsv_from_string.cpp`, wired into `falkana_gameplay`, with regression tests for the exact `a` delimiter, five-token threshold, `atof`/`atoi` prefix behavior, interior empty tokens, trailing-empty suppression, empty input, and the zero default. The result type is a 16-byte structure (three floats followed by two booleans), matching the recovered aggregate layout while retaining non-Cocos types.
 
-The dedicated parser workflow `52129131123` completed successfully after correcting a test fixture that accidentally included the delimiter inside a test word. This is parser-level parity coverage only, not proof that all color setup or object construction is complete. The missing-field fallback string at `0x010288a0` is being exported separately before wiring HSV values into the GameObject color setup plan.
+The dedicated parser workflow `52129131123` completed successfully after correcting a test fixture that accidentally included the delimiter inside a test word. This is parser-level parity coverage only, not proof that all color setup or object construction is complete. The missing-field fallback string at `0x010288a0` was exported in workflow `52129288470`; its first byte is NUL, so the fallback is the empty string and returns the all-zero aggregate.
 ## Additional splitter edge cases confirmed from the helper body
 
 Inspection of `FUN_00683398` confirms that the delimiter is searched with `std::string::find`, and each segment is extracted with `substr`.
@@ -61,9 +61,9 @@ The engine-neutral `GameObjectColorSetupPlan` now consumes the recovered HSV par
 - Property 42 gates detail HSV; property 44 supplies its serialized string; target is the detail color object at `this + 0x440`.
 - Both branches are independent of the legacy color selector property 19. The planner was adjusted so the HSV gates still run when the selector is zero, invalid, or maps to zero.
 - If a serialized HSV field is present, the exact parser is applied; an all-zero aggregate remains inactive, matching the original compare-before-enable behavior.
-- If the gate is enabled and the color target exists but the serialized HSV field is absent, the planner records an explicit unresolved fallback request. The original binary constructs that fallback from the C-string at `0x010288a0`; its literal bytes are being exported before this path is resolved. No fallback value is invented.
+- If the gate is enabled and the color target exists but the serialized HSV field is absent, the original binary constructs a string from the C-string at `0x010288a0`. The exported string is empty (first byte NUL), so the parser returns the all-zero aggregate and the caller leaves `m_usesHSV` false. Falkana now models this exact default path as a resolved empty-string fallback.
 
-The color-setup tests now cover both independent HSV paths, zero/default inactivity, and the unresolved missing-field fallback. Validation is running in the standalone, Android ARM64, and Axmol shared-library workflows.
+The color-setup tests now cover both independent HSV paths, zero/default inactivity, and the resolved empty-string missing-field fallback. Standalone build, Clang-Tidy, and CTest all completed successfully in workflow `52130026079`; Android ARM64 core build and ELF verification succeeded in workflow `52130026157`. The combined Axmol shared-library build is running separately.
 
 
 ## Geode SDK cross-check for the color target
@@ -83,3 +83,10 @@ The Android64 `GameObject::objectFromVector` call sites recovered from the origi
 
 The pinned Broma file is available at:
 https://github.com/geode-sdk/bindings/blob/3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa/bindings/2.2081/GeometryDash.bro
+
+
+## Missing HSV field fallback confirmed by Ghidra export 17983629430
+
+The exporter read the C-string at `0x010288a0`; the exported line is empty because its first byte is NUL. In the original `GameObject::objectFromVector`, when property 43 or 44 is absent, `FUN_00e153b8` constructs the string from that address before calling `GameToolbox::hsvFromString`. Therefore the missing-field path is not an unknown non-empty default: it is the empty string, which skips splitting and returns the zero-initialized 16-byte aggregate. The caller's comparison against its `.bss` zero aggregate then leaves `m_usesHSV` disabled.
+
+The planner now resolves absent HSV fields through `parseHSVFromString(std::string_view{})`, and the regression test asserts the default-fallback target explicitly.

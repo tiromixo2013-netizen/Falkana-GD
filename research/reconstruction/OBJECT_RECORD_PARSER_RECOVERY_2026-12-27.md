@@ -235,3 +235,18 @@ The engine-neutral registration coordinator now preserves the original mutually 
 
 
 The projection also preserves property 19 as `legacyColorSelector` without assigning it a speculative public member name. The factory uses this raw value as an alternate eight-entry color-ID lookup selector; its exact lookup constants are being exported from the Android64 image before the override path is implemented.
+
+
+## Engine-neutral color assignment planner
+
+Added `GameObjectColorSetupPlan` in:
+- `include/falkana/gameplay/game_object_color_setup.hpp`
+- `src/gameplay/game_object_color_setup.cpp`
+- `tests/gameplay/game_object_color_setup_tests.cpp`
+
+The planner preserves the recovered branch semantics without constructing `GJSpriteColor`, `CCSprite`, or Axmol objects:
+- When property 19 is absent/zero, properties 21 and 22 independently set base/detail color IDs when their target exists. IDs at or below zero are skipped; IDs at/above 1101 clamp to 1101.
+- When property 19 is nonzero and in 1..8, its lookup-table value overrides the regular properties. The detail target is preferred; the base target is fallback. A zero lookup entry performs no assignment; a negative nonzero entry is written as zero.
+- A nonzero selector outside 1..8 performs no assignment and does not fall back to properties 21/22.
+
+The eight lookup values are supplied as an argument and are not guessed. The new C++ source and tests are wired into the main gameplay target and CTest. Once the Ghidra export of `DAT_00fc3680` completes, the exact binary table can be passed into this planner and verified against the original.

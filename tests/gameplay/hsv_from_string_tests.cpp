@@ -63,7 +63,7 @@ int main() {
     }
 
     {
-        const auto value = parseHSVFromString("nana0a0a0");
+        const auto value = parseHSVFromString("NANa0a0a0a0");
         assert(std::isnan(value.component0));
         assert(!isDefaultHSVFromStringResult(value));
     }

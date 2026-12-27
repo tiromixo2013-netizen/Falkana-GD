@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/export-playlayer-object-creation.yml
       - tools/ghidra/ExportPlayLayerObjectCreation.java
+      - tools/ghidra/ExportAtlasLoading.java
       - tools/ghidra/parse_objecttoolbox_frame_map.py
       - tools/ghidra/verify_objecttoolbox_atlas_frames.py
       - tools/ghidra/generate_objecttoolbox_frame_header.py
@@ -36,6 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s tools/ghidra/ExportPlayLayerObjectCreation.java
+          test -s tools/ghidra/ExportAtlasLoading.java
           test -s tools/ghidra/parse_objecttoolbox_frame_map.py
           test -s tools/ghidra/verify_objecttoolbox_atlas_frames.py
           test -s tools/ghidra/generate_objecttoolbox_frame_header.py
@@ -109,8 +111,10 @@ jobs:
             -import /tmp/ghidra-source/ELF-Analysis/libcocos2dcpp.so -overwrite \
             -analysisTimeoutPerFile 3600 \
             -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
-            -postScript ExportPlayLayerObjectCreation "$GITHUB_WORKSPACE/analysis-output/playlayer-object-creation"
+            -postScript ExportPlayLayerObjectCreation "$GITHUB_WORKSPACE/analysis-output/playlayer-object-creation" \
+            -postScript ExportAtlasLoading "$GITHUB_WORKSPACE/analysis-output/playlayer-object-creation/atlas-loading"
           test -s analysis-output/playlayer-object-creation/playlayer_object_creation_summary.csv
+          test -s analysis-output/playlayer-object-creation/atlas-loading/atlas_loading_summary.csv
           python3 tools/ghidra/parse_objecttoolbox_frame_map.py \
             --input-dir analysis-output/playlayer-object-creation \
             --output analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame.csv

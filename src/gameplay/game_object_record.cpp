@@ -88,6 +88,12 @@ GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(
     result.hasNoGlow = boolField(fields, 96);
     result.hasNoEffects = boolField(fields, 116);
     result.hasExtendedCollision = boolField(fields, 511);
+    result.baseColorId = intField(fields, 21);
+    result.detailColorId = intField(fields, 22);
+    result.baseUsesHSV = boolField(fields, 41);
+    result.detailUsesHSV = boolField(fields, 42);
+    result.baseHSV = stringField(fields, 43);
+    result.detailHSV = stringField(fields, 44);
     return result;
 }
 

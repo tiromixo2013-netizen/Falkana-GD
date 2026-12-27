@@ -45,7 +45,7 @@ int atoiLikeOriginal(std::string_view token) {
 
 } // namespace
 
-HSVFromStringResult parseHSVFromString(std::string_view serialized) noexcept {
+HSVFromStringResult parseHSVFromString(std::string_view serialized) {
     HSVFromStringResult result{};
 
     // The original routine skips splitting entirely for an empty string.
@@ -65,7 +65,7 @@ HSVFromStringResult parseHSVFromString(std::string_view serialized) noexcept {
 }
 
 bool isDefaultHSVFromStringResult(
-    const HSVFromStringResult& value) noexcept {
+    const HSVFromStringResult& value) {
     // Both default aggregates observed in the ELF are in zero-initialized
     // .bss, so their load-time value is the all-zero 16-byte aggregate.
     return value.component0 == 0.0f &&

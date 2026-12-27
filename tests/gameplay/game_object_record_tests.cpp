@@ -18,7 +18,8 @@ int main() {
         "103,1,128,1.5,129,0.75,155,12,156,13,274,4.5.6,"
         "64,1,67,0,108,9,121,1,134,1,135,0,136,1,137,1,"
         "193,1,279,1,289,1,343,4,356,1,372,1,446,2,"
-        "495,1,496,1,497,3,507,1,509,1,96,1,116,0,511,1");
+        "495,1,496,1,497,3,507,1,509,1,96,1,116,0,511,1,"
+        "21,7,22,8,41,1,42,0,43,010,20,30,44,");
     const auto decoded = decodeGameObjectRecordCommonFields(parsed.fields);
 
     assert(decoded.objectId == 915);
@@ -64,6 +65,12 @@ int main() {
     assert(decoded.hasNoGlow == true);
     assert(decoded.hasNoEffects == false);
     assert(decoded.hasExtendedCollision == true);
+    assert(decoded.baseColorId == 7);
+    assert(decoded.detailColorId == 8);
+    assert(decoded.baseUsesHSV == true);
+    assert(decoded.detailUsesHSV == false);
+    assert(decoded.baseHSV == "010");
+    assert(decoded.detailHSV == "");
 
     assert(mapSerializedObjectIdToFactoryKey(0x068) == 0x393);
     assert(mapSerializedObjectIdToFactoryKey(0x0DD) == 899);

@@ -1,5 +1,7 @@
 #include "falkana/gameplay/game_object_color_setup.hpp"
 
+#include <string_view>
+
 namespace falkana::gameplay {
 namespace {
 
@@ -23,11 +25,9 @@ GameObjectColorSetupPlan planGameObjectColorSetup(
                                const std::optional<std::string>& serialized) {
         if (!enabled || !hasTarget)
             return;
-        if (!serialized) {
-            plan.unresolvedHSVFallbacks.push_back(target);
-            return;
-        }
-        const auto parsed = parseHSVFromString(*serialized);
+        // objectFromVector constructs the fallback std::string from the
+        // empty C-string at 0x010288a0 when the property is absent.
+        const auto parsed = parseHSVFromString(serialized ? *serialized : std::string_view{});
         if (!isDefaultHSVFromStringResult(parsed))
             plan.hsvAssignments.push_back({target, parsed});
     };

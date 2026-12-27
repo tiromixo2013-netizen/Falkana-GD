@@ -25,9 +25,9 @@ static_assert(sizeof(HSVFromStringResult) == 16,
               "HSV result must preserve the original 16-byte aggregate");
 
 [[nodiscard]] HSVFromStringResult parseHSVFromString(
-    std::string_view serialized) noexcept;
+    std::string_view serialized);
 
 [[nodiscard]] bool isDefaultHSVFromStringResult(
-    const HSVFromStringResult& value) noexcept;
+    const HSVFromStringResult& value);
 
 } // namespace falkana::gameplay

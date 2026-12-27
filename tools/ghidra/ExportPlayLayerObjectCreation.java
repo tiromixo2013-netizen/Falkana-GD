@@ -97,7 +97,8 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
 
     private void exportHSVDelimiterStrings(Path out) throws Exception {
         String[][] strings = {
-            {"hsvFromString_delimiter", "0107a380"}
+            {"hsvFromString_delimiter", "0107a380"},
+            {"objectFromVector_missing_hsv_fallback", "010288a0"}
         };
         try (BufferedWriter writer = Files.newBufferedWriter(
                 out.resolve("gameobject_hsv_delimiter_strings.txt"), StandardCharsets.UTF_8)) {
@@ -119,7 +120,7 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
     private void exportHSVDefaultAggregates(Path out) throws Exception {
         String[][] constants = {
             {"hsvFromString_empty_return", "01341820"},
-            {"objectFromVector_hsv_compare_default", "01342068"}
+            {"objectFromVector_hsv_compare_default", "01342070"}
         };
         try (BufferedWriter writer = Files.newBufferedWriter(
                 out.resolve("gameobject_hsv_default_aggregates.txt"), StandardCharsets.UTF_8)) {

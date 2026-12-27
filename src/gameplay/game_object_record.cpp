@@ -85,6 +85,9 @@ GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(
     result.customColorType = intField(fields, 497);
     result.hasNoParticles = boolField(fields, 507);
     result.isDontBoostX = boolField(fields, 509);
+    result.hasNoGlow = boolField(fields, 96);
+    result.hasNoEffects = boolField(fields, 116);
+    result.hasExtendedCollision = boolField(fields, 511);
     return result;
 }
 

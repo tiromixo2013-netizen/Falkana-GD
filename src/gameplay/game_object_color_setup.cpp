@@ -44,8 +44,6 @@ GameObjectColorSetupPlan planGameObjectColorSetup(
     if (mappedColorId == 0)
         return plan;
 
-    const GameObjectColorTarget* unused = nullptr;
-    (void)unused;
     if (hasDetailColorTarget) {
         plan.assignments.push_back({
             GameObjectColorTarget::detail,

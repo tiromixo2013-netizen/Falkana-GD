@@ -42,10 +42,9 @@ bool registerPlayLayerObject(
     if (input.objectId == 0x64f) {
         state.counterObjects.push_back(input.objectHandle);
         invoke(callbacks.addObjectCounter, input.objectHandle);
-    }
-
-    if (input.classType == 0x1e || input.classType == 0x1f)
+    } else if (input.classType == 0x1e || input.classType == 0x1f) {
         state.startObjects.push_back(input.objectHandle);
+    }
 
     invoke(callbacks.resolveActiveColor,
            input.objectHandle, input.mainColorMode, true);

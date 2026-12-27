@@ -80,6 +80,7 @@ int main() {
     assert(mapSerializedObjectIdToFactoryKey(0x2A5) == 0x6C8);
     assert(mapSerializedObjectIdToFactoryKey(0x2CD) == 899);
     assert(mapSerializedObjectIdToFactoryKey(0x2CE) == 899);
+    assert(mapSerializedObjectIdToFactoryKey(0x2E7) == 899);
     assert(mapSerializedObjectIdToFactoryKey(0x3F0) == 0x50C);
     assert(mapSerializedObjectIdToFactoryKey(0x7AC) == 0x7AC);
     assert(mapSerializedObjectIdToFactoryKey(0x7DB) == 0x7AC);

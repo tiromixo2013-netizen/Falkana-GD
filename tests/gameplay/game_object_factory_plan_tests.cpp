@@ -16,11 +16,11 @@ int main() {
     assert(filtered.serializedObjectId == 915);
 
     const auto ready = planGameObjectFromRecord(
-        "1,0x68,2,12.5,3,-40,4,1,5,0,6,45,19,0,21,7,22,8,41,1,43,1a2a3a1a0a1",
+        "1,104,2,12.5,3,-40,4,1,5,0,6,45,19,0,21,7,22,8,41,1,43,1a2a3a1a0a1",
         kGameObjectLegacyColorSelectorLookup, false, true, true);
     assert(ready.status == GameObjectFactoryPlanStatus::ready);
-    assert(ready.serializedObjectId == 0); // atoi-style conversion of "0x68"
-    assert(ready.factoryKey == 0);
+    assert(ready.serializedObjectId == 104);
+    assert(ready.factoryKey == 0x393);
     assert(ready.transform.x == 12.5F);
     assert(ready.transform.y == -40.0F);
     assert(ready.transform.flipX && !ready.transform.flipY);

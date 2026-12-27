@@ -30,12 +30,12 @@ struct GameObjectHSVAssignment {
     HSVFromStringResult value{};
 };
 
-// Missing serialized HSV uses the original DAT_010288a0 fallback. Until its
-// bytes are exported, preserve that unresolved path instead of guessing.
+// Missing serialized HSV uses the empty C-string at DAT_010288a0; the parser
+// therefore returns the verified all-zero default aggregate.
 struct GameObjectColorSetupPlan {
     std::vector<GameObjectColorIdAssignment> assignments;
     std::vector<GameObjectHSVAssignment> hsvAssignments;
-    std::vector<GameObjectColorTarget> unresolvedHSVFallbacks;
+    std::vector<GameObjectColorTarget> defaultHSVFallbacks;
 };
 
 // Reconstructs the color-ID branch at the end of Android64

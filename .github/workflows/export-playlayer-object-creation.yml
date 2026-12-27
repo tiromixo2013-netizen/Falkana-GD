@@ -9,6 +9,7 @@ on:
       - tools/ghidra/ExportPlayLayerObjectCreation.java
       - tools/ghidra/parse_objecttoolbox_frame_map.py
       - tools/ghidra/verify_objecttoolbox_atlas_frames.py
+      - tools/ghidra/generate_objecttoolbox_frame_header.py
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -18,7 +19,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 jobs:
   export-object-creation:
@@ -37,6 +38,7 @@ jobs:
           test -s tools/ghidra/ExportPlayLayerObjectCreation.java
           test -s tools/ghidra/parse_objecttoolbox_frame_map.py
           test -s tools/ghidra/verify_objecttoolbox_atlas_frames.py
+          test -s tools/ghidra/generate_objecttoolbox_frame_header.py
           grep -q '006e5fd0' tools/ghidra/ExportPlayLayerObjectCreation.java
           grep -q 'preparecreateobjectsfromsetup' tools/ghidra/ExportPlayLayerObjectCreation.java
           grep -q 'hsvfromstring' tools/ghidra/ExportPlayLayerObjectCreation.java
@@ -118,6 +120,31 @@ jobs:
             --assets-dir "$assets_dir" \
             --input analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame.csv \
             --output analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame_atlas_verified.csv
+          python3 tools/ghidra/generate_objecttoolbox_frame_header.py \
+            --input analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame_atlas_verified.csv \
+            --output include/falkana/axmol/generated/objecttoolbox_frame_map.hpp
+          cat > /tmp/objecttoolbox-frame-map-smoke.cpp <<'CPP'
+          #include "falkana/axmol/generated/objecttoolbox_frame_map.hpp"
+          #include <cassert>
+          int main() {
+            using namespace falkana::axmol_adapter::generated;
+            const auto* known = findObjectToolboxFrame(85);
+            assert(known && known->frameName == "d_cogwheel_01_001.png" && known->bundledAssetVerified);
+            const auto* unresolved = findObjectToolboxFrame(4386);
+            assert(unresolved && !unresolved->bundledAssetVerified);
+            assert(findObjectToolboxFrame(-1) == nullptr);
+          }
+          CPP
+          c++ -std=c++17 -Wall -Wextra -Werror -I include /tmp/objecttoolbox-frame-map-smoke.cpp -o /tmp/objecttoolbox-frame-map-smoke
+          /tmp/objecttoolbox-frame-map-smoke
+          echo "Generated C++ frame-map header compiled and passed lookup smoke tests."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add include/falkana/axmol/generated/objecttoolbox_frame_map.hpp
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate verified ObjectToolbox Axmol frame map"
+            git push origin HEAD:toolchain/reverse-engineering-lab
+          fi
           {
             echo "# PlayLayer object-creation export"
             echo "- Source Ghidra run: $SOURCE_RUN_ID"

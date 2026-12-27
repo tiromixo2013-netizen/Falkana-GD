@@ -65,6 +65,26 @@ GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(
     result.mainColorKeyIndex = intField(fields, 155);
     result.detailColorKeyIndex = intField(fields, 156);
     result.groupParents = stringField(fields, 274);
+    result.isDontFade = boolField(fields, 64);
+    result.isDontEnter = boolField(fields, 67);
+    result.linkedGroup = intField(fields, 108);
+    result.isNoTouch = boolField(fields, 121);
+    result.isPassable = boolField(fields, 134);
+    result.isHide = boolField(fields, 135);
+    result.isNonStickX = boolField(fields, 136);
+    result.isIceBlock = boolField(fields, 137);
+    result.isGripSlope = boolField(fields, 193);
+    result.hasAreaParent = boolField(fields, 279);
+    result.isNonStickY = boolField(fields, 289);
+    result.enterChannel = intField(fields, 343);
+    result.isScaleStick = boolField(fields, 356);
+    result.hasNoAudioScale = boolField(fields, 372);
+    result.objectMaterial = intField(fields, 446);
+    result.isExtraSticky = boolField(fields, 495);
+    result.isDontBoostY = boolField(fields, 496);
+    result.customColorType = intField(fields, 497);
+    result.hasNoParticles = boolField(fields, 507);
+    result.isDontBoostX = boolField(fields, 509);
     return result;
 }
 

@@ -108,10 +108,39 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
                     int ch = value & 0xff;
                     writer.write(ch >= 32 && ch <= 126 ? Character.toString((char) ch) : String.format("\\x%02x", ch));
                 }
-                writer.write("\\n");
+                writer.write("\n");
             }
         }
         println("Exported HSV delimiter string bytes.");
+    }
+
+    private void exportHSVDefaultAggregates(Path out) throws Exception {
+        String[][] constants = {
+            {"hsvFromString_empty_return", "01341820"},
+            {"objectFromVector_hsv_compare_default", "01342068"}
+        };
+        try (BufferedWriter writer = Files.newBufferedWriter(
+                out.resolve("gameobject_hsv_default_aggregates.txt"), StandardCharsets.UTF_8)) {
+            for (String[] item : constants) {
+                Address address = toAddr(item[1]);
+                byte[] raw = new byte[16];
+                currentProgram.getMemory().getBytes(address, raw);
+                ByteBuffer bytes = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+                float a = bytes.getFloat(0);
+                float b = bytes.getFloat(4);
+                float c = bytes.getFloat(8);
+                int flags = bytes.getInt(12);
+                writer.write(item[0] + " @ " + address + "\\n");
+                writer.write("hex=");
+                for (byte value : raw) writer.write(String.format("%02x", value & 0xff));
+                writer.write("\\nfloat32[0..2]=" + a + "," + b + "," + c);
+                writer.write("\\nword3=0x" + Integer.toHexString(flags));
+                writer.write("\\nbytes12..15=" + (raw[12] & 0xff) + "," +
+                    (raw[13] & 0xff) + "," + (raw[14] & 0xff) + "," + (raw[15] & 0xff));
+                writer.write("\\n\\n");
+            }
+        }
+        println("Exported HSV 16-byte default aggregates.");
     }
 
     private void exportFactoryFloatConstants(Path out) throws Exception {

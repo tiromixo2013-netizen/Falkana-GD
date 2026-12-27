@@ -53,12 +53,12 @@ jobs:
             artifact_json=""
             for page in $(seq 1 10); do
               page_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&page=$page")"
-              artifact_json="$(printf '%s\\n%s' "$artifact_json" "$page_json")"
+              artifact_json="$(printf '%s\n%s' "$artifact_json" "$page_json")"
               page_count="$(printf '%s' "$page_json" | jq '.artifacts | length')"
               [ "$page_count" -lt 100 ] && break
             done
-            artifact_name="$(printf '%s\\n' "$artifact_json" | jq -sr '[.[] | .artifacts[]? | select(.expired == false and (.name | startswith("falkana-gd-apk-analysis-")))] | sort_by(.created_at) | last | .name // empty')"
-            run_id="$(printf '%s\\n' "$artifact_json" | jq -sr --arg name "$artifact_name" '[.[] | .artifacts[]? | select(.name == $name) | .workflow_run.id] | first // empty')"
+            artifact_name="$(printf '%s\n' "$artifact_json" | jq -sr '[.[] | .artifacts[]? | select(.expired == false and (.name | startswith("falkana-gd-apk-analysis-")))] | sort_by(.created_at) | last | .name // empty')"
+            run_id="$(printf '%s\n' "$artifact_json" | jq -sr --arg name "$artifact_name" '[.[] | .artifacts[]? | select(.name == $name) | .workflow_run.id] | first // empty')"
           fi
           [ -n "$run_id" ] && [ "$run_id" != "null" ] && [ -n "$artifact_name" ] || { echo "No unexpired source artifact found."; exit 1; }
           echo "Using source run: $run_id"

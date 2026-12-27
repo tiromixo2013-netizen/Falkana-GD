@@ -29,8 +29,8 @@ int main() {
 
     assert(serial.objects[0].objectId == 11U);
     assert(serial.objects[0].motionValid);
-    assert(std::fabs(serial.objects[0].motionUvX - 0.25f) < 0.0001f);
-    assert(std::fabs(serial.objects[0].motionPixelsX - 50.0f) < 0.0001f);
+    assert(std::fabs(serial.objects[0].motionUvX + 0.25f) < 0.0001f);
+    assert(std::fabs(serial.objects[0].motionPixelsX + 50.0f) < 0.0001f);
     assert(serial.objects[0].depthValid && serial.objects[0].linearDepth == 0.25f);
 
     assert(serial.objects[1].motionValid);

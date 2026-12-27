@@ -93,6 +93,28 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         println("Exported GameObject color selector table at " + base);
     }
 
+    private void exportHSVDelimiterStrings(Path out) throws Exception {
+        String[][] strings = {
+            {"hsvFromString_delimiter", "0107a380"},
+            {"objectFromVector_secondary_hsv_delimiter", "010288a0"}
+        };
+        try (BufferedWriter writer = Files.newBufferedWriter(
+                out.resolve("gameobject_hsv_delimiter_strings.txt"), StandardCharsets.UTF_8)) {
+            for (String[] item : strings) {
+                Address address = toAddr(item[1]);
+                writer.write(item[0] + " @ " + address + ": ");
+                for (int i = 0; i < 64; i++) {
+                    byte value = currentProgram.getMemory().getByte(address.add(i));
+                    if (value == 0) break;
+                    int ch = value & 0xff;
+                    writer.write(ch >= 32 && ch <= 126 ? Character.toString((char) ch) : String.format("\\x%02x", ch));
+                }
+                writer.write("\\n");
+            }
+        }
+        println("Exported HSV delimiter string bytes.");
+    }
+
     private void exportFactoryFloatConstants(Path out) throws Exception {
         String[][] constants = {
             {"DAT_00756200", "00756200"},
@@ -119,7 +141,7 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         Path out = Paths.get(args[0]);
         Files.createDirectories(out);
         exportColorSelectorTable(out);
-        exportFactoryFloatConstants(out);
+        exportFactoryFloatConstants(out);\n        exportHSVDelimiterStrings(out);
         Map<String,Function> targets = new LinkedHashMap<>();
         FunctionManager fm = currentProgram.getFunctionManager();
         Function init = fm.getFunctionAt(toAddr("006e5fd0"));

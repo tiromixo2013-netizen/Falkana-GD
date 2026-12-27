@@ -53,6 +53,8 @@ add_library(falkana_gameplay STATIC
   src/gameplay/play_layer_lifecycle.cpp
   # Engine-neutral parsing of serialized GD object records (2.2081)
   src/gameplay/object_record_parser.cpp
+  # Exact GameToolbox::hsvFromString tokenization and 16-byte result recovery.
+  src/gameplay/hsv_from_string.cpp
   # Typed projection of Geode-verified Geometry Dash 2.2081 object fields
   src/gameplay/game_object_record.cpp
   # Engine-neutral color-ID and HSV assignment plan from objectFromVector.
@@ -216,6 +218,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_object_record_parser_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_object_record_parser_tests COMMAND falkana_object_record_parser_tests)
 
+  add_executable(falkana_hsv_from_string_tests tests/gameplay/hsv_from_string_tests.cpp)
+  target_link_libraries(falkana_hsv_from_string_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_hsv_from_string_tests COMMAND falkana_hsv_from_string_tests)
+
   add_executable(falkana_game_object_record_tests tests/gameplay/game_object_record_tests.cpp)
   target_link_libraries(falkana_game_object_record_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_game_object_record_tests COMMAND falkana_game_object_record_tests)
@@ -273,6 +279,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_game_layer_simulation_runner_tests
       falkana_play_layer_lifecycle_tests
       falkana_object_record_parser_tests
+      falkana_hsv_from_string_tests
       falkana_game_object_record_tests
       falkana_game_object_color_setup_tests
       falkana_game_object_factory_transform_tests

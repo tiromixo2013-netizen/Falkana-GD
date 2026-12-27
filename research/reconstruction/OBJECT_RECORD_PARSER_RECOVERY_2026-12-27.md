@@ -196,3 +196,18 @@ Falkana now exposes this verified decision as `shouldCreateGameObjectRecord(fiel
 
 
 Precision note: the `PlayLayer::addObject` body calls a virtual object query at vtable offset `0x708` and compares its first float component against the layer's maximum-X field. Until that virtual method is conclusively named, Falkana calls the input `maximumXCandidate` rather than asserting it is the object's world-space position. This avoids baking an unverified interpretation into the engine-neutral API.
+
+
+## Additional direct factory-field mappings
+
+A fresh cross-check of the full Android64 `GameObject::objectFromVector` body against the Geode 2.2081 member declarations confirms three more direct property reads:
+
+| Field ID | Geode member | Evidence in factory |
+|---:|---|---|
+| 96 | `m_hasNoGlow` | Field slot `0x300 / 8`; boolean copied to the object's no-glow flag |
+| 116 | `m_hasNoEffects` | Field slot `0x3A0 / 8`; boolean copied to the object's no-effects flag |
+| 511 | `m_hasExtendedCollision` | Field slot `0xFF8 / 8`; integer parsed and narrowed to the object's boolean/short storage |
+
+These three properties have been added to the engine-neutral optional projection and regression tests. The projection continues to preserve absence separately from explicit zero.
+
+Caution: the body also reads slots 19, 26, 32, 33, 41–48, 107, 120, 126, 131–132, 139, 142, 153–154, 157, 163, 167, 169, 171, 198, and 200. Those are deliberately not assigned descriptive member names in this pass because their exact mapping or transformation is not fully established by the available direct factory reads. Properties handled later by the virtual `customObjectSetup` call are not assumed to be direct factory assignments.

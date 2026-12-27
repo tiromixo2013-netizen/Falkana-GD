@@ -57,6 +57,29 @@ GameObjectColorSetupPlan planGameObjectColorSetup(
             true
         });
     }
+    const auto appendHSV = [&](GameObjectColorTarget target,
+                               bool enabled,
+                               bool hasTarget,
+                               const std::optional<std::string>& serialized) {
+        if (!enabled || !hasTarget)
+            return;
+        if (!serialized) {
+            plan.unresolvedHSVFallbacks.push_back(target);
+            return;
+        }
+        const auto parsed = parseHSVFromString(*serialized);
+        if (!isDefaultHSVFromStringResult(parsed))
+            plan.hsvAssignments.push_back({target, parsed});
+    };
+
+    appendHSV(GameObjectColorTarget::base,
+              fields.baseUsesHSV.value_or(false),
+              hasBaseColorTarget,
+              fields.baseHSV);
+    appendHSV(GameObjectColorTarget::detail,
+              fields.detailUsesHSV.value_or(false),
+              hasDetailColorTarget,
+              fields.detailHSV);
     return plan;
 }
 

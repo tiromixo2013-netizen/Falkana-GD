@@ -67,6 +67,7 @@ int main() {
     assert(decoded.hasExtendedCollision == true);
     assert(decoded.baseColorId == 7);
     assert(decoded.detailColorId == 8);
+    assert(decoded.legacyColorSelector == 2);
     assert(decoded.baseUsesHSV == true);
     assert(decoded.detailUsesHSV == false);
     assert(decoded.baseHSV == "010");

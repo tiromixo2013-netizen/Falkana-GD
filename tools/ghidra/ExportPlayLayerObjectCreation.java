@@ -123,20 +123,28 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
                 out.resolve("gameobject_hsv_default_aggregates.txt"), StandardCharsets.UTF_8)) {
             for (String[] item : constants) {
                 Address address = toAddr(item[1]);
-                byte[] raw = new byte[16];
-                currentProgram.getMemory().getBytes(address, raw);
-                ByteBuffer bytes = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
-                float a = bytes.getFloat(0);
-                float b = bytes.getFloat(4);
-                float c = bytes.getFloat(8);
-                int flags = bytes.getInt(12);
                 writer.write(item[0] + " @ " + address + "\n");
-                writer.write("hex=");
-                for (byte value : raw) writer.write(String.format("%02x", value & 0xff));
-                writer.write("\nfloat32[0..2]=" + a + "," + b + "," + c);
-                writer.write("\nword3=0x" + Integer.toHexString(flags));
-                writer.write("\nbytes12..15=" + (raw[12] & 0xff) + "," +
-                    (raw[13] & 0xff) + "," + (raw[14] & 0xff) + "," + (raw[15] & 0xff));
+                byte[] raw = new byte[16];
+                try {
+                    currentProgram.getMemory().getBytes(address, raw);
+                    ByteBuffer bytes = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+                    float a = bytes.getFloat(0);
+                    float b = bytes.getFloat(4);
+                    float c = bytes.getFloat(8);
+                    int flags = bytes.getInt(12);
+                    writer.write("status=readable\nhex=");
+                    for (byte value : raw) writer.write(String.format("%02x", value & 0xff));
+                    writer.write("\nfloat32[0..2]=" + a + "," + b + "," + c);
+                    writer.write("\nword3=0x" + Integer.toHexString(flags));
+                    writer.write("\nbytes12..15=" + (raw[12] & 0xff) + "," +
+                        (raw[13] & 0xff) + "," + (raw[14] & 0xff) + "," + (raw[15] & 0xff));
+                } catch (MemoryAccessException ex) {
+                    MemoryBlock block = currentProgram.getMemory().getBlock(address);
+                    writer.write("status=unreadable");
+                    writer.write("\nblock=" + (block == null ? "unmapped" : block.getName()));
+                    writer.write("\ninitialized=" + (block != null && block.isInitialized()));
+                    writer.write("\nreason=" + ex.getMessage());
+                }
                 writer.write("\n\n");
             }
         }

@@ -55,7 +55,7 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
         FunctionManager fm = currentProgram.getFunctionManager();
         Listing listing = currentProgram.getListing();
         Map<String,Function> targets = new LinkedHashMap<>();
-        String[] anchors = {"006c4530", "0099ea34", "00c1baf4", "00c1a758", "00c1a718", "00c197b8", "00c34ed8", "00c0b430"};
+        String[] anchors = {"006c4530", "0099ea34", "00c1baf4", "00c1a758", "00c1a718", "00c197b8", "00c34ed8", "00c0b430", "00c0b400", "00c0b2c4", "00c041a0", "00c09110", "00c062e8", "00c0950c", "00c067cc"};
         try (BufferedWriter anchorsOut = Files.newBufferedWriter(out.resolve("atlas_anchor_functions.txt"), StandardCharsets.UTF_8)) {
             for (String a : anchors) {
                 Function f = fm.getFunctionAt(toAddr(a));
@@ -83,7 +83,7 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
                 n.contains("fullpathforfilename") || n.contains("fullpathfromrelativefile") ||
                 n.contains("getpathforfilename") || n.contains("setdefaultresourcerootpath") ||
                 n.contains("getwritablepath") || n.contains("sharedfileutils");
-            if (atlasFunction || fileResolutionFunction) add(targets, f);
+            if (atlasFunction || fileResolutionFunction) {\n                add(targets, f);\n                if (fileResolutionFunction || n.contains("setsearchresolutionsorder") || n.contains("setsearchpaths") || n.contains("addsearchresolutionsorder") || n.contains("addsearchpath")) {\n                    ReferenceIterator callers = currentProgram.getReferenceManager().getReferencesTo(f.getEntryPoint());\n                    while (callers.hasNext()) add(targets, fm.getFunctionContaining(callers.next().getFromAddress()));\n                }\n            }
         }
         List<Function> first = new ArrayList<>(targets.values());
         for (Function parent : first) {

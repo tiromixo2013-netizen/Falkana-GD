@@ -23,8 +23,8 @@ bool registerPlayLayerObject(
 
     invoke(callbacks.refreshObjectState, input.objectHandle);
 
-    if (!state.maximumGameplayX || input.worldX > *state.maximumGameplayX)
-        state.maximumGameplayX = input.worldX;
+    if (!state.maximumGameplayX || input.maximumXCandidate > *state.maximumGameplayX)
+        state.maximumGameplayX = input.maximumXCandidate;
 
     const bool registerInLookup =
         !input.isSettingsObject &&

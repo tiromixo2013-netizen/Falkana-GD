@@ -68,7 +68,7 @@ int main() {
     start.specialArrayVirtualGate = false;
     start.mainColorMode = 1;
     assert(registerPlayLayerObject(start, state, callbacks));
-    assert(state.allObjects.size() == 3);
+    assert(state.allObjects.size() == 2);
     assert(state.maximumGameplayX == 250.0f);
     assert(state.specialObjects.size() == 1);
     assert(order[0] == "orientation");

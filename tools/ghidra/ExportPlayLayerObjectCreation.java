@@ -169,7 +169,9 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         Path out = Paths.get(args[0]);
         Files.createDirectories(out);
         exportColorSelectorTable(out);
-        exportFactoryFloatConstants(out);\n        exportHSVDelimiterStrings(out);
+        exportFactoryFloatConstants(out);
+        exportHSVDelimiterStrings(out);
+        exportHSVDefaultAggregates(out);
         Map<String,Function> targets = new LinkedHashMap<>();
         FunctionManager fm = currentProgram.getFunctionManager();
         Function init = fm.getFunctionAt(toAddr("006e5fd0"));

@@ -57,6 +57,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/game_object_record.cpp
   # Engine-neutral color-ID and HSV assignment plan from objectFromVector.
   src/gameplay/game_object_color_setup.cpp
+  src/gameplay/game_object_factory_transform.cpp
   # Logical PlayLayer::addObject registration, separated from scene presentation.
   src/gameplay/play_layer_object_registration.cpp
 )
@@ -223,6 +224,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_game_object_color_setup_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_game_object_color_setup_tests COMMAND falkana_game_object_color_setup_tests)
 
+  add_executable(falkana_game_object_factory_transform_tests tests/gameplay/game_object_factory_transform_tests.cpp)
+  target_link_libraries(falkana_game_object_factory_transform_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_game_object_factory_transform_tests COMMAND falkana_game_object_factory_transform_tests)
+
   add_executable(falkana_play_layer_object_registration_tests tests/gameplay/play_layer_object_registration_tests.cpp)
   target_link_libraries(falkana_play_layer_object_registration_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_play_layer_object_registration_tests COMMAND falkana_play_layer_object_registration_tests)
@@ -270,6 +275,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_object_record_parser_tests
       falkana_game_object_record_tests
       falkana_game_object_color_setup_tests
+      falkana_game_object_factory_transform_tests
       falkana_play_layer_object_registration_tests)
     target_compile_options(${test_target} PRIVATE -UNDEBUG)
   endforeach()

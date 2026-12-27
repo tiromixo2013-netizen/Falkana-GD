@@ -90,6 +90,7 @@ GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(
     result.hasExtendedCollision = boolField(fields, 511);
     result.baseColorId = intField(fields, 21);
     result.detailColorId = intField(fields, 22);
+    result.legacyColorSelector = intField(fields, 19);
     result.baseUsesHSV = boolField(fields, 41);
     result.detailUsesHSV = boolField(fields, 42);
     result.baseHSV = stringField(fields, 43);

@@ -63,6 +63,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/game_object_factory_plan.cpp
   # Logical PlayLayer::addObject registration, separated from scene presentation.
   src/gameplay/play_layer_object_registration.cpp
+  src/gameplay/play_layer_factory_pipeline.cpp
 )
 target_include_directories(falkana_gameplay PUBLIC include)
 # The gameplay core is intended to be linked into the Android shared library.
@@ -242,6 +243,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_play_layer_object_registration_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_play_layer_object_registration_tests COMMAND falkana_play_layer_object_registration_tests)
 
+  add_executable(falkana_play_layer_factory_pipeline_tests tests/gameplay/play_layer_factory_pipeline_tests.cpp)
+  target_link_libraries(falkana_play_layer_factory_pipeline_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_play_layer_factory_pipeline_tests COMMAND falkana_play_layer_factory_pipeline_tests)
+
   # Release builds define NDEBUG; keep assert-based regression checks active.
   foreach(test_target IN ITEMS
       falkana_worker_pool_tests
@@ -288,7 +293,8 @@ if(FALKANA_BUILD_TESTS)
       falkana_game_object_color_setup_tests
       falkana_game_object_factory_transform_tests
       falkana_game_object_factory_plan_tests
-      falkana_play_layer_object_registration_tests)
+      falkana_play_layer_object_registration_tests
+      falkana_play_layer_factory_pipeline_tests)
     target_compile_options(${test_target} PRIVATE -UNDEBUG)
   endforeach()
 endif()

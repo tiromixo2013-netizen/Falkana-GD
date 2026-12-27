@@ -31,7 +31,7 @@ int main() {
 
     {
         // atof/atoi-compatible prefix parsing is retained.
-        const auto value = parseHSVFromString("2.5taila-3.25xa4.75ya-1za9suffix");
+        const auto value = parseHSVFromString("2.5xyza-3.25xyza4.75xyza-1xyza9xyz");
         assert(value.component0 == 2.5f);
         assert(value.component1 == -3.25f);
         assert(value.component2 == 4.75f);

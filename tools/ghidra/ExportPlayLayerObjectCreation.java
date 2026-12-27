@@ -67,26 +67,26 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         Address base = toAddr("00fc3680");
         try (BufferedWriter table = Files.newBufferedWriter(
                 out.resolve("gameobject_color_selector_table.csv"), StandardCharsets.UTF_8)) {
-            table.write("index,address,value_decimal,value_hex\\n");
+            table.write("index,address,value_decimal,value_hex\n");
             for (int i = 0; i < 8; i++) {
                 Address cell = base.add(i * 4L);
                 int value = currentProgram.getMemory().getInt(cell);
                 table.write(i + "," + cell + "," + value + ",0x" +
-                    Integer.toHexString(value) + "\\n");
+                    Integer.toHexString(value) + "\n");
             }
         }
         try (BufferedWriter refs = Files.newBufferedWriter(
                 out.resolve("gameobject_color_selector_table.xrefs.txt"), StandardCharsets.UTF_8)) {
             for (int i = 0; i < 8; i++) {
                 Address cell = base.add(i * 4L);
-                refs.write("CELL " + i + " @ " + cell + "\\n");
+                refs.write("CELL " + i + " @ " + cell + "\n");
                 ReferenceIterator incoming = currentProgram.getReferenceManager().getReferencesTo(cell);
                 while (incoming.hasNext()) {
                     Reference ref = incoming.next();
                     Function caller = currentProgram.getFunctionManager()
                         .getFunctionContaining(ref.getFromAddress());
                     refs.write("  " + ref.getFromAddress() + " <- " +
-                        (caller == null ? "<none>" : caller.getName()) + "\\n");
+                        (caller == null ? "<none>" : caller.getName()) + "\n");
                 }
             }
         }
@@ -100,14 +100,14 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         };
         try (BufferedWriter writer = Files.newBufferedWriter(
                 out.resolve("gameobject_factory_float_constants.csv"), StandardCharsets.UTF_8)) {
-            writer.write("symbol,address,value_decimal,value_hex\\n");
+            writer.write("symbol,address,value_decimal,value_hex\n");
             for (String[] item : constants) {
                 Address address = toAddr(item[1]);
                 byte[] raw = new byte[4];
                 currentProgram.getMemory().getBytes(address, raw);
                 float value = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).getFloat();
                 writer.write(item[0] + "," + address + "," + value + "," +
-                    Float.toHexString(value) + "\\n");
+                    Float.toHexString(value) + "\n");
             }
         }
         println("Exported GameObject factory float constants.");

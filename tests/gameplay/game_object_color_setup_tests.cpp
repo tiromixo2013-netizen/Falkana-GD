@@ -43,7 +43,8 @@ int main() {
 
     const auto zeroSelectorValue = decodeGameObjectRecordCommonFields(
         parseObjectRecord("19,3").fields);
-    assert(planGameObjectColorSetup(zeroSelectorValue, lookup, true, true)
+    const std::array<int, 8> zeroEntryLookup{1005, 1006, 0, 2, 1007, 3, 4, 1003};
+    assert(planGameObjectColorSetup(zeroSelectorValue, zeroEntryLookup, true, true)
                .assignments.empty());
 
     const auto invalidSelector = decodeGameObjectRecordCommonFields(

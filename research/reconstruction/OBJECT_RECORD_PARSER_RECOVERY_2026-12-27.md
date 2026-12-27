@@ -232,3 +232,6 @@ The projection deliberately does not perform the color-ID override table used wh
 ## PlayLayer::addObject branch-order correction
 
 The engine-neutral registration coordinator now preserves the original mutually exclusive collection branch: object ID `0x64F` is registered as an object counter; only the `else` branch checks class types `0x1E` and `0x1F` for the start-position collection. The previous coordinator used two independent checks, which could theoretically place an object in both collections. A regression case now covers the start-position branch separately.
+
+
+The projection also preserves property 19 as `legacyColorSelector` without assigning it a speculative public member name. The factory uses this raw value as an alternate eight-entry color-ID lookup selector; its exact lookup constants are being exported from the Android64 image before the override path is implemented.

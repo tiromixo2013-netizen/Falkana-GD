@@ -79,27 +79,48 @@ texture objects and attaches them to gameplay layers. This function does not its
 register those six plist files; it consumes texture objects for batch nodes. The earlier
 loading phase is responsible for frame-cache registration.
 
+
+## Resource resolution findings (expanded export, run 52177368524)
+
+The second Ghidra export recovered the core CCFileUtils resolution functions:
+
+- fullPathForFilename at 0x00c06f2c.
+- getPathForFilename at 0x00c05278.
+- setSearchPaths at 0x00c062e8.
+- addSearchPath at 0x00c067cc.
+- setSearchResolutionsOrder at 0x00c09110.
+- addSearchResolutionsOrder at 0x00c0950c.
+- Android isFileExist at 0x00c0b2c4.
+
+Observed behavior:
+
+1. fullPathForFilename first checks absolute/existing paths and consults a cached full-path map before searching.
+2. Search consults both the search-path vector and resolution-order vector. It reads CCDirector::getContentScaleFactor() and selects among three resolution branches at thresholds 2.0 and 4.0. Resolution selection is therefore scale-factor dependent; a logical PNG name is not guaranteed to map to one fixed physical file.
+3. setSearchPaths clears and rebuilds the search-path vector, normalizes directory separators by ensuring a trailing slash, and inserts the default resource root at the front if it is not already present.
+4. addSearchPath normalizes a path similarly and appends it after the default root unless already present.
+5. setSearchResolutionsOrder clears its resolution-to-search-path map, normalizes entries with a trailing slash, and stores the supplied order. It also ensures an empty-string resolution entry exists as a fallback. addSearchResolutionsOrder appends an entry.
+6. The CCFileUtils constructor initializes its search-path and resolution-order containers empty. The exported call graph has not yet identified the startup caller that supplies the actual resolution order and custom search paths.
+7. Android isFileExist checks absolute paths with the filesystem. Relative paths are prefixed with the Android resource root and tested against the APK ZIP archive opened at getApkPath() + assets/.
+
+Important limit: the scale-factor branches are proven, but the actual runtime values passed to setSearchResolutionsOrder, resource-root initialization, and concrete suffix strings selected by those branches have not yet been tied to their startup caller. Do not claim a specific -hd/SD naming convention or hard-code resource priority until that caller and its data are exported.
+
+## Next extraction target
+
+Trace callers of setSearchResolutionsOrder, setSearchPaths, addSearchResolutionsOrder, and addSearchPath beyond the currently exported direct-call neighborhood. Export app/delegate startup and Android file-utils initialization paths, plus data/string constants used by the scale-factor branches. Then implement the Axmol resolver from the recovered ordered lists and validate it against the APK ZIP contents.
+
 ## What is not yet proven
 
-- HD/SD or device-specific resource selection order. `CCTextureCache::addImage`
-  delegates filename resolution to `CCFileUtils`; the export did not yet recover the
-  concrete search-path and resolution-order setup. Do not hard-code `-hd`/SD suffix rules.
-- The exact resolved on-disk path for each logical resource name.
+- The startup caller and actual argument values used to populate search paths and resolution order.
+- The concrete suffix strings selected by the 1x/2x/4x content-scale branches and the exact resolved physical path for each logical resource name.
 - Whether every listed resource exists in the selected APK/resource package variant.
 - A runtime-equivalent Axmol implementation or visual validation on the M14/A05.
 
 ## Axmol porting constraints
 
-1. Keep the phase machine and its ordering/timing separate from the Axmol frame-cache
-   adapter; preserve the delayed phase progression until the original scheduling semantics
-   are recovered and tested.
-2. Implement a resource resolver that matches the original `CCFileUtils` behavior only
-   after its search-path/resolution-order setup is recovered.
-3. Register frames from the plist metadata, including `metadata.textureFileName` and the
-   fallback-to-`.png` rule; do not infer atlas texture names solely from the frame map.
-4. Keep `Robot_AnimDesc.plist` on a separate animation-descriptor pipeline; it is not an
-   ordinary SpriteFrameCache atlas.
-5. Build gameplay batch-node equivalents using the six explicit texture inputs, but do not
-   recreate Cocos batch-node semantics by retaining Cocos types or ABI wrappers.
-6. Add tests for phase order, duplicate plist registration, missing texture, metadata texture
-   override, fallback filename derivation, and gameplay texture-to-batch associations.
+1. Keep the phase machine and its ordering/timing separate from the Axmol frame-cache adapter; preserve delayed phase progression until the original scheduling semantics are recovered and tested.
+2. Implement a resource resolver only after startup search-path and resolution-order values are recovered.
+3. Respect scale-factor-dependent 1x/2x/4x branches and ordered resolution fallback; do not guess suffixes.
+4. Register frames from plist metadata, including metadata.textureFileName and fallback-to-.png behavior.
+5. Keep Robot_AnimDesc.plist on a separate animation-descriptor pipeline.
+6. Build gameplay batch-node equivalents using the six explicit texture inputs, without retaining Cocos types or ABI wrappers.
+7. Test phase order, duplicate plist registration, missing texture, metadata texture override, fallback filename derivation, resolution-order fallback, and gameplay texture-to-batch associations.

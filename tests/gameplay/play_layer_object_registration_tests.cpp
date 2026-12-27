@@ -75,6 +75,17 @@ int main() {
     assert(order[2] == "unindexed");
     assert(order[3] == "groups");
 
+    order.clear();
+    PlayLayerObjectRegistrationInput startPosition;
+    startPosition.objectHandle = 303;
+    startPosition.objectId = 31;
+    startPosition.classType = 0x1e;
+    startPosition.maximumXCandidate = 300.0f;
+    assert(registerPlayLayerObject(startPosition, state, callbacks));
+    assert(state.startObjects == std::vector<std::uint64_t>{303});
+    assert(state.counterObjects.size() == 1);
+    assert(state.maximumGameplayX == 300.0f);
+
     PlayLayerObjectRegistrationInput invalid;
     assert(!registerPlayLayerObject(invalid, state, callbacks));
     assert(state.allObjects.size() == 2);

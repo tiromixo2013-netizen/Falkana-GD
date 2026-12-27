@@ -61,11 +61,42 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         println("OBJECT-CREATION EXPORT " + fn.getEntryPoint() + " " + fn.getName() + " " + status);
     }
 
+    private void exportColorSelectorTable(Path out) throws Exception {
+        Address base = toAddr("00fc3680");
+        try (BufferedWriter table = Files.newBufferedWriter(
+                out.resolve("gameobject_color_selector_table.csv"), StandardCharsets.UTF_8)) {
+            table.write("index,address,value_decimal,value_hex\\n");
+            for (int i = 0; i < 8; i++) {
+                Address cell = base.add(i * 4L);
+                int value = currentProgram.getMemory().getInt(cell);
+                table.write(i + "," + cell + "," + value + ",0x" +
+                    Integer.toHexString(value) + "\\n");
+            }
+        }
+        try (BufferedWriter refs = Files.newBufferedWriter(
+                out.resolve("gameobject_color_selector_table.xrefs.txt"), StandardCharsets.UTF_8)) {
+            for (int i = 0; i < 8; i++) {
+                Address cell = base.add(i * 4L);
+                refs.write("CELL " + i + " @ " + cell + "\\n");
+                ReferenceIterator incoming = currentProgram.getReferenceManager().getReferencesTo(cell);
+                while (incoming.hasNext()) {
+                    Reference ref = incoming.next();
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    refs.write("  " + ref.getFromAddress() + " <- " +
+                        (caller == null ? "<none>" : caller.getName()) + "\\n");
+                }
+            }
+        }
+        println("Exported GameObject color selector table at " + base);
+    }
+
     @Override public void run() throws Exception {
         String[] args = getScriptArgs();
         if (args.length < 1) throw new IllegalArgumentException("Usage: <output-directory>");
         Path out = Paths.get(args[0]);
         Files.createDirectories(out);
+        exportColorSelectorTable(out);
         Map<String,Function> targets = new LinkedHashMap<>();
         FunctionManager fm = currentProgram.getFunctionManager();
         Function init = fm.getFunctionAt(toAddr("006e5fd0"));

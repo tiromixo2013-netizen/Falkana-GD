@@ -253,3 +253,23 @@ The eight lookup values are supplied as an argument and are not guessed. The new
 
 
 A final branch-by-branch check caught one omitted remap in the first C++ table: serialized ID `0x2E7` also maps to factory key `899` in the original Android64 body. The mapping and regression test now include `0x2E7`; the original serialized ID remains separately available in the decoded record for post-factory special handling.
+
+
+## Exact GameObject factory constants exported from Android64
+
+A fresh Ghidra export (workflow run `52031529833`, artifact `17945225905`) recovered the eight 32-bit values at `0x00FC3680`, in selector order 1..8:
+
+| Selector | Lookup value |
+|---:|---:|
+| 1 | 1005 |
+| 2 | 1006 |
+| 3 | 1 |
+| 4 | 2 |
+| 5 | 1007 |
+| 6 | 3 |
+| 7 | 4 |
+| 8 | 1003 |
+
+The values are now recorded as `kGameObjectLegacyColorSelectorLookup` in the engine-neutral factory color setup header, and the regression test uses the extracted table rather than synthetic values. The same export recovered `DAT_00756200 = 90.0f` and `DAT_00756208 = 0.0f`. In `GameObject::objectFromVector`, the first constant is the fallback for the second serialized position component when that field is absent; the second is added to a present second-component value. These constants are exposed as `kGameObjectFactoryDefaultY` and `kGameObjectFactoryYOffset`; the typed record projection still preserves field absence and does not silently apply factory defaults.
+
+The first export exposed a formatting defect: the two new CSV files contained literal backslash-n sequences. The Ghidra exporter has been corrected to write real line endings. The underlying values above were also independently verified from the exported assembly and decompiled factory body, not inferred from the malformed CSV layout.

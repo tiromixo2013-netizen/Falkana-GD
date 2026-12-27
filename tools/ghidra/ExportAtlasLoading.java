@@ -14,6 +14,21 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
     private void add(Map<String,Function> out, Function f) {
         if (f != null) out.put(f.getEntryPoint().toString(), f);
     }
+    private String dumpBytes(String address, int count) throws Exception {
+        Address start = toAddr(address);
+        byte[] bytes = new byte[count];
+        int read = getBytes(start, bytes);
+        StringBuilder out = new StringBuilder();
+        out.append("0x").append(address).append(" read=").append(read).append("\\nHEX ");
+        for (int i = 0; i < read; i++) out.append(String.format("%02x ", bytes[i] & 0xff));
+        out.append("\\nASCII ");
+        for (int i = 0; i < read; i++) {
+            int b = bytes[i] & 0xff;
+            if (b == 0) break;
+            out.append(b >= 32 && b <= 126 ? (char)b : '.');
+        }
+        return out.append("\\n").toString();
+    }
     private void export(Function f, DecompInterface d, Path out, Listing listing, BufferedWriter summary) throws Exception {
         String stem = "0x" + f.getEntryPoint() + "_" + safe(f.getName());
         DecompileResults r = d.decompileFunction(f, 120, monitor);
@@ -102,6 +117,11 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
                 }
             }
         }
+        StringBuilder constants = new StringBuilder();
+        for (String a : new String[] {"01019c98", "01019ca0", "0102a0a8", "010288a0"}) {
+            constants.append(dumpBytes(a, 64));
+        }
+        Files.write(out.resolve("resource_resolution_constants.txt"), constants.toString().getBytes(StandardCharsets.UTF_8));
         DecompInterface d = new DecompInterface(); d.openProgram(currentProgram);
         try (BufferedWriter summary = Files.newBufferedWriter(out.resolve("atlas_loading_summary.csv"), StandardCharsets.UTF_8)) {
             summary.write("entry,name,namespace,body_bytes,decompile_status\n");

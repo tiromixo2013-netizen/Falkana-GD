@@ -40,6 +40,7 @@ set_target_properties(falkana_gameplay PROPERTIES
 add_library(falkana SHARED
   src/android/jni_bridge.cpp
   src/axmol/adapter.cpp
+  src/axmol/game_object_visual_factory.cpp
 )
 target_compile_features(falkana PRIVATE cxx_std_17)
 target_link_libraries(falkana PRIVATE falkana_gameplay axmol cpp_android_spec android log)

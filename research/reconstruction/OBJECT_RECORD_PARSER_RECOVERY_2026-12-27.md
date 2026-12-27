@@ -154,3 +154,35 @@ A second pass over the Android64 `GameObject::objectFromVector` body mapped furt
 The typed projection retains these as optional values and does not apply constructor defaults. Narrowing/range validation remains a factory-stage responsibility; this projection is descriptive data only. Field 33 is still intentionally unnamed because the decompiled body routes it through a virtual setter and the exact serialized semantic is not yet proven. Fields 32 and 511 are also excluded from this pass rather than guessed.
 
 The engine-neutral projection and regression test now include these additional properties. This is still not the complete 600-key object factory and does not yet implement sprite creation, object-specific subclasses, glow/color sprites, particle setup, or PlayLayer registration.
+
+
+## PlayLayer::addObject logical registration recovery
+
+The existing Ghidra export for `PlayLayer::addObject` at Android64 address `0x006CC428` was reviewed. Its stable gameplay bookkeeping was separated from scene/presentation work:
+
+1. Reject a null object.
+2. For class type `0x19`, determine slope direction; otherwise update oriented-object state.
+3. Refresh object state and update the layer's maximum gameplay X from the object's world-space position.
+4. Register the object in the base lookup unless it is a settings object and the original class-type-`0x14` gate excludes it. Object ID `0x80F` is an explicit exception to that class-type gate. The excluded path marks the object's internal index as `-1`.
+5. Append to the layer's all-object collection and register group membership.
+6. Object ID `0x64F` is also registered as an object counter.
+7. Class types `0x1E` and `0x1F` are appended to the start-position collection.
+8. Resolve the active main color; resolve the secondary color only when the object reports a secondary color.
+9. Apply the special-object-array gate represented by the original object flags and virtual predicate.
+10. Clear the run-mode object flag when the layer's corresponding mode is active.
+11. Process generated presentation helpers (portal backs/fronts, guide art and related scene nodes) outside the logical registry.
+12. A speed object is added to the speed-object collection only when its speed-registration flag is set; its speed modifier is updated first.
+
+Implemented engine-neutral coordinator:
+- `include/falkana/gameplay/play_layer_object_registration.hpp`
+- `src/gameplay/play_layer_object_registration.cpp`
+- `tests/gameplay/play_layer_object_registration_tests.cpp`
+
+The coordinator stores opaque numeric handles in standard C++ vectors, not `CCArray`, Cocos objects, or Axmol nodes. Callback seams preserve the observed ordering for operations whose full object semantics or presentation implementation still need reconstruction. The portal/guide-art branch is intentionally delegated; it is not falsely represented as completed game logic. The source and test are wired into the main gameplay CMake target.
+
+Validation status at report update:
+- Expanded typed GameObject property workflow: passed (run `52028689200`).
+- Full gameplay C++ Clang-Tidy/build/CTest workflow: still running (run `52028690089`).
+- Do not treat the new PlayLayer registration test as CI-verified until that full run completes.
+
+This registration coordinator is a first logical split of `PlayLayer::addObject`, not full parity. Remaining work includes recovering exact predicates feeding the callback inputs, all special object branches, object-specific factories, and Axmol presentation attachment.

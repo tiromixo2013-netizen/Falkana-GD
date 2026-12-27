@@ -95,8 +95,7 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
 
     private void exportHSVDelimiterStrings(Path out) throws Exception {
         String[][] strings = {
-            {"hsvFromString_delimiter", "0107a380"},
-            {"objectFromVector_secondary_hsv_delimiter", "010288a0"}
+            {"hsvFromString_delimiter", "0107a380"}
         };
         try (BufferedWriter writer = Files.newBufferedWriter(
                 out.resolve("gameobject_hsv_delimiter_strings.txt"), StandardCharsets.UTF_8)) {

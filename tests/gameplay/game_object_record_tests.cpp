@@ -15,7 +15,10 @@ int main() {
     const auto parsed = parseObjectRecord(
         "1,915,2,120.5,3,-44,4,1,5,0,6,90,"
         "20,7,24,2,25,-3,34,1,57,1.2.3,61,8,"
-        "103,1,128,1.5,129,0.75,155,12,156,13,274,4.5.6");
+        "103,1,128,1.5,129,0.75,155,12,156,13,274,4.5.6,"
+        "64,1,67,0,108,9,121,1,134,1,135,0,136,1,137,1,"
+        "193,1,279,1,289,1,343,4,356,1,372,1,446,2,"
+        "495,1,496,1,497,3,507,1,509,1");
     const auto decoded = decodeGameObjectRecordCommonFields(parsed.fields);
 
     assert(decoded.objectId == 915);
@@ -36,6 +39,26 @@ int main() {
     assert(decoded.mainColorKeyIndex == 12);
     assert(decoded.detailColorKeyIndex == 13);
     assert(decoded.groupParents == "4.5.6");
+    assert(decoded.isDontFade == true);
+    assert(decoded.isDontEnter == false);
+    assert(decoded.linkedGroup == 9);
+    assert(decoded.isNoTouch == true);
+    assert(decoded.isPassable == true);
+    assert(decoded.isHide == false);
+    assert(decoded.isNonStickX == true);
+    assert(decoded.isIceBlock == true);
+    assert(decoded.isGripSlope == true);
+    assert(decoded.hasAreaParent == true);
+    assert(decoded.isNonStickY == true);
+    assert(decoded.enterChannel == 4);
+    assert(decoded.isScaleStick == true);
+    assert(decoded.hasNoAudioScale == true);
+    assert(decoded.objectMaterial == 2);
+    assert(decoded.isExtraSticky == true);
+    assert(decoded.isDontBoostY == true);
+    assert(decoded.customColorType == 3);
+    assert(decoded.hasNoParticles == true);
+    assert(decoded.isDontBoostX == true);
 
     assert(mapSerializedObjectIdToFactoryKey(0x068) == 0x393);
     assert(mapSerializedObjectIdToFactoryKey(0x0DD) == 899);

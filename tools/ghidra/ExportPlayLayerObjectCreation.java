@@ -7,6 +7,8 @@ import ghidra.program.model.listing.*;
 import ghidra.program.model.symbol.*;
 import java.io.BufferedWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.*;
 import java.util.*;
 
@@ -101,7 +103,9 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
             writer.write("symbol,address,value_decimal,value_hex\\n");
             for (String[] item : constants) {
                 Address address = toAddr(item[1]);
-                float value = currentProgram.getMemory().getFloat(address);
+                byte[] raw = new byte[4];
+                currentProgram.getMemory().getBytes(address, raw);
+                float value = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).getFloat();
                 writer.write(item[0] + "," + address + "," + value + "," +
                     Float.toHexString(value) + "\\n");
             }

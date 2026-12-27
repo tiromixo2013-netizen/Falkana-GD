@@ -29,8 +29,7 @@ int main() {
     input.objectHandle = 101;
     input.objectId = 0x64f;
     input.classType = 0x19;
-    input.worldX = 250.0f;
-    input.worldY = 16.0f;
+    input.maximumXCandidate = 250.0f;
     input.hasSecondaryColor = true;
     input.mainColorMode = 2;
     input.secondaryColorMode = 3;
@@ -60,7 +59,7 @@ int main() {
     start.objectHandle = 202;
     start.objectId = 0x80f;
     start.classType = 0x14;
-    start.worldX = 180.0f;
+    start.maximumXCandidate = 180.0f;
     start.isSettingsObject = true;
     start.classType14SpecialCondition = false;
     start.specialArrayEnabled = true;

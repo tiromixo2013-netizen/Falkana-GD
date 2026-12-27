@@ -211,3 +211,19 @@ A fresh cross-check of the full Android64 `GameObject::objectFromVector` body ag
 These three properties have been added to the engine-neutral optional projection and regression tests. The projection continues to preserve absence separately from explicit zero.
 
 Caution: the body also reads slots 19, 26, 32, 33, 41–48, 107, 120, 126, 131–132, 139, 142, 153–154, 157, 163, 167, 169, 171, 198, and 200. Those are deliberately not assigned descriptive member names in this pass because their exact mapping or transformation is not fully established by the available direct factory reads. Properties handled later by the virtual `customObjectSetup` call are not assumed to be direct factory assignments.
+
+
+## GameObject color / HSV inputs
+
+The factory body directly reads serialized fields 21–22 and 41–44. Geode 2.2081 declares `GameObject::m_baseColor` and `m_detailColor` as `GJSpriteColor*`; the `GJSpriteColor` definition identifies `m_colorID`, `m_hsv`, and `m_usesHSV`. The Android64 factory:
+- Reads property 21 and property 22 as integer color IDs, clamps them to the supported upper bound 1100, and writes the IDs into the corresponding `GJSpriteColor::m_colorID` values when the normal color path is used.
+- Uses property 41 as the base-HSV gate and property 43 as the base HSV string.
+- Uses property 42 as the detail-HSV gate and property 44 as the detail HSV string.
+- Parses the HSV strings with the game's `GameToolbox::hsvFromString` helper; non-default parsed values are applied to the relevant color object.
+
+The typed projection now preserves:
+- `baseColorId` / `detailColorId` (serialized color IDs, not pointers)
+- `baseUsesHSV` / `detailUsesHSV`
+- `baseHSV` / `detailHSV` (raw serialized strings, including explicit empty values)
+
+The projection deliberately does not perform the color-ID override table used when property 19 is nonzero; the selector's semantic name and exact target-side color routing still need to be reconstructed. The factory stage must apply the original selector precedence, ID clamping, HSV parsing, and `GJSpriteColor` state construction. No Cocos color objects are introduced into Falkana's engine-neutral model.

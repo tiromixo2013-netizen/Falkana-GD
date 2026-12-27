@@ -29,6 +29,26 @@ struct GameObjectRecordCommonFields {
     std::optional<std::string> groupParents;      // property 274
     std::optional<int> mainColorKeyIndex;        // property 155
     std::optional<int> detailColorKeyIndex;      // property 156
+    std::optional<bool> isDontFade;               // property 64
+    std::optional<bool> isDontEnter;              // property 67
+    std::optional<int> linkedGroup;                // property 108
+    std::optional<bool> isNoTouch;                 // property 121
+    std::optional<bool> isPassable;                // property 134
+    std::optional<bool> isHide;                    // property 135
+    std::optional<bool> isNonStickX;               // property 136
+    std::optional<bool> isIceBlock;                // property 137
+    std::optional<bool> isGripSlope;               // property 193
+    std::optional<bool> hasAreaParent;             // property 279
+    std::optional<bool> isNonStickY;               // property 289
+    std::optional<int> enterChannel;               // property 343
+    std::optional<bool> isScaleStick;              // property 356
+    std::optional<bool> hasNoAudioScale;           // property 372
+    std::optional<int> objectMaterial;             // property 446
+    std::optional<bool> isExtraSticky;              // property 495
+    std::optional<bool> isDontBoostY;               // property 496
+    std::optional<int> customColorType;             // property 497
+    std::optional<bool> hasNoParticles;             // property 507
+    std::optional<bool> isDontBoostX;               // property 509
 };
 
 [[nodiscard]] GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(

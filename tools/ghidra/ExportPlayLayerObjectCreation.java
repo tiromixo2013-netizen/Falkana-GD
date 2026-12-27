@@ -132,7 +132,8 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
             String n = f.getName().toLowerCase(Locale.ROOT).replace("_", "");
             if (n.contains("preparecreateobjectsfromsetup") ||
                 n.contains("processcreateobjectsfromsetup") ||
-                n.contains("createobjectsfromsetup")) add(targets, f);
+                n.contains("createobjectsfromsetup") ||
+                n.contains("hsvfromstring")) add(targets, f);
         }
 
         // Include every direct callee of PlayLayer::init. The call inventory lets us

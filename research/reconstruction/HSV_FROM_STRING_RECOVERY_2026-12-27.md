@@ -33,3 +33,15 @@ The engine-neutral C++ representation should be three floats and two booleans. K
 The exact delimiter bytes at `0x0107A380` and the 16-byte default aggregate referenced by the caller still need exporting before regression fixtures are written. The follow-up exporter reads the verified delimiter address; workflow run `52117975712` is in progress.
 
 No parser implementation or parity claim is made until those bytes are confirmed.
+
+
+## Additional splitter edge cases confirmed from the helper body
+
+Inspection of `FUN_00683398` confirms that the delimiter is searched with `std::string::find`, and each segment is extracted with `substr`.
+
+- Empty segments between delimiters are appended when their start position is still before the input length (for example, consecutive delimiters).
+- A final empty segment after a trailing delimiter is not appended: when the next start position equals the string length, the helper's condition suppresses it.
+- The helper uses the caller-provided delimiter string and its full `strlen`, not a single hard-coded character.
+- The HSV parser's threshold is based on vector storage size: five entries occupy 40 bytes, and the check is strictly greater than `0x27`.
+
+These edge cases must be covered in parser tests once the actual delimiter bytes are confirmed.

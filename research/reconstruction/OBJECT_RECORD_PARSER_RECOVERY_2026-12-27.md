@@ -273,3 +273,17 @@ A fresh Ghidra export (workflow run `52031529833`, artifact `17945225905`) recov
 The values are now recorded as `kGameObjectLegacyColorSelectorLookup` in the engine-neutral factory color setup header, and the regression test uses the extracted table rather than synthetic values. The same export recovered `DAT_00756200 = 90.0f` and `DAT_00756208 = 0.0f`. In `GameObject::objectFromVector`, the first constant is the fallback for the second serialized position component when that field is absent; the second is added to a present second-component value. These constants are exposed as `kGameObjectFactoryDefaultY` and `kGameObjectFactoryYOffset`; the typed record projection still preserves field absence and does not silently apply factory defaults.
 
 The first export exposed a formatting defect: the two new CSV files contained literal backslash-n sequences. The Ghidra exporter has been corrected to write real line endings. The underlying values above were also independently verified from the exported assembly and decompiled factory body, not inferred from the malformed CSV layout.
+
+
+## Factory placement defaults and NaN handling
+
+The Android64 `GameObject::objectFromVector` body at `0x00754DB0` confirms the placement branch:
+
+- Serialized field 2 supplies X; when absent, X starts at 0.
+- Serialized field 3 supplies Y plus `DAT_00756208`; when absent, Y uses `DAT_00756200`.
+- The recovered constants are `DAT_00756200 = 90.0f` and `DAT_00756208 = 0.0f`.
+- NaN X or Y values are normalized to 0 before the virtual position setter is called.
+- Serialized fields 4 and 5 are parsed as booleans for the two flip flags; absent fields produce false.
+- Serialized field 6 supplies rotation; absent rotation begins at 0. The later free-rotation quantization and special-object branches remain separate factory behavior and are not folded into this placement resolver.
+
+Implemented as engine-neutral data in `game_object_factory_transform.hpp/.cpp` with tests for absent defaults, explicit negative/zero coordinates, flips, rotation, and NaN sanitization. No Cocos/Axmol type or scene object is constructed by this module.

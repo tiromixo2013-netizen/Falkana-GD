@@ -143,6 +143,7 @@ jobs:
           git add include/falkana/axmol/generated/objecttoolbox_frame_map.hpp
           if ! git diff --cached --quiet; then
             git commit -m "Generate verified ObjectToolbox Axmol frame map"
+            git pull --rebase origin toolchain/reverse-engineering-lab
             git push origin HEAD:toolchain/reverse-engineering-lab
           fi
           {

@@ -55,7 +55,7 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
         FunctionManager fm = currentProgram.getFunctionManager();
         Listing listing = currentProgram.getListing();
         Map<String,Function> targets = new LinkedHashMap<>();
-        String[] anchors = {"006c4564", "0099ea34", "00c1bc3c", "00c1bd8c", "00c1a780"};
+        String[] anchors = {"006c4530", "0099ea34", "00c1baf4", "00c1a758", "00c1a718", "00c197b8", "00c34ed8", "00c0b430"};
         try (BufferedWriter anchorsOut = Files.newBufferedWriter(out.resolve("atlas_anchor_functions.txt"), StandardCharsets.UTF_8)) {
             for (String a : anchors) {
                 Function f = fm.getFunctionAt(toAddr(a));
@@ -75,9 +75,15 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
             Function f = all.next();
             String n = f.getName().toLowerCase(Locale.ROOT).replace("_", "");
             String ns = f.getParentNamespace().getName(true).toLowerCase(Locale.ROOT);
-            if (n.contains("loadassets") || n.contains("setupLayers".toLowerCase(Locale.ROOT)) ||
+            boolean atlasFunction = n.contains("loadassets") || n.contains("setuplayers") ||
                 n.contains("addspriteframeswithfile") || n.contains("loadatlas") ||
-                ns.contains("spriteframecache")) add(targets, f);
+                ns.contains("spriteframecache");
+            boolean fileResolutionFunction = ns.contains("fileutils") ||
+                n.contains("searchpaths") || n.contains("searchresolutions") ||
+                n.contains("fullpathforfilename") || n.contains("fullpathfromrelativefile") ||
+                n.contains("getpathforfilename") || n.contains("setdefaultresourcerootpath") ||
+                n.contains("getwritablepath") || n.contains("sharedfileutils");
+            if (atlasFunction || fileResolutionFunction) add(targets, f);
         }
         List<Function> first = new ArrayList<>(targets.values());
         for (Function parent : first) {
@@ -96,8 +102,8 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
             for (Function f : targets.values()) { monitor.checkCancelled(); export(f, d, out, listing, summary); }
         } finally { d.dispose(); }
         Files.write(out.resolve("README.txt"), ("Atlas/resource-loading export from " + currentProgram.getName() +
-            "\nAnchors: GameManager::loadAssets (0x006c4564), GJBaseGameLayer::setupLayers (0x0099ea34), and SpriteFrameCache registration routines. " +
-            "\nIncludes callers of atlas registration methods and one direct-call expansion for resource setup.\n").getBytes(StandardCharsets.UTF_8));
+            "\nAnchors: LoadingLayer::loadAssets (0x006c4530), GJBaseGameLayer::setupLayers (0x0099ea34), SpriteFrameCache, TextureCache, and CCFileUtils resource-resolution paths." +
+            "\nIncludes callers of atlas registration methods, direct callees, and file search/resolution methods for HD/SD behavior recovery.\n").getBytes(StandardCharsets.UTF_8));
         println("Atlas loading export complete: " + targets.size() + " functions.");
     }
 }

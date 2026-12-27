@@ -193,10 +193,13 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
         while (all.hasNext()) {
             Function f = all.next();
             String n = f.getName().toLowerCase(Locale.ROOT).replace("_", "");
+            String namespace = f.getParentNamespace().getName(true).toLowerCase(Locale.ROOT);
             if (n.contains("preparecreateobjectsfromsetup") ||
                 n.contains("processcreateobjectsfromsetup") ||
                 n.contains("createobjectsfromsetup") ||
-                n.contains("hsvfromstring")) add(targets, f);
+                n.contains("hsvfromstring") ||
+                n.contains("intkeytoframe") ||
+                namespace.contains("objecttoolbox")) add(targets, f);
         }
 
         // Include every direct callee of PlayLayer::init. The call inventory lets us
@@ -246,6 +249,7 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
             "\nPlayLayer init: " + init.getEntryPoint() + " " + init.getName() +
             "\nExported functions: " + count +
             "\nTargets include matching object-creation symbols and direct init callees, plus one direct-call expansion from matching symbols. " +
+            "ObjectToolbox namespace methods and intKeyToFrame are included with one direct-call expansion to recover factory-key-to-frame lookup behavior. " +
             "Stripped FUN_* names are retained for manual body/xref classification.\n").getBytes(StandardCharsets.UTF_8));
         println("PlayLayer object creation export complete: " + count + " functions.");
     }

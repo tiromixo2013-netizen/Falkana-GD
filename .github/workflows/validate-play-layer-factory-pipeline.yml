@@ -1,0 +1,33 @@
+name: Validate PlayLayer factory pipeline
+
+on:
+  push:
+    branches: [toolchain/reverse-engineering-lab]
+    paths:
+      - 'include/falkana/gameplay/play_layer_factory_pipeline.hpp'
+      - 'src/gameplay/play_layer_factory_pipeline.cpp'
+      - 'tests/gameplay/play_layer_factory_pipeline_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/validate-play-layer-factory-pipeline.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+      - name: Configure SHA-256 repository format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Install C++ tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang clang-tidy
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DFALKANA_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

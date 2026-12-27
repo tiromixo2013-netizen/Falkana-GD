@@ -155,8 +155,10 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
     }
 
     private void exportObjectToolboxStringBlocks(Path out) throws Exception {
-        Address lower = toAddr("00fc0000");
-        Address upper = toAddr("00fe0000");
+        // Include every initialized .rodata region referenced by the factory table.
+        // Current ARM64 xrefs span 0x00fa1c70 through 0x00fe9be8.
+        Address lower = toAddr("00fa0000");
+        Address upper = toAddr("00ff0000");
         try (BufferedWriter manifest = Files.newBufferedWriter(
                 out.resolve("objecttoolbox_string_blocks.txt"), StandardCharsets.UTF_8)) {
             for (MemoryBlock block : currentProgram.getMemory().getBlocks()) {

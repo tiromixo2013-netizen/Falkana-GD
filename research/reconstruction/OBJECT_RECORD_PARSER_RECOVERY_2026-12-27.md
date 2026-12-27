@@ -227,3 +227,8 @@ The typed projection now preserves:
 - `baseHSV` / `detailHSV` (raw serialized strings, including explicit empty values)
 
 The projection deliberately does not perform the color-ID override table used when property 19 is nonzero; the selector's semantic name and exact target-side color routing still need to be reconstructed. The factory stage must apply the original selector precedence, ID clamping, HSV parsing, and `GJSpriteColor` state construction. No Cocos color objects are introduced into Falkana's engine-neutral model.
+
+
+## PlayLayer::addObject branch-order correction
+
+The engine-neutral registration coordinator now preserves the original mutually exclusive collection branch: object ID `0x64F` is registered as an object counter; only the `else` branch checks class types `0x1E` and `0x1F` for the start-position collection. The previous coordinator used two independent checks, which could theoretically place an object in both collections. A regression case now covers the start-position branch separately.

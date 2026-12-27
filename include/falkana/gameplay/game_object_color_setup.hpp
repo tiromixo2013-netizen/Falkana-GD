@@ -1,6 +1,7 @@
 #pragma once
 
 #include "falkana/gameplay/game_object_record.hpp"
+#include "falkana/gameplay/hsv_from_string.hpp"
 
 #include <array>
 #include <vector>
@@ -24,8 +25,17 @@ struct GameObjectColorIdAssignment {
     bool fromLegacySelector{};
 };
 
+struct GameObjectHSVAssignment {
+    GameObjectColorTarget target{};
+    HSVFromStringResult value{};
+};
+
+// Missing serialized HSV uses the original DAT_010288a0 fallback. Until its
+// bytes are exported, preserve that unresolved path instead of guessing.
 struct GameObjectColorSetupPlan {
     std::vector<GameObjectColorIdAssignment> assignments;
+    std::vector<GameObjectHSVAssignment> hsvAssignments;
+    std::vector<GameObjectColorTarget> unresolvedHSVFallbacks;
 };
 
 // Reconstructs the color-ID branch at the end of Android64

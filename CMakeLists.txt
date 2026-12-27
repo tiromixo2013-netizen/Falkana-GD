@@ -55,6 +55,8 @@ add_library(falkana_gameplay STATIC
   src/gameplay/object_record_parser.cpp
   # Typed projection of Geode-verified Geometry Dash 2.2081 object fields
   src/gameplay/game_object_record.cpp
+  # Logical PlayLayer::addObject registration, separated from scene presentation.
+  src/gameplay/play_layer_object_registration.cpp
 )
 target_include_directories(falkana_gameplay PUBLIC include)
 # The gameplay core is intended to be linked into the Android shared library.
@@ -215,6 +217,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_game_object_record_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_game_object_record_tests COMMAND falkana_game_object_record_tests)
 
+  add_executable(falkana_play_layer_object_registration_tests tests/gameplay/play_layer_object_registration_tests.cpp)
+  target_link_libraries(falkana_play_layer_object_registration_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_play_layer_object_registration_tests COMMAND falkana_play_layer_object_registration_tests)
+
   # Release builds define NDEBUG; keep assert-based regression checks active.
   foreach(test_target IN ITEMS
       falkana_worker_pool_tests
@@ -256,7 +262,8 @@ if(FALKANA_BUILD_TESTS)
       falkana_game_layer_simulation_runner_tests
       falkana_play_layer_lifecycle_tests
       falkana_object_record_parser_tests
-      falkana_game_object_record_tests)
+      falkana_game_object_record_tests
+      falkana_play_layer_object_registration_tests)
     target_compile_options(${test_target} PRIVATE -UNDEBUG)
   endforeach()
 endif()

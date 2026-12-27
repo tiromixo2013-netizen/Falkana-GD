@@ -8,6 +8,7 @@ on:
       - .github/workflows/export-playlayer-object-creation.yml
       - tools/ghidra/ExportPlayLayerObjectCreation.java
       - tools/ghidra/parse_objecttoolbox_frame_map.py
+      - tools/ghidra/verify_objecttoolbox_atlas_frames.py
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -30,10 +31,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: toolchain/reverse-engineering-lab
-      - name: Validate export script
+      - name: Validate export scripts
         run: |
           set -euo pipefail
           test -s tools/ghidra/ExportPlayLayerObjectCreation.java
+          test -s tools/ghidra/parse_objecttoolbox_frame_map.py
+          test -s tools/ghidra/verify_objecttoolbox_atlas_frames.py
           grep -q '006e5fd0' tools/ghidra/ExportPlayLayerObjectCreation.java
           grep -q 'preparecreateobjectsfromsetup' tools/ghidra/ExportPlayLayerObjectCreation.java
           grep -q 'hsvfromstring' tools/ghidra/ExportPlayLayerObjectCreation.java
@@ -50,12 +53,12 @@ jobs:
             artifact_json=""
             for page in $(seq 1 10); do
               page_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&page=$page")"
-              artifact_json="$(printf '%s\n%s' "$artifact_json" "$page_json")"
+              artifact_json="$(printf '%s\\n%s' "$artifact_json" "$page_json")"
               page_count="$(printf '%s' "$page_json" | jq '.artifacts | length')"
               [ "$page_count" -lt 100 ] && break
             done
-            artifact_name="$(printf '%s\n' "$artifact_json" | jq -sr '[.[] | .artifacts[]? | select(.expired == false and (.name | startswith("falkana-gd-apk-analysis-")))] | sort_by(.created_at) | last | .name // empty')"
-            run_id="$(printf '%s\n' "$artifact_json" | jq -sr --arg name "$artifact_name" '[.[] | .artifacts[]? | select(.name == $name) | .workflow_run.id] | first // empty')"
+            artifact_name="$(printf '%s\\n' "$artifact_json" | jq -sr '[.[] | .artifacts[]? | select(.expired == false and (.name | startswith("falkana-gd-apk-analysis-")))] | sort_by(.created_at) | last | .name // empty')"
+            run_id="$(printf '%s\\n' "$artifact_json" | jq -sr --arg name "$artifact_name" '[.[] | .artifacts[]? | select(.name == $name) | .workflow_run.id] | first // empty')"
           fi
           [ -n "$run_id" ] && [ "$run_id" != "null" ] && [ -n "$artifact_name" ] || { echo "No unexpired source artifact found."; exit 1; }
           echo "Using source run: $run_id"
@@ -116,6 +119,12 @@ jobs:
           python3 tools/ghidra/parse_objecttoolbox_frame_map.py \
             --input-dir analysis-output/playlayer-object-creation \
             --output analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame.csv
+          assets_dir="$(find /tmp/ghidra-source -type d -path '*/Resources-and-Assets/assets' -print -quit)"
+          [ -n "$assets_dir" ] || { echo "Bundled Resources-and-Assets/assets directory not found."; find /tmp/ghidra-source -maxdepth 4 -type d | head -n 80; exit 1; }
+          python3 tools/ghidra/verify_objecttoolbox_atlas_frames.py \
+            --assets-dir "$assets_dir" \
+            --input analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame.csv \
+            --output analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame_atlas_verified.csv
           {
             echo "# PlayLayer object-creation export"
             echo "- Source Ghidra run: $SOURCE_RUN_ID"
@@ -123,7 +132,7 @@ jobs:
             cat analysis-output/playlayer-object-creation/README.txt
             echo
             echo "## ObjectToolbox key-to-frame extraction"
-            head -n 40 analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame.csv
+            head -n 40 analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame_atlas_verified.csv
             echo
             echo "## Function export summary"
             cat analysis-output/playlayer-object-creation/playlayer_object_creation_summary.csv

@@ -1,0 +1,33 @@
+name: Validate Motion and Depth Pipeline
+
+on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - "include/falkana/gameplay/motion_depth_pipeline.hpp"
+      - "src/gameplay/motion_depth_pipeline.cpp"
+      - "include/falkana/runtime/worker_pool.hpp"
+      - "src/runtime/worker_pool.cpp"
+      - "tests/gameplay/motion_depth_pipeline_tests.cpp"
+      - "tests/runtime/worker_pool_tests.cpp"
+      - "CMakeLists.txt"
+      - ".github/workflows/validate-motion-depth-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: toolchain/reverse-engineering-lab
+      - name: Configure
+        run: cmake -S . -B build -DFALKANA_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build worker and motion-depth tests
+        run: cmake --build build --parallel 2 --target falkana_worker_pool_tests falkana_motion_depth_pipeline_tests
+      - name: Run worker and motion-depth tests
+        run: ctest --test-dir build --output-on-failure -R "falkana_(worker_pool|motion_depth_pipeline)_tests"

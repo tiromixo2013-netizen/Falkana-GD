@@ -5,6 +5,7 @@ project(FalkanaGameplayCore LANGUAGES CXX)
 
 add_library(falkana_gameplay STATIC
   src/runtime/worker_pool.cpp
+  src/gameplay/motion_depth_pipeline.cpp
   src/gameplay/simulation_tick_scheduler.cpp
   src/gameplay/physics.cpp
   src/gameplay/collision_pipeline.cpp
@@ -79,6 +80,10 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_worker_pool_tests tests/runtime/worker_pool_tests.cpp)
   target_link_libraries(falkana_worker_pool_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_worker_pool_tests COMMAND falkana_worker_pool_tests)
+
+  add_executable(falkana_motion_depth_pipeline_tests tests/gameplay/motion_depth_pipeline_tests.cpp)
+  target_link_libraries(falkana_motion_depth_pipeline_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_motion_depth_pipeline_tests COMMAND falkana_motion_depth_pipeline_tests)
 
   add_executable(falkana_android64_member_access_evidence_tests tests/gameplay/android64_member_access_evidence_tests.cpp)
   target_link_libraries(falkana_android64_member_access_evidence_tests PRIVATE falkana_gameplay)
@@ -250,6 +255,7 @@ if(FALKANA_BUILD_TESTS)
   # Release builds define NDEBUG; keep assert-based regression checks active.
   foreach(test_target IN ITEMS
       falkana_worker_pool_tests
+      falkana_motion_depth_pipeline_tests
       falkana_simulation_tick_scheduler_tests
       falkana_gameplay_tests
       falkana_collision_tests

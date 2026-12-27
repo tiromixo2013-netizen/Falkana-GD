@@ -17,6 +17,9 @@
 #include <axmol/renderer/Texture2D.h>
 #include <axmol/renderer/TextureCache.h>
 
+#include "falkana/gameplay/motion_depth_pipeline.hpp"
+#include "falkana/runtime/worker_pool.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -25,6 +28,15 @@
 #include <vector>
 
 namespace falkana::axmol_adapter {
+
+// Persistent process-wide workers; the caller thread also participates in batches.
+[[nodiscard]] runtime::WorkerPool& workerPool();
+[[nodiscard]] std::size_t workerThreadCount() noexcept;
+[[nodiscard]] gameplay::MotionDepthFrame prepareMotionDepthFrame(
+    std::uint32_t frameIndex, std::uint32_t viewportWidth,
+    std::uint32_t viewportHeight,
+    const std::vector<gameplay::MotionDepthInput>& snapshots,
+    std::size_t minimumParallelCount = 256);
 
 using Point = ax::Vec2;
 using Size = ax::Size;

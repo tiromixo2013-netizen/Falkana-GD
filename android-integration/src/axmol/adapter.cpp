@@ -12,6 +12,25 @@ static_assert(std::is_same_v<falkana::axmol_adapter::Sprite, ax::Sprite>);
 static_assert(std::is_same_v<falkana::axmol_adapter::Director, ax::Director>);
 
 namespace falkana::axmol_adapter {
+
+runtime::WorkerPool& workerPool() {
+    static runtime::WorkerPool pool(runtime::WorkerPool::Options{});
+    return pool;
+}
+
+std::size_t workerThreadCount() noexcept {
+    return workerPool().workerCount();
+}
+
+gameplay::MotionDepthFrame prepareMotionDepthFrame(
+    std::uint32_t frameIndex, std::uint32_t viewportWidth,
+    std::uint32_t viewportHeight,
+    const std::vector<gameplay::MotionDepthInput>& snapshots,
+    std::size_t minimumParallelCount) {
+    return gameplay::MotionDepthPipeline::build(
+        frameIndex, viewportWidth, viewportHeight, snapshots,
+        &workerPool(), minimumParallelCount);
+}
 void axmolAdapterCompileProbe() noexcept {
     const auto a = point(2.0f, 3.0f);
     const auto b = point(4.0f, 5.0f);

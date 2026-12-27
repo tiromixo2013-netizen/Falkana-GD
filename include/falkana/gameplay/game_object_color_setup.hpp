@@ -5,6 +5,8 @@
 #include <array>
 #include <vector>
 
+namespace falkana::gameplay {
+
 // Exact Android64 values exported from DAT_00FC3680 in libcocos2dcpp.so.
 inline constexpr std::array<int, 8> kGameObjectLegacyColorSelectorLookup{
     1005, 1006, 1, 2, 1007, 3, 4, 1003
@@ -14,7 +16,6 @@ inline constexpr std::array<int, 8> kGameObjectLegacyColorSelectorLookup{
 inline constexpr float kGameObjectFactoryDefaultY = 90.0F;
 inline constexpr float kGameObjectFactoryYOffset = 0.0F;
 
-namespace falkana::gameplay {
 
 enum class GameObjectColorTarget {
     base,

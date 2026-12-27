@@ -52,6 +52,13 @@ struct GameObjectRecordCommonFields {
     std::optional<bool> hasNoGlow;                  // property 96
     std::optional<bool> hasNoEffects;               // property 116
     std::optional<bool> hasExtendedCollision;        // property 511
+    // Color IDs are stored in GJSpriteColor::m_colorID, not as engine objects.
+    std::optional<int> baseColorId;                  // property 21
+    std::optional<int> detailColorId;                // property 22
+    std::optional<bool> baseUsesHSV;                 // property 41
+    std::optional<bool> detailUsesHSV;               // property 42
+    std::optional<std::string> baseHSV;              // property 43
+    std::optional<std::string> detailHSV;            // property 44
 };
 
 [[nodiscard]] GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(

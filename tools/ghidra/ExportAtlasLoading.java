@@ -17,7 +17,7 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
     private String dumpBytes(String address, int count) throws Exception {
         Address start = toAddr(address);
         byte[] bytes = new byte[count];
-        int read = getBytes(start, bytes);
+        int read = getBytes(start, bytes, count);
         StringBuilder out = new StringBuilder();
         out.append("0x").append(address).append(" read=").append(read).append("\\nHEX ");
         for (int i = 0; i < read; i++) out.append(String.format("%02x ", bytes[i] & 0xff));

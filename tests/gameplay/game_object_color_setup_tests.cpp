@@ -1,4 +1,5 @@
 #include "falkana/gameplay/game_object_color_setup.hpp"
+#include "falkana/gameplay/game_object_factory_transform.hpp"
 
 #include <array>
 #include <cassert>

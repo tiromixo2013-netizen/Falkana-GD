@@ -28,8 +28,12 @@ GameObjectColorSetupPlan planGameObjectColorSetup(
         // objectFromVector constructs the fallback std::string from the
         // empty C-string at 0x010288a0 when the property is absent.
         const auto parsed = parseHSVFromString(serialized ? *serialized : std::string_view{});
-        if (!isDefaultHSVFromStringResult(parsed))
-            plan.hsvAssignments.push_back({target, parsed});
+        if (isDefaultHSVFromStringResult(parsed)) {
+            if (!serialized)
+                plan.defaultHSVFallbacks.push_back(target);
+            return;
+        }
+        plan.hsvAssignments.push_back({target, parsed});
     };
     const auto appendAllHSV = [&]() {
         appendHSV(GameObjectColorTarget::base,

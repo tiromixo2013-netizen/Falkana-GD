@@ -96,7 +96,7 @@ int main() {
     const auto missingHSVPlan = planGameObjectColorSetup(
         missingHSVFields, lookup, true, false);
     assert(missingHSVPlan.hsvAssignments.empty());
-    assert(missingHSVPlan.unresolvedHSVFallbacks.size() == 1);
+    assert(missingHSVPlan.defaultHSVFallbacks.size() == 1);
     assert(missingHSVPlan.unresolvedHSVFallbacks[0] == GameObjectColorTarget::base);
 
     const auto disabledHSVFields = decodeGameObjectRecordCommonFields(

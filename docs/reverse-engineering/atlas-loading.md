@@ -80,7 +80,7 @@ register those six plist files; it consumes texture objects for batch nodes. The
 loading phase is responsible for frame-cache registration.
 
 
-## Resource resolution findings (expanded export, run 52177368524)
+## Resource resolution findings (expanded export, runs 52177368524 and 52181460995)
 
 The second Ghidra export recovered the core CCFileUtils resolution functions:
 
@@ -95,23 +95,23 @@ The second Ghidra export recovered the core CCFileUtils resolution functions:
 Observed behavior:
 
 1. fullPathForFilename first checks absolute/existing paths and consults a cached full-path map before searching.
-2. Search consults both the search-path vector and resolution-order vector. It reads CCDirector::getContentScaleFactor() and selects among three resolution branches at thresholds 2.0 and 4.0. Resolution selection is therefore scale-factor dependent; a logical PNG name is not guaranteed to map to one fixed physical file.
+2. Search consults both the search-path vector and resolution-order vector. `fullPathForFilename` selects branch 0 below content scale 2.0, branch 1 from 2.0 to below 4.0, and branch 2 at 4.0 or above. Branch 0 and branch 1 pass distinct data constants as suffix inputs to `getPathForFilename`; branch 2 uses the unsuffixed filename. The constants' actual string bytes still need extraction. `shouldUseHD()` is a separate helper and returns true only when content scale is exactly 2.0.
 3. setSearchPaths clears and rebuilds the search-path vector, normalizes directory separators by ensuring a trailing slash, and inserts the default resource root at the front if it is not already present.
 4. addSearchPath normalizes a path similarly and appends it after the default root unless already present.
 5. setSearchResolutionsOrder clears its resolution-to-search-path map, normalizes entries with a trailing slash, and stores the supplied order. It also ensures an empty-string resolution entry exists as a fallback. addSearchResolutionsOrder appends an entry.
-6. The CCFileUtils constructor initializes its search-path and resolution-order containers empty. The exported call graph has not yet identified the startup caller that supplies the actual resolution order and custom search paths.
+6. `CCFileUtils::init` adds an empty-string search-path entry and an empty-string resolution fallback. `CCFileUtilsAndroid::init` first sets its resource root to `assets/`, then calls the base initializer. The latest export also included `AppDelegate::applicationDidFinishLaunching`: it obtains `sharedFileUtils()` and writes `/data/data/com.robtopx.geometryjump/` into an object field at offset `+0x78`, but it does not call the search-path or resolution-order setters. Incoming references to the setter entry points are data/vtable references rather than identified direct startup calls; no concrete runtime list arguments were recovered.
 7. Android isFileExist checks absolute paths with the filesystem. Relative paths are prefixed with the Android resource root and tested against the APK ZIP archive opened at getApkPath() + assets/.
 
-Important limit: the scale-factor branches are proven, but the actual runtime values passed to setSearchResolutionsOrder, resource-root initialization, and concrete suffix strings selected by those branches have not yet been tied to their startup caller. Do not claim a specific -hd/SD naming convention or hard-code resource priority until that caller and its data are exported.
+Important limit: branch thresholds and Android `assets/` root initialization are proven. The actual suffix string bytes and any runtime-populated search-path/resolution-order values remain unresolved. The AppDelegate field at `+0x78` is recorded without assigning it a semantic name. Do not claim a specific `-hd`/SD naming convention or hard-code resource priority.
 
 ## Next extraction target
 
-Trace callers of setSearchResolutionsOrder, setSearchPaths, addSearchResolutionsOrder, and addSearchPath beyond the currently exported direct-call neighborhood. Export app/delegate startup and Android file-utils initialization paths, plus data/string constants used by the scale-factor branches. Then implement the Axmol resolver from the recovered ordered lists and validate it against the APK ZIP contents.
+Recover the bytes at the two suffix constants used by `fullPathForFilename`, and trace indirect/vtable invocations or other initialization mechanisms that might populate the search-path and resolution-order vectors. The direct AppDelegate startup export did not reveal setter calls. Then implement the Axmol resolver from proven values and validate it against the APK ZIP contents.
 
 ## What is not yet proven
 
-- The startup caller and actual argument values used to populate search paths and resolution order.
-- The concrete suffix strings selected by the 1x/2x/4x content-scale branches and the exact resolved physical path for each logical resource name.
+- Any runtime caller and actual argument values used to populate search paths and resolution order.
+- The concrete suffix strings selected by the below-2x / 2x-to-below-4x / 4x-and-above branches and the exact resolved physical path for each logical resource name.
 - Whether every listed resource exists in the selected APK/resource package variant.
 - A runtime-equivalent Axmol implementation or visual validation on the M14/A05.
 
@@ -119,7 +119,7 @@ Trace callers of setSearchResolutionsOrder, setSearchPaths, addSearchResolutions
 
 1. Keep the phase machine and its ordering/timing separate from the Axmol frame-cache adapter; preserve delayed phase progression until the original scheduling semantics are recovered and tested.
 2. Implement a resource resolver only after startup search-path and resolution-order values are recovered.
-3. Respect scale-factor-dependent 1x/2x/4x branches and ordered resolution fallback; do not guess suffixes.
+3. Respect the below-2x / 2x-to-below-4x / 4x-and-above branches and ordered resolution fallback; do not guess suffixes.
 4. Register frames from plist metadata, including metadata.textureFileName and fallback-to-.png behavior.
 5. Keep Robot_AnimDesc.plist on a separate animation-descriptor pipeline.
 6. Build gameplay batch-node equivalents using the six explicit texture inputs, without retaining Cocos types or ABI wrappers.

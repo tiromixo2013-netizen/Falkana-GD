@@ -186,3 +186,10 @@ Validation status at report update:
 - Do not treat the new PlayLayer registration test as CI-verified until that full run completes.
 
 This registration coordinator is a first logical split of `PlayLayer::addObject`, not full parity. Remaining work includes recovering exact predicates feeding the callback inputs, all special object branches, object-specific factories, and Axmol presentation attachment.
+
+
+## Original high-detail factory mode gate
+
+A review of the tail of `GameObject::objectFromVector` confirms the exact `param_4` behavior: when serialized property 103 (`m_isHighDetail`) is present and nonzero, the factory returns null if `param_4` is true. If the property is absent or zero, this gate does not reject the object. If the property is true and `param_4` is false, object creation continues and the high-detail member is set.
+
+Falkana now exposes this verified decision as `shouldCreateGameObjectRecord(fields, param4)`. The flag remains named `param4` because its higher-level semantic name has not been proven; no invented label such as “performance mode” is attached to it. Tests cover high-detail on/off against both values of the flag.

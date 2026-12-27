@@ -49,6 +49,9 @@ struct GameObjectRecordCommonFields {
     std::optional<int> customColorType;             // property 497
     std::optional<bool> hasNoParticles;             // property 507
     std::optional<bool> isDontBoostX;               // property 509
+    std::optional<bool> hasNoGlow;                  // property 96
+    std::optional<bool> hasNoEffects;               // property 116
+    std::optional<bool> hasExtendedCollision;        // property 511
 };
 
 [[nodiscard]] GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(

@@ -97,14 +97,14 @@ int main() {
         missingHSVFields, lookup, true, false);
     assert(missingHSVPlan.hsvAssignments.empty());
     assert(missingHSVPlan.defaultHSVFallbacks.size() == 1);
-    assert(missingHSVPlan.unresolvedHSVFallbacks[0] == GameObjectColorTarget::base);
+    assert(missingHSVPlan.defaultHSVFallbacks[0] == GameObjectColorTarget::base);
 
     const auto disabledHSVFields = decodeGameObjectRecordCommonFields(
         parseObjectRecord("43,1a2a3a1a1,44,1a2a3a1a1").fields);
     const auto disabledHSVPlan = planGameObjectColorSetup(
         disabledHSVFields, lookup, true, true);
     assert(disabledHSVPlan.hsvAssignments.empty());
-    assert(disabledHSVPlan.unresolvedHSVFallbacks.empty());
+    assert(disabledHSVPlan.defaultHSVFallbacks.empty());
 
     const auto zeroHSVFields = decodeGameObjectRecordCommonFields(
         parseObjectRecord("41,1,43,0a0a0a0a0").fields);

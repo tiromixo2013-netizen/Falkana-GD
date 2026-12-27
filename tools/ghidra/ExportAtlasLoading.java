@@ -83,7 +83,13 @@ public class ExportAtlasLoading extends ghidra.app.script.GhidraScript {
                 n.contains("fullpathforfilename") || n.contains("fullpathfromrelativefile") ||
                 n.contains("getpathforfilename") || n.contains("setdefaultresourcerootpath") ||
                 n.contains("getwritablepath") || n.contains("sharedfileutils");
-            if (atlasFunction || fileResolutionFunction) {\n                add(targets, f);\n                if (fileResolutionFunction || n.contains("setsearchresolutionsorder") || n.contains("setsearchpaths") || n.contains("addsearchresolutionsorder") || n.contains("addsearchpath")) {\n                    ReferenceIterator callers = currentProgram.getReferenceManager().getReferencesTo(f.getEntryPoint());\n                    while (callers.hasNext()) add(targets, fm.getFunctionContaining(callers.next().getFromAddress()));\n                }\n            }
+            if (atlasFunction || fileResolutionFunction) {
+                add(targets, f);
+                if (fileResolutionFunction) {
+                    ReferenceIterator callers = currentProgram.getReferenceManager().getReferencesTo(f.getEntryPoint());
+                    while (callers.hasNext()) add(targets, fm.getFunctionContaining(callers.next().getFromAddress()));
+                }
+            }
         }
         List<Function> first = new ArrayList<>(targets.values());
         for (Function parent : first) {

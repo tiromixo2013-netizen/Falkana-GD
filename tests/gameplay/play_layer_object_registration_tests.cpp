@@ -68,7 +68,7 @@ int main() {
     start.specialArrayVirtualGate = false;
     start.mainColorMode = 1;
     assert(registerPlayLayerObject(start, state, callbacks));
-    assert(state.allObjects.size() == 2);
+    assert(state.allObjects.size() == 3);
     assert(state.maximumGameplayX == 250.0f);
     assert(state.specialObjects.size() == 1);
     assert(order[0] == "orientation");
@@ -86,7 +86,16 @@ int main() {
     assert(state.counterObjects.size() == 1);
     assert(state.maximumGameplayX == 300.0f);
 
+    PlayLayerObjectRegistrationInput counterStartConflict;
+    counterStartConflict.objectHandle = 404;
+    counterStartConflict.objectId = 0x64f;
+    counterStartConflict.classType = 0x1e;
+    counterStartConflict.maximumXCandidate = 275.0f;
+    assert(registerPlayLayerObject(counterStartConflict, state, callbacks));
+    assert(state.counterObjects.size() == 2);
+    assert(state.startObjects == std::vector<std::uint64_t>{303});
+
     PlayLayerObjectRegistrationInput invalid;
     assert(!registerPlayLayerObject(invalid, state, callbacks));
-    assert(state.allObjects.size() == 2);
+    assert(state.allObjects.size() == 4);
 }

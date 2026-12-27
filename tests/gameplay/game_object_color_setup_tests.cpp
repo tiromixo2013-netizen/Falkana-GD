@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cassert>
+#include <string>
 
 using namespace falkana::gameplay;
 
@@ -30,6 +31,18 @@ int main() {
 
     const auto selectorFields = decodeGameObjectRecordCommonFields(
         parseObjectRecord("19,2,21,7,22,8").fields);
+    constexpr std::array<int, 8> expectedSelectorValues{
+        1005, 1006, 1, 2, 1007, 3, 4, 1003
+    };
+    for (std::size_t index = 0; index < expectedSelectorValues.size(); ++index) {
+        const auto fields = decodeGameObjectRecordCommonFields(
+            parseObjectRecord("19," + std::to_string(index + 1)).fields);
+        const auto plan = planGameObjectColorSetup(fields, lookup, true, true);
+        assert(plan.assignments.size() == 1);
+        assert(plan.assignments[0].target == GameObjectColorTarget::detail);
+        assert(plan.assignments[0].colorId == expectedSelectorValues[index]);
+        assert(plan.assignments[0].fromLegacySelector);
+    }
     const auto selector = planGameObjectColorSetup(selectorFields, lookup, true, true);
     assert(selector.assignments.size() == 1);
     assert(selector.assignments[0].target == GameObjectColorTarget::detail);

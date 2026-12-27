@@ -122,3 +122,35 @@ A local strict C++17 compile using `-Wall -Wextra -Wpedantic -Werror` passed aft
 - A complete C++ `GameObject::objectFromVector` port.
 - Full `PlayLayer::addObject` gameplay registration parity.
 - Runtime launch or device validation of the reconstructed game.
+
+
+## Expanded Geode-confirmed GameObject property projection
+
+A second pass over the Android64 `GameObject::objectFromVector` body mapped further serialized IDs using the vector slot offset (`slot = byte_offset / 8`) and the 2.2081 Geode `GameObject` declarations. These mappings are included only where both the factory read/write and the named Geode property agree:
+
+| Field ID | Geode member | Factory behavior |
+|---:|---|---|
+| 64 | `m_isDontFade` | Boolean copied to object state |
+| 67 | `m_isDontEnter` | Boolean copied to object state |
+| 108 | `m_linkedGroup` | Integer copied to object state |
+| 121 | `m_isNoTouch` | Boolean copied to object state |
+| 134 | `m_isPassable` | Boolean copied to object state |
+| 135 | `m_isHide` | Boolean copied to object state |
+| 136 | `m_isNonStickX` | Boolean copied to object state |
+| 137 | `m_isIceBlock` | Boolean copied to object state |
+| 193 | `m_isGripSlope` | Boolean copied to object state |
+| 279 | `m_hasAreaParent` | Boolean copied to object state |
+| 289 | `m_isNonStickY` | Boolean copied to object state |
+| 343 | `m_enterChannel` | Integer narrowed by original short member storage |
+| 356 | `m_isScaleStick` | Boolean copied to object state |
+| 372 | `m_hasNoAudioScale` | Boolean copied to object state |
+| 446 | `m_objectMaterial` | Integer narrowed by original short member storage |
+| 495 | `m_isExtraSticky` | Boolean copied to object state |
+| 496 | `m_isDontBoostY` | Boolean copied to object state |
+| 497 | `m_customColorType` | Integer narrowed by original short member storage |
+| 507 | `m_hasNoParticles` | Boolean copied to object state |
+| 509 | `m_isDontBoostX` | Boolean copied to object state |
+
+The typed projection retains these as optional values and does not apply constructor defaults. Narrowing/range validation remains a factory-stage responsibility; this projection is descriptive data only. Field 33 is still intentionally unnamed because the decompiled body routes it through a virtual setter and the exact serialized semantic is not yet proven. Fields 32 and 511 are also excluded from this pass rather than guessed.
+
+The engine-neutral projection and regression test now include these additional properties. This is still not the complete 600-key object factory and does not yet implement sprite creation, object-specific subclasses, glow/color sprites, particle setup, or PlayLayer registration.

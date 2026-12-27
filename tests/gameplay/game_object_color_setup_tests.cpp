@@ -75,5 +75,41 @@ int main() {
     assert(negative.assignments[0].colorId == 0);
     assert(negative.assignments[0].fromLegacySelector);
 
+    // HSV is gated independently for base/detail, and only applied when the
+    // matching GJSpriteColor target exists.
+    const auto hsvFields = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("41,1,43,0.25a0.5a0.75a1a0,42,1,44,1a2a3a0a1").fields);
+    const auto hsvPlan = planGameObjectColorSetup(hsvFields, lookup, true, true);
+    assert(hsvPlan.hsvAssignments.size() == 2);
+    assert(hsvPlan.hsvAssignments[0].target == GameObjectColorTarget::base);
+    assert(hsvPlan.hsvAssignments[0].value.component0 == 0.25f);
+    assert(hsvPlan.hsvAssignments[0].value.component1 == 0.5f);
+    assert(hsvPlan.hsvAssignments[0].value.component2 == 0.75f);
+    assert(hsvPlan.hsvAssignments[0].value.flag0);
+    assert(!hsvPlan.hsvAssignments[0].value.flag1);
+    assert(hsvPlan.hsvAssignments[1].target == GameObjectColorTarget::detail);
+    assert(hsvPlan.hsvAssignments[1].value.component0 == 1.0f);
+    assert(hsvPlan.hsvAssignments[1].value.flag1);
+
+    const auto missingHSVFields = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("41,1,42,1").fields);
+    const auto missingHSVPlan = planGameObjectColorSetup(
+        missingHSVFields, lookup, true, false);
+    assert(missingHSVPlan.hsvAssignments.empty());
+    assert(missingHSVPlan.unresolvedHSVFallbacks.size() == 1);
+    assert(missingHSVPlan.unresolvedHSVFallbacks[0] == GameObjectColorTarget::base);
+
+    const auto disabledHSVFields = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("43,1a2a3a1a1,44,1a2a3a1a1").fields);
+    const auto disabledHSVPlan = planGameObjectColorSetup(
+        disabledHSVFields, lookup, true, true);
+    assert(disabledHSVPlan.hsvAssignments.empty());
+    assert(disabledHSVPlan.unresolvedHSVFallbacks.empty());
+
+    const auto zeroHSVFields = decodeGameObjectRecordCommonFields(
+        parseObjectRecord("41,1,43,0a0a0a0a0").fields);
+    const auto zeroHSVPlan = planGameObjectColorSetup(zeroHSVFields, lookup, true, true);
+    assert(zeroHSVPlan.hsvAssignments.empty());
+
     return 0;
 }

@@ -33,14 +33,14 @@ The engine-neutral C++ representation should be three floats and two booleans. K
 The follow-up Ghidra export artifact `17983582356` confirms:
 
 - The NUL-terminated delimiter at `0x0107A380` is exactly the one-byte string `a`.
-- The `hsvFromString` empty-return aggregate at `0x01341820` and the caller comparison aggregate at `0x01342068` both reside in the ELF `.bss` block. They are not file-backed initialized bytes; ELF load semantics zero-initialize `.bss`, so both load-time 16-byte defaults are all zero.
+- The `hsvFromString` empty-return aggregate at `0x01341820` and the caller comparison aggregate beginning at `0x01342070` both reside in the ELF `.bss` block. The latter address is confirmed by the caller's direct references to `DAT_01342070`, `DAT_01342074`, `DAT_01342078`, and `DAT_0134207c`; an earlier export attempt used the nearby but incorrect start address `0x01342068`. They are not file-backed initialized bytes; ELF load semantics zero-initialize `.bss`, so both load-time 16-byte defaults are all zero.
 - Factory float constants remain `DAT_00756200 = 90.0f` and `DAT_00756208 = 0.0f`; these are separate from the HSV aggregate defaults.
 
 ## Engine-neutral implementation
 
 Implemented `parseHSVFromString` in `include/falkana/gameplay/hsv_from_string.hpp` and `src/gameplay/hsv_from_string.cpp`, wired into `falkana_gameplay`, with regression tests for the exact `a` delimiter, five-token threshold, `atof`/`atoi` prefix behavior, interior empty tokens, trailing-empty suppression, empty input, and the zero default. The result type is a 16-byte structure (three floats followed by two booleans), matching the recovered aggregate layout while retaining non-Cocos types.
 
-The implementation is awaiting GitHub Actions validation; this is parser-level parity coverage only, not proof that all color setup or object construction is complete.
+The dedicated parser workflow `52129131123` completed successfully after correcting a test fixture that accidentally included the delimiter inside a test word. This is parser-level parity coverage only, not proof that all color setup or object construction is complete. The missing-field fallback string at `0x010288a0` is being exported separately before wiring HSV values into the GameObject color setup plan.
 ## Additional splitter edge cases confirmed from the helper body
 
 Inspection of `FUN_00683398` confirms that the delimiter is searched with `std::string::find`, and each segment is extracted with `substr`.

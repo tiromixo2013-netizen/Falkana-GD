@@ -64,3 +64,22 @@ The engine-neutral `GameObjectColorSetupPlan` now consumes the recovered HSV par
 - If the gate is enabled and the color target exists but the serialized HSV field is absent, the planner records an explicit unresolved fallback request. The original binary constructs that fallback from the C-string at `0x010288a0`; its literal bytes are being exported before this path is resolved. No fallback value is invented.
 
 The color-setup tests now cover both independent HSV paths, zero/default inactivity, and the unresolved missing-field fallback. Validation is running in the standalone, Android ARM64, and Axmol shared-library workflows.
+
+
+## Geode SDK cross-check for the color target
+
+The pinned Geode 2.2081 Broma definition at `geode-sdk/bindings` commit `3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa` declares `GJSpriteColor` with:
+
+- `int m_colorID`
+- `int m_defaultColorID`
+- `float m_opacity`
+- `float m_baseOpacity`
+- `cocos2d::ccHSVValue m_hsv`
+- `bool m_usesHSV`
+- `bool m_usesCustomBlend`
+- `cocos2d::ccColor3B m_customColor`
+
+The Android64 `GameObject::objectFromVector` call sites recovered from the original binary target the main and detail color objects independently (main at `this + 0x438`, detail at `this + 0x440`). Each path writes the 16-byte returned HSV aggregate into the `m_hsv` storage and sets `m_usesHSV` only when the aggregate differs from the zero-initialized comparison value. The Falkana planner therefore keeps an engine-neutral 16-byte HSV value and separate target selection; it does not import Geode's Cocos type into the runtime.
+
+The pinned Broma file is available at:
+https://github.com/geode-sdk/bindings/blob/3cb8b7f7e1a699f6862bf1b2a4f7c0dfd66188aa/bindings/2.2081/GeometryDash.bro

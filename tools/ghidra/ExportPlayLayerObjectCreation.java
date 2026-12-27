@@ -130,14 +130,14 @@ public class ExportPlayLayerObjectCreation extends ghidra.app.script.GhidraScrip
                 float b = bytes.getFloat(4);
                 float c = bytes.getFloat(8);
                 int flags = bytes.getInt(12);
-                writer.write(item[0] + " @ " + address + "\\n");
+                writer.write(item[0] + " @ " + address + "\n");
                 writer.write("hex=");
                 for (byte value : raw) writer.write(String.format("%02x", value & 0xff));
-                writer.write("\\nfloat32[0..2]=" + a + "," + b + "," + c);
-                writer.write("\\nword3=0x" + Integer.toHexString(flags));
-                writer.write("\\nbytes12..15=" + (raw[12] & 0xff) + "," +
+                writer.write("\nfloat32[0..2]=" + a + "," + b + "," + c);
+                writer.write("\nword3=0x" + Integer.toHexString(flags));
+                writer.write("\nbytes12..15=" + (raw[12] & 0xff) + "," +
                     (raw[13] & 0xff) + "," + (raw[14] & 0xff) + "," + (raw[15] & 0xff));
-                writer.write("\\n\\n");
+                writer.write("\n\n");
             }
         }
         println("Exported HSV 16-byte default aggregates.");

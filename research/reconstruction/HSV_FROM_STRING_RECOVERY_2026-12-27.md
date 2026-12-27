@@ -51,3 +51,16 @@ Inspection of `FUN_00683398` confirms that the delimiter is searched with `std::
 - The HSV parser's threshold is based on vector storage size: five entries occupy 40 bytes, and the check is strictly greater than `0x27`.
 
 These edge cases must be covered in parser tests once the actual delimiter bytes are confirmed.
+
+
+## GameObject color setup integration (follow-up)
+
+The engine-neutral `GameObjectColorSetupPlan` now consumes the recovered HSV parser for the two independent branches observed in `GameObject::objectFromVector`:
+
+- Property 41 gates base HSV; property 43 supplies its serialized string; target is the base color object at `this + 0x438`.
+- Property 42 gates detail HSV; property 44 supplies its serialized string; target is the detail color object at `this + 0x440`.
+- Both branches are independent of the legacy color selector property 19. The planner was adjusted so the HSV gates still run when the selector is zero, invalid, or maps to zero.
+- If a serialized HSV field is present, the exact parser is applied; an all-zero aggregate remains inactive, matching the original compare-before-enable behavior.
+- If the gate is enabled and the color target exists but the serialized HSV field is absent, the planner records an explicit unresolved fallback request. The original binary constructs that fallback from the C-string at `0x010288a0`; its literal bytes are being exported before this path is resolved. No fallback value is invented.
+
+The color-setup tests now cover both independent HSV paths, zero/default inactivity, and the unresolved missing-field fallback. Validation is running in the standalone, Android ARM64, and Axmol shared-library workflows.

@@ -13,8 +13,7 @@ struct PlayLayerObjectRegistrationInput {
     std::uint64_t objectHandle{};
     int objectId{};
     int classType{}; // GameObject virtual type query at vtable offset 0x6f8.
-    float worldX{};
-    float worldY{};
+    float maximumXCandidate{}; // X component returned by the original object query.
     bool isSettingsObject{};
 
     // The original class-type-0x14 branch uses three independent object facts.

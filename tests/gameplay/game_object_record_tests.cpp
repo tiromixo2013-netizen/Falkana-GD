@@ -34,6 +34,8 @@ int main() {
     assert(decoded.groups == "1.2.3");
     assert(decoded.editorLayer2 == 8);
     assert(decoded.isHighDetail == true);
+    assert(shouldCreateGameObjectRecord(decoded, false));
+    assert(!shouldCreateGameObjectRecord(decoded, true));
     near(*decoded.scaleX, 1.5f);
     near(*decoded.scaleY, 0.75f);
     assert(decoded.mainColorKeyIndex == 12);
@@ -78,6 +80,7 @@ int main() {
     assert(partial.objectId == 42);
     assert(partial.x == 0.0f);
     assert(partial.isHighDetail == false);
+    assert(shouldCreateGameObjectRecord(partial, true));
     assert(!partial.y);
     assert(!partial.rotation);
     assert(!partial.zLayer);

@@ -1,0 +1,31 @@
+name: Validate HSV string recovery
+
+on:
+  push:
+    branches:
+      - toolchain/reverse-engineering-lab
+    paths:
+      - CMakeLists.txt
+      - include/falkana/gameplay/hsv_from_string.hpp
+      - src/gameplay/hsv_from_string.cpp
+      - tests/gameplay/hsv_from_string_tests.cpp
+      - .github/workflows/validate-hsv-from-string.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hsv-parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Configure Falkana SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DFALKANA_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -R hsv_from_string

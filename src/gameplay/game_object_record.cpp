@@ -111,7 +111,8 @@ int mapSerializedObjectIdToFactoryKey(int serializedObjectId) noexcept {
     case 0x2A4: return 0x6C7;
     case 0x2A5: return 0x6C8;
     case 0x2CD:
-    case 0x2CE: return 899;
+    case 0x2CE:
+    case 0x2E7: return 899;
     case 0x3F0: return 0x50C;
     default:
         if (serializedObjectId >= 0x7AC && serializedObjectId <= 0x7DB)

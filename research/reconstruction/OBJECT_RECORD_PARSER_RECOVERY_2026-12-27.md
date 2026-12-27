@@ -250,3 +250,6 @@ The planner preserves the recovered branch semantics without constructing `GJSpr
 - A nonzero selector outside 1..8 performs no assignment and does not fall back to properties 21/22.
 
 The eight lookup values are supplied as an argument and are not guessed. The new C++ source and tests are wired into the main gameplay target and CTest. Once the Ghidra export of `DAT_00fc3680` completes, the exact binary table can be passed into this planner and verified against the original.
+
+
+A final branch-by-branch check caught one omitted remap in the first C++ table: serialized ID `0x2E7` also maps to factory key `899` in the original Android64 body. The mapping and regression test now include `0x2E7`; the original serialized ID remains separately available in the decoded record for post-factory special handling.

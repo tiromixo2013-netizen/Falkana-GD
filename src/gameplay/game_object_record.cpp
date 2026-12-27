@@ -88,6 +88,11 @@ GameObjectRecordCommonFields decodeGameObjectRecordCommonFields(
     return result;
 }
 
+bool shouldCreateGameObjectRecord(
+    const GameObjectRecordCommonFields& fields, bool param4) noexcept {
+    return !(fields.isHighDetail.value_or(false) && param4);
+}
+
 int mapSerializedObjectIdToFactoryKey(int serializedObjectId) noexcept {
     switch (serializedObjectId) {
     case 0x068: return 0x393;

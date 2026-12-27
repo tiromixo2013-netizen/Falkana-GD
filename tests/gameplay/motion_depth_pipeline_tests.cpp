@@ -1,4 +1,5 @@
 #include "falkana/gameplay/motion_depth_pipeline.hpp"
+#include "falkana/runtime/worker_pool.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -16,10 +17,10 @@ int main() {
              std::numeric_limits<float>::quiet_NaN(), true}
     };
 
-    runtime::WorkerPool::Options options;
+    falkana::runtime::WorkerPool::Options options;
     options.maxWorkerThreads = 2;
     options.reserveOneCoreForSystem = true;
-    runtime::WorkerPool workers(options);
+    falkana::runtime::WorkerPool workers(options);
 
     const auto serial = MotionDepthPipeline::build(7, 200, 100, inputs);
     const auto parallel = MotionDepthPipeline::build(7, 200, 100, inputs, &workers, 1U);

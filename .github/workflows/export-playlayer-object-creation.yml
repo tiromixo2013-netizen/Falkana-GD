@@ -113,8 +113,8 @@ jobs:
             -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
             -postScript ExportPlayLayerObjectCreation "$GITHUB_WORKSPACE/analysis-output/playlayer-object-creation"
           test -s analysis-output/playlayer-object-creation/playlayer_object_creation_summary.csv
-          python3 tools/ghidra/parse_objecttoolbox_frame_map.py \\
-            --input-dir analysis-output/playlayer-object-creation \\
+          python3 tools/ghidra/parse_objecttoolbox_frame_map.py \
+            --input-dir analysis-output/playlayer-object-creation \
             --output analysis-output/playlayer-object-creation/objecttoolbox_key_to_frame.csv
           {
             echo "# PlayLayer object-creation export"

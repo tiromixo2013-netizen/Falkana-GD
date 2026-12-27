@@ -55,6 +55,7 @@ struct GameObjectRecordCommonFields {
     // Color IDs are stored in GJSpriteColor::m_colorID, not as engine objects.
     std::optional<int> baseColorId;                  // property 21
     std::optional<int> detailColorId;                // property 22
+    std::optional<int> legacyColorSelector;           // property 19; raw selector, semantic name unconfirmed
     std::optional<bool> baseUsesHSV;                 // property 41
     std::optional<bool> detailUsesHSV;               // property 42
     std::optional<std::string> baseHSV;              // property 43

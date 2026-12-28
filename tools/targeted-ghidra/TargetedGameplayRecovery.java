@@ -397,6 +397,33 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         println("RAW_POINTER_SCAN " + label + " matches=" + matches);
     }
 
+
+    // Export the raw bytes and IEEE-754 interpretation of a known float
+    // constant, plus all references, without relying on Ghidra's guessed type.
+    private void exportFloatConstant(Path out, String addressText, String label) throws Exception {
+        Address address = toAddr(Long.parseUnsignedLong(addressText, 16));
+        byte[] bytes = new byte[4];
+        getBytes(address, bytes);
+        int bits = java.nio.ByteBuffer.wrap(bytes)
+            .order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt();
+        float value = Float.intBitsToFloat(bits);
+        Path file = out.resolve("CONSTANT_" + safe(label) + "_" + address + ".txt");
+        try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            w.write("label=" + label + "\\naddress=" + address + "\\n");
+            w.write(String.format("bytes=%02x %02x %02x %02x\\n", bytes[0]&255, bytes[1]&255, bytes[2]&255, bytes[3]&255));
+            w.write(String.format("u32=0x%08x\\nfloat=%s\\n", bits, Float.toString(value)));
+            MemoryBlock block = currentProgram.getMemory().getBlock(address);
+            w.write("memory_block=" + (block == null ? "<none>" : block.getName()) + "\\n");
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(address);
+            while (refs.hasNext()) {
+                Reference ref = refs.next();
+                w.write("reference_from=" + ref.getFromAddress() + " type=" +
+                    ref.getReferenceType() + " source=" + ref.getSource() + "\\n");
+            }
+        }
+        println("CONSTANT_EXPORTED " + label + " @ " + address + " float=" + value);
+    }
+
     private void exportFunctionsByName(Path out, Path report, String fragment) throws Exception {
         int matches = 0;
         FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
@@ -479,6 +506,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00960d40", "GJBaseGameLayer::updatePlayerCollisionBlocks");
             exportFunctionAtAddress(out, summary, "009614c8", "GJBaseGameLayer::updateObjectSection");
             exportFunctionAtAddress(out, summary, "00960e4c", "GJBaseGameLayer::updateCollisionBlocks");
+            exportFloatConstant(out, "009614c4", "updateCollisionBlocks section scale clamp");
             exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
             exportFunctionsByName(out, summary, "addToSection");
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);

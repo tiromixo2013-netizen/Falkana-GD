@@ -1,0 +1,60 @@
+# Geometry Dash 2.2081 collision pipeline recovery
+
+Source: ARM64 `libcocos2dcpp.so`, targeted Ghidra run
+[`52318731978`](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52318731978).
+The output artifact is `falkana-targeted-ghidra-recovery-52318731978`.
+
+## Recovery status
+
+The targeted pass covered 27 functions. Two collision functions produced C output:
+- `GJBaseGameLayer::collisionCheckObjects` at `0x0098b734` (4,104 body bytes).
+- `GJBaseGameLayer::checkCollisions` at `0x00994970` (3,956 body bytes).
+
+The other 25 targets did not produce C in this pass; their normalized decompiler output is P-code, with ARM64 assembly and xrefs also exported. P-code/assembly are evidence for further reconstruction, not a completed C++ implementation. The run's success means the extraction job completed, not that all 27 functions decompiled to C.
+
+## Recovered broadphase and narrowphase structure
+
+### `collisionCheckObjects`
+
+Observed behavior from the decompiler output:
+
+1. Reads the player's current collision rectangle and caches its min/max X/Y bounds.
+2. Iterates the supplied candidate vector in its existing order.
+3. Skips objects with object type `7`, the byte flag at object offset `0x28a`, or the byte flag at `0x3ba`.
+4. Routes object types `0` and `0x15` into a persistent candidate vector stored in the layer near offsets `0x3200..0x3210`.
+5. Routes object types `2` and `0x2f` into a second candidate vector near `0x3220..0x3230`.
+6. For other types, calls the object's player-collision predicate first. It then uses a rectangle overlap test when the object's float field at `+0x374` is non-positive; otherwise it calls `playerCircleCollision`.
+7. When the object's flag at `+0x2e8` is set and the relevant game-layer option permits it, performs a two-axis OBB SAT check using `OBB2D::overlaps1Way(A,B)` and the reverse `overlaps1Way(B,A)`. Both directions must pass.
+8. Calls `canTouchObject` before processing touch behavior. The recovered switch includes gravity portals (types `3` and `4`), ring objects (type `0x2e`), and other object cases. Portal handling records the portal position/object on the player, flips gravity, plays the shine effect, invokes the object's touch callback, and emits the corresponding game event.
+
+The two candidate vectors are accumulated in the layer rather than immediately handled in this function. Their exact semantic names should remain provisional until matched against all consumers and field initialization.
+
+### `checkCollisions`
+
+Observed behavior:
+
+1. Clears and saves player collision state, then calls `PlayerObject::preCollision`.
+2. Computes player half-height and collision tolerances, including a scale adjustment when the player scale differs from 1.
+3. Applies vertical lower/upper boundary checks and player-mode-specific handling. The decompile shows ground hits, head hits, safe-flip checks, velocity checks, and collision-state updates.
+4. Processes the normal object-candidate list, recalculating the player's rectangle as collision handling changes the player's position.
+5. Filters disabled groups and tests either rectangle overlap or `playerCircleCollision`; flagged objects also receive the two-way OBB overlap check.
+6. If the call is not in the non-mutating/test mode, dispatches the object collision callback through the layer vtable.
+7. Processes the second candidate vector with the same group-disabled and geometric checks.
+8. Removes the placed checkpoint when the player state requires it, and calls `PlayerObject::postCollision` on the normal completion path.
+
+The exact meanings of several raw player/layer offsets and some decompiler-generated temporary types are not assigned here. They must be resolved through constructor/init writes, getters/setters, and the remaining callers before introducing named fields.
+
+## Architecture implications
+
+- Preserve candidate iteration order and callback order. The recovered loops are order-sensitive and may mutate player/object state.
+- Do not parallelize collision resolution or reorder candidates based only on the existence of a worker pool. A safe future parallel stage may calculate independent broadphase bounds/candidate flags, but all stateful collision callbacks and resolution must remain in original order unless equivalence is proven.
+- Keep logical collision geometry in the engine-neutral Game Core. Axmol should provide transforms/rendering and any required geometry inputs through the adapter, not own gameplay collision semantics.
+- These functions are still expressed in decompiler output with Cocos types and vtable offsets. That is evidence about the original binary, not permission to add Cocos2d-x runtime dependencies or compatibility facades to Falkana.
+
+## Next recovery work
+
+1. Trace initialization and all readers/writers of the candidate vectors near layer offsets `0x3200` and `0x3220`.
+2. Recover semantic names and types for player/layer fields used by the collision functions using Geode SDK definitions plus binary evidence.
+3. Continue recovering the 25 P-code-only targets, starting with `PlayerObject::updateMove`, `updateJump`, `ringJump`, `spiderTestJumpX/Y`, and the mode toggles.
+4. Build an engine-neutral collision test harness and compare candidate ordering, boundary behavior, and callback traces against the recovered control flow before wiring it into Axmol.
+

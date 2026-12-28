@@ -42,6 +42,23 @@ bool GameObjectSectionIndex::sortSecondarySection(SectionCoordinate section, Sec
  if(family==SecondarySectionFamily::NonEffect) clearNonEffectSectionDirty(section);
  return true;
 }
+std::size_t GameObjectSectionIndex::sortAllSecondarySections() {
+ std::size_t sortedBuckets=0;
+ for(auto it=nonEffect_.begin();it!=nonEffect_.end();++it) {
+  auto& bucket=it->second;
+  std::sort(bucket.begin(),bucket.end());
+  for(std::size_t i=0;i<bucket.size();++i) repairMoved(bucket[i],SecondarySectionFamily::NonEffect,false,i);
+  clearNonEffectSectionDirty(it->first);
+  ++sortedBuckets;
+ }
+ for(auto it=collisionBlocks_.begin();it!=collisionBlocks_.end();++it) {
+  auto& bucket=it->second;
+  std::sort(bucket.begin(),bucket.end());
+  for(std::size_t i=0;i<bucket.size();++i) repairMoved(bucket[i],SecondarySectionFamily::CollisionBlock,false,i);
+  ++sortedBuckets;
+ }
+ return sortedBuckets;
+}
 bool GameObjectSectionIndex::remove(SectionObjectId id) {
  auto it=memberships_.find(id); if(it==memberships_.end()) return false;
  const Record r=it->second;

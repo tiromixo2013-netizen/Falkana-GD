@@ -21,10 +21,12 @@ class GameObjectSectionIndex {
 public:
  [[nodiscard]] bool add(const SectionInsertion&);
  [[nodiscard]] bool remove(SectionObjectId);
- // Reindexes an existing object after the recovered updateObjectSection check detects a new cell.
  [[nodiscard]] bool relocate(SectionObjectId, SectionCoordinate);
- // Mirrors sortSectionVector: ascending GameObject unique ID and repaired +0x270 ordinals.
+ // Mirrors sortSectionVector for one non-global secondary bucket.
  [[nodiscard]] bool sortSecondarySection(SectionCoordinate, SecondarySectionFamily);
+ // Explicit reset-level pass: sorts every per-section secondary bucket, but
+ // deliberately leaves the two global extended-collision vectors untouched.
+ [[nodiscard]] std::size_t sortAllSecondarySections();
  [[nodiscard]] const std::vector<SectionObjectId>& primary(SectionCoordinate) const noexcept;
  [[nodiscard]] const std::vector<SectionObjectId>& nonEffect(SectionCoordinate) const noexcept;
  [[nodiscard]] const std::vector<SectionObjectId>& collisionBlocks(SectionCoordinate) const noexcept;

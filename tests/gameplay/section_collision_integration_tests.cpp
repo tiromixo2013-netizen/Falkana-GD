@@ -82,7 +82,7 @@ int main() {
 
  // Recovered checkCollisionBlocks narrowphase: self/disabled skips, inclusive
  // AABB edge contact, bidirectional OBB tests, and ordered +0x680 callback keys.
- auto makeBlock=[](std::uint32_t uniqueId,std::uint32_t key,Aabb bounds,bool disabled=false,bool rotated=false) {
+ auto makeBlock=[&makeCandidate](std::uint32_t uniqueId,std::uint32_t key,Aabb bounds,bool disabled=false,bool rotated=false) {
   auto c=makeCandidate(uniqueId,bounds); c.collisionBlockKey=key;
   c.excludedFlag28a=disabled; c.rotatedCollisionFlag=rotated;
   c.orientedBounds=Obb{{(bounds.min.x+bounds.max.x)*0.5f,(bounds.min.y+bounds.max.y)*0.5f},

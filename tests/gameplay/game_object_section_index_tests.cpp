@@ -33,6 +33,9 @@ int main(){
  x.clearNonEffectSectionDirty(a); assert(!x.isNonEffectSectionDirty(a));
  assert(x.remove(4)&&x.globalNonEffect().empty());
  assert(x.remove(3)&&x.collisionBlocks(a).empty());
+ // Remove the two high-bit ordering fixtures from their independent section.
+ assert(x.remove(7U));
+ assert(x.remove(0x80000001U));
  assert(x.remove(2)&&x.primary(a).empty()&&x.objectCount()==0U);
  assert(!x.remove(99)); return 0;
 }

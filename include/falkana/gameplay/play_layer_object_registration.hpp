@@ -4,6 +4,7 @@
 #include <functional>
 #include <optional>
 #include <vector>
+#include "falkana/gameplay/game_object_section_index.hpp"
 
 namespace falkana::gameplay {
 
@@ -32,6 +33,9 @@ struct PlayLayerObjectRegistrationInput {
 
     bool isSpeedObject{};
     bool speedRegistrationFlag{};
+
+    // Supplied only after the caller applies the recovered binary section-coordinate calculation.
+    std::optional<SectionInsertion> sectionInsertion;
 };
 
 struct PlayLayerObjectRegistryState {
@@ -41,6 +45,7 @@ struct PlayLayerObjectRegistryState {
     std::vector<std::uint64_t> specialObjects;
     std::vector<std::uint64_t> speedObjects;
     std::optional<float> maximumGameplayX;
+    GameObjectSectionIndex* sectionIndex{};
 };
 
 struct PlayLayerObjectRegistrationCallbacks {
@@ -61,6 +66,14 @@ struct PlayLayerObjectRegistrationCallbacks {
 // Mirrors the stable logical bookkeeping order in PlayLayer::addObject.
 // Scene attachment, generated portal sprites and Axmol node ordering are deliberately
 // delegated to processSpecialPresentation and the Axmol adapter, not stored in this registry.
+// Lifecycle hooks mirror addToSection/removeObjectFromSection/updateObjectSection.
+// update requires an already-computed coordinate; this layer never guesses the binary formula.
+[[nodiscard]] bool removePlayLayerObjectFromSections(
+    PlayLayerObjectRegistryState& state, SectionObjectId objectId) noexcept;
+[[nodiscard]] bool updatePlayLayerObjectSection(
+    PlayLayerObjectRegistryState& state, SectionObjectId objectId,
+    SectionCoordinate computedSection);
+
 [[nodiscard]] bool registerPlayLayerObject(
     const PlayLayerObjectRegistrationInput& input,
     PlayLayerObjectRegistryState& state,

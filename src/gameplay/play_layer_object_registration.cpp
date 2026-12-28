@@ -15,6 +15,9 @@ bool registerPlayLayerObject(
     PlayLayerObjectRegistryState& state,
     const PlayLayerObjectRegistrationCallbacks& callbacks) {
     if (input.objectHandle == 0) return false;
+    if (input.sectionInsertion &&
+        (!state.sectionIndex || !state.sectionIndex->add(*input.sectionInsertion)))
+        return false;
 
     if (input.classType == 0x19)
         invoke(callbacks.determineSlopeDirection, input.objectHandle);
@@ -71,6 +74,20 @@ bool registerPlayLayerObject(
     }
 
     return true;
+}
+
+bool removePlayLayerObjectFromSections(
+    PlayLayerObjectRegistryState& state, SectionObjectId objectId) noexcept {
+    return state.sectionIndex && state.sectionIndex->remove(objectId);
+}
+
+bool updatePlayLayerObjectSection(
+    PlayLayerObjectRegistryState& state, SectionObjectId objectId,
+    SectionCoordinate computedSection) {
+    if (!state.sectionIndex) return false;
+    const auto membership = state.sectionIndex->membership(objectId);
+    if (!membership) return false;
+    return state.sectionIndex->relocate(objectId, computedSection);
 }
 
 } // namespace falkana::gameplay

@@ -7,7 +7,9 @@
 using namespace falkana::gameplay;
 
 int main() {
+    GameObjectSectionIndex sectionIndex;
     PlayLayerObjectRegistryState state;
+    state.sectionIndex = &sectionIndex;
     std::vector<std::string> order;
     PlayLayerObjectRegistrationCallbacks callbacks;
     callbacks.determineSlopeDirection = [&](std::uint64_t) { order.push_back("slope"); };
@@ -39,6 +41,7 @@ int main() {
     input.clearObjectFlagForRunMode = true;
     input.isSpeedObject = true;
     input.speedRegistrationFlag = true;
+    input.sectionInsertion = SectionInsertion{101, {4, 9}, false, false, false};
 
     assert(registerPlayLayerObject(input, state, callbacks));
     assert(state.allObjects == std::vector<std::uint64_t>{101});
@@ -46,6 +49,7 @@ int main() {
     assert(state.specialObjects == std::vector<std::uint64_t>{101});
     assert(state.speedObjects == std::vector<std::uint64_t>{101});
     assert(state.startObjects.empty());
+    assert(sectionIndex.primary({4, 9}) == std::vector<SectionObjectId>{101});
     assert(state.maximumGameplayX == 250.0f);
     const std::vector<std::string> expected{
         "slope", "refresh", "lookup", "groups", "counter",
@@ -85,6 +89,13 @@ int main() {
     assert(state.startObjects == std::vector<std::uint64_t>{303});
     assert(state.counterObjects.size() == 1);
     assert(state.maximumGameplayX == 300.0f);
+
+    assert(updatePlayLayerObjectSection(state, 101, {5, 9}));
+    assert(sectionIndex.primary({4, 9}).empty());
+    assert(sectionIndex.primary({5, 9}) == std::vector<SectionObjectId>{101});
+    assert(removePlayLayerObjectFromSections(state, 101));
+    assert(sectionIndex.primary({5, 9}).empty());
+    assert(!removePlayLayerObjectFromSections(state, 101));
 
     PlayLayerObjectRegistrationInput counterStartConflict;
     counterStartConflict.objectHandle = 404;

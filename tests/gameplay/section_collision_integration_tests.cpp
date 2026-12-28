@@ -134,5 +134,34 @@ int main() {
  assert(planNearbyCollisionBlockSections({8,0},2,{1,2}).empty());
  assert(planNearbyCollisionBlockSections({-1,0},2,{1,2}).empty());
 
+
+ // Full rectangle/nearby bucket orchestration resolves IDs against a stable
+ // snapshot, preserves each source vector order, skips stale IDs, and scans
+ // global collision blocks after all local sections.
+ GameObjectSectionIndex scanIndex;
+ assert(scanIndex.add({31,firstCell,true,false,false}));
+ assert(scanIndex.add({11,firstCell,true,false,false}));
+ assert(scanIndex.add({42,secondCell,true,false,false}));
+ assert(scanIndex.add({22,secondCell,true,false,false}));
+ assert(scanIndex.add({99,firstCell,true,false,true}));
+ assert(scanIndex.add({77,{2,5},true,false,false})); // stale snapshot entry
+ assert(scanIndex.sortAllSecondarySections()==3);
+ auto scanTarget=makeBlock(500,700,{{0,0},{5,5}});
+ std::vector<CollisionCandidate> scanSnapshot{
+  makeBlock(42,704,{{0,0},{5,5}}), makeBlock(11,701,{{0,0},{5,5}}),
+  makeBlock(99,799,{{0,0},{5,5}}), makeBlock(22,702,{{0,0},{5,5}}),
+  makeBlock(31,703,{{0,0},{5,5}})
+ };
+ std::vector<std::uint32_t> scanCallbackOrder;
+ CollisionBlockNarrowphaseCallbacks scanCallbacks;
+ scanCallbacks.onCollisionBlock=[&](std::uint32_t, std::uint32_t candidateKey) {
+  scanCallbackOrder.push_back(candidateKey);
+ };
+ const auto scanResult=CollisionBlockSectionScan::run(
+  scanTarget,scanIndex,{secondCell,firstCell,{2,5}},scanSnapshot,scanCallbacks);
+ assert(scanResult.sectionsVisited==3&&scanResult.bucketsVisited==4);
+ assert(scanResult.candidatesResolved==5&&scanResult.callbacksInvoked==5);
+ assert((scanCallbackOrder==std::vector<std::uint32_t>{702,704,701,703,799}));
+
  return 0;
 }

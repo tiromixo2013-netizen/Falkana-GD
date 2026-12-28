@@ -347,6 +347,44 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectCollis
     return result;
 }
 
+
+CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
+    const CollisionCandidate& target,
+    const GameObjectSectionIndex& sections,
+    const std::vector<SectionCoordinate>& orderedSections,
+    const std::vector<CollisionCandidate>& objectSnapshot,
+    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    CollisionBlockSectionScanResult result{};
+    std::unordered_map<SectionObjectId, const CollisionCandidate*> byUniqueId;
+    byUniqueId.reserve(objectSnapshot.size());
+    for (const CollisionCandidate& object : objectSnapshot) {
+        if (object.sectionObjectId)
+            byUniqueId.emplace(*object.sectionObjectId, &object);
+    }
+
+    const auto scanBucket = [&](const std::vector<SectionObjectId>& ids) {
+        ++result.bucketsVisited;
+        std::vector<CollisionCandidate> bucket;
+        bucket.reserve(ids.size());
+        for (const SectionObjectId id : ids) {
+            const auto found = byUniqueId.find(id);
+            if (found == byUniqueId.end()) continue;
+            bucket.push_back(*found->second);
+            ++result.candidatesResolved;
+        }
+        result.callbacksInvoked +=
+            CollisionBlockNarrowphase::run(target, bucket, callbacks);
+    };
+
+    for (const SectionCoordinate section : orderedSections) {
+        ++result.sectionsVisited;
+        scanBucket(sections.collisionBlocks(section));
+    }
+    // The binary scans +0x35E8 global collision blocks after every local bucket.
+    scanBucket(sections.globalCollisionBlocks());
+    return result;
+}
+
 std::size_t CollisionBlockNarrowphase::run(
     const CollisionCandidate& target,
     const std::vector<CollisionCandidate>& candidates,

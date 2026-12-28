@@ -80,6 +80,26 @@ struct CollisionBlockNarrowphaseCallbacks {
     // Mirrors GJBaseGameLayer vtable +0x4B8(param_1 +0x680, candidate +0x680).
     std::function<void(std::uint32_t targetKey, std::uint32_t candidateKey)> onCollisionBlock;
 };
+
+// Orchestrates the exact updateCollisionBlocks bucket walk. IDs are resolved
+// against one immutable object snapshot; source bucket order is preserved and
+// collision callbacks execute serially. The global vector is always last.
+struct CollisionBlockSectionScanResult {
+    std::size_t sectionsVisited{};
+    std::size_t bucketsVisited{};
+    std::size_t candidatesResolved{};
+    std::size_t callbacksInvoked{};
+};
+class CollisionBlockSectionScan {
+public:
+    [[nodiscard]] static CollisionBlockSectionScanResult run(
+        const CollisionCandidate& target,
+        const GameObjectSectionIndex& sections,
+        const std::vector<SectionCoordinate>& orderedSections,
+        const std::vector<CollisionCandidate>& objectSnapshot,
+        const CollisionBlockNarrowphaseCallbacks& callbacks);
+};
+
 class CollisionBlockNarrowphase {
 public:
     [[nodiscard]] static std::size_t run(

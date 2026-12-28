@@ -299,6 +299,10 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportIndirectFunction(out, summary, "0132e6f0", "mIDCompSort comparator");
             exportFunctionAtAddress(out, summary, "00995d80", "sortSectionVector");
             exportFunctionAtAddress(out, summary, "006e5158", "PlayLayer::resetLevel");
+            // Section-bucket lifecycle: reset, relocation, and player collision-block refresh.
+            exportFunctionAtAddress(out, summary, "0098a930", "GJBaseGameLayer::resetLevelVariables");
+            exportFunctionAtAddress(out, summary, "00960d08", "GJBaseGameLayer::reorderObjectSection");
+            exportFunctionAtAddress(out, summary, "00960d40", "GJBaseGameLayer::updatePlayerCollisionBlocks");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

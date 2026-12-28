@@ -45,6 +45,20 @@ Observed behavior:
 
 The exact meanings of several raw player/layer offsets and some decompiler-generated temporary types are not assigned here. They must be resolved through constructor/init writes, getters/setters, and the remaining callers before introducing named fields.
 
+## Section-vector sorting recovery
+
+The follow-up run [`52324461954`](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52324461954) successfully recovered `GJBaseGameLayer::sortSectionVector` at `0x00995d80` as C (756 body bytes).
+
+Observed behavior:
+
+- It walks two parallel families of section buckets: the first uses layer vector storage at `+0x3598/+0x35a0` and companion per-bucket count/index data rooted at `+0x3640`; the second uses `+0x35b0/+0x35b8` with companion data rooted at `+0x3658`.
+- Each non-null section bucket contains one or more vectors of object pointers. Each non-empty vector is sorted with the same `mIDCompSort` comparator using the C++ introsort/insertion-sort implementation.
+- After sorting each vector, it writes the zero-based position of each object into that object's integer field at `+0x270`.
+- The first family is typed by Ghidra as `GameObject*`; the second as `EffectGameObject*`. The comparator accepts both through `GameObject*` references.
+- The recovered xrefs show `sortSectionVector` called from `resetLevel` at `0x006e57c4`. `checkCollisions` also performs its own inline sort at selected points, so the helper is not a replacement for the collision-time sorting path.
+
+The field at `GameObject +0x384` remains an unnamed unsigned 32-bit sort key. The field at `+0x270` is demonstrably assigned the sorted ordinal in this function; its broader consumers still need tracing. Keep both offsets unnamed in public Game Core types until constructors, accessors, and readers confirm their semantic names.
+
 ## Architecture implications
 
 - Preserve candidate iteration order, the `mIDCompSort` sort stage, assigned object ordinals, and callback order. The recovered loops are order-sensitive and may mutate player/object state.

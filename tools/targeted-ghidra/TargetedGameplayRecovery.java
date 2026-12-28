@@ -194,6 +194,39 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         }
     }
 
+
+    private void exportIndirectFunction(Path out, Path report, String pointerAddress, String label) throws Exception {
+        Address slot = toAddr(Long.parseUnsignedLong(pointerAddress, 16));
+        long raw = getLong(slot);
+        Address target = toAddr(raw);
+        Function fn = currentProgram.getFunctionManager().getFunctionAt(target);
+        if (fn == null) fn = currentProgram.getFunctionManager().getFunctionContaining(target);
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("\nINDIRECT_TARGET " + label + " slot=" + slot + " raw=0x" +
+                Long.toUnsignedString(raw, 16) + " resolved=" + target + "\n");
+            if (fn == null) {
+                w.write("INDIRECT_TARGET_FUNCTION_NOT_FOUND\n");
+                println("INDIRECT_TARGET_FUNCTION_NOT_FOUND " + label + " slot=" + slot + " raw=0x" +
+                    Long.toUnsignedString(raw, 16));
+                return;
+            }
+            w.write("FUNCTION " + fn.getParentNamespace().getName() + "::" + fn.getName() +
+                " entry=" + fn.getEntryPoint() + " bytes=" + fn.getBody().getNumAddresses() + "\n");
+            println("INDIRECT_TARGET_RESOLVED " + label + " -> " + fn.getEntryPoint() + " " + fn.getName());
+        }
+        String stem = "0x" + fn.getEntryPoint().toString().replace(":", "_") + "_" + safe(fn.getName());
+        writeVariables(out.resolve(stem + ".variables.csv"), fn);
+        exportAssemblyAndReferences(out, fn);
+        String status = exportAttempt(out, fn, "decompile", 240);
+        if ("FAILED".equals(status)) status = exportAttempt(out, fn, "normalize", 240);
+        if ("FAILED".equals(status)) status = exportAttempt(out, fn, "firstpass", 240);
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("INDIRECT_TARGET_FINAL_STATUS " + status + "\n");
+        }
+    }
+
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
@@ -236,6 +269,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
                 if ("FAILED".equals(status)) status = exportAttempt(out, fn, "firstpass", 240);
                 report.write("FINAL_STATUS " + status + "\n");
             }
+            exportIndirectFunction(out, summary, "0132e6f0", "mIDCompSort comparator");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

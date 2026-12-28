@@ -189,7 +189,8 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectSectio
     // Resolve them against the immutable frame snapshot, preserving bucket order.
     std::unordered_map<SectionObjectId, const CollisionCandidate*> byId;
     byId.reserve(objects.size());
-    for (const auto& object : objects) byId.emplace(object.body.id, &object);
+    for (const auto& object : objects)
+        if (object.sectionObjectId) byId.emplace(*object.sectionObjectId, &object);
     const auto& bucket = sections.primary(section);
     std::vector<const CollisionCandidate*> ordered;
     ordered.reserve(bucket.size());

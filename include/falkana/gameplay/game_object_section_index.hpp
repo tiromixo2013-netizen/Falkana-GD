@@ -20,6 +20,8 @@ class GameObjectSectionIndex {
 public:
  [[nodiscard]] bool add(const SectionInsertion&);
  [[nodiscard]] bool remove(SectionObjectId);
+ // Reindexes an existing object after the recovered updateObjectSection check detects a new cell.
+ [[nodiscard]] bool relocate(SectionObjectId, SectionCoordinate);
  [[nodiscard]] const std::vector<SectionObjectId>& primary(SectionCoordinate) const noexcept;
  [[nodiscard]] const std::vector<SectionObjectId>& nonEffect(SectionCoordinate) const noexcept;
  [[nodiscard]] const std::vector<SectionObjectId>& collisionBlocks(SectionCoordinate) const noexcept;

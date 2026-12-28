@@ -21,6 +21,15 @@ bool GameObjectSectionIndex::add(const SectionInsertion& in) {
  }
  memberships_.emplace(in.object,r); return true;
 }
+bool GameObjectSectionIndex::relocate(SectionObjectId id, SectionCoordinate next) {
+ auto it=memberships_.find(id); if(it==memberships_.end()) return false;
+ if(it->second.section==next) return true;
+ const auto& m=it->second.indices;
+ const SectionInsertion insertion{id,next,m.secondaryFamily==SecondarySectionFamily::CollisionBlock,
+     m.secondaryFamily==SecondarySectionFamily::None,m.secondaryIsGlobal};
+ if(!remove(id)) return false;
+ return add(insertion);
+}
 bool GameObjectSectionIndex::remove(SectionObjectId id) {
  auto it=memberships_.find(id); if(it==memberships_.end()) return false;
  const Record r=it->second;

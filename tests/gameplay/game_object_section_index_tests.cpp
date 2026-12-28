@@ -12,6 +12,12 @@ int main(){
  assert((x.collisionBlocks(a)==std::vector<SectionObjectId>{3}));
  assert((x.globalNonEffect()==std::vector<SectionObjectId>{4}));
  assert(x.isNonEffectSectionDirty(a));
+ assert(x.relocate(1,b));
+ assert((x.primary(a)==std::vector<SectionObjectId>{2,3}));
+ assert((x.nonEffect(a)==std::vector<SectionObjectId>{}));
+ assert((x.primary(b)==std::vector<SectionObjectId>{4,1}));
+ assert((x.nonEffect(b)==std::vector<SectionObjectId>{1}));
+ assert(x.isNonEffectSectionDirty(b));
  assert(x.remove(1));
  assert((x.primary(a)==std::vector<SectionObjectId>{3,2}));
  assert(x.nonEffect(a).empty());

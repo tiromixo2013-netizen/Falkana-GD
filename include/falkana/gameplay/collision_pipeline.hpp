@@ -2,6 +2,7 @@
 #include "falkana/gameplay/physics.hpp"
 #include "falkana/gameplay/game_object_section_index.hpp"
 #include <functional>
+#include <optional>
 #include <cstdint>
 #include <cstddef>
 #include <vector>
@@ -29,6 +30,8 @@ struct CollisionCandidate {
     std::int16_t movingObjectCount{};
     // Snapshot of GameObject::getGroupDisabled() for the deferred pass.
     bool groupDisabled{};
+    // Explicit GameObject::m_uniqueID (+0x384) used by section buckets. Never infer it from body.id.
+    std::optional<SectionObjectId> sectionObjectId;
 };
 
 // Exact object-type dispatch families recovered from Android 2.2081

@@ -255,6 +255,39 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         }
     }
 
+    private void exportReferenceSites(Path out, Path report, String addressText, String label, long slotDelta) throws Exception {
+        Address target = toAddr(Long.parseUnsignedLong(addressText, 16));
+        Path file = out.resolve("REFERENCE_SITES_" + safe(label) + ".txt");
+        int count = 0;
+        try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            w.write("REFERENCE SITES " + label + " target=" + target + "\n");
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+            while (refs.hasNext() && !monitor.isCancelled()) {
+                Reference ref = refs.next();
+                Address from = ref.getFromAddress();
+                Address candidateBase = from.subtract(slotDelta);
+                long raw = 0;
+                boolean readable = false;
+                try { raw = getLong(from); readable = true; } catch (Exception ignored) {}
+                w.write("from=" + from + " type=" + ref.getReferenceType() +
+                    " source=" + ref.getSource() + " raw=" +
+                    (readable ? "0x" + Long.toUnsignedString(raw, 16) : "<unreadable>") +
+                    " candidate_vtable_base_for_delta_0x" + Long.toHexString(slotDelta) +
+                    "=" + candidateBase + "\n");
+                for (int offset = -16; offset <= 16; offset += 8) {
+                    Address probe = from.add(offset);
+                    try { w.write("  qword[" + probe + "]=0x" + Long.toUnsignedString(getLong(probe), 16) + "\n"); }
+                    catch (Exception ignored) { w.write("  qword[" + probe + "]=<unreadable>\n"); }
+                }
+                count++;
+            }
+            w.write("COUNT " + count + "\n");
+        }
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("\nREFERENCE_SITE_EXPORT " + label + " count=" + count + " file=" + file.getFileName() + "\n");
+        }
+        println("REFERENCE_SITE_EXPORT " + label + " count=" + count);
+    }
     private void exportFunctionsByName(Path out, Path report, String fragment) throws Exception {
         int matches = 0;
         FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
@@ -339,6 +372,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00960e4c", "GJBaseGameLayer::updateCollisionBlocks");
             exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
             exportFunctionsByName(out, summary, "addToSection");
+            exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

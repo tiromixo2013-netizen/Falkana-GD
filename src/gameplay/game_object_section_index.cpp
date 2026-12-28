@@ -39,6 +39,7 @@ bool GameObjectSectionIndex::sortSecondarySection(SectionCoordinate section, Sec
  auto& bucket = bucketIt->second;
  std::sort(bucket.begin(),bucket.end());
  for(std::size_t i=0;i<bucket.size();++i) repairMoved(bucket[i],family,false,i);
+ if(family==SecondarySectionFamily::NonEffect) clearNonEffectSectionDirty(section);
  return true;
 }
 bool GameObjectSectionIndex::remove(SectionObjectId id) {

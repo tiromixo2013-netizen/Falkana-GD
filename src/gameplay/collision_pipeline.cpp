@@ -192,7 +192,13 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectSectio
     byId.reserve(objects.size());
     for (const auto& object : objects)
         if (object.sectionObjectId) byId.emplace(*object.sectionObjectId, &object);
-    if (!sections.sortSecondarySection(section, family)) return {};
+    if (family == SecondarySectionFamily::None) return {};
+    // The recovered dirty bitmap belongs to non-effect buckets. Sort those lazily
+    // only after add/remove; collision-block buckets keep their current insertion
+    // order here (their reset-time sort is a separate lifecycle operation).
+    if (family == SecondarySectionFamily::NonEffect &&
+        sections.isNonEffectSectionDirty(section))
+        (void)sections.sortSecondarySection(section, family);
     const auto& bucket = family == SecondarySectionFamily::NonEffect
         ? sections.nonEffect(section) : sections.collisionBlocks(section);
     std::vector<const CollisionCandidate*> ordered;

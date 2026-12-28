@@ -53,6 +53,19 @@ int main() {
     std::vector<CollisionCandidate> globalCandidates;
     globalCandidates.push_back(makeCandidate(15, {{0, 0}, {5, 5}}));
     globalCandidates.push_back(makeCandidate(40, {{0, 0}, {5, 5}}));
+    // Collision-block collection must not silently re-sort a bucket during a query.
+    // Its ordering is established by the explicit reset-level sort pass.
+    GameObjectSectionIndex blockOrder;
+    assert(blockOrder.add({30, cell, true, false, false}));
+    assert(blockOrder.add({10, cell, true, false, false}));
+    std::vector<CollisionCandidate> blockCandidates;
+    blockCandidates.push_back(makeCandidate(30, {{0, 0}, {5, 5}}));
+    blockCandidates.push_back(makeCandidate(10, {{0, 0}, {5, 5}}));
+    auto blockHits = CollisionCandidatePipeline::collectSection(
+        query, blockOrder, cell, SecondarySectionFamily::CollisionBlock, blockCandidates, {});
+    assert(blockHits.size() == 2);
+    assert(blockHits[0]->sectionObjectId == 30 && blockHits[1]->sectionObjectId == 10);
+
     auto globalHits = CollisionCandidatePipeline::collectGlobalSecondary(
         query, globalSections, SecondarySectionFamily::CollisionBlock, globalCandidates, {});
     assert(globalHits.size() == 2);

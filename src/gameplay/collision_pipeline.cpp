@@ -349,6 +349,30 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectCollis
 }
 
 
+
+CollisionBlockSectionScanResult CollisionBlockSectionScan::runRectangle(
+    const CollisionCandidate& target, const GameObjectSectionIndex& sections,
+    Aabb objectRect, float outerScale, float middleScale,
+    std::size_t outerSectionCount,
+    const std::vector<std::size_t>& middleBucketCounts,
+    const std::vector<CollisionCandidate>& objectSnapshot,
+    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    const auto orderedSections = planRectangleCollisionBlockSections(
+        objectRect, outerScale, middleScale, outerSectionCount, middleBucketCounts);
+    return run(target, sections, orderedSections, objectSnapshot, callbacks);
+}
+
+CollisionBlockSectionScanResult CollisionBlockSectionScan::runNearby(
+    const CollisionCandidate& target, const GameObjectSectionIndex& sections,
+    SectionCoordinate targetSection, std::size_t outerSectionCount,
+    const std::vector<std::size_t>& middleBucketCounts,
+    const std::vector<CollisionCandidate>& objectSnapshot,
+    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    const auto orderedSections = planNearbyCollisionBlockSections(
+        targetSection, outerSectionCount, middleBucketCounts);
+    return run(target, sections, orderedSections, objectSnapshot, callbacks);
+}
+
 CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
     const CollisionCandidate& target,
     const GameObjectSectionIndex& sections,

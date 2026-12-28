@@ -165,5 +165,28 @@ int main() {
  assert(scanResult.candidatesResolved==5&&scanResult.callbacksInvoked==5);
  assert((scanCallbackOrder==std::vector<std::uint32_t>{702,704,701,703,799}));
 
+
+ // Production entry points derive the section traversal from recovered
+ // rectangle/nearby rules before executing the same ordered bucket scan.
+ std::vector<std::uint32_t> rectangleOrder;
+ auto rectangleCallbacks=scanCallbacks;
+ rectangleCallbacks.onCollisionBlock=[&](std::uint32_t, std::uint32_t key) {
+  rectangleOrder.push_back(key);
+ };
+ const auto rectangleScan=CollisionBlockSectionScan::runRectangle(
+  scanTarget,scanIndex,{{2,3},{2,4}},1.0f,1.0f,4,
+  {10,10,10,10},scanSnapshot,rectangleCallbacks);
+ assert(rectangleScan.callbacksInvoked==5);
+ assert((rectangleOrder==std::vector<std::uint32_t>{701,703,702,704,799}));
+ std::vector<std::uint32_t> nearbyOrder;
+ auto nearbyCallbacks=scanCallbacks;
+ nearbyCallbacks.onCollisionBlock=[&](std::uint32_t, std::uint32_t key) {
+  nearbyOrder.push_back(key);
+ };
+ const auto nearbyScan=CollisionBlockSectionScan::runNearby(
+  scanTarget,scanIndex,{2,3},4,{10,10,10,10},scanSnapshot,nearbyCallbacks);
+ assert(nearbyScan.callbacksInvoked==5);
+ assert((nearbyOrder==std::vector<std::uint32_t>{701,703,702,704,799}));
+
  return 0;
 }

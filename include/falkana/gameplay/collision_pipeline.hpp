@@ -98,6 +98,19 @@ public:
         const std::vector<SectionCoordinate>& orderedSections,
         const std::vector<CollisionCandidate>& objectSnapshot,
         const CollisionBlockNarrowphaseCallbacks& callbacks);
+    [[nodiscard]] static CollisionBlockSectionScanResult runRectangle(
+        const CollisionCandidate& target, const GameObjectSectionIndex& sections,
+        Aabb objectRect, float outerScale, float middleScale,
+        std::size_t outerSectionCount,
+        const std::vector<std::size_t>& middleBucketCounts,
+        const std::vector<CollisionCandidate>& objectSnapshot,
+        const CollisionBlockNarrowphaseCallbacks& callbacks);
+    [[nodiscard]] static CollisionBlockSectionScanResult runNearby(
+        const CollisionCandidate& target, const GameObjectSectionIndex& sections,
+        SectionCoordinate targetSection, std::size_t outerSectionCount,
+        const std::vector<std::size_t>& middleBucketCounts,
+        const std::vector<CollisionCandidate>& objectSnapshot,
+        const CollisionBlockNarrowphaseCallbacks& callbacks);
 };
 
 class CollisionBlockNarrowphase {

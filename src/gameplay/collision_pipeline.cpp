@@ -1,6 +1,7 @@
 #include "falkana/gameplay/collision_pipeline.hpp"
 #include <algorithm>
-#include <cmath>\n#include <limits>
+#include <cmath>
+#include <limits>
 #include <unordered_map>
 
 namespace falkana::gameplay {

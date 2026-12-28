@@ -116,7 +116,9 @@ int main() {
  // and clamps each outer row's middle upper bound to its real bucket count.
  const auto rectanglePlan=planRectangleCollisionBlockSections(
   {{10.0f,20.0f},{30.0f,50.0f}},0.1f,0.1f,8,{8,8,8,8,8,8,8,8});
- assert(rectanglePlan.size()==30);\n assert((rectanglePlan.front()==SectionCoordinate{0,1}));\n assert((rectanglePlan.back()==SectionCoordinate{4,6}));
+ assert(rectanglePlan.size()==30);
+ assert((rectanglePlan.front()==SectionCoordinate{0,1}));
+ assert((rectanglePlan.back()==SectionCoordinate{4,6}));
  const auto cappedPlan=planRectangleCollisionBlockSections(
   {{20'000'000.0f,0.0f},{30'000'000.0f,20.0f}},0.001f,0.1f,20,{20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20});
  assert(!cappedPlan.empty());

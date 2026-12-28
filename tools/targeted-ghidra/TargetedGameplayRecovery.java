@@ -51,6 +51,8 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         {"0098A348", "GJBaseGameLayer", "toggleDualMode"},
         {"0098B734", "GJBaseGameLayer", "collisionCheckObjects"},
         {"00994970", "GJBaseGameLayer", "checkCollisions"},
+        // Narrowphase consumer for section/global collision-block buckets.
+        {"0095B57C", "GJBaseGameLayer", "checkCollisionBlocks"},
         // Object lifecycle and visual/effect routines from the failed set.
         {"006CC088", "PlayLayer", "playEndAnimationToPos"},
         {"006CDAD8", "PlayLayer", "applyEnterEffect"},

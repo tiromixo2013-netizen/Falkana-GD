@@ -7,6 +7,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.Undefined;
 import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.InstructionIterator;
 import ghidra.program.model.listing.Variable;
@@ -254,6 +255,36 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         }
     }
 
+    private void exportFunctionsByName(Path out, Path report, String fragment) throws Exception {
+        int matches = 0;
+        FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
+        while (it.hasNext() && !monitor.isCancelled()) {
+            Function fn = it.next();
+            String fullName = fn.getParentNamespace().getName() + "::" + fn.getName();
+            if (!fn.getName().contains(fragment) && !fullName.contains(fragment)) continue;
+            matches++;
+            try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.APPEND)) {
+                w.write("\nNAME_MATCH " + fragment + " -> " + fullName + " entry=" + fn.getEntryPoint() +
+                    " bytes=" + fn.getBody().getNumAddresses() + "\n");
+            }
+            String stem = "0x" + fn.getEntryPoint().toString().replace(":", "_") + "_" + safe(fn.getName());
+            writeVariables(out.resolve(stem + ".variables.csv"), fn);
+            exportAssemblyAndReferences(out, fn);
+            String status = exportAttempt(out, fn, "decompile", 240);
+            if ("FAILED".equals(status)) status = exportAttempt(out, fn, "normalize", 240);
+            if ("FAILED".equals(status)) status = exportAttempt(out, fn, "firstpass", 240);
+            try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.APPEND)) {
+                w.write("NAME_MATCH_FINAL_STATUS " + status + "\n");
+            }
+        }
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("\nNAME_MATCH_COUNT " + fragment + " " + matches + "\n");
+        }
+        println("NAME_MATCH_COUNT " + fragment + " " + matches);
+    }
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
@@ -304,6 +335,10 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00960b54", "GJBaseGameLayer::removeObjectFromSection");
             exportFunctionAtAddress(out, summary, "00960d08", "GJBaseGameLayer::reorderObjectSection");
             exportFunctionAtAddress(out, summary, "00960d40", "GJBaseGameLayer::updatePlayerCollisionBlocks");
+            exportFunctionAtAddress(out, summary, "009614c8", "GJBaseGameLayer::updateObjectSection");
+            exportFunctionAtAddress(out, summary, "00960e4c", "GJBaseGameLayer::updateCollisionBlocks");
+            exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
+            exportFunctionsByName(out, summary, "addToSection");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

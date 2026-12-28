@@ -1,4 +1,5 @@
 #include "falkana/gameplay/physics.hpp"
+#include "falkana/runtime/worker_pool.hpp"
 
 #include <cassert>
 
@@ -33,4 +34,32 @@ int main() {
     falling.position = {0, 10};
     motion.update(falling, 1.0f / 60.0f);
     assert(falling.position.y < 10 && falling.previousPosition.y == 10);
+
+    // Parallel broadphase computes independent contacts but retains source order.
+    falkana::runtime::WorkerPool::Options workerOptions;
+    workerOptions.maxWorkerThreads = 2;
+    workerOptions.reserveOneCoreForSystem = false;
+    falkana::runtime::WorkerPool workers(workerOptions);
+    std::vector<CollisionBody> denseBodies;
+    denseBodies.reserve(1024);
+    for (std::uint32_t i = 0; i < 1024; ++i) {
+        const bool overlaps = (i % 3U) != 0U;
+        denseBodies.push_back(CollisionBody{
+            i,
+            overlaps ? Aabb{{0.0f, 0.0f}, {1.0f, 1.0f}}
+                     : Aabb{{20.0f, 20.0f}, {21.0f, 21.0f}},
+            true, true});
+    }
+    const Aabb broadphasePlayer{{-1.0f, -1.0f}, {2.0f, 2.0f}};
+    const auto serialContacts = CollisionSystem::query(broadphasePlayer, denseBodies);
+    const auto parallelContacts = CollisionSystem::query(
+        broadphasePlayer, denseBodies, &workers, 128U);
+    assert(serialContacts.size() == parallelContacts.size());
+    for (std::size_t i = 0; i < serialContacts.size(); ++i) {
+        assert(serialContacts[i].bodyId == parallelContacts[i].bodyId);
+        assert(serialContacts[i].side == parallelContacts[i].side);
+        assert(serialContacts[i].penetration == parallelContacts[i].penetration);
+    }
+    for (std::size_t i = 1; i < parallelContacts.size(); ++i)
+        assert(parallelContacts[i - 1].bodyId < parallelContacts[i].bodyId);
 }

@@ -1,4 +1,5 @@
 #include "falkana/gameplay/collision_pipeline.hpp"
+#include "falkana/runtime/worker_pool.hpp"
 #include <cassert>
 #include <vector>
 using namespace falkana::gameplay;
@@ -187,6 +188,29 @@ int main() {
   scanTarget,scanIndex,{2,3},4,{10,10,10,10},scanSnapshot,nearbyCallbacks);
  assert(nearbyScan.callbacksInvoked==5);
  assert((nearbyOrder==std::vector<std::uint32_t>{701,703,702,704,799}));
+
+
+ // Independent AABB broad-phase work is parallelized over immutable candidates;
+ // final OBB checks and stateful callbacks remain serial in original order.
+ std::vector<CollisionCandidate> parallelCandidates;
+ parallelCandidates.reserve(512);
+ for (std::uint32_t i=0;i<512;++i)
+  parallelCandidates.push_back(makeBlock(1000U+i,2000U+i,{{0,0},{5,5}}));
+ falkana::runtime::WorkerPool::Options poolOptions;
+ poolOptions.maxWorkerThreads=2;
+ poolOptions.reserveOneCoreForSystem=false;
+ falkana::runtime::WorkerPool collisionWorkers(poolOptions);
+ std::vector<std::uint32_t> serialKeys,parallelKeys;
+ CollisionBlockNarrowphaseCallbacks serialCallbacks;
+ serialCallbacks.onCollisionBlock=[&](std::uint32_t,std::uint32_t key){serialKeys.push_back(key);};
+ CollisionBlockNarrowphaseCallbacks parallelCallbacks;
+ parallelCallbacks.onCollisionBlock=[&](std::uint32_t,std::uint32_t key){parallelKeys.push_back(key);};
+ const auto serialCount=CollisionBlockNarrowphase::run(
+  scanTarget,parallelCandidates,serialCallbacks);
+ const auto parallelCount=CollisionBlockNarrowphase::run(
+  scanTarget,parallelCandidates,parallelCallbacks,&collisionWorkers,1U);
+ assert(serialCount==512&&parallelCount==serialCount);
+ assert(serialKeys==parallelKeys);
 
  return 0;
 }

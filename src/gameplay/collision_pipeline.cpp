@@ -1,4 +1,5 @@
 #include "falkana/gameplay/collision_pipeline.hpp"
+#include "falkana/runtime/worker_pool.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -356,10 +357,12 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::runRectangle(
     std::size_t outerSectionCount,
     const std::vector<std::size_t>& middleBucketCounts,
     const std::vector<CollisionCandidate>& objectSnapshot,
-    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    const CollisionBlockNarrowphaseCallbacks& callbacks,
+    runtime::WorkerPool* workers, std::size_t minimumParallelCount) {
     const auto orderedSections = planRectangleCollisionBlockSections(
         objectRect, outerScale, middleScale, outerSectionCount, middleBucketCounts);
-    return run(target, sections, orderedSections, objectSnapshot, callbacks);
+    return run(target, sections, orderedSections, objectSnapshot, callbacks,
+               workers, minimumParallelCount);
 }
 
 CollisionBlockSectionScanResult CollisionBlockSectionScan::runNearby(
@@ -367,10 +370,12 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::runNearby(
     SectionCoordinate targetSection, std::size_t outerSectionCount,
     const std::vector<std::size_t>& middleBucketCounts,
     const std::vector<CollisionCandidate>& objectSnapshot,
-    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    const CollisionBlockNarrowphaseCallbacks& callbacks,
+    runtime::WorkerPool* workers, std::size_t minimumParallelCount) {
     const auto orderedSections = planNearbyCollisionBlockSections(
         targetSection, outerSectionCount, middleBucketCounts);
-    return run(target, sections, orderedSections, objectSnapshot, callbacks);
+    return run(target, sections, orderedSections, objectSnapshot, callbacks,
+               workers, minimumParallelCount);
 }
 
 CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
@@ -378,7 +383,8 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
     const GameObjectSectionIndex& sections,
     const std::vector<SectionCoordinate>& orderedSections,
     const std::vector<CollisionCandidate>& objectSnapshot,
-    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    const CollisionBlockNarrowphaseCallbacks& callbacks,
+    runtime::WorkerPool* workers, std::size_t minimumParallelCount) {
     CollisionBlockSectionScanResult result{};
     std::unordered_map<SectionObjectId, const CollisionCandidate*> byUniqueId;
     byUniqueId.reserve(objectSnapshot.size());
@@ -387,6 +393,7 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
             byUniqueId.emplace(*object.sectionObjectId, &object);
     }
 
+    std::vector<CollisionCandidate> orderedCandidates;
     const auto scanBucket = [&](const std::vector<SectionObjectId>& ids) {
         ++result.bucketsVisited;
         std::vector<CollisionCandidate> bucket;
@@ -397,8 +404,7 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
             bucket.push_back(*found->second);
             ++result.candidatesResolved;
         }
-        result.callbacksInvoked +=
-            CollisionBlockNarrowphase::run(target, bucket, callbacks);
+        orderedCandidates.insert(orderedCandidates.end(), bucket.begin(), bucket.end());
     };
 
     for (const SectionCoordinate section : orderedSections) {
@@ -407,36 +413,56 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
     }
     // The binary scans +0x35E8 global collision blocks after every local bucket.
     scanBucket(sections.globalCollisionBlocks());
+    result.callbacksInvoked = CollisionBlockNarrowphase::run(
+        target, orderedCandidates, callbacks, workers, minimumParallelCount);
     return result;
 }
 
 std::size_t CollisionBlockNarrowphase::run(
     const CollisionCandidate& target,
     const std::vector<CollisionCandidate>& candidates,
-    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    const CollisionBlockNarrowphaseCallbacks& callbacks,
+    runtime::WorkerPool* workers, std::size_t minimumParallelCount) {
     // +0x384 is the GameObject unique ID. Never substitute CollisionBody::id.
     if (!target.sectionObjectId || !callbacks.onCollisionBlock) return 0;
 
     const Aabb& targetBounds = target.body.bounds;
+    std::vector<std::uint8_t> aabbPassed(candidates.size(), 0U);
+    const auto testRange = [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            const CollisionCandidate& candidate = candidates[i];
+            if (candidate.excludedFlag28a || !candidate.sectionObjectId ||
+                *candidate.sectionObjectId == *target.sectionObjectId) continue;
+            const Aabb& bounds = candidate.body.bounds;
+            // Pure independent broad-phase math; no game state or callbacks.
+            aabbPassed[i] = static_cast<std::uint8_t>(
+                bounds.min.x <= targetBounds.max.x &&
+                targetBounds.min.x <= bounds.max.x &&
+                bounds.min.y <= targetBounds.max.y &&
+                targetBounds.min.y <= bounds.max.y);
+        }
+    };
+
+    if (workers && workers->workerCount() > 0U &&
+        minimumParallelCount > 0U && candidates.size() >= minimumParallelCount) {
+        const std::size_t participants = workers->workerCount() + 1U;
+        const std::size_t grain = std::max<std::size_t>(
+            1U, (candidates.size() + participants - 1U) / participants);
+        workers->parallelFor(candidates.size(), grain, testRange);
+    } else {
+        testRange(0U, candidates.size());
+    }
+
     std::size_t invoked = 0;
-    for (const CollisionCandidate& candidate : candidates) {
-        if (candidate.excludedFlag28a || !candidate.sectionObjectId ||
-            *candidate.sectionObjectId == *target.sectionObjectId) continue;
-
-        const Aabb& bounds = candidate.body.bounds;
-        // Inclusive edge contact, matching the four ARM64 scalar comparisons.
-        if (!(bounds.min.x <= targetBounds.max.x &&
-              targetBounds.min.x <= bounds.max.x &&
-              bounds.min.y <= targetBounds.max.y &&
-              targetBounds.min.y <= bounds.max.y)) continue;
-
+    // Stateful OBB checks and game-facing callbacks remain serial and ordered.
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        if (aabbPassed[i] == 0U) continue;
+        const CollisionCandidate& candidate = candidates[i];
         if (target.rotatedCollisionFlag || candidate.rotatedCollisionFlag) {
-            // If the engine's directional OBB predicate is unavailable, fail closed.
             if (!callbacks.overlaps1Way ||
                 !callbacks.overlaps1Way(target.orientedBounds, candidate.orientedBounds) ||
                 !callbacks.overlaps1Way(candidate.orientedBounds, target.orientedBounds)) continue;
         }
-        // Game-facing callback may mutate state: keep serial and source ordered.
         callbacks.onCollisionBlock(target.collisionBlockKey, candidate.collisionBlockKey);
         ++invoked;
     }

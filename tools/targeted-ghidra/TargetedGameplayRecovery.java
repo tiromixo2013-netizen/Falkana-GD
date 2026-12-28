@@ -298,6 +298,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             }
             exportIndirectFunction(out, summary, "0132e6f0", "mIDCompSort comparator");
             exportFunctionAtAddress(out, summary, "00995d80", "sortSectionVector");
+            exportFunctionAtAddress(out, summary, "006e5158", "PlayLayer::resetLevel");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

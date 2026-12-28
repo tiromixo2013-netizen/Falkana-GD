@@ -301,6 +301,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "006e5158", "PlayLayer::resetLevel");
             // Section-bucket lifecycle: reset, relocation, and player collision-block refresh.
             exportFunctionAtAddress(out, summary, "0098a930", "GJBaseGameLayer::resetLevelVariables");
+            exportFunctionAtAddress(out, summary, "00960b54", "GJBaseGameLayer::removeObjectFromSection");
             exportFunctionAtAddress(out, summary, "00960d08", "GJBaseGameLayer::reorderObjectSection");
             exportFunctionAtAddress(out, summary, "00960d40", "GJBaseGameLayer::updatePlayerCollisionBlocks");
         }

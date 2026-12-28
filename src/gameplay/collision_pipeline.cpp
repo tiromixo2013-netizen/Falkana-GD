@@ -1,6 +1,6 @@
 #include "falkana/gameplay/collision_pipeline.hpp"
 #include <algorithm>
-#include <cmath>
+#include <cmath>\n#include <limits>
 #include <unordered_map>
 
 namespace falkana::gameplay {
@@ -233,6 +233,73 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectGlobal
     return collectOrderedCandidates(query, ordered, callbacks);
 }
 
+
+namespace {
+constexpr float kRecoveredSectionCoordinateCap = 10'000'000.0f;
+
+std::int32_t clampSectionIndex(float value, std::size_t maximum) noexcept {
+    if (!(value > 0.0f)) return 0;
+    const float capped = std::min(value, static_cast<float>(maximum));
+    if (capped >= static_cast<float>(std::numeric_limits<std::int32_t>::max()))
+        return std::numeric_limits<std::int32_t>::max();
+    return static_cast<std::int32_t>(capped); // ARM float-to-int truncates toward zero.
+}
+
+std::int32_t rectangleMinimumSection(float coordinate, float scale,
+                                     std::size_t maximum) noexcept {
+    if (!(coordinate > 0.0f)) return 0;
+    const float cappedCoordinate = std::min(coordinate, kRecoveredSectionCoordinateCap);
+    const float scaled = scale * cappedCoordinate - 1.0f;
+    if (!(scaled > 0.0f)) return 0;
+    return clampSectionIndex(scaled, maximum);
+}
+
+std::int32_t rectangleMaximumSection(float coordinate, float scale,
+                                     std::size_t maximum) noexcept {
+    if (!(coordinate > 0.0f)) return 1;
+    const float cappedCoordinate = std::min(coordinate, kRecoveredSectionCoordinateCap);
+    const float scaled = scale * cappedCoordinate + 1.0f;
+    return clampSectionIndex(scaled, maximum);
+}
+} // namespace
+
+std::vector<SectionCoordinate> planRectangleCollisionBlockSections(
+    Aabb objectRect, float outerScale, float middleScale,
+    std::size_t outerSectionCount,
+    const std::vector<std::size_t>& middleBucketCounts) {
+    std::vector<SectionCoordinate> ordered;
+    if (outerSectionCount == 0U || middleBucketCounts.empty() ||
+        !std::isfinite(outerScale) || !std::isfinite(middleScale)) return ordered;
+
+    const auto outerMaximum = outerSectionCount - 1U;
+    const std::int32_t outerBegin = rectangleMinimumSection(
+        objectRect.min.x, outerScale, outerMaximum);
+    const std::int32_t outerEnd = rectangleMaximumSection(
+        objectRect.max.x, outerScale, outerMaximum);
+    const std::int32_t middleBegin = rectangleMinimumSection(
+        objectRect.min.y, middleScale,
+        static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()));
+    const std::int32_t middleEnd = rectangleMaximumSection(
+        objectRect.max.y, middleScale,
+        static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()));
+
+    if (outerBegin > outerEnd || outerBegin < 0) return ordered;
+    for (std::int32_t outer = outerBegin; outer <= outerEnd; ++outer) {
+        const auto outerIndex = static_cast<std::size_t>(outer);
+        if (outerIndex >= middleBucketCounts.size() ||
+            middleBucketCounts[outerIndex] == 0U) continue;
+        const auto bucketLast = std::min<std::size_t>(
+            middleBucketCounts[outerIndex] - 1U,
+            static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()));
+        const std::int32_t clampedMiddleEnd = std::min(
+            middleEnd, static_cast<std::int32_t>(bucketLast));
+        for (std::int32_t middle = middleBegin;
+             middle <= clampedMiddleEnd; ++middle) {
+            ordered.push_back({outer, middle});
+        }
+    }
+    return ordered;
+}
 
 std::vector<SectionCoordinate> planNearbyCollisionBlockSections(
     SectionCoordinate target, std::size_t outerSectionCount,

@@ -55,5 +55,30 @@ int main() {
  };
  auto resetHits=CollisionCandidatePipeline::collectSection(query,resetIndex,cell,SecondarySectionFamily::CollisionBlock,resetCandidates,{});
  assert(resetHits.size()==2&&resetHits[0]->sectionObjectId==10&&resetHits[1]->sectionObjectId==30);
+
+ // updateCollisionBlocks traversal: caller-provided section order is retained,
+ // then the independent global collision-block vector is visited last.
+ GameObjectSectionIndex traversalIndex;
+ const SectionCoordinate firstCell{2,3}, secondCell{2,4};
+ assert(traversalIndex.add({31,firstCell,true,false,false}));
+ assert(traversalIndex.add({11,firstCell,true,false,false}));
+ assert(traversalIndex.add({42,secondCell,true,false,false}));
+ assert(traversalIndex.add({22,secondCell,true,false,false}));
+ assert(traversalIndex.add({99,firstCell,true,false,true}));
+ assert(traversalIndex.sortAllSecondarySections()==2);
+ std::vector<CollisionCandidate> traversalCandidates{
+  makeCandidate(11,{{0,0},{5,5}}),makeCandidate(31,{{0,0},{5,5}}),
+  makeCandidate(22,{{0,0},{5,5}}),makeCandidate(42,{{0,0},{5,5}}),
+  makeCandidate(99,{{0,0},{5,5}})
+ };
+ auto traversalHits=CollisionCandidatePipeline::collectCollisionBlocks(
+  query,traversalIndex,{secondCell,firstCell},traversalCandidates,{});
+ assert(traversalHits.size()==5);
+ assert(traversalHits[0]->sectionObjectId==22);
+ assert(traversalHits[1]->sectionObjectId==42);
+ assert(traversalHits[2]->sectionObjectId==11);
+ assert(traversalHits[3]->sectionObjectId==31);
+ assert(traversalHits[4]->sectionObjectId==99);
+
  return 0;
 }

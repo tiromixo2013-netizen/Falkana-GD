@@ -104,6 +104,13 @@ public:
     [[nodiscard]] static std::vector<const CollisionCandidate*> collectGlobalSecondary(
         const CollisionQuery&, const GameObjectSectionIndex&, SecondarySectionFamily,
         const std::vector<CollisionCandidate>&, const CollisionCallbacks&);
+    // Mirrors updateCollisionBlocks/checkCollisionBlocks traversal: caller supplies
+    // the exact section scan order recovered from the live layer; global blocks
+    // are appended afterward and remain a separate source vector.
+    [[nodiscard]] static std::vector<const CollisionCandidate*> collectCollisionBlocks(
+        const CollisionQuery&, const GameObjectSectionIndex&,
+        const std::vector<SectionCoordinate>& orderedSections,
+        const std::vector<CollisionCandidate>&, const CollisionCallbacks&);
 };
 
 // checkCollisions consumes the type-0/type-0x15 deferred list in reverse

@@ -18,6 +18,7 @@
 #include <axmol/renderer/TextureCache.h>
 
 #include "falkana/gameplay/motion_depth_pipeline.hpp"
+#include "falkana/gameplay/play_layer_lifecycle.hpp"
 #include "falkana/runtime/worker_pool.hpp"
 
 #include <algorithm>
@@ -32,6 +33,11 @@ namespace falkana::axmol_adapter {
 // Persistent process-wide workers; the caller thread also participates in batches.
 [[nodiscard]] runtime::WorkerPool& workerPool();
 [[nodiscard]] std::size_t workerThreadCount() noexcept;
+// Axmol binding for the recovered reset tail. The caller supplies the remaining
+// game-state reset work; this bridge owns scene-child ordering and section sorting.
+[[nodiscard]] gameplay::PlayLayerResetResult finishPlayLayerReset(
+    ax::Node& sceneRoot, gameplay::GameObjectSectionIndex& sectionIndex,
+    std::function<void()> continueResetAfterSectionSort);
 [[nodiscard]] gameplay::MotionDepthFrame prepareMotionDepthFrame(
     std::uint32_t frameIndex, std::uint32_t viewportWidth,
     std::uint32_t viewportHeight,

@@ -22,6 +22,17 @@ std::size_t workerThreadCount() noexcept {
     return workerPool().workerCount();
 }
 
+gameplay::PlayLayerResetResult finishPlayLayerReset(
+    ax::Node& sceneRoot, gameplay::GameObjectSectionIndex& sectionIndex,
+    std::function<void()> continueResetAfterSectionSort) {
+    gameplay::PlayLayerResetCallbacks callbacks;
+    callbacks.sortSceneChildren = [&sceneRoot] { sortChildren(sceneRoot); };
+    callbacks.sectionIndex = &sectionIndex;
+    callbacks.continueResetAfterSectionSort =
+        std::move(continueResetAfterSectionSort);
+    return gameplay::PlayLayerLifecycle::finishReset(callbacks);
+}
+
 gameplay::MotionDepthFrame prepareMotionDepthFrame(
     std::uint32_t frameIndex, std::uint32_t viewportWidth,
     std::uint32_t viewportHeight,

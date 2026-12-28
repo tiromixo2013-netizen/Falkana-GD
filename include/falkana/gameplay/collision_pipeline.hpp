@@ -108,7 +108,7 @@ public:
     // the exact section scan order recovered from the live layer; global blocks
     // are appended afterward and remain a separate source vector.
     [[nodiscard]] static std::vector<const CollisionCandidate*> collectCollisionBlocks(
-        const CollisionQuery&, const GameObjectSectionIndex&,
+        const CollisionQuery&, GameObjectSectionIndex&,
         const std::vector<SectionCoordinate>& orderedSections,
         const std::vector<CollisionCandidate>&, const CollisionCallbacks&);
 };

@@ -235,7 +235,7 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectGlobal
 
 
 std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectCollisionBlocks(
-    const CollisionQuery& query, const GameObjectSectionIndex& sections,
+    const CollisionQuery& query, GameObjectSectionIndex& sections,
     const std::vector<SectionCoordinate>& orderedSections,
     const std::vector<CollisionCandidate>& objects,
     const CollisionCallbacks& callbacks) {
@@ -243,7 +243,7 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectCollis
     // Keep the binary caller's section traversal order. Each section bucket has
     // already received its reset-time unique-ID ordering.
     for (const SectionCoordinate section : orderedSections) {
-        auto hits = collectSection(query, const_cast<GameObjectSectionIndex&>(sections),
+        auto hits = collectSection(query, sections,
             section, SecondarySectionFamily::CollisionBlock, objects, callbacks);
         result.insert(result.end(), hits.begin(), hits.end());
     }

@@ -17,6 +17,8 @@ import ghidra.program.model.pcode.PcodeOpAST;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import ghidra.program.model.symbol.SourceType;
+import ghidra.program.model.symbol.Symbol;
+import ghidra.program.model.symbol.SymbolIterator;
 import java.io.BufferedWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -288,6 +290,52 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         }
         println("REFERENCE_SITE_EXPORT " + label + " count=" + count);
     }
+
+    // Export the GJBaseGameLayer vtable, when Ghidra has a matching symbol.
+    // The virtual call at object vtable offset +0x510 is unresolved until this
+    // dump identifies the exact slot target; never infer its method name.
+    private void exportNamedVtables(Path out, Path report) throws Exception {
+        int tables = 0;
+        SymbolIterator symbols = currentProgram.getSymbolTable().getAllSymbols(true);
+        while (symbols.hasNext() && !monitor.isCancelled()) {
+            Symbol symbol = symbols.next();
+            String name = symbol.getName();
+            String lower = name.toLowerCase();
+            if (!lower.contains("vtable") || !name.contains("GJBaseGameLayer")) continue;
+            tables++;
+            Address base = symbol.getAddress();
+            Path file = out.resolve("VTABLE_" + safe(name) + "_" + base + ".txt");
+            try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+                w.write("symbol=" + name + " address=" + base + "\\n");
+                for (int offset = 0; offset <= 0x580 && !monitor.isCancelled(); offset += 8) {
+                    Address slot = base.add(offset);
+                    try {
+                        long raw = getLong(slot);
+                        Address target = toAddr(raw);
+                        Function fn = currentProgram.getFunctionManager().getFunctionAt(target);
+                        if (fn == null) fn = currentProgram.getFunctionManager().getFunctionContaining(target);
+                        w.write(String.format("offset=0x%03x slot=%s raw=0x%s target=%s function=%s\\n",
+                            offset, slot, Long.toUnsignedString(raw, 16), target,
+                            fn == null ? "<unresolved>" : fn.getName()));
+                    } catch (Exception e) {
+                        w.write(String.format("offset=0x%03x unreadable=%s\\n", offset, e.getMessage()));
+                    }
+                }
+            }
+            try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.APPEND)) {
+                w.write("\\nVTABLE_EXPORT symbol=" + name + " address=" + base +
+                    " target_slot_0x510=" + base.add(0x510) + " file=" + file.getFileName() + "\\n");
+            }
+            println("VTABLE_EXPORT " + name + " @ " + base);
+        }
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("\\nVTABLE_SYMBOL_MATCH_COUNT " + tables + "\\n");
+        }
+        println("VTABLE_SYMBOL_MATCH_COUNT " + tables);
+    }
+
     private void exportFunctionsByName(Path out, Path report, String fragment) throws Exception {
         int matches = 0;
         FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
@@ -373,6 +421,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
             exportFunctionsByName(out, summary, "addToSection");
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);
+            exportNamedVtables(out, summary);
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

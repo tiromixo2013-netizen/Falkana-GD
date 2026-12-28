@@ -107,6 +107,14 @@ struct CollisionCallbacks {
     std::function<void(const CollisionCandidate&)> queueDeferredSecondary;
 };
 
+// Rectangle-based scan for updateCollisionBlocks when +0x27C != 0.
+// Mirrors the recovered 1e7 coordinate cap, per-axis layer scale and +/-1
+// section padding. Bucket counts are the actual middle-vector lengths.
+[[nodiscard]] std::vector<SectionCoordinate> planRectangleCollisionBlockSections(
+    Aabb objectRect, float outerScale, float middleScale,
+    std::size_t outerSectionCount,
+    const std::vector<std::size_t>& middleBucketCounts);
+
 // Exact nearby-section scan for updateCollisionBlocks when the target uses
 // a single section coordinate (+0x27C == 0). The caller supplies each outer
 // section's actual middle-bucket count; output is outer-major, middle-ascending.

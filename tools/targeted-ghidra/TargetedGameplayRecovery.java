@@ -284,10 +284,10 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
                 for (int offset = -16; offset <= 16; offset += 8) {
                     try {
                         Address probe = from.add(offset);
-                        try { w.write("  qword[" + probe + "]=0x" + Long.toUnsignedString(getLong(probe), 16) + "\\n"); }
-                        catch (Exception ignored) { w.write("  qword[" + probe + "]=<unreadable>\\n"); }
+                        try { w.write("  qword[" + probe + "]=0x" + Long.toUnsignedString(getLong(probe), 16) + "\n"); }
+                        catch (Exception ignored) { w.write("  qword[" + probe + "]=<unreadable>\n"); }
                     } catch (Exception ignored) {
-                        w.write("  qword[offset=" + offset + "]=<out-of-address-range>\\n");
+                        w.write("  qword[offset=" + offset + "]=<out-of-address-range>\n");
                     }
                 }
                 count++;

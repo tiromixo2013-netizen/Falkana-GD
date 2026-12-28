@@ -6,7 +6,7 @@ on:
       source_run_id:
         description: Existing verified Android64 Ghidra run to reuse
         required: true
-        default: "51981815514"
+        default: "52307581186"
         type: string
   push:
     branches:
@@ -43,7 +43,7 @@ jobs:
           java -version
           gh --version
 
-      - name: Download verified Android64 library from Ghidra run 48
+      - name: Download verified Android64 library from the latest successful Ghidra run
         env:
           GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
           SOURCE_RUN: ${{ inputs.source_run_id || '51981815514' }}

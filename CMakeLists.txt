@@ -102,6 +102,10 @@ if(FALKANA_BUILD_TESTS)
   target_link_libraries(falkana_game_object_section_index_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_game_object_section_index_tests COMMAND falkana_game_object_section_index_tests)
 
+  add_executable(falkana_section_collision_integration_tests tests/gameplay/section_collision_integration_tests.cpp)
+  target_link_libraries(falkana_section_collision_integration_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_section_collision_integration_tests COMMAND falkana_section_collision_integration_tests)
+
   add_executable(falkana_collision_tests tests/gameplay/collision_pipeline_tests.cpp)
   add_executable(falkana_collision_dispatch_tests tests/gameplay/collision_dispatch_tests.cpp)
   target_link_libraries(falkana_collision_dispatch_tests PRIVATE falkana_gameplay)

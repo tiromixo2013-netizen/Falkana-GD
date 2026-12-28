@@ -1,6 +1,7 @@
 #include "falkana/gameplay/collision_pipeline.hpp"
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 
 namespace falkana::gameplay {
 
@@ -138,54 +139,65 @@ CollisionObjectDispatchInfo describeCollisionObjectDispatch(int objectType) noex
     return info;
 }
 
-std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
-    const CollisionQuery& query,
-    const std::vector<CollisionCandidate>& objects,
+namespace {
+std::vector<const CollisionCandidate*> collectOrderedCandidates(
+    const CollisionQuery& query, const std::vector<const CollisionCandidate*>& objects,
     const CollisionCallbacks& callbacks) {
     std::vector<const CollisionCandidate*> result;
     result.reserve(objects.size());
-    for (const auto& object : objects) {
-        if (!object.body.enabled || object.objectType == 7 ||
-            object.excludedFlag28a || object.excludedFlag3ba) continue;
-
+    for (const auto* candidate : objects) {
+        const auto& object = *candidate;
+        if (!object.body.enabled || object.objectType == 7 || object.excludedFlag28a || object.excludedFlag3ba) continue;
         if (object.objectType == 0 || object.objectType == 0x15) {
             if (callbacks.queueDeferred) callbacks.queueDeferred(object);
             continue;
         }
-        // The Android 2.2081 binary stores types 2 and 0x2F in a second,
-        // independent pending list (+0x3218/+0x3220). They bypass the normal
-        // canCollide/rect/circle/OBB/canTouch pipeline and are checked later
-        // by a separate pass in GJBaseGameLayer::checkCollisions.
         if (object.objectType == 2 || object.objectType == 0x2f) {
-            if (callbacks.queueDeferredSecondary)
-                callbacks.queueDeferredSecondary(object);
+            if (callbacks.queueDeferredSecondary) callbacks.queueDeferredSecondary(object);
             continue;
         }
         if (callbacks.canCollide && !callbacks.canCollide(object)) continue;
-
-        // Keep the type-specific rectangle selection at the engine boundary.
-        // For type 0x19 the callback can reproduce the original special-rect rule.
-        // The original asks GameObject::getObjectRect(2, 2) only for type 0x19.
-        // All other candidates use their ordinary object bounds.
-        const Aabb objectBounds =
-            object.specialRectType19 && callbacks.collisionBounds
-                ? callbacks.collisionBounds(object)
-                : object.body.bounds;
-        bool broadphaseHit = query.playerBounds.overlaps(objectBounds);
-        if (object.circleRadius > 0.0f) {
-            broadphaseHit = callbacks.circleOverlap &&
-                            callbacks.circleOverlap(object);
-        }
-        if (!broadphaseHit) continue;
-
+        const Aabb bounds = object.specialRectType19 && callbacks.collisionBounds
+            ? callbacks.collisionBounds(object) : object.body.bounds;
+        bool hit = query.playerBounds.overlaps(bounds);
+        if (object.circleRadius > 0.0f) hit = callbacks.circleOverlap && callbacks.circleOverlap(object);
+        if (!hit) continue;
         if (object.rotatedCollisionFlag &&
-            (!query.rotatedCollisionSetting || object.circleRadius <= 0.0f)) {
-            if (!object.orientedBounds.overlaps(query.playerObb)) continue;
-        }
+            (!query.rotatedCollisionSetting || object.circleRadius <= 0.0f) &&
+            !object.orientedBounds.overlaps(query.playerObb)) continue;
         if (callbacks.canTouch && !callbacks.canTouch(object)) continue;
         result.push_back(&object);
     }
     return result;
+}
+} // namespace
+
+std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
+    const CollisionQuery& query, const std::vector<CollisionCandidate>& objects,
+    const CollisionCallbacks& callbacks) {
+    std::vector<const CollisionCandidate*> ordered;
+    ordered.reserve(objects.size());
+    for (const auto& object : objects) ordered.push_back(&object);
+    return collectOrderedCandidates(query, ordered, callbacks);
+}
+
+std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectSection(
+    const CollisionQuery& query, const GameObjectSectionIndex& sections,
+    SectionCoordinate section, const std::vector<CollisionCandidate>& objects,
+    const CollisionCallbacks& callbacks) {
+    // Section buckets contain GameObject unique IDs (+0x384), not pointers.
+    // Resolve them against the immutable frame snapshot, preserving bucket order.
+    std::unordered_map<SectionObjectId, const CollisionCandidate*> byId;
+    byId.reserve(objects.size());
+    for (const auto& object : objects) byId.emplace(object.body.id, &object);
+    const auto& bucket = sections.primary(section);
+    std::vector<const CollisionCandidate*> ordered;
+    ordered.reserve(bucket.size());
+    for (const auto id : bucket) {
+        const auto found = byId.find(id);
+        if (found != byId.end()) ordered.push_back(found->second);
+    }
+    return collectOrderedCandidates(query, ordered, callbacks);
 }
 
 CollisionDeferredPassResult CollisionDeferredObjectPass::run(

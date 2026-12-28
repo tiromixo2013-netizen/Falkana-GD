@@ -1,5 +1,6 @@
 #pragma once
 #include "falkana/gameplay/physics.hpp"
+#include "falkana/gameplay/game_object_section_index.hpp"
 #include <functional>
 #include <cstdint>
 #include <cstddef>
@@ -92,6 +93,9 @@ public:
     [[nodiscard]] static std::vector<const CollisionCandidate*> collect(
         const CollisionQuery&, const std::vector<CollisionCandidate>&,
         const CollisionCallbacks&);
+    [[nodiscard]] static std::vector<const CollisionCandidate*> collectSection(
+        const CollisionQuery&, const GameObjectSectionIndex&, SectionCoordinate,
+        const std::vector<CollisionCandidate>&, const CollisionCallbacks&);
 };
 
 // checkCollisions consumes the type-0/type-0x15 deferred list in reverse

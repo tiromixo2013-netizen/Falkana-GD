@@ -234,6 +234,29 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectGlobal
 }
 
 
+std::vector<SectionCoordinate> planNearbyCollisionBlockSections(
+    SectionCoordinate target, std::size_t outerSectionCount,
+    const std::vector<std::size_t>& middleBucketCounts) {
+    std::vector<SectionCoordinate> ordered;
+    if (target.outer < 0 || target.middle < 0 || outerSectionCount == 0U ||
+        middleBucketCounts.empty()) return ordered;
+    const auto outer = static_cast<std::size_t>(target.outer);
+    if (outer >= outerSectionCount) return ordered;
+    const std::size_t outerBegin = outer == 0U ? 0U : outer - 1U;
+    const std::size_t outerEnd = std::min(outer + 1U, outerSectionCount - 1U);
+    const auto middle = static_cast<std::size_t>(target.middle);
+    const std::size_t middleBegin = middle == 0U ? 0U : middle - 1U;
+    const std::size_t middleEnd = middle + 1U;
+    for (std::size_t x = outerBegin; x <= outerEnd; ++x) {
+        if (x >= middleBucketCounts.size() || middleBucketCounts[x] == 0U) continue;
+        const std::size_t yEnd = std::min(middleEnd, middleBucketCounts[x] - 1U);
+        if (middleBegin > yEnd) continue;
+        for (std::size_t y = middleBegin; y <= yEnd; ++y)
+            ordered.push_back({static_cast<std::int32_t>(x), static_cast<std::int32_t>(y)});
+    }
+    return ordered;
+}
+
 std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectCollisionBlocks(
     const CollisionQuery& query, GameObjectSectionIndex& sections,
     const std::vector<SectionCoordinate>& orderedSections,

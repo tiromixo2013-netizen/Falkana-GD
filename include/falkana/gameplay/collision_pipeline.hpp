@@ -107,6 +107,13 @@ struct CollisionCallbacks {
     std::function<void(const CollisionCandidate&)> queueDeferredSecondary;
 };
 
+// Exact nearby-section scan for updateCollisionBlocks when the target uses
+// a single section coordinate (+0x27C == 0). The caller supplies each outer
+// section's actual middle-bucket count; output is outer-major, middle-ascending.
+[[nodiscard]] std::vector<SectionCoordinate> planNearbyCollisionBlockSections(
+    SectionCoordinate target, std::size_t outerSectionCount,
+    const std::vector<std::size_t>& middleBucketCounts);
+
 class CollisionCandidatePipeline {
 public:
     // Type 7 and the two recovered per-object flags are filtered first.

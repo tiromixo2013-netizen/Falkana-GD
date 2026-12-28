@@ -111,5 +111,14 @@ int main() {
  assert(CollisionBlockNarrowphase::run(target,narrowCandidates,narrowCallbacks)==1);
  assert(blockCallbacks[0]==std::make_pair(700U,703U));
 
+ // Recovered +0x27C == 0 updateCollisionBlocks region scan: outer-major,
+ // middle ascending, with the upper middle bound clamped per outer bucket.
+ const auto planned=planNearbyCollisionBlockSections({2,3},4,{5,4,3,2});
+ assert((planned==std::vector<SectionCoordinate>{{1,2},{1,3},{1,4},
+     {2,2},{2,3},{3,2},{3,3}}));
+ assert(planNearbyCollisionBlockSections({0,0},2,{1,2}).size()==2);
+ assert(planNearbyCollisionBlockSections({8,0},2,{1,2}).empty());
+ assert(planNearbyCollisionBlockSections({-1,0},2,{1,2}).empty());
+
  return 0;
 }

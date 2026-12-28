@@ -1,4 +1,6 @@
 #pragma once
+
+#include "falkana/runtime/worker_pool.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -66,6 +68,11 @@ class CollisionSystem {
 public:
     [[nodiscard]] static std::optional<Contact> detectAabb(const Aabb&,const CollisionBody&) noexcept;
     static void resolve(PlayerState&,const Contact&) noexcept;
-    [[nodiscard]] static std::vector<Contact> query(const Aabb&,const std::vector<CollisionBody>&);
+    // Broadphase detection may run on immutable body snapshots in parallel. Results
+    // are compacted in original body order; contact resolution remains serial.
+    [[nodiscard]] static std::vector<Contact> query(
+        const Aabb&, const std::vector<CollisionBody>&,
+        runtime::WorkerPool* workers = nullptr,
+        std::size_t minimumParallelBodies = 256U);
 };
 } // namespace falkana::gameplay

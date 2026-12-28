@@ -25,18 +25,35 @@ import java.util.Iterator;
 
 public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
     private static final String[][] TARGETS = {
+        // Core movement and physics functions that failed in the full-library pass.
         {"0072B290", "PlayerObject", "updateMove"},
         {"00734C40", "PlayerObject", "updateJump"},
         {"0073BC08", "PlayerObject", "ringJump"},
         {"00735D68", "PlayerObject", "spiderTestJumpY"},
         {"00736864", "PlayerObject", "spiderTestJumpX"},
         {"0072A718", "PlayerObject", "startDashing"},
-        {"00989B64", "GJBaseGameLayer", "teleportPlayer"},
-        {"00726D9C", "PlayerObject", "playSpiderDashEffect"},
+        {"007293D4", "PlayerObject", "boostPlayer"},
+        {"0072DCC4", "PlayerObject", "togglePlayerScale"},
         {"0072E7D8", "PlayerObject", "flipGravity"},
+        {"00730828", "PlayerObject", "toggleSwingMode"},
+        {"00730BB4", "PlayerObject", "toggleSpiderMode"},
+        {"00730F50", "PlayerObject", "toggleFlyMode"},
+        {"00731214", "PlayerObject", "toggleBirdMode"},
+        {"007314A8", "PlayerObject", "toggleDartMode"},
+        {"0073173C", "PlayerObject", "toggleRollMode"},
+        {"00731898", "PlayerObject", "toggleRobotMode"},
+        {"00726D9C", "PlayerObject", "playSpiderDashEffect"},
+        {"00989B64", "GJBaseGameLayer", "teleportPlayer"},
         {"0098A348", "GJBaseGameLayer", "toggleDualMode"},
         {"0098B734", "GJBaseGameLayer", "collisionCheckObjects"},
-        {"00994970", "GJBaseGameLayer", "checkCollisions"}
+        {"00994970", "GJBaseGameLayer", "checkCollisions"},
+        // Object lifecycle and visual/effect routines from the failed set.
+        {"006CC088", "PlayLayer", "playEndAnimationToPos"},
+        {"006CDAD8", "PlayLayer", "applyEnterEffect"},
+        {"006CE0A0", "PlayLayer", "updateVisibility"},
+        {"00728DB0", "PlayerObject", "playingEndEffect"},
+        {"007BE578", "LevelEditorLayer", "findAndSelectObject"},
+        {"00AE5700", "GJBaseGameLayer", "createMultiTriggerItems"}
     };
 
     private String safe(String value) {

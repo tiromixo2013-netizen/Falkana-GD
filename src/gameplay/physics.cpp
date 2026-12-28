@@ -76,9 +76,30 @@ void CollisionSystem::resolve(PlayerState& p,const Contact& c) noexcept {
     case ContactSide::None: break;
     }
 }
-std::vector<Contact> CollisionSystem::query(const Aabb& p,const std::vector<CollisionBody>& bodies) {
-    std::vector<Contact> out; out.reserve(bodies.size());
-    for(const auto& b:bodies) if(auto c=detectAabb(p,b)) out.push_back(*c);
-    return out;
+std::vector<Contact> CollisionSystem::query(
+    const Aabb& playerBounds,
+    const std::vector<CollisionBody>& bodies,
+    runtime::WorkerPool* workers,
+    std::size_t minimumParallelBodies) {
+    // Each worker reads immutable inputs and writes only its own result slot.
+    // Compaction below is deliberately serial to preserve source-vector order.
+    std::vector<std::optional<Contact>> detected(bodies.size());
+    const auto detectRange = [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i)
+            detected[i] = detectAabb(playerBounds, bodies[i]);
+    };
+
+    if (workers && minimumParallelBodies > 0U &&
+        bodies.size() >= minimumParallelBodies) {
+        workers->parallelFor(bodies.size(), 64U, detectRange);
+    } else {
+        detectRange(0U, bodies.size());
+    }
+
+    std::vector<Contact> contacts;
+    contacts.reserve(bodies.size());
+    for (const auto& contact : detected)
+        if (contact) contacts.push_back(*contact);
+    return contacts;
 }
 } // namespace falkana::gameplay

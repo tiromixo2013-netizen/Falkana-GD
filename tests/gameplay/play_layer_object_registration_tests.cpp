@@ -49,7 +49,8 @@ int main() {
     assert(state.specialObjects == std::vector<std::uint64_t>{101});
     assert(state.speedObjects == std::vector<std::uint64_t>{101});
     assert(state.startObjects.empty());
-    assert(sectionIndex.primary({4, 9}) == std::vector<SectionObjectId>{101});
+    const std::vector<SectionObjectId> initialSectionObjects{101};
+    assert(sectionIndex.primary({4, 9}) == initialSectionObjects);
     assert(state.maximumGameplayX == 250.0f);
     const std::vector<std::string> expected{
         "slope", "refresh", "lookup", "groups", "counter",
@@ -92,7 +93,8 @@ int main() {
 
     assert(updatePlayLayerObjectSection(state, 101, {5, 9}));
     assert(sectionIndex.primary({4, 9}).empty());
-    assert(sectionIndex.primary({5, 9}) == std::vector<SectionObjectId>{101});
+    const std::vector<SectionObjectId> movedSectionObjects{101};
+    assert(sectionIndex.primary({5, 9}) == movedSectionObjects);
     assert(removePlayLayerObjectFromSections(state, 101));
     assert(sectionIndex.primary({5, 9}).empty());
     assert(!removePlayLayerObjectFromSections(state, 101));

@@ -57,7 +57,7 @@ Observed behavior:
 - The first family is typed by Ghidra as `GameObject*`; the second as `EffectGameObject*`. The comparator accepts both through `GameObject*` references.
 - The recovered xrefs show `sortSectionVector` called from `resetLevel` at `0x006e57c4`. `checkCollisions` also performs its own inline sort at selected points, so the helper is not a replacement for the collision-time sorting path.
 
-The field at `GameObject +0x384` remains an unnamed unsigned 32-bit sort key. The field at `+0x270` is demonstrably assigned the sorted ordinal in this function; its broader consumers still need tracing. Keep both offsets unnamed in public Game Core types until constructors, accessors, and readers confirm their semantic names.
+The sort key at `GameObject +0x384` maps to Geode 2.2081's `GameObject::m_uniqueID` member. This mapping is strongly corroborated by the adjacent layout: Geode places `m_objectRadius` at `+0x374`, matching the radius read at that offset in `collisionCheckObjects`, followed by `m_uniqueID` at `+0x384`, `m_objectType` at `+0x388`, and `m_savedObjectType` at `+0x38c`. Therefore `mIDCompSort` is ascending by `m_uniqueID`, not by `m_objectID` (the latter appears later in the class layout). The field at `+0x270` is demonstrably assigned the sorted ordinal in this function; its broader consumers still need tracing.
 
 ## Architecture implications
 

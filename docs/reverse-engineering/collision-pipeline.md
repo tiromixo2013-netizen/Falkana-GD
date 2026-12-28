@@ -1,8 +1,9 @@
 # Geometry Dash 2.2081 collision pipeline recovery
 
-Source: ARM64 `libcocos2dcpp.so`, targeted Ghidra run
-[`52318731978`](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52318731978).
-The output artifact is `falkana-targeted-ghidra-recovery-52318731978`.
+Source: ARM64 `libcocos2dcpp.so`, targeted Ghidra runs
+[`52318731978`](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52318731978) and
+[`52322421882`](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52322421882).
+The second artifact includes the recovered comparator C body.
 
 ## Recovery status
 
@@ -36,7 +37,7 @@ Observed behavior:
 1. Clears and saves player collision state, then calls `PlayerObject::preCollision`.
 2. Computes player half-height and collision tolerances, including a scale adjustment when the player scale differs from 1.
 3. Applies vertical lower/upper boundary checks and player-mode-specific handling. The decompile shows ground hits, head hits, safe-flip checks, velocity checks, and collision-state updates.
-4. Before collision dispatch, sorts selected per-group object vectors with the comparator at `PTR_mIDCompSort_0132e6f0` using the standard introsort/insertion-sort path, then writes each sorted object's ordinal to its field at `+0x270`. This is a real ordering step and must not be omitted or replaced by arbitrary parallel ordering. The comparator's exact semantic ordering still needs its function body recovered.
+4. Before collision dispatch, sorts selected per-group object vectors with the comparator at `PTR_mIDCompSort_0132e6f0` using the standard introsort/insertion-sort path, then writes each sorted object's ordinal to its field at `+0x270`. This is a real ordering step and must not be omitted or replaced by arbitrary parallel ordering. The comparator body is now recovered as `Global::mIDCompSort` at `0x009547dc`: it compares the unsigned 32-bit value at `GameObject + 0x384` and returns true only when the left value is strictly less than the right value. Thus the sort is ascending by that field, with equality not treated as less-than. The pointer slot at `0x0132e6f0` resolves to this function. The semantic name of field `+0x384` remains unknown; do not label it as object ID without corroborating evidence.
 5. Calls `collisionCheckObjects` for selected per-group vectors and later for an additional vector at layer offset `+0x35c8` (count at `+0x35e0`). The recovered direct xrefs include call sites at `0x00994e58` and `0x00995214`; the additional-vector call is also visible in the function body.
 6. Filters disabled groups and tests either rectangle overlap or `playerCircleCollision`; flagged objects also receive the two-way OBB overlap check.
 7. If the call is not in the non-mutating/test mode, dispatches the object collision callback through the layer vtable.
@@ -53,7 +54,7 @@ The exact meanings of several raw player/layer offsets and some decompiler-gener
 
 ## Next recovery work
 
-1. Trace initialization and all readers/writers of the candidate vectors near layer offsets `0x3200` and `0x3220`.
+1. Recover `sortSectionVector` at `0x00995d80`, then trace initialization and all readers/writers of candidate vectors near layer offsets `0x3200` and `0x3220`.
 2. Recover semantic names and types for player/layer fields used by the collision functions using Geode SDK definitions plus binary evidence.
 3. Continue recovering the 25 P-code-only targets, starting with `PlayerObject::updateMove`, `updateJump`, `ringJump`, `spiderTestJumpX/Y`, and the mode toggles.
 4. Build an engine-neutral collision test harness and compare candidate ordering, boundary behavior, and callback traces against the recovered control flow before wiring it into Axmol.

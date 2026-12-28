@@ -118,3 +118,21 @@ This direct binary output upgrades `addToSection` from an iArtie-corroborated hy
 The section lifecycle now has direct Android C evidence for insertion, removal, reordering, coordinate-change updates, reset-time reconciliation, and collision-block traversal. The remaining section-specific work is to recover the layer constructor/init and exact resize/clear lifecycle for all bucket/count/dirty-bitmap arrays, resolve the raw vtable pointer behind slot `+0x510`, and export the constants used by the coordinate conversion. Do not parallelize mutation of these vectors or collision callbacks. Candidate-bound calculations may be parallelized only if the original traversal and callback order are preserved.
 
 The same run still exports `PlayerObject::updateMove`, `updateJump`, `ringJump`, spider jump tests, and mode-toggle functions as P-code/assembly rather than ready-to-build C++; these remain the next major gameplay-recovery targets.
+
+
+## Deterministic CPU parallelization boundary (2026-12-28)
+
+The existing `WorkerPool` is persistent and lets the calling/game thread participate. It is configured for up to six worker threads with one logical core left available for the OS on an eight-thread device. This is a scheduling ceiling, not a promise that every device should run six workers; hardware concurrency and per-stage thresholds still gate dispatch.
+
+A first safe physics-core integration now exists in `CollisionSystem::query`:
+
+- It accepts an optional `runtime::WorkerPool*` and a minimum-body threshold (default 256).
+- The worker stage performs only independent `detectAabb` calculations over immutable `CollisionBody` snapshots.
+- Each task writes a distinct pre-sized result slot; no gameplay object, player state, callback, or collection is mutated.
+- The caller compacts valid contacts in original input order after the barrier.
+- Contact resolution remains serial and therefore retains the exact order produced by the source body vector.
+- A regression test compares serial and parallel contact IDs, sides, penetration values, and order over a 1,024-body fixture.
+
+This is a real parallel broadphase/narrow collision-query path in the standalone gameplay physics core, but it is **not yet wired into the recovered Android `GJBaseGameLayer::checkCollisions` loop**. That live path has mutable player bounds and ordered object callbacks (including deferred queues); parallelizing its final collision tests wholesale would change semantics. Next safe work is to produce immutable per-frame section/object-bound snapshots in parallel, then consume the resulting candidates in the original sorted order and keep all player resolution, trigger callbacks, and deferred queue passes serial.
+
+Build/test validation is running in GitHub Actions for the updated source. No performance speedup is claimed until Android device profiling measures the stage on M14 and A05.

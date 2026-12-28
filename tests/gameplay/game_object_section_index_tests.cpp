@@ -7,6 +7,11 @@ int main(){
  assert(x.add({1,a,false,false,false})); assert(x.add({2,a,false,true,false}));
  assert(x.add({3,a,true,false,false})); assert(x.add({4,b,false,false,true}));
  assert(!x.add({1,a,false,false,false}));
+ const SectionCoordinate orderCell{9, 9};
+ assert(x.add({0x80000001U, orderCell, false, false, false}));
+ assert(x.add({7U, orderCell, false, false, false}));
+ assert(x.sortSecondarySection(orderCell, SecondarySectionFamily::NonEffect));
+ assert((x.nonEffect(orderCell)==std::vector<SectionObjectId>{7U,0x80000001U}));
  assert((x.primary(a)==std::vector<SectionObjectId>{1,2,3}));
  assert((x.nonEffect(a)==std::vector<SectionObjectId>{1}));
  assert((x.collisionBlocks(a)==std::vector<SectionObjectId>{3}));

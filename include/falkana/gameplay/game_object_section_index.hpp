@@ -5,7 +5,8 @@
 #include <optional>
 #include <vector>
 namespace falkana::gameplay {
-using SectionObjectId = std::uint64_t;
+// Android 2.2081 GameObject +0x384 is an unsigned 32-bit unique ID.
+using SectionObjectId = std::uint32_t;
 struct SectionCoordinate {
  std::int32_t outer{}, middle{};
  friend bool operator==(const SectionCoordinate& a,const SectionCoordinate& b) noexcept { return a.outer==b.outer && a.middle==b.middle; }

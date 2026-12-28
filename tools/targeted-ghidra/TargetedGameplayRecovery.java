@@ -476,6 +476,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
             exportFunctionsByName(out, summary, "addToSection");
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);
+            scanRawFunctionPointers(out, summary, "00978b60", "addToSection", 0x510L);
             exportNamedVtables(out, summary);
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);

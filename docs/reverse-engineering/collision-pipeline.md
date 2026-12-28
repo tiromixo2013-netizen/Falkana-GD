@@ -74,3 +74,18 @@ The sort key at `GameObject +0x384` maps to Geode 2.2081's `GameObject::m_unique
 3. Continue recovering the 25 P-code-only targets, starting with `PlayerObject::updateMove`, `updateJump`, `ringJump`, `spiderTestJumpX/Y`, and the mode toggles.
 4. Build an engine-neutral collision test harness and compare candidate ordering, boundary behavior, and callback traces against the recovered control flow before wiring it into Axmol.
 
+
+## Section removal and reinsertion recovery (run 15)
+
+Targeted Ghidra run [52349894479](https://github.com/tiromixo2013-netizen/Falkana-GD/actions/runs/52349894479) completed successfully and exported `removeObjectFromSection` at `0x00960b54` as C (436 body bytes), together with assembly and xrefs. The binary establishes:
+
+- `GameObject +0x274` is the outer section index; a negative value exits without touching buckets.
+- `GameObject +0x278` is the middle section index, and `GameObject +0x26c` is the ordinal in the primary section vector. The routine decrements that bucket's live count and fills the removed slot with the former last element, then repairs the moved object's `+0x26c` ordinal. This is swap-with-last removal, not stable erase; preserve it exactly.
+- The primary section family is rooted at layer `+0x3580`, with live per-bucket counts at `+0x3628`.
+- If `GameObject +0x3f4 == 0x718` (the iArtie source identifies this as extended-collision object ID 1816), the routine removes it from the collision-block family. When the byte at `+0x27c` is clear it removes from the per-section collision-block bucket rooted at `+0x35b0`, counts at `+0x3658`, using object ordinal `+0x270`; when set it removes from the global collision-block vector at layer `+0x35e8`, count `+0x3600`.
+- For non-decoration objects (binary object type at `+0x388 != 7`), the same `+0x27c` split selects either the per-section non-effect bucket rooted at layer `+0x3598`, counts at `+0x3640`, or the global extended-collision vector at `+0x35c8`, count `+0x35e0`. The per-section path also sets a bit in the dirty bitmap rooted at layer `+0x3670`, indexed by outer section and middle section (word index `middle >> 6`, bit `middle & 63`).
+- Thus the object has distinct indices: `+0x26c` for the primary section vector and `+0x270` for the relevant secondary collision/non-effect collection. Do not conflate them.
+
+`reorderObjectSection` at `0x00960d08` is now understood as remove-then-reinsert. Its binary body calls `removeObjectFromSection`, then dispatches through the GJBaseGameLayer vtable slot `+0x510`. The independent iArtie 2.2081 reconstruction identifies this exact second operation as `addToSection(object)`; its implementation matches the observed data structures and writes the object's outer/middle/primary indices, then places object 1816 into collision-block collections, skips decorations from the non-effect list, routes extended-collision objects to global vectors, and marks the non-effect section dirty when inserting a normal per-section object. This makes `addToSection` the strongly corroborated identity of the slot target, but the actual Android vtable pointer target still needs a direct Ghidra export before treating the method address as binary-confirmed.
+
+The run's other targeted targets remain P-code/assembly only: `PlayerObject::updateMove` (5,224 bytes), `updateJump` (4,224), `ringJump` (2,924), spider jump tests and mode toggles. No C++ gameplay implementation was produced by this extraction. The next Ghidra pass should resolve the vtable slot target directly and export the constructor/init paths for section bucket allocation and dirty-bitmap lifecycle. Movement recovery should then proceed function-by-function from P-code and assembly, not by treating those outputs as ready-to-build C++.

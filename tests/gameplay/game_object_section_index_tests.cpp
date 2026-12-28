@@ -13,7 +13,8 @@ int main(){
  assert((x.globalNonEffect()==std::vector<SectionObjectId>{4}));
  assert(x.isNonEffectSectionDirty(a));
  assert(x.relocate(1,b));
- assert((x.primary(a)==std::vector<SectionObjectId>{2,3}));
+ // removeObjectFromSection uses swap-with-last, so moving object 1 replaces slot 0 with 3.
+ assert((x.primary(a)==std::vector<SectionObjectId>{3,2}));
  assert((x.nonEffect(a)==std::vector<SectionObjectId>{}));
  assert((x.primary(b)==std::vector<SectionObjectId>{4,1}));
  assert((x.nonEffect(b)==std::vector<SectionObjectId>{1}));
@@ -21,9 +22,9 @@ int main(){
  assert(x.sortSecondarySection(b,SecondarySectionFamily::NonEffect));
  assert((x.nonEffect(b)==std::vector<SectionObjectId>{1}));
  assert(x.remove(1));
- assert((x.primary(a)==std::vector<SectionObjectId>{2,3}));
+ assert((x.primary(a)==std::vector<SectionObjectId>{3,2}));
  assert(x.nonEffect(a).empty());
- auto m=x.membership(3); assert(m&&m->primaryOrdinal==1U&&m->secondaryOrdinal&&*m->secondaryOrdinal==0U);
+ auto m=x.membership(3); assert(m&&m->primaryOrdinal==0U&&m->secondaryOrdinal&&*m->secondaryOrdinal==0U);
  x.clearNonEffectSectionDirty(a); assert(!x.isNonEffectSectionDirty(a));
  assert(x.remove(4)&&x.globalNonEffect().empty());
  assert(x.remove(3)&&x.collisionBlocks(a).empty());

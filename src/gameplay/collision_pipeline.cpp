@@ -284,7 +284,9 @@ std::vector<SectionCoordinate> planRectangleCollisionBlockSections(
         static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()));
 
     if (outerBegin > outerEnd || outerBegin < 0) return ordered;
-    for (std::int32_t outer = outerBegin; outer <= outerEnd; ++outer) {
+    // Use a wider induction variable so even a saturated int32 end cannot overflow.
+    for (std::int64_t outerWide = outerBegin; outerWide <= outerEnd; ++outerWide) {
+        const auto outer = static_cast<std::int32_t>(outerWide);
         const auto outerIndex = static_cast<std::size_t>(outer);
         if (outerIndex >= middleBucketCounts.size() ||
             middleBucketCounts[outerIndex] == 0U) continue;

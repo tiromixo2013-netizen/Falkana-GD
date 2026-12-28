@@ -182,8 +182,9 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collect(
 }
 
 std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectSection(
-    const CollisionQuery& query, const GameObjectSectionIndex& sections,
-    SectionCoordinate section, const std::vector<CollisionCandidate>& objects,
+    const CollisionQuery& query, GameObjectSectionIndex& sections,
+    SectionCoordinate section, SecondarySectionFamily family,
+    const std::vector<CollisionCandidate>& objects,
     const CollisionCallbacks& callbacks) {
     // Section buckets contain GameObject unique IDs (+0x384), not pointers.
     // Resolve them against the immutable frame snapshot, preserving bucket order.
@@ -191,7 +192,9 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectSectio
     byId.reserve(objects.size());
     for (const auto& object : objects)
         if (object.sectionObjectId) byId.emplace(*object.sectionObjectId, &object);
-    const auto& bucket = sections.primary(section);
+    if (!sections.sortSecondarySection(section, family)) return {};
+    const auto& bucket = family == SecondarySectionFamily::NonEffect
+        ? sections.nonEffect(section) : sections.collisionBlocks(section);
     std::vector<const CollisionCandidate*> ordered;
     ordered.reserve(bucket.size());
     for (const auto id : bucket) {

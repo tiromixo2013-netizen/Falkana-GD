@@ -1,4 +1,5 @@
 #include "falkana/gameplay/game_object_section_index.hpp"
+#include <algorithm>
 namespace falkana::gameplay {
 const std::vector<SectionObjectId>& GameObjectSectionIndex::emptyVector() noexcept { static const std::vector<SectionObjectId> v; return v; }
 void GameObjectSectionIndex::swapRemove(std::vector<SectionObjectId>& v,std::size_t i) noexcept { if(i>=v.size()) return; if(i+1U!=v.size()) v[i]=v.back(); v.pop_back(); }
@@ -29,6 +30,16 @@ bool GameObjectSectionIndex::relocate(SectionObjectId id, SectionCoordinate next
      m.secondaryFamily==SecondarySectionFamily::None,m.secondaryIsGlobal};
  if(!remove(id)) return false;
  return add(insertion);
+}
+bool GameObjectSectionIndex::sortSecondarySection(SectionCoordinate section, SecondarySectionFamily family) {
+ if(family==SecondarySectionFamily::None) return false;
+ auto bucketIt = family==SecondarySectionFamily::NonEffect ? nonEffect_.find(section) : collisionBlocks_.find(section);
+ if(family==SecondarySectionFamily::NonEffect && bucketIt==nonEffect_.end()) return false;
+ if(family==SecondarySectionFamily::CollisionBlock && bucketIt==collisionBlocks_.end()) return false;
+ auto& bucket = bucketIt->second;
+ std::sort(bucket.begin(),bucket.end());
+ for(std::size_t i=0;i<bucket.size();++i) repairMoved(bucket[i],family,false,i);
+ return true;
 }
 bool GameObjectSectionIndex::remove(SectionObjectId id) {
  auto it=memberships_.find(id); if(it==memberships_.end()) return false;

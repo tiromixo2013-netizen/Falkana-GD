@@ -18,10 +18,12 @@ int main(){
  assert((x.primary(b)==std::vector<SectionObjectId>{4,1}));
  assert((x.nonEffect(b)==std::vector<SectionObjectId>{1}));
  assert(x.isNonEffectSectionDirty(b));
+ assert(x.sortSecondarySection(b,SecondarySectionFamily::NonEffect));
+ assert((x.nonEffect(b)==std::vector<SectionObjectId>{1}));
  assert(x.remove(1));
- assert((x.primary(a)==std::vector<SectionObjectId>{3,2}));
+ assert((x.primary(a)==std::vector<SectionObjectId>{2,3}));
  assert(x.nonEffect(a).empty());
- auto m=x.membership(3); assert(m&&m->primaryOrdinal==0U&&m->secondaryOrdinal&&*m->secondaryOrdinal==0U);
+ auto m=x.membership(3); assert(m&&m->primaryOrdinal==1U&&m->secondaryOrdinal&&*m->secondaryOrdinal==0U);
  x.clearNonEffectSectionDirty(a); assert(!x.isNonEffectSectionDirty(a));
  assert(x.remove(4)&&x.globalNonEffect().empty());
  assert(x.remove(3)&&x.collisionBlocks(a).empty());

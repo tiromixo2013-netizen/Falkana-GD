@@ -76,6 +76,25 @@ void CollisionSystem::resolve(PlayerState& p,const Contact& c) noexcept {
     case ContactSide::None: break;
     }
 }
+std::vector<Aabb> CollisionSystem::buildAabbSnapshot(
+    const std::vector<Obb>& objects,
+    runtime::WorkerPool* workers,
+    std::size_t minimumParallelObjects) {
+    std::vector<Aabb> bounds(objects.size());
+    const auto calculateRange = [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i)
+            bounds[i] = objects[i].bounds();
+    };
+
+    if (workers && minimumParallelObjects > 0U &&
+        objects.size() >= minimumParallelObjects) {
+        workers->parallelFor(objects.size(), 32U, calculateRange);
+    } else {
+        calculateRange(0U, objects.size());
+    }
+    return bounds;
+}
+
 std::vector<Contact> CollisionSystem::query(
     const Aabb& playerBounds,
     const std::vector<CollisionBody>& bodies,

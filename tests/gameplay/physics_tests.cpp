@@ -62,4 +62,23 @@ int main() {
     }
     for (std::size_t i = 1; i < parallelContacts.size(); ++i)
         assert(parallelContacts[i - 1].bodyId < parallelContacts[i].bodyId);
+    // Independent OBB -> world AABB transforms are also parallelizable.
+    std::vector<Obb> orientedObjects;
+    orientedObjects.reserve(512);
+    for (std::uint32_t i = 0; i < 512; ++i) {
+        orientedObjects.push_back(Obb{
+            {static_cast<float>(i), static_cast<float>(i % 17U)},
+            {2.0f + static_cast<float>(i % 5U), 1.0f},
+            static_cast<float>(i % 31U) * 0.071f});
+    }
+    const auto serialBounds = CollisionSystem::buildAabbSnapshot(orientedObjects);
+    const auto parallelBounds = CollisionSystem::buildAabbSnapshot(
+        orientedObjects, &workers, 64U);
+    assert(serialBounds.size() == parallelBounds.size());
+    for (std::size_t i = 0; i < serialBounds.size(); ++i) {
+        assert(serialBounds[i].min.x == parallelBounds[i].min.x);
+        assert(serialBounds[i].min.y == parallelBounds[i].min.y);
+        assert(serialBounds[i].max.x == parallelBounds[i].max.x);
+        assert(serialBounds[i].max.y == parallelBounds[i].max.y);
+    }
 }

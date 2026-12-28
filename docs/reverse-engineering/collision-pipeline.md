@@ -136,3 +136,10 @@ A first safe physics-core integration now exists in `CollisionSystem::query`:
 This is a real parallel broadphase/narrow collision-query path in the standalone gameplay physics core, but it is **not yet wired into the recovered Android `GJBaseGameLayer::checkCollisions` loop**. That live path has mutable player bounds and ordered object callbacks (including deferred queues); parallelizing its final collision tests wholesale would change semantics. Next safe work is to produce immutable per-frame section/object-bound snapshots in parallel, then consume the resulting candidates in the original sorted order and keep all player resolution, trigger callbacks, and deferred queue passes serial.
 
 Build/test validation is running in GitHub Actions for the updated source. No performance speedup is claimed until Android device profiling measures the stage on M14 and A05.
+
+
+### Second safe parallel stage: oriented-object bounds
+
+The standalone physics core now also exposes `CollisionSystem::buildAabbSnapshot`. It transforms each immutable OBB into a world-space AABB independently, writing to the matching input index. The worker path uses 32-object chunks and a configurable threshold (default 128); the serial path uses the same calculation and output layout. The regression test compares all four AABB coordinates for 512 OBBs between serial and parallel execution.
+
+This prepares an immutable broadphase snapshot stage for integration with recovered object/section state. It does not yet read live `GameObject` instances or alter the original Android collision loop. The Android ARM64 static core build and standalone C++ tests must both pass before considering this stage validated; device speedup still requires M14/A05 profiling.

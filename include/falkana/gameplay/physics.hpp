@@ -70,6 +70,12 @@ public:
     static void resolve(PlayerState&,const Contact&) noexcept;
     // Broadphase detection may run on immutable body snapshots in parallel. Results
     // are compacted in original body order; contact resolution remains serial.
+    // Builds immutable world-space AABB snapshots from independent OBB inputs.
+    // Output indices always match input indices, including on the serial path.
+    [[nodiscard]] static std::vector<Aabb> buildAabbSnapshot(
+        const std::vector<Obb>& objects,
+        runtime::WorkerPool* workers = nullptr,
+        std::size_t minimumParallelObjects = 128U);
     [[nodiscard]] static std::vector<Contact> query(
         const Aabb&, const std::vector<CollisionBody>&,
         runtime::WorkerPool* workers = nullptr,

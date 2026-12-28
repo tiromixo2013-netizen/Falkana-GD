@@ -111,6 +111,21 @@ int main() {
  assert(CollisionBlockNarrowphase::run(target,narrowCandidates,narrowCallbacks)==1);
  assert(blockCallbacks[0]==std::make_pair(700U,703U));
 
+ // Recovered +0x27C != 0 rectangle scan. Binary caps each rect coordinate
+ // at 1e7, applies the layer scale, pads by one section, truncates toward zero,
+ // and clamps each outer row's middle upper bound to its real bucket count.
+ const auto rectanglePlan=planRectangleCollisionBlockSections(
+  {{10.0f,20.0f},{30.0f,50.0f}},0.1f,0.1f,8,{8,8,8,8,8,8,8,8});
+ assert((rectanglePlan==std::vector<SectionCoordinate>{{0,1},{1,1},{2,1},{3,1}}));
+ const auto cappedPlan=planRectangleCollisionBlockSections(
+  {{20'000'000.0f,0.0f},{30'000'000.0f,20.0f}},0.001f,0.1f,20,{20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20});
+ assert(!cappedPlan.empty());
+ assert(cappedPlan.front().outer==9999);
+ assert(planRectangleCollisionBlockSections(
+  {{-10.0f,-10.0f},{-1.0f,-1.0f}},1.0f,1.0f,4,{4,4,4,4}).size()==1);
+ assert(planRectangleCollisionBlockSections(
+  {{0.0f,0.0f},{10.0f,10.0f}},1.0f,1.0f,0,{}).empty());
+
  // Recovered +0x27C == 0 updateCollisionBlocks region scan: outer-major,
  // middle ascending, with the upper middle bound clamped per outer bucket.
  const auto planned=planNearbyCollisionBlockSections({2,3},4,{5,4,3,2});

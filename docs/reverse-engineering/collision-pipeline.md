@@ -36,17 +36,17 @@ Observed behavior:
 1. Clears and saves player collision state, then calls `PlayerObject::preCollision`.
 2. Computes player half-height and collision tolerances, including a scale adjustment when the player scale differs from 1.
 3. Applies vertical lower/upper boundary checks and player-mode-specific handling. The decompile shows ground hits, head hits, safe-flip checks, velocity checks, and collision-state updates.
-4. Processes the normal object-candidate list, recalculating the player's rectangle as collision handling changes the player's position.
-5. Filters disabled groups and tests either rectangle overlap or `playerCircleCollision`; flagged objects also receive the two-way OBB overlap check.
-6. If the call is not in the non-mutating/test mode, dispatches the object collision callback through the layer vtable.
-7. Processes the second candidate vector with the same group-disabled and geometric checks.
+4. Before collision dispatch, sorts selected per-group object vectors with the comparator at `PTR_mIDCompSort_0132e6f0` using the standard introsort/insertion-sort path, then writes each sorted object's ordinal to its field at `+0x270`. This is a real ordering step and must not be omitted or replaced by arbitrary parallel ordering. The comparator's exact semantic ordering still needs its function body recovered.
+5. Calls `collisionCheckObjects` for each selected per-group vector and later for the additional vector at layer offset `+0x35c8` (count at `+0x35e0`). The call sites are at `0x00994e58`, `0x00995214`, and `0x009953??`? The final additional-vector call is visible at `0x00994970` decompilation around `0x00995390`; confirm exact instruction address from assembly before assigning a callsite label.
+6. Filters disabled groups and tests either rectangle overlap or `playerCircleCollision`; flagged objects also receive the two-way OBB overlap check.
+7. If the call is not in the non-mutating/test mode, dispatches the object collision callback through the layer vtable.
 8. Removes the placed checkpoint when the player state requires it, and calls `PlayerObject::postCollision` on the normal completion path.
 
 The exact meanings of several raw player/layer offsets and some decompiler-generated temporary types are not assigned here. They must be resolved through constructor/init writes, getters/setters, and the remaining callers before introducing named fields.
 
 ## Architecture implications
 
-- Preserve candidate iteration order and callback order. The recovered loops are order-sensitive and may mutate player/object state.
+- Preserve candidate iteration order, the `mIDCompSort` sort stage, assigned object ordinals, and callback order. The recovered loops are order-sensitive and may mutate player/object state.
 - Do not parallelize collision resolution or reorder candidates based only on the existence of a worker pool. A safe future parallel stage may calculate independent broadphase bounds/candidate flags, but all stateful collision callbacks and resolution must remain in original order unless equivalence is proven.
 - Keep logical collision geometry in the engine-neutral Game Core. Axmol should provide transforms/rendering and any required geometry inputs through the adapter, not own gameplay collision semantics.
 - These functions are still expressed in decompiler output with Cocos types and vtable offsets. That is evidence about the original binary, not permission to add Cocos2d-x runtime dependencies or compatibility facades to Falkana.

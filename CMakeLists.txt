@@ -10,6 +10,7 @@ add_library(falkana_gameplay STATIC
   src/gameplay/physics.cpp
   src/gameplay/collision_pipeline.cpp
   src/gameplay/collision_dispatch.cpp
+  src/gameplay/game_object_section_index.cpp
   src/gameplay/player_pre_collision.cpp
   src/gameplay/player_collision_motion.cpp
   src/gameplay/player_update.cpp
@@ -96,6 +97,10 @@ if(FALKANA_BUILD_TESTS)
   add_executable(falkana_gameplay_tests tests/gameplay/physics_tests.cpp)
   target_link_libraries(falkana_gameplay_tests PRIVATE falkana_gameplay)
   add_test(NAME falkana_gameplay_tests COMMAND falkana_gameplay_tests)
+
+  add_executable(falkana_game_object_section_index_tests tests/gameplay/game_object_section_index_tests.cpp)
+  target_link_libraries(falkana_game_object_section_index_tests PRIVATE falkana_gameplay)
+  add_test(NAME falkana_game_object_section_index_tests COMMAND falkana_game_object_section_index_tests)
 
   add_executable(falkana_collision_tests tests/gameplay/collision_pipeline_tests.cpp)
   add_executable(falkana_collision_dispatch_tests tests/gameplay/collision_dispatch_tests.cpp)
@@ -259,6 +264,7 @@ if(FALKANA_BUILD_TESTS)
       falkana_simulation_tick_scheduler_tests
       falkana_gameplay_tests
       falkana_collision_tests
+      falkana_game_object_section_index_tests
       falkana_collision_dispatch_tests
       falkana_player_pre_collision_tests
       falkana_player_collision_motion_tests

@@ -99,6 +99,11 @@ public:
     [[nodiscard]] static std::vector<const CollisionCandidate*> collectSection(
         const CollisionQuery&, GameObjectSectionIndex&, SectionCoordinate,
         SecondarySectionFamily, const std::vector<CollisionCandidate>&, const CollisionCallbacks&);
+    // Global secondary vectors (+0x35C8/+0x35E8) retain insertion order; they are
+    // deliberately not merged into per-section buckets or unique-ID sorted.
+    [[nodiscard]] static std::vector<const CollisionCandidate*> collectGlobalSecondary(
+        const CollisionQuery&, const GameObjectSectionIndex&, SecondarySectionFamily,
+        const std::vector<CollisionCandidate>&, const CollisionCallbacks&);
 };
 
 // checkCollisions consumes the type-0/type-0x15 deferred list in reverse

@@ -45,5 +45,5 @@ int main() {
     hits = CollisionCandidatePipeline::collectSection(
         query, sections, cell, SecondarySectionFamily::NonEffect, candidates, {});
     assert(hits.size() == 1 && hits[0]->body.id == 30);
-    return 0;
+    // Global CollisionBlock candidates are independent of section buckets and keep insertion order.\n    GameObjectSectionIndex globalSections;\n    assert(globalSections.add({40, cell, true, false, true}));\n    assert(globalSections.add({15, cell, true, false, true}));\n    std::vector<CollisionCandidate> globalCandidates;\n    globalCandidates.push_back(makeCandidate(15, {{0, 0}, {5, 5}}));\n    globalCandidates.push_back(makeCandidate(40, {{0, 0}, {5, 5}}));\n    auto globalHits = CollisionCandidatePipeline::collectGlobalSecondary(\n        query, globalSections, SecondarySectionFamily::CollisionBlock, globalCandidates, {});\n    assert(globalHits.size() == 2);\n    assert(globalHits[0]->sectionObjectId == 40 && globalHits[1]->sectionObjectId == 15);\n    return 0;
 }

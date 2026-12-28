@@ -204,6 +204,29 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectSectio
     return collectOrderedCandidates(query, ordered, callbacks);
 }
 
+
+std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectGlobalSecondary(
+    const CollisionQuery& query, const GameObjectSectionIndex& sections,
+    SecondarySectionFamily family, const std::vector<CollisionCandidate>& objects,
+    const CollisionCallbacks& callbacks) {
+    if (family == SecondarySectionFamily::None) return {};
+    const auto& bucket = family == SecondarySectionFamily::NonEffect
+        ? sections.globalNonEffect() : sections.globalCollisionBlocks();
+    std::unordered_map<SectionObjectId, const CollisionCandidate*> byId;
+    byId.reserve(objects.size());
+    for (const auto& object : objects)
+        if (object.sectionObjectId) byId.emplace(*object.sectionObjectId, &object);
+    std::vector<const CollisionCandidate*> ordered;
+    ordered.reserve(bucket.size());
+    for (const auto id : bucket) {
+        const auto found = byId.find(id);
+        if (found != byId.end()) ordered.push_back(found->second);
+    }
+    // The recovered global vectors are traversed separately from section buckets.
+    // Preserve their stored order: no inferred sorting or section merge.
+    return collectOrderedCandidates(query, ordered, callbacks);
+}
+
 CollisionDeferredPassResult CollisionDeferredObjectPass::run(
     CollisionQuery query, const std::vector<CollisionCandidate>& deferredObjects,
     const CollisionDeferredPassCallbacks& passCallbacks) {

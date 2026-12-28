@@ -46,7 +46,7 @@ jobs:
       - name: Download verified Android64 library from the latest successful Ghidra run
         env:
           GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
-          SOURCE_RUN: ${{ inputs.source_run_id || '51981815514' }}
+          SOURCE_RUN: ${{ inputs.source_run_id || '52307581186' }}
         run: |
           set -euo pipefail
           test -n "${GH_TOKEN:-}" || { echo "GH_SECRETS_TOKEN is required to reuse the verified run artifact."; exit 1; }

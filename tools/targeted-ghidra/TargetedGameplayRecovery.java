@@ -402,8 +402,10 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
     // constant, plus all references, without relying on Ghidra's guessed type.
     private void exportFloatConstant(Path out, String addressText, String label) throws Exception {
         Address address = toAddr(Long.parseUnsignedLong(addressText, 16));
-        byte[] bytes = new byte[4];
-        getBytes(address, bytes);
+        byte[] bytes = getBytes(address, 4);
+        if (bytes == null || bytes.length != 4) {
+            throw new IllegalStateException("Unable to read four bytes for constant " + label + " at " + address);
+        }
         int bits = java.nio.ByteBuffer.wrap(bytes)
             .order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt();
         float value = Float.intBitsToFloat(bits);

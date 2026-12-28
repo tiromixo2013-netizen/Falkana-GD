@@ -10,6 +10,7 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.listing.Variable;
 import ghidra.program.model.listing.VariableStorage;
 import ghidra.program.model.pcode.HighFunction;
@@ -267,7 +268,11 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             while (refs.hasNext() && !monitor.isCancelled()) {
                 Reference ref = refs.next();
                 Address from = ref.getFromAddress();
-                Address candidateBase = from.subtract(slotDelta);
+                Address candidateBase = null;
+                try {
+                    if (Long.compareUnsigned(from.getOffset(), slotDelta) >= 0)
+                        candidateBase = from.subtract(slotDelta);
+                } catch (Exception ignored) {}
                 long raw = 0;
                 boolean readable = false;
                 try { raw = getLong(from); readable = true; } catch (Exception ignored) {}
@@ -344,6 +349,46 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         }
         println("GJBASEGAME_LAYER_SYMBOL_COUNT " + classSymbols +
             " TABLE_OR_RTTI_CANDIDATES " + tableCandidates);
+    }
+
+    // Raw aligned qword scan: references to virtual targets are often not
+    // represented as Ghidra references when ELF data was not typed as pointers.
+    // reorderObjectSection dispatches through vtable byte offset +0x510.
+    private void scanRawFunctionPointers(Path out, Path report, String addressText, String label, long slotDelta) throws Exception {
+        Address target = toAddr(Long.parseUnsignedLong(addressText, 16));
+        int matches = 0;
+        Path file = out.resolve("RAW_POINTER_SCAN_" + safe(label) + ".txt");
+        try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            w.write("RAW POINTER SCAN target=" + target + " expected_vtable_slot_delta=0x" + Long.toHexString(slotDelta) + "\\n");
+            for (MemoryBlock block : currentProgram.getMemory().getBlocks()) {
+                if (!block.isInitialized() || !block.isRead()) continue;
+                Address start = block.getStart();
+                long length = block.getSize();
+                long first = start.getOffset();
+                long aligned = (first + 7L) & ~7L;
+                long end = first + length;
+                for (long off = aligned; Long.compareUnsigned(off, end - 8L) <= 0 && !monitor.isCancelled(); off += 8L) {
+                    Address slot = toAddr(off);
+                    long raw;
+                    try { raw = getLong(slot); } catch (Exception e) { continue; }
+                    if (raw != target.getOffset()) continue;
+                    matches++;
+                    Address base = null;
+                    try { if (Long.compareUnsigned(off, slotDelta) >= 0) base = toAddr(off - slotDelta); } catch (Exception ignored) {}
+                    w.write("MATCH slot=" + slot + " raw=0x" + Long.toUnsignedString(raw, 16) +
+                        " candidate_vtable_base=" + (base == null ? "<underflow>" : base.toString()) + "\\n");
+                    for (int delta = -32; delta <= 32; delta += 8) {
+                        try { w.write("  qword[" + slot.add(delta) + "]=0x" + Long.toUnsignedString(getLong(slot.add(delta)), 16) + "\\n"); }
+                        catch (Exception ignored) {}
+                    }
+                }
+            }
+            w.write("MATCH_COUNT " + matches + "\\n");
+        }
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("\\nRAW_POINTER_SCAN " + label + " matches=" + matches + " file=" + file.getFileName() + "\\n");
+        }
+        println("RAW_POINTER_SCAN " + label + " matches=" + matches);
     }
 
     private void exportFunctionsByName(Path out, Path report, String fragment) throws Exception {

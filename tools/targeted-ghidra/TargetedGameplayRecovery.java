@@ -282,9 +282,13 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
                     " candidate_vtable_base_for_delta_0x" + Long.toHexString(slotDelta) +
                     "=" + candidateBase + "\n");
                 for (int offset = -16; offset <= 16; offset += 8) {
-                    Address probe = from.add(offset);
-                    try { w.write("  qword[" + probe + "]=0x" + Long.toUnsignedString(getLong(probe), 16) + "\n"); }
-                    catch (Exception ignored) { w.write("  qword[" + probe + "]=<unreadable>\n"); }
+                    try {
+                        Address probe = from.add(offset);
+                        try { w.write("  qword[" + probe + "]=0x" + Long.toUnsignedString(getLong(probe), 16) + "\\n"); }
+                        catch (Exception ignored) { w.write("  qword[" + probe + "]=<unreadable>\\n"); }
+                    } catch (Exception ignored) {
+                        w.write("  qword[offset=" + offset + "]=<out-of-address-range>\\n");
+                    }
                 }
                 count++;
             }

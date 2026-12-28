@@ -80,5 +80,36 @@ int main() {
  assert(traversalHits[3]->sectionObjectId==31);
  assert(traversalHits[4]->sectionObjectId==99);
 
+ // Recovered checkCollisionBlocks narrowphase: self/disabled skips, inclusive
+ // AABB edge contact, bidirectional OBB tests, and ordered +0x680 callback keys.
+ auto makeBlock=[](std::uint32_t uniqueId,std::uint32_t key,Aabb bounds,bool disabled=false,bool rotated=false) {
+  auto c=makeCandidate(uniqueId,bounds); c.collisionBlockKey=key;
+  c.excludedFlag28a=disabled; c.rotatedCollisionFlag=rotated;
+  c.orientedBounds=Obb{{(bounds.min.x+bounds.max.x)*0.5f,(bounds.min.y+bounds.max.y)*0.5f},
+                       {(bounds.max.x-bounds.min.x)*0.5f,(bounds.max.y-bounds.min.y)*0.5f},0.0f};
+  return c;
+ };
+ auto target=makeBlock(500,700,{{0,0},{10,10}});
+ std::vector<CollisionCandidate> narrowCandidates{
+  makeBlock(500,701,{{0,0},{10,10}}),
+  makeBlock(501,702,{{10,4},{12,6}},true),
+  makeBlock(502,703,{{10,4},{12,6}}),
+  makeBlock(503,704,{{2,2},{4,4}},false,true),
+  makeBlock(504,705,{{30,30},{40,40}})
+ };
+ std::vector<std::pair<std::uint32_t,std::uint32_t>> blockCallbacks;
+ int oneWayCalls=0;
+ CollisionBlockNarrowphaseCallbacks narrowCallbacks;
+ narrowCallbacks.overlaps1Way=[&](const Obb&,const Obb&) { ++oneWayCalls; return true; };
+ narrowCallbacks.onCollisionBlock=[&](std::uint32_t a,std::uint32_t b) { blockCallbacks.emplace_back(a,b); };
+ assert(CollisionBlockNarrowphase::run(target,narrowCandidates,narrowCallbacks)==2);
+ assert(blockCallbacks.size()==2&&blockCallbacks[0]==std::make_pair(700U,703U));
+ assert(blockCallbacks[1]==std::make_pair(700U,704U));
+ assert(oneWayCalls==2);
+ narrowCallbacks.overlaps1Way=[](const Obb&,const Obb&) { return false; };
+ blockCallbacks.clear();
+ assert(CollisionBlockNarrowphase::run(target,narrowCandidates,narrowCallbacks)==1);
+ assert(blockCallbacks[0]==std::make_pair(700U,703U));
+
  return 0;
 }

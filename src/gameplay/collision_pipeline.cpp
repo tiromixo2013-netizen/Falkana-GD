@@ -255,6 +255,39 @@ std::vector<const CollisionCandidate*> CollisionCandidatePipeline::collectCollis
     return result;
 }
 
+std::size_t CollisionBlockNarrowphase::run(
+    const CollisionCandidate& target,
+    const std::vector<CollisionCandidate>& candidates,
+    const CollisionBlockNarrowphaseCallbacks& callbacks) {
+    // +0x384 is the GameObject unique ID. Never substitute CollisionBody::id.
+    if (!target.sectionObjectId || !callbacks.onCollisionBlock) return 0;
+
+    const Aabb& targetBounds = target.body.bounds;
+    std::size_t invoked = 0;
+    for (const CollisionCandidate& candidate : candidates) {
+        if (candidate.excludedFlag28a || !candidate.sectionObjectId ||
+            *candidate.sectionObjectId == *target.sectionObjectId) continue;
+
+        const Aabb& bounds = candidate.body.bounds;
+        // Inclusive edge contact, matching the four ARM64 scalar comparisons.
+        if (!(bounds.min.x <= targetBounds.max.x &&
+              targetBounds.min.x <= bounds.max.x &&
+              bounds.min.y <= targetBounds.max.y &&
+              targetBounds.min.y <= bounds.max.y)) continue;
+
+        if (target.rotatedCollisionFlag || candidate.rotatedCollisionFlag) {
+            // If the engine's directional OBB predicate is unavailable, fail closed.
+            if (!callbacks.overlaps1Way ||
+                !callbacks.overlaps1Way(target.orientedBounds, candidate.orientedBounds) ||
+                !callbacks.overlaps1Way(candidate.orientedBounds, target.orientedBounds)) continue;
+        }
+        // Game-facing callback may mutate state: keep serial and source ordered.
+        callbacks.onCollisionBlock(target.collisionBlockKey, candidate.collisionBlockKey);
+        ++invoked;
+    }
+    return invoked;
+}
+
 CollisionDeferredPassResult CollisionDeferredObjectPass::run(
     CollisionQuery query, const std::vector<CollisionCandidate>& deferredObjects,
     const CollisionDeferredPassCallbacks& passCallbacks) {

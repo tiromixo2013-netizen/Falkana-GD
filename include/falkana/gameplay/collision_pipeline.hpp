@@ -32,6 +32,8 @@ struct CollisionCandidate {
     bool groupDisabled{};
     // Explicit GameObject::m_uniqueID (+0x384) used by section buckets. Never infer it from body.id.
     std::optional<SectionObjectId> sectionObjectId;
+    // GameObject +0x680, forwarded unchanged to the layer collision-block callback.
+    std::uint32_t collisionBlockKey{};
 };
 
 // Exact object-type dispatch families recovered from Android 2.2081
@@ -69,6 +71,22 @@ struct CollisionObjectDispatchInfo {
 };
 [[nodiscard]] CollisionObjectDispatchInfo describeCollisionObjectDispatch(int objectType) noexcept;
 
+
+// Exact narrowphase recovered from GJBaseGameLayer::checkCollisionBlocks (0x0095B57C).
+// Candidate traversal and callbacks remain serial and preserve source-vector order.
+struct CollisionBlockNarrowphaseCallbacks {
+    // Original OBB::overlaps1Way is directional; both directions are required.
+    std::function<bool(const Obb&, const Obb&)> overlaps1Way;
+    // Mirrors GJBaseGameLayer vtable +0x4B8(param_1 +0x680, candidate +0x680).
+    std::function<void(std::uint32_t targetKey, std::uint32_t candidateKey)> onCollisionBlock;
+};
+class CollisionBlockNarrowphase {
+public:
+    [[nodiscard]] static std::size_t run(
+        const CollisionCandidate& target,
+        const std::vector<CollisionCandidate>& candidates,
+        const CollisionBlockNarrowphaseCallbacks& callbacks);
+};
 
 struct CollisionQuery {
     Aabb playerBounds{};

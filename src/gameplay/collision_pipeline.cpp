@@ -393,7 +393,6 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
             byUniqueId.emplace(*object.sectionObjectId, &object);
     }
 
-    std::vector<CollisionCandidate> orderedCandidates;
     const auto scanBucket = [&](const std::vector<SectionObjectId>& ids) {
         ++result.bucketsVisited;
         std::vector<CollisionCandidate> bucket;
@@ -404,7 +403,10 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
             bucket.push_back(*found->second);
             ++result.candidatesResolved;
         }
-        orderedCandidates.insert(orderedCandidates.end(), bucket.begin(), bucket.end());
+        // Finish this bucket's callbacks before reading the next section. The
+        // original layer may mutate section membership during those callbacks.
+        result.callbacksInvoked += CollisionBlockNarrowphase::run(
+            target, bucket, callbacks, workers, minimumParallelCount);
     };
 
     for (const SectionCoordinate section : orderedSections) {
@@ -413,8 +415,6 @@ CollisionBlockSectionScanResult CollisionBlockSectionScan::run(
     }
     // The binary scans +0x35E8 global collision blocks after every local bucket.
     scanBucket(sections.globalCollisionBlocks());
-    result.callbacksInvoked = CollisionBlockNarrowphase::run(
-        target, orderedCandidates, callbacks, workers, minimumParallelCount);
     return result;
 }
 

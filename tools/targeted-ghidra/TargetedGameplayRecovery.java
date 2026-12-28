@@ -227,6 +227,33 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         }
     }
 
+
+    private void exportFunctionAtAddress(Path out, Path report, String addressText, String label) throws Exception {
+        Address address = toAddr(Long.parseUnsignedLong(addressText, 16));
+        Function fn = currentProgram.getFunctionManager().getFunctionAt(address);
+        if (fn == null) fn = currentProgram.getFunctionManager().getFunctionContaining(address);
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("\nDIRECT_TARGET " + label + " requested=" + address + "\n");
+            if (fn == null) {
+                w.write("DIRECT_TARGET_FUNCTION_NOT_FOUND\n");
+                println("DIRECT_TARGET_FUNCTION_NOT_FOUND " + label + " @ " + address);
+                return;
+            }
+            w.write("FUNCTION " + fn.getParentNamespace().getName() + "::" + fn.getName() +
+                " entry=" + fn.getEntryPoint() + " bytes=" + fn.getBody().getNumAddresses() + "\n");
+        }
+        writeVariables(out.resolve("0x" + fn.getEntryPoint() + "_" + safe(fn.getName()) + ".variables.csv"), fn);
+        exportAssemblyAndReferences(out, fn);
+        String status = exportAttempt(out, fn, "decompile", 240);
+        if ("FAILED".equals(status)) status = exportAttempt(out, fn, "normalize", 240);
+        if ("FAILED".equals(status)) status = exportAttempt(out, fn, "firstpass", 240);
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("DIRECT_TARGET_FINAL_STATUS " + status + "\n");
+        }
+    }
+
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
@@ -270,6 +297,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
                 report.write("FINAL_STATUS " + status + "\n");
             }
             exportIndirectFunction(out, summary, "0132e6f0", "mIDCompSort comparator");
+            exportFunctionAtAddress(out, summary, "00995d80", "sortSectionVector");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

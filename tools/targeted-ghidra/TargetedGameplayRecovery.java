@@ -291,49 +291,59 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         println("REFERENCE_SITE_EXPORT " + label + " count=" + count);
     }
 
-    // Export the GJBaseGameLayer vtable, when Ghidra has a matching symbol.
-    // The virtual call at object vtable offset +0x510 is unresolved until this
-    // dump identifies the exact slot target; never infer its method name.
+    // Discover class-related RTTI/vtable symbols even when Ghidra did not
+    // create a demangled "vtable for ..." symbol. Record every class symbol,
+    // then dump likely vtable/typeinfo candidates without guessing the slot.
     private void exportNamedVtables(Path out, Path report) throws Exception {
-        int tables = 0;
+        int classSymbols = 0;
+        int tableCandidates = 0;
         SymbolIterator symbols = currentProgram.getSymbolTable().getAllSymbols(true);
-        while (symbols.hasNext() && !monitor.isCancelled()) {
-            Symbol symbol = symbols.next();
-            String name = symbol.getName();
-            String lower = name.toLowerCase();
-            if (!lower.contains("vtable") || !name.contains("GJBaseGameLayer")) continue;
-            tables++;
-            Address base = symbol.getAddress();
-            Path file = out.resolve("VTABLE_" + safe(name) + "_" + base + ".txt");
-            try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-                w.write("symbol=" + name + " address=" + base + "\\n");
-                for (int offset = 0; offset <= 0x580 && !monitor.isCancelled(); offset += 8) {
-                    Address slot = base.add(offset);
-                    try {
-                        long raw = getLong(slot);
-                        Address target = toAddr(raw);
-                        Function fn = currentProgram.getFunctionManager().getFunctionAt(target);
-                        if (fn == null) fn = currentProgram.getFunctionManager().getFunctionContaining(target);
-                        w.write(String.format("offset=0x%03x slot=%s raw=0x%s target=%s function=%s\\n",
-                            offset, slot, Long.toUnsignedString(raw, 16), target,
-                            fn == null ? "<unresolved>" : fn.getName()));
-                    } catch (Exception e) {
-                        w.write(String.format("offset=0x%03x unreadable=%s\\n", offset, e.getMessage()));
+        Path inventory = out.resolve("GJBASEGAMELAYER_SYMBOL_INVENTORY.txt");
+        try (BufferedWriter w = Files.newBufferedWriter(inventory, StandardCharsets.UTF_8)) {
+            while (symbols.hasNext() && !monitor.isCancelled()) {
+                Symbol symbol = symbols.next();
+                String name = symbol.getName();
+                String lower = name.toLowerCase();
+                if (!lower.contains("gjbasegamelayer")) continue;
+                classSymbols++;
+                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(symbol.getAddress());
+                int refCount = 0;
+                while (refs.hasNext()) { refs.next(); refCount++; }
+                w.write("symbol=" + name + " address=" + symbol.getAddress() +
+                    " references=" + refCount + "\n");
+                if (!(lower.contains("vtable") || lower.contains("_ztv") ||
+                      lower.contains("typeinfo") || lower.contains("type_info"))) continue;
+                tableCandidates++;
+                Address base = symbol.getAddress();
+                Path file = out.resolve("VTABLE_CANDIDATE_" + safe(name) + "_" + base + ".txt");
+                try (BufferedWriter table = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+                    table.write("symbol=" + name + " address=" + base + "\n");
+                    for (int offset = 0; offset <= 0x580 && !monitor.isCancelled(); offset += 8) {
+                        Address slot = base.add(offset);
+                        try {
+                            long raw = getLong(slot);
+                            Address target = toAddr(raw);
+                            Function fn = currentProgram.getFunctionManager().getFunctionAt(target);
+                            if (fn == null) fn = currentProgram.getFunctionManager().getFunctionContaining(target);
+                            table.write(String.format("offset=0x%03x slot=%s raw=0x%s target=%s function=%s\n",
+                                offset, slot, Long.toUnsignedString(raw, 16), target,
+                                fn == null ? "<unresolved>" : fn.getName()));
+                        } catch (Exception e) {
+                            table.write(String.format("offset=0x%03x unreadable=%s\n", offset, e.getMessage()));
+                        }
                     }
                 }
+                w.write("candidate_file=" + file.getFileName() + "\n");
             }
-            try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.APPEND)) {
-                w.write("\\nVTABLE_EXPORT symbol=" + name + " address=" + base +
-                    " target_slot_0x510=" + base.add(0x510) + " file=" + file.getFileName() + "\\n");
-            }
-            println("VTABLE_EXPORT " + name + " @ " + base);
         }
         try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
                 java.nio.file.StandardOpenOption.APPEND)) {
-            w.write("\\nVTABLE_SYMBOL_MATCH_COUNT " + tables + "\\n");
+            w.write("\nGJBASEGAME_LAYER_SYMBOL_COUNT " + classSymbols +
+                " TABLE_OR_RTTI_CANDIDATES " + tableCandidates +
+                " INVENTORY_FILE " + inventory.getFileName() + "\n");
         }
-        println("VTABLE_SYMBOL_MATCH_COUNT " + tables);
+        println("GJBASEGAME_LAYER_SYMBOL_COUNT " + classSymbols +
+            " TABLE_OR_RTTI_CANDIDATES " + tableCandidates);
     }
 
     private void exportFunctionsByName(Path out, Path report, String fragment) throws Exception {

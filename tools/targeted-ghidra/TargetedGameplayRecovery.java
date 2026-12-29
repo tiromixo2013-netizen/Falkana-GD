@@ -555,6 +555,25 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00962808", "GJBaseGameLayer::rotateObject");
             exportFunctionAtAddress(out, summary, "009628ec", "GJBaseGameLayer::rotateObjects");
             exportFunctionAtAddress(out, summary, "00980b00", "GJGameState::getGameObjectPhysics");
+            // Area rotation/transform fan-out helpers and target-origin resolution.
+            exportFunctionAtAddress(out, summary, "00971a90", "rotateAreaObjects");
+            exportFunctionAtAddress(out, summary, "00972c54", "transformAreaObjects");
+            exportFunctionAtAddress(out, summary, "00960b2c", "getTargetGroupOrigin");
+            // Area tint color pipeline.
+            exportFunctionAtAddress(out, summary, "00680df0", "transformColor");
+            exportFunctionAtAddress(out, summary, "006812c0", "getMultipliedHSV");
+            exportFunctionAtAddress(out, summary, "00681070", "multipliedColorValue");
+            exportFunctionAtAddress(out, summary, "009bf590", "activeColorForIndex");
+            exportFunctionAtAddress(out, summary, "0074a0f8", "hasSecondaryColor");
+            // Advanced-follow position and physics mutation dependencies.
+            exportFunctionAtAddress(out, summary, "0095fc30", "tryGetObject");
+            exportFunctionAtAddress(out, summary, "0074ac60", "getLastPosition");
+            exportFunctionAtAddress(out, summary, "00963938", "modifyObjectPhysics");
+            exportFunctionAtAddress(out, summary, "009634c8", "convertToClosestDirection");
+            exportFunctionAtAddress(out, summary, "007440d8", "getUnmodifiedPosition");
+            exportFunctionAtAddress(out, summary, "00681e94", "fast_rand_0_1");
+            exportFunctionAtAddress(out, summary, "00992848", "advancedFollowInsertionSort");
+
 
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);

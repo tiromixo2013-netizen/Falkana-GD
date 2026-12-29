@@ -33,6 +33,12 @@ int main() {
     assert(groupAdds == 1);
     assert(registry.allObjects.size() == 1);
     assert(registry.allObjects.front() == 42);
+    assert(registry.logicalObjects.size() == 1);
+    assert(registry.logicalObjects.front().handle == 42);
+    assert(registry.logicalObjects.front().serializedObjectId == 104);
+    assert(registry.logicalObjects.front().factoryKey == 0x393);
+    assert(registry.logicalObjects.front().transform.x == 12.5F);
+    assert(registry.logicalObjects.front().serializedFields.x == 12.5F);
     assert(registry.maximumGameplayX && *registry.maximumGameplayX == 12.5F);
 
     const auto filtered = createAndRegisterPlayLayerObject(
@@ -41,6 +47,7 @@ int main() {
     assert(filtered.status == PlayLayerFactoryResultStatus::filteredHighDetail);
     assert(instantiated == 1);
     assert(registry.allObjects.size() == 1);
+    assert(registry.logicalObjects.size() == 1);
 
     const auto missing = createAndRegisterPlayLayerObject(
         "2,12,3,20", kGameObjectLegacyColorSelectorLookup,
@@ -55,5 +62,6 @@ int main() {
         false, false, false, factory, registry, registration);
     assert(failed.status == PlayLayerFactoryResultStatus::instantiationFailed);
     assert(registry.allObjects.size() == 1);
+    assert(registry.logicalObjects.size() == 1);
     return 0;
 }

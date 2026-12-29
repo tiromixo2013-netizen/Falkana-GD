@@ -32,9 +32,6 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
         return result;
     }
 
-    // Allocate from the PlayLayer-owned monotonic identity space before creating
-    // any visual. Failed instantiation burns the ID so it can never alias a
-    // stale callback or a visual that was detached and later recreated.
     const std::uint64_t logicalHandle = registry.nextLogicalObjectHandle;
     registry.nextLogicalObjectHandle =
         logicalHandle == std::numeric_limits<std::uint64_t>::max()
@@ -49,8 +46,6 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
     }
 
     auto registrationInput = created->registration;
-    // The adapter may return presentation data, but logical identity belongs
-    // exclusively to this registry and is never accepted from a Sprite pointer.
     registrationInput.objectHandle = logicalHandle;
 
     LogicalGameObjectState logical;
@@ -64,6 +59,7 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
 
     if (!registerPlayLayerObject(registrationInput, registry, registration)) {
         registry.logicalObjects.pop_back();
+        if (factory.discardVisual) factory.discardVisual(logicalHandle);
         result.status = PlayLayerFactoryResultStatus::instantiationFailed;
         return result;
     }

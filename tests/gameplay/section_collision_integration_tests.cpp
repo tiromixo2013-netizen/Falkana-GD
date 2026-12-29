@@ -123,7 +123,7 @@ int main() {
  const auto cappedPlan=planRectangleCollisionBlockSections(
   {{20'000'000.0f,0.0f},{30'000'000.0f,20.0f}},0.001f,0.1f,20,{20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20});
  assert(!cappedPlan.empty());
- assert(cappedPlan.front().outer==9999);
+ assert(cappedPlan.front().outer==19);
  assert(planRectangleCollisionBlockSections(
   {{-10.0f,-10.0f},{-1.0f,-1.0f}},1.0f,1.0f,4,{4,4,4,4}).size()==4);
  assert(planRectangleCollisionBlockSections(

@@ -1,6 +1,7 @@
 #include "falkana/runtime/worker_pool.hpp"
 #include "falkana/gameplay/enter_easing_batch.hpp"
 #include "falkana/gameplay/area_transform_scale_batch.hpp"
+#include "falkana/gameplay/position_limit_batch.hpp"
 
 #include <array>
 #include <atomic>
@@ -101,6 +102,27 @@ int main() {
     for (std::size_t i = 0; i < areaSerial.size(); ++i) {
         assert(areaSerial[i].x == areaParallel[i].x);
         assert(areaSerial[i].y == areaParallel[i].y);
+    }
+
+    // Position-limit getter results are captured before dispatch. The batch
+    // mirrors the original lower-X/lower-Y/upper-X/upper-Y clamp sequence.
+    std::vector<falkana::gameplay::PositionLimitSample> limitSamples;
+    limitSamples.reserve(2048U);
+    for (std::size_t i = 0; i < 2048U; ++i) {
+        const float x = static_cast<float>(static_cast<int>(i % 101U) - 50);
+        const float y = static_cast<float>(static_cast<int>(i % 83U) - 41);
+        limitSamples.push_back({x, y, -20.0F, -15.0F, 25.0F, 18.0F,
+                                (i % 2U) == 0U, (i % 3U) == 0U,
+                                (i % 5U) == 0U, (i % 7U) == 0U});
+    }
+    const auto limitsSerial =
+        falkana::gameplay::applyPositionLimitsSnapshotBatch(limitSamples);
+    const auto limitsParallel =
+        falkana::gameplay::applyPositionLimitsSnapshotBatch(limitSamples, &pool, 64U);
+    assert(limitsSerial.size() == limitsParallel.size());
+    for (std::size_t i = 0; i < limitsSerial.size(); ++i) {
+        assert(limitsSerial[i].x == limitsParallel[i].x);
+        assert(limitsSerial[i].y == limitsParallel[i].y);
     }
     return 0;
 }

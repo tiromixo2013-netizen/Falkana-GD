@@ -532,6 +532,11 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "009a9be0", "getTempGroupCommand");
             exportFunctionAtAddress(out, summary, "00b6b9cc", "stepTransformCommand");
             exportFunctionAtAddress(out, summary, "00963528", "getRotateCommandAngleDelta");
+            // Nested mutation and geometry helpers exposed by the previous callee pass.
+            exportFunctionAtAddress(out, summary, "00b6bd78", "EnterEffectInstance::updateTransitions");
+            exportFunctionAtAddress(out, summary, "0095c2d0", "applyPositionLimits");
+            exportFunctionAtAddress(out, summary, "00962f04", "moveObjects");
+            exportFunctionAtAddress(out, summary, "00963034", "moveObject");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

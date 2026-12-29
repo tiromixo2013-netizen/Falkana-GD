@@ -115,3 +115,32 @@ The current approved parallel work remains the immutable-snapshot AABB overlap p
 ### Next reconstruction step
 
 Build a field-level read/write and alias map for the recovered helpers and their callers, then identify the narrowest deterministic read-only calculation that can be lifted without changing random-number consumption, group iteration order, command claims, callback order, or object mutation timing. Also recover the remaining direct helpers used by these routines (especially the registered sort comparator, transition update, target/group resolution, and position-limit helpers) before assigning semantic names to raw offsets.
+
+
+## Second nested-helper recovery — run 52458599129
+
+- Workflow run: `52458599129`, conclusion `success`, branch HEAD `7bb9587659e89eb38dd915b5b011659535bbf1b5c2e92fc35644d22ed0f78286`.
+- Artifact: `falkana-targeted-ghidra-recovery-52458599129`, ID `18118377469`, 526,099 bytes.
+- Artifact SHA-256: `3346babd1c92842a4e6ca80c5fd218fcd98c3dfa681f7c0b248098b6a40b84db`.
+- The archive contains the four newly requested targets plus additional collision, section-ordering, and transition helpers emitted by the workflow.
+
+### Newly recovered direct helpers
+
+| Helper | VA | Body bytes | Recovered behavior | Dependency decision |
+|---|---:|---:|---|---|
+| `EnterEffectInstance::updateTransitions` | `0x00b6bd78` | 272 | Walks a linked transition list; advances each entry's elapsed value by delta; applies the final value and unlinks/deletes completed entries; otherwise computes easing via `getEnterEasingValue` and interpolates through `setValue`. Copies three current values into previous-value slots after the pass. | Serial: mutates list nodes, instance values and deletion state; iteration order and easing calls are observable. |
+| `Global::applyPositionLimits` | `0x0095c2d0` | 412 | Applies up to four optional object-provided coordinate bounds to a CCPoint using virtual getter slot `+0x540`: lower/upper constraints for x and y. | The arithmetic is small, but the inputs require virtual object reads and the function mutates the supplied point. Could be folded into a pure snapshot calculation only after getter semantics and bounds are copied into immutable inputs. |
+| `GJBaseGameLayer::moveObjects` | `0x00962f04` | 304 | Iterates the supplied CCArray; updates per-object movement stamps and cached position values, dirtifies rectangles, conditionally adds x/y deltas to object positions, dirtifies position, and invokes a layer virtual callback for each object; then invokes a final layer callback for the array. | Strictly serial: writes shared objects and cached geometry and emits per-object plus final callbacks. |
+| `GJBaseGameLayer::moveObject` | `0x00963034` | 84 | Adds one object to the layer's temporary movement array, calls `moveObjects`, then removes the first array element. | Serial wrapper around shared temporary-container mutation and callback-producing movement. |
+
+### Additional recovered evidence
+
+- `Global::mIDCompSort` at `0x009547dc` is a 28-byte comparator that orders `GameObject*` by the unsigned 32-bit value at object offset `+900` (decimal). Its xrefs include `sortSectionVector` and `checkCollisions`. This establishes an ID-based ordering key, but does not by itself prove that every section vector is globally sorted at every point.
+- `updateTransitions` is called from `processAreaEffects` at `0x0099c2f0`, and from `updateEnterEffects` at `0x009583b8` and `0x009583f4`.
+- `applyPositionLimits` is called from `getRotateCommandAngleDelta` at `0x00963640`.
+- `moveObjects` is called from `processMoveActions` at `0x0096313c`, three sites inside `processAdvancedFollowAction`, and `moveObject`. `moveObject` itself is called from two sites inside `processAdvancedFollowAction`.
+- The workflow also emitted exact decompilation for `updateCollisionBlocks`, `checkCollisionBlocks`, `checkCollisions`, `collisionCheckObjects`, `updatePlayerCollisionBlocks`, `sortSectionVector`, `removeObjectFromSection`, `reorderObjectSection`, `updateObjectSection`, and `addToSection`. These are useful for the next collision/section dependency pass; they are not yet translated into the new engine-neutral implementation by this extraction alone.
+
+### Parallelism conclusion
+
+No new live gameplay worker region is approved. `moveObjects` confirms that object fan-out is not independent work: it performs object writes and callbacks in array order. `updateTransitions` similarly mutates a linked list and invokes value/easing operations. The only candidate for future isolated computation remains a snapshot-only calculation (for example, position-limit arithmetic or angle math) after all virtual reads and mutable state are materialized into immutable per-item inputs, followed by serial ordered application. Do not change random consumption, transition removal order, group iteration order, callback order, or the existing physics phase sequence.

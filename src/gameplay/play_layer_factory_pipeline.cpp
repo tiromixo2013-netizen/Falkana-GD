@@ -37,12 +37,8 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
         return result;
     }
 
-    if (!registerPlayLayerObject(created->registration, registry, registration)) {
-        result.status = PlayLayerFactoryResultStatus::instantiationFailed;
-        return result;
-    }
-
-    // Persist the logical object independently of its Axmol presentation.
+    // Publish the engine-neutral record before registration callbacks run:
+    // refresh/group/color callbacks can now resolve the logical object by handle.
     // The opaque handle is supplied by the runtime factory and is never
     // interpreted here as a renderer or scene-node pointer.
     LogicalGameObjectState logical;
@@ -53,6 +49,12 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
     logical.transform = result.plan.transform;
     logical.colors = result.plan.colors;
     registry.logicalObjects.push_back(std::move(logical));
+
+    if (!registerPlayLayerObject(created->registration, registry, registration)) {
+        registry.logicalObjects.pop_back();
+        result.status = PlayLayerFactoryResultStatus::instantiationFailed;
+        return result;
+    }
 
     result.status = PlayLayerFactoryResultStatus::registered;
     return result;

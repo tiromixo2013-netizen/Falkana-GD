@@ -65,3 +65,9 @@ Several derived vtables override the same virtual slot; the recovered candidate 
 
 ### Verification status
 This section records static ARM64 decompilation and vtable evidence only. It does not claim live runtime integration, object deallocation timing, or a complete destroy pipeline.
+
+
+### Section movement/removal evidence from run #37
+- `GJBaseGameLayer::updateObjectSection` (`0x009614c8`) returns immediately when GameObject section field `+0x274` is negative. Otherwise it derives section coordinates from object doubles `+0x3a0/+0x3a8` and layer scales `+0x3688/+0x368c`; when the derived section differs from `+0x274/+0x278`, it calls `reorderObjectSection`. A conditional out-of-range path also inserts the object into a dictionary at layer `+0x1078` and sets object byte `+0x3d6`.
+- `GJBaseGameLayer::removeObjectFromSection` (`0x00960b54`) is a separate bookkeeping operation. It uses section coordinates `+0x274/+0x278`, secondary ordinal `+0x26c), and performs swap-with-last removal while repairing the moved object's ordinal. It has distinct branches for `+0x3f4 == 0x718`, `+0x27c`, and `+0x388 == 7`; therefore it is not a generic single-vector erase.
+- The recovered `GJBaseGameLayer::destroyObject` body does not directly invoke `removeObjectFromSection`. Keep visual opacity, section bookkeeping, dictionary membership, logical registry removal, and destructor/refcount release as separate lifecycle stages until a caller chain proves their ordering.

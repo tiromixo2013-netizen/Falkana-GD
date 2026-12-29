@@ -87,7 +87,7 @@ int main() {
         -> std::optional<PlayLayerFactoryCreatedObject> {
         PlayLayerFactoryCreatedObject created;
         created.registration.objectId = 104;
-        created.registration.sectionInsertion = SectionInsertion{77, {2, 3}, false, false, false};
+        created.registration.sectionInsertion = SectionInsertion{104, {2, 3}, false, false, false};
         return created;
     };
     const auto rejected = createAndRegisterPlayLayerObject(

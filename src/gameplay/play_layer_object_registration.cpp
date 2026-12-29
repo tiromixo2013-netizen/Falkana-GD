@@ -1,5 +1,7 @@
 #include "falkana/gameplay/play_layer_object_registration.hpp"
 
+#include <algorithm>
+
 namespace falkana::gameplay {
 namespace {
 
@@ -73,6 +75,38 @@ bool registerPlayLayerObject(
         state.speedObjects.push_back(input.objectHandle);
     }
 
+    return true;
+}
+
+bool removePlayLayerObject(
+    PlayLayerObjectRegistryState& state, std::uint64_t logicalHandle) noexcept {
+    const auto found = std::find_if(
+        state.logicalObjects.begin(), state.logicalObjects.end(),
+        [logicalHandle](const LogicalGameObjectState& object) {
+            return object.handle == logicalHandle;
+        });
+    if (found == state.logicalObjects.end()) return false;
+
+    if (found->sectionObjectId && state.sectionIndex)
+        (void)state.sectionIndex->remove(*found->sectionObjectId);
+
+    const auto eraseHandle = [logicalHandle](std::vector<std::uint64_t>& handles) {
+        handles.erase(std::remove(handles.begin(), handles.end(), logicalHandle),
+                      handles.end());
+    };
+    eraseHandle(state.allObjects);
+    eraseHandle(state.startObjects);
+    eraseHandle(state.counterObjects);
+    eraseHandle(state.specialObjects);
+    eraseHandle(state.speedObjects);
+    state.logicalObjects.erase(found);
+
+    state.maximumGameplayX.reset();
+    for (const auto& object : state.logicalObjects) {
+        if (!state.maximumGameplayX ||
+            object.maximumXCandidate > *state.maximumGameplayX)
+            state.maximumGameplayX = object.maximumXCandidate;
+    }
     return true;
 }
 

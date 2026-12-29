@@ -78,3 +78,40 @@ Recover the direct callees that define the mutation contracts:
 - `getRotateCommandAngleDelta` (`0x00963528`)
 
 Then build a field-level read/write and alias graph. Do not add worker dispatch until an isolated read-only calculation can be separated from all mutations and tested against the original serial output. No phone speedup is claimed; M14 and A05 measurements remain pending.
+
+
+## Direct-callee recovery — run 52416125186
+
+The next extraction completed successfully on the exact branch HEAD `eca8ba5501ef0e18fc5a892afbff0eb6ac86335e6fff32ceae11d9efd2c615f3`.
+- Workflow: run `52416125186`, conclusion `success`.
+- Artifact: `falkana-targeted-ghidra-recovery-52416125186`, artifact ID `18099209653`, 517,330 bytes.
+- Artifact SHA-256: `2b20932ebcc6014eb25f10461adce7b0840e10ad9354c45cfd4e748cba1ccd8f`.
+- The run uploaded 251 files. The nine requested exact-address targets are present with C decompilation, ARM64 assembly and xrefs (where emitted).
+
+### Recovered mutation contracts
+
+| Callee | VA | Body bytes | Evidence and dependency conclusion |
+|---|---:|---:|---|
+| `processAreaEffects` | `0x0099c22c` | 2956 | Sorts the supplied EnterEffectInstance vector using the registered comparator, calls transition updates, resolves target objects/groups, changes GameObject position/offset and cached-rect fields, dirtifies rects, appends to layer pending-object vectors, and invokes virtual callbacks. Strongly serial; its caller's three action-type passes are semantically significant. |
+| `processAdvancedFollowAction` | `0x00983aa8` | 4180 | Resolves special-key/group mappings and iterates group objects; reads/writes per-object physics stamps, positions and follow state, can call moveObject/moveObjects, uses random values and mutates the AdvancedFollowInstance. Serial; not a pure per-instance calculation. |
+| `prepareTransformParent` | `0x00962884` | 104 | Retains the current parent object, clears/reinitializes it through a virtual call, selects one of two layer-owned parent containers based on the bool, inserts the parent via a virtual method, then releases it. Mutates shared parent/container state. |
+| `claimMoveAction` | `0x00962dd0` | 308 | ARM64 confirms lookup in the effect-manager move-command hash buckets by action ID, checks two claim flags, sets the move-claimed flag, and either returns stored coordinates or zeros the selected command's accumulated per-object values. The decompiler's recovered C parameter mapping is ABI-inconsistent (register x8 is the hidden CCPoint return pointer; w1 is the ID and w2 the bool), so do not translate the decompiled signature literally. Claim operation is shared mutable state. |
+| `claimRotationAction` | `0x0096e04c` | 784 | Searches the effect manager's ordered map keyed by two integers, marks matching command objects as claimed, accumulates angle deltas into caller-provided outputs, and removes/erases tree nodes in cleanup paths. Serial and order-sensitive. |
+| `getMoveCommandNode` | `0x009aec0c` | 428 | Looks up/creates a CCMoveCNode in the effect manager's hash table, obtains/reinitializes a pooled command node, inserts it into the map and manager vector, and appends the GroupCommandObject2 association to the node. Allocation, pool and hash/vector mutation: serial. |
+| `getTempGroupCommand` | `0x009a9be0` | 196 | Pops a GroupCommandObject2 from a reusable pool or allocates/constructs one, then appends it to the manager's active temporary-command vector. Serial allocator/pool/container mutation. |
+| `stepTransformCommand` | `0x00b6b9cc` | 160 | Updates command timing/previous-value fields; in one branch calls the base step, then advances the stored double accumulator and conditionally synchronizes the second value. Mutates the command object; can only run in its existing ordered command pass. |
+| `getRotateCommandAngleDelta` | `0x00963528` | 552 | Reads object positions/rotations, optionally applies position limits, computes direction angles with atan2/sqrt, then calls convertToClosestDirection with the trigger's stored angle offset. The trigonometric subcalculation is locally read-oriented, but its inputs include virtual object state and position-limit helper outputs; no safe standalone parallel boundary is established. |
+
+### Updated parallelization decision
+
+This recovery does **not** reveal a new safe runtime parallel region among these callees. In particular:
+- Command lookup/claim/create/step functions share effect-manager maps, pools, vectors and command-object claim flags.
+- Transform-parent preparation and rotation claims modify shared manager/layer structures.
+- Area and advanced-follow routines mutate cross-object state, stamps, cached rectangles, vectors and callbacks.
+- Angle computation is a possible future read-only precompute candidate only after stable immutable snapshots are defined and virtual getter/limit semantics are reproduced. No dispatch is approved yet.
+
+The current approved parallel work remains the immutable-snapshot AABB overlap prefilter, with ordered serial compaction and callbacks. Physics phase order remains unchanged. No measured M14/A05 speedup is claimed.
+
+### Next reconstruction step
+
+Build a field-level read/write and alias map for the recovered helpers and their callers, then identify the narrowest deterministic read-only calculation that can be lifted without changing random-number consumption, group iteration order, command claims, callback order, or object mutation timing. Also recover the remaining direct helpers used by these routines (especially the registered sort comparator, transition update, target/group resolution, and position-limit helpers) before assigning semantic names to raw offsets.

@@ -30,11 +30,28 @@ public:
         return found == visuals_.end() ? nullptr : found->second;
     }
 
-    [[nodiscard]] bool erase(std::uint64_t logicalHandle) noexcept {
-        return visuals_.erase(logicalHandle) != 0;
+    // Call on the scene thread while the parent scene is alive. The registry
+    // stores borrowed pointers, so external destruction must remove the entry
+    // before the Sprite is released.
+    [[nodiscard]] bool remove(std::uint64_t logicalHandle, bool cleanup = true) {
+        const auto found = visuals_.find(logicalHandle);
+        if (found == visuals_.end()) return false;
+        auto* sprite = found->second;
+        visuals_.erase(found);
+        if (sprite && sprite->getParent())
+            sprite->removeFromParentAndCleanup(cleanup);
+        return true;
     }
 
-    void clear() noexcept { visuals_.clear(); }
+    void clear(bool cleanup = true) {
+        auto oldVisuals = std::move(visuals_);
+        visuals_.clear();
+        for (const auto& entry : oldVisuals) {
+            auto* sprite = entry.second;
+            if (sprite && sprite->getParent())
+                sprite->removeFromParentAndCleanup(cleanup);
+        }
+    }
 
 private:
     std::unordered_map<std::uint64_t, ax::Sprite*> visuals_;

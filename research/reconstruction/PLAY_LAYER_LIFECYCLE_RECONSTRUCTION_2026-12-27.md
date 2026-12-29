@@ -111,3 +111,40 @@ Keep these operations distinct in Falkana until ownership and dynamic dispatch a
 5. reference-count release and destructor execution.
 
 The current evidence does not prove that section removal frees a GameObject, nor does it establish the target of virtual slots `+0x208` and `+0x510` for every dynamic class. The `GameObject` destructor body shows retained-reference releases and buffer cleanup, but no recovered caller yet ties it to these routines' ordering.
+
+### Virtual removal/deactivation targets recovered from targeted run #40 (Android64, 2026-12-29)
+
+Artifact 18190183416, generated from the same verified libcocos2dcpp.so input. Ghidra exported the following function bodies:
+
+- CCNode::removeMeAndCleanup() — 0x00bcaa54: its complete body dispatches through the node vptr at offset +0x200 with argument 1. The GameObject vtable identifies that slot as CCNode::removeFromParentAndCleanup(bool) (symbol-relative vtable offset +0x210, accounting for the Itanium address point at symbol+0x10). Thus the call from PlayLayer::removeCheckpoint through object vptr+0x208 resolves to removeMeAndCleanup, which in turn requests parent removal with cleanup enabled. This is scene-graph removal/cleanup dispatch; it is not itself proof that the GameObject allocation is freed.
+- GameObject::deactivateObject(bool) — 0x007414e8: handles the deactivation flag at object byte +0x3d6; if already deactivated and called with false, it returns early. When its active/attached guard at +0x305 is set, it clears that guard, dispatches a virtual operation at vptr+0x148 with false, then calls removeFromParentAndCleanup(false) via vptr+0x200. It then clears/updates associated state and performs additional opacity/child-node handling. The function does not directly call the GameObject destructor or release the GameObject itself.
+- The base GameObject vtable maps vptr+0x520 to GameObject::deactivateObject (0x007414e8). The CheckpointGameObject candidate vtable overrides that same slot with 0x00741ba8; therefore the LevelEditorLayer virtual call at vptr+0x510 from removeObject (symbol-relative slot +0x520) must be interpreted using the object's dynamic class. The checkpoint override body still needs its own targeted export before its semantics can be asserted.
+- GameObject::removeGlow() — 0x00742b28: if the glow pointer at +0x2f0 is non-null, it releases that retained CCObject, dispatches a node virtual call at the same pointer's vptr+0x208, then clears the GameObject glow pointer. This is glow-component cleanup, not GameObject destruction.
+- LevelEditorLayer::removeSpecial(GameObject*) — 0x0076547c: updates editor bookkeeping and removes the object from relevant special-trigger/effect/keyframe/audio-line arrays and group/sticky-group registries. Some branches call removeObject for a related object. Array removals use CCArray's release-enabled removal path. It does not establish that the passed GameObject itself is destructed.
+- EditorUI::deleteObject(GameObject*, bool) — 0x007969f8: rejects null, copies one object flag, deselects the object, delegates to LevelEditorLayer::removeObject, then deactivates rotation/scale/transform controls. Despite its name, this wrapper does not directly invoke GameObject::~GameObject; its actual object-removal semantics flow through LevelEditorLayer::removeObject.
+
+#### Refined checkpoint/editor lifecycle
+
+The now-supported sequence for checkpoint removal is:
+1. PlayLayer::removeCheckpoint removes the GameObject from section indexing.
+2. It removes the glow component.
+3. Its virtual call at object vptr+0x208 resolves to CCNode::removeMeAndCleanup.
+4. removeMeAndCleanup delegates to removeFromParentAndCleanup(true).
+5. The checkpoint wrapper is removed from its CCArray with release enabled.
+
+For editor deletion, the supported chain is:
+1. EditorUI::deleteObject deselects the GameObject.
+2. LevelEditorLayer::removeObject optionally records undo, dispatches the dynamic-type virtual slot at vptr+0x510 (base GameObject slot is deactivateObject), removes section membership, and invokes removeSpecial.
+3. The editor deactivation path removes the node from its parent without cleanup (removeFromParentAndCleanup(false)) when its active guard is set.
+4. Editor transform controls are deactivated.
+
+The two paths differ: checkpoint removal requests cleanup-enabled parent removal through removeMeAndCleanup; editor deactivation uses the deactivation method and cleanup-disabled parent removal. Neither path, from the recovered bodies alone, proves immediate GameObject deallocation. CCArray::removeObject(..., true) and CCObject::release can affect reference counts, but the final destructor point depends on ownership/refcount state and must be traced separately.
+
+#### Remaining evidence gap
+
+- Export and inspect CheckpointGameObject::deactivateObject at 0x00741ba8 and determine whether it delegates to the base implementation or changes behavior.
+- Resolve the virtual call at GameObject vptr+0x148 used by deactivateObject before assigning it a semantic name.
+- Trace the relevant retain/release ownership chain and destructor callers before implementing memory destruction in Falkana.
+- The deleteObject name match is EditorUI::deleteObject; it is not a generic GameObject free/delete routine.
+
+Static decompilation and vtable mapping only; no runtime behavior or immediate-free guarantee is claimed.

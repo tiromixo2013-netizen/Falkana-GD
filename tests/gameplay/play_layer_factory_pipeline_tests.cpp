@@ -10,6 +10,11 @@ int main() {
     int instantiated = 0;
     int groupAdds = 0;
     registration.addToGroups = [&](std::uint64_t) { ++groupAdds; };
+    registration.refreshObjectState = [&](std::uint64_t handle) {
+        const auto* logical = findLogicalGameObject(registry.logicalObjects, handle);
+        assert(logical != nullptr);
+        assert(logical->serializedObjectId == 104);
+    };
 
     PlayLayerFactoryCallbacks factory;
     factory.instantiate = [&](const GameObjectFactoryPlan& plan)

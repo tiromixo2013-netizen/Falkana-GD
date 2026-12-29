@@ -514,6 +514,14 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);
             scanRawFunctionPointers(out, summary, "00978b60", "addToSection", 0x510L);
             exportNamedVtables(out, summary);
+            // Ordered gameplay action phases: recover complete bodies, callees, callers and variable storage.
+            exportFunctionsByName(out, summary, "processAreaActions");
+            exportFunctionsByName(out, summary, "processTransformActions");
+            exportFunctionsByName(out, summary, "processRotationActions");
+            exportFunctionsByName(out, summary, "processDynamicObjectActions");
+            exportFunctionsByName(out, summary, "processPlayerFollowActions");
+            exportFunctionsByName(out, summary, "processAdvancedFollowActions");
+            exportFunctionsByName(out, summary, "processFollowActions");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

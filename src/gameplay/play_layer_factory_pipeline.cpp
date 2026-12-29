@@ -1,5 +1,6 @@
 #include "falkana/gameplay/play_layer_factory_pipeline.hpp"
 
+#include <limits>
 #include <utility>
 
 namespace falkana::gameplay {
@@ -26,23 +27,34 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
         result.status = PlayLayerFactoryResultStatus::filteredHighDetail;
         return result;
     }
-    if (!factory.instantiate) {
+    if (!factory.instantiate || registry.nextLogicalObjectHandle == 0) {
         result.status = PlayLayerFactoryResultStatus::instantiationFailed;
         return result;
     }
 
-    const auto created = factory.instantiate(result.plan);
-    if (!created || created->registration.objectHandle == 0) {
+    // Allocate from the PlayLayer-owned monotonic identity space before creating
+    // any visual. Failed instantiation burns the ID so it can never alias a
+    // stale callback or a visual that was detached and later recreated.
+    const std::uint64_t logicalHandle = registry.nextLogicalObjectHandle;
+    registry.nextLogicalObjectHandle =
+        logicalHandle == std::numeric_limits<std::uint64_t>::max()
+            ? 0
+            : logicalHandle + 1;
+    result.logicalHandle = logicalHandle;
+
+    const auto created = factory.instantiate(result.plan, logicalHandle);
+    if (!created) {
         result.status = PlayLayerFactoryResultStatus::instantiationFailed;
         return result;
     }
 
-    // Publish the engine-neutral record before registration callbacks run:
-    // refresh/group/color callbacks can now resolve the logical object by handle.
-    // The opaque handle is supplied by the runtime factory and is never
-    // interpreted here as a renderer or scene-node pointer.
+    auto registrationInput = created->registration;
+    // The adapter may return presentation data, but logical identity belongs
+    // exclusively to this registry and is never accepted from a Sprite pointer.
+    registrationInput.objectHandle = logicalHandle;
+
     LogicalGameObjectState logical;
-    logical.handle = created->registration.objectHandle;
+    logical.handle = logicalHandle;
     logical.serializedObjectId = result.plan.serializedObjectId;
     logical.factoryKey = result.plan.factoryKey;
     logical.serializedFields = result.plan.fields;
@@ -50,7 +62,7 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
     logical.colors = result.plan.colors;
     registry.logicalObjects.push_back(std::move(logical));
 
-    if (!registerPlayLayerObject(created->registration, registry, registration)) {
+    if (!registerPlayLayerObject(registrationInput, registry, registration)) {
         registry.logicalObjects.pop_back();
         result.status = PlayLayerFactoryResultStatus::instantiationFailed;
         return result;

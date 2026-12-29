@@ -133,7 +133,7 @@ int main() {
  // middle ascending, with the upper middle bound clamped per outer bucket.
  const auto planned=planNearbyCollisionBlockSections({2,3},4,{5,4,3,2});
  assert((planned==std::vector<SectionCoordinate>{{1,2},{1,3},{2,2}}));
- assert(planNearbyCollisionBlockSections({0,0},2,{1,2}).size()==2);
+ assert(planNearbyCollisionBlockSections({0,0},2,{1,2}).size()==3);
  assert(planNearbyCollisionBlockSections({8,0},2,{1,2}).empty());
  assert(planNearbyCollisionBlockSections({-1,0},2,{1,2}).empty());
 

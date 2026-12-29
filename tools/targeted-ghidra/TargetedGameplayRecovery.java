@@ -520,6 +520,10 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);
             scanRawFunctionPointers(out, summary, "00978b60", "addToSection", 0x510L);
             exportNamedVtables(out, summary);
+            // GameObject::destroyObject dispatches through vptr+0x380. Resolve every
+            // inherited/overridden setOpacity implementation at the matching ABI slot
+            // before treating this call as visibility-only lifecycle work.
+            exportFunctionsByName(out, summary, "setOpacity");
             // Locate GameObject destructor entries in raw read-only data even when RTTI/vtable names are stripped.
             scanRawFunctionPointers(out, summary, "00741cd8", "GameObject_complete_destructor_vtable_entries", 0L);
             scanRawFunctionPointers(out, summary, "00741e0c", "GameObject_base_destructor_vtable_entries", 0L);

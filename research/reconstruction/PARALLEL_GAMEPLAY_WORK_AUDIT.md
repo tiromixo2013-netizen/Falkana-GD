@@ -144,3 +144,34 @@ Build a field-level read/write and alias map for the recovered helpers and their
 ### Parallelism conclusion
 
 No new live gameplay worker region is approved. `moveObjects` confirms that object fan-out is not independent work: it performs object writes and callbacks in array order. `updateTransitions` similarly mutates a linked list and invokes value/easing operations. The only candidate for future isolated computation remains a snapshot-only calculation (for example, position-limit arithmetic or angle math) after all virtual reads and mutable state are materialized into immutable per-item inputs, followed by serial ordered application. Do not change random consumption, transition removal order, group iteration order, callback order, or the existing physics phase sequence.
+
+
+## Area-action and advanced-follow recovery — run 52460350824
+
+- Workflow run `52460350824`: success; artifact ID `18119274047`, 331 files, 594,869 bytes.
+- Artifact SHA-256: `c2bb75a2a3a30c44f21770f6910035e7a774ddd8e24e6571d6b62ca4f75067ad`.
+- New exact-address exports cover area Fade/Tint/Move/Rotate/Transform, group lookup, special-key encoding, follow-speed and saved-position helpers, object rotation, game-object physics lookup, and advanced-follow processing.
+
+### Directly confirmed semantics
+
+| Function | Confirmed behavior | Parallelism implication |
+|---|---|---|
+| `getSpecialKey` (`0x00960a10`) | Encodes `100000000 + param1 + (param2 ? 10000000 : 0) + (param3 ? 1000000 : 0)`. | Pure integer calculation, safe to compute independently when inputs are already captured. |
+| `getGroup` (`0x0095d2bc`) | Clamps group index to [0, 9999], reads cached group slot; if absent creates a CCArray, inserts it in dictionary and cache. | Lookup/create is shared mutable state; keep serial or pre-resolve immutable group snapshots. |
+| `getTargetGroup` (`0x00960b04`) | Selects array at index `param1 + 1` from the layer target-group array, then dictionary lookup by `param2`. | Read-only only if both containers are stable and no concurrent mutation occurs. |
+| `getEnterEasingValue` (`0x0095846c`) | For easing type -1 returns input unchanged; -2 delegates to GameToolbox easing; otherwise interpolates adjacent entries in layer easing table at `+0x3098`, using fixed scale constants. | Candidate pure math only after easing-table values and parameters are copied to an immutable snapshot. |
+| `EnterEffectInstance::setValue` (`0x00b6bc60`) | Switches property index 0–30 to a specific float field within the instance (including offsets 0x30–0x9c and 0xb0–0xb8). | Direct mutable instance write; serial. |
+| `processAreaFadeGroupAction` (`0x00961abc`) | Iterates the input group in order; reads each object's virtual position; computes radial/axis distance and normalized/clamped fade; applies opacity directly or resolves target groups and applies opacity to each target. Updates layer counters. | Serial: virtual reads, object opacity writes, nested group iteration, and counters. |
+| `processAdvancedFollowActions` (`0x0099661c`) | Sorts the active AdvancedFollowInstance vector with a comparator, processes entries in resulting order, then compacts/removes completed entries and updates an internal hash/list structure. | Strictly serial due sorting, mutable instance flags, per-entry processing, compaction, and linked/hash bookkeeping. |
+
+### Area and follow handlers: extraction coverage
+
+- Successful decompilation outputs exist for `processAreaTintGroupAction`, `processAreaMoveGroupAction`, `processAreaRotateGroupAction`, and `processAreaTransformGroupAction`; their full bodies are in the run artifact and should be mapped field-by-field before any replacement is written.
+- Successful outputs also exist for `processAdvancedFollowAction`, `getFollowSpeedVal`, `getSavedPosition`, `getGameObjectPhysics`, `rotateObject`, and `rotateObjects`. Their presence is extraction evidence, not yet a verified engine-neutral port.
+- `processAdvancedFollowActions` confirms ordering is determined by a comparator before action processing. Preserve that comparator and the resulting iteration order; do not parallelize action execution itself.
+
+### Current safe parallel boundary
+
+The latest evidence strengthens a narrow rule: only detached numeric work can be parallelized. Candidate calculations include special-key arithmetic and easing/geometry calculations after all object virtual reads, group resolution, random inputs, and source fields have been captured into immutable per-item records. Apply all resulting changes in original source order on the main simulation thread. Group creation, target resolution against mutable containers, area action fan-out, object rotation/movement, transition writes, callbacks, and advanced-follow sorting/compaction remain serial.
+
+No new worker dispatch was added. The next implementation step is a field-access/dependency map for the five area handlers and advanced-follow chain, then identify exact snapshot inputs and verify their producer lifetime before creating any parallel calculation batch.

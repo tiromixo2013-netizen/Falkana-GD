@@ -60,6 +60,8 @@ struct PlayLayerObjectRegistrationCallbacks {
     std::function<void(std::uint64_t)> updateSpeedModifier;
 };
 
+[[nodiscard]] bool removePlayLayerObject(
+    PlayLayerObjectRegistryState& state, std::uint64_t logicalHandle) noexcept;
 [[nodiscard]] bool removePlayLayerObjectFromSections(
     PlayLayerObjectRegistryState& state, SectionObjectId objectId) noexcept;
 [[nodiscard]] bool updatePlayLayerObjectSection(

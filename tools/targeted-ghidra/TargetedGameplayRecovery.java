@@ -54,6 +54,9 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         // Narrowphase consumer for section/global collision-block buckets.
         {"0095B57C", "GJBaseGameLayer", "checkCollisionBlocks"},
         // Object lifecycle and visual/effect routines from the failed set.
+        // Verified lifecycle functions: recover exact removal order before wiring deletion.
+        {"0098B248", "GJBaseGameLayer", "destroyObject"},
+        {"00960B54", "GJBaseGameLayer", "removeObjectFromSection"},
         {"006CC088", "PlayLayer", "playEndAnimationToPos"},
         {"006CDAD8", "PlayLayer", "applyEnterEffect"},
         {"006CE0A0", "PlayLayer", "updateVisibility"},

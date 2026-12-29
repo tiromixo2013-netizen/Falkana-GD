@@ -9,25 +9,47 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <unordered_map>
 
 namespace falkana::axmol_adapter {
 
-// Resolves a recovered GD factory key to an asset path. This mapping must be
-// populated from the original ObjectToolbox frame inventory; no guessed names.
 using GameObjectAssetResolver =
     std::function<std::optional<std::string>(int factoryKey)>;
 
-struct CreatedGameObjectVisual {
-    ax::Sprite* sprite{};           // borrowed; parent owns scene lifetime
-    std::uint64_t opaqueHandle{};   // identity token only, never a Cocos ABI
+// Explicit presentation mapping. The logical handle is allocated by the
+// gameplay registry; the Sprite pointer is only a borrowed visual reference.
+class GameObjectVisualRegistry {
+public:
+    [[nodiscard]] bool bind(std::uint64_t logicalHandle, ax::Sprite* sprite) {
+        if (logicalHandle == 0 || !sprite) return false;
+        return visuals_.emplace(logicalHandle, sprite).second;
+    }
+
+    [[nodiscard]] ax::Sprite* resolve(std::uint64_t logicalHandle) const noexcept {
+        const auto found = visuals_.find(logicalHandle);
+        return found == visuals_.end() ? nullptr : found->second;
+    }
+
+    [[nodiscard]] bool erase(std::uint64_t logicalHandle) noexcept {
+        return visuals_.erase(logicalHandle) != 0;
+    }
+
+    void clear() noexcept { visuals_.clear(); }
+
+private:
+    std::unordered_map<std::uint64_t, ax::Sprite*> visuals_;
 };
 
-// Creates and attaches the Axmol presentation node for a factory plan.
-// This is deliberately a visual adapter, not a substitute for GameObject's
-// gameplay state, collision shape, trigger behavior, or virtual methods.
+struct CreatedGameObjectVisual {
+    ax::Sprite* sprite{};           // borrowed; parent owns scene lifetime
+    std::uint64_t logicalHandle{};  // independent from the Sprite address
+};
+
 [[nodiscard]] CreatedGameObjectVisual createGameObjectVisual(
     ax::Node& parent,
+    std::uint64_t logicalHandle,
     const gameplay::GameObjectFactoryPlan& plan,
-    const GameObjectAssetResolver& resolveAsset);
+    const GameObjectAssetResolver& resolveAsset,
+    GameObjectVisualRegistry& visuals);
 
 } // namespace falkana::axmol_adapter

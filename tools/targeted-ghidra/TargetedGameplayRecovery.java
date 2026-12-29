@@ -57,6 +57,8 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         // Verified lifecycle functions: recover exact removal order before wiring deletion.
         {"0098B248", "GJBaseGameLayer", "destroyObject"},
         {"00960B54", "GJBaseGameLayer", "removeObjectFromSection"},
+        {"007448F4", "GameObject", "destroyObject"},
+        {"00AB2CE4", "GameObject", "playDestroyObjectAnim"},
         {"006CC088", "PlayLayer", "playEndAnimationToPos"},
         {"006CDAD8", "PlayLayer", "applyEnterEffect"},
         {"006CE0A0", "PlayLayer", "updateVisibility"},

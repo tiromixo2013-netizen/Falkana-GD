@@ -321,7 +321,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
                 Symbol symbol = symbols.next();
                 String name = symbol.getName();
                 String lower = name.toLowerCase();
-                if (!lower.contains("gjbasegamelayer")) continue;
+                if (!lower.contains("gjbasegamelayer") && !lower.contains("gameobject")) continue;
                 classSymbols++;
                 ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(symbol.getAddress());
                 int refCount = 0;

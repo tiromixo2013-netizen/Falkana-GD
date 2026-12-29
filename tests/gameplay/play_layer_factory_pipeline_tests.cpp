@@ -1,6 +1,9 @@
 #include "falkana/gameplay/play_layer_factory_pipeline.hpp"
 
 #include <cassert>
+#include <cstdint>
+#include <limits>
+#include <vector>
 
 using namespace falkana::gameplay;
 
@@ -9,6 +12,7 @@ int main() {
     PlayLayerObjectRegistrationCallbacks registration;
     int instantiated = 0;
     int groupAdds = 0;
+    std::vector<std::uint64_t> handlesSeenByAdapter;
     registration.addToGroups = [&](std::uint64_t) { ++groupAdds; };
     registration.refreshObjectState = [&](std::uint64_t handle) {
         const auto* logical = findLogicalGameObject(registry.logicalObjects, handle);
@@ -17,13 +21,14 @@ int main() {
     };
 
     PlayLayerFactoryCallbacks factory;
-    factory.instantiate = [&](const GameObjectFactoryPlan& plan)
+    factory.instantiate = [&](const GameObjectFactoryPlan& plan, std::uint64_t handle)
         -> std::optional<PlayLayerFactoryCreatedObject> {
         ++instantiated;
+        handlesSeenByAdapter.push_back(handle);
         assert(plan.status == GameObjectFactoryPlanStatus::ready);
         assert(plan.factoryKey == 0x393);
         PlayLayerFactoryCreatedObject created;
-        created.registration.objectHandle = 42;
+        created.registration.objectHandle = 0xDEADBEEF; // ignored adapter-supplied identity
         created.registration.objectId = plan.serializedObjectId;
         created.registration.classType = 0;
         created.registration.maximumXCandidate = plan.transform.x;
@@ -34,12 +39,13 @@ int main() {
         "1,104,2,12.5,3,20", kGameObjectLegacyColorSelectorLookup,
         false, false, false, factory, registry, registration);
     assert(ready.status == PlayLayerFactoryResultStatus::registered);
+    assert(ready.logicalHandle == 1);
     assert(instantiated == 1);
     assert(groupAdds == 1);
     assert(registry.allObjects.size() == 1);
-    assert(registry.allObjects.front() == 42);
+    assert(registry.allObjects.front() == 1);
     assert(registry.logicalObjects.size() == 1);
-    assert(registry.logicalObjects.front().handle == 42);
+    assert(registry.logicalObjects.front().handle == 1);
     assert(registry.logicalObjects.front().serializedObjectId == 104);
     assert(registry.logicalObjects.front().factoryKey == 0x393);
     assert(registry.logicalObjects.front().transform.x == 12.5F);
@@ -60,13 +66,39 @@ int main() {
     assert(missing.status == PlayLayerFactoryResultStatus::missingObjectId);
     assert(instantiated == 1);
 
-    factory.instantiate = [](const GameObjectFactoryPlan&)
-        -> std::optional<PlayLayerFactoryCreatedObject> { return std::nullopt; };
+    factory.instantiate = [&](const GameObjectFactoryPlan&, std::uint64_t handle)
+        -> std::optional<PlayLayerFactoryCreatedObject> {
+        handlesSeenByAdapter.push_back(handle);
+        return std::nullopt;
+    };
     const auto failed = createAndRegisterPlayLayerObject(
         "1,104", kGameObjectLegacyColorSelectorLookup,
         false, false, false, factory, registry, registration);
     assert(failed.status == PlayLayerFactoryResultStatus::instantiationFailed);
+    assert(failed.logicalHandle == 2);
+    assert(registry.nextLogicalObjectHandle == 3);
     assert(registry.allObjects.size() == 1);
     assert(registry.logicalObjects.size() == 1);
+
+    // Recreating a visual never changes the stable gameplay identity.
+    assert(handlesSeenByAdapter.size() == 2);
+    assert(handlesSeenByAdapter[0] == 1 && handlesSeenByAdapter[1] == 2);
+
+    registry.nextLogicalObjectHandle = std::numeric_limits<std::uint64_t>::max();
+    factory.instantiate = [&](const GameObjectFactoryPlan&, std::uint64_t handle)
+        -> std::optional<PlayLayerFactoryCreatedObject> {
+        assert(handle == std::numeric_limits<std::uint64_t>::max());
+        return std::nullopt;
+    };
+    const auto exhausted = createAndRegisterPlayLayerObject(
+        "1,104", kGameObjectLegacyColorSelectorLookup,
+        false, false, false, factory, registry, registration);
+    assert(exhausted.status == PlayLayerFactoryResultStatus::instantiationFailed);
+    assert(registry.nextLogicalObjectHandle == 0);
+    const auto afterExhaustion = createAndRegisterPlayLayerObject(
+        "1,104", kGameObjectLegacyColorSelectorLookup,
+        false, false, false, factory, registry, registration);
+    assert(afterExhaustion.status == PlayLayerFactoryResultStatus::instantiationFailed);
+    assert(afterExhaustion.logicalHandle == 0);
     return 0;
 }

@@ -1,5 +1,6 @@
 #include "falkana/runtime/worker_pool.hpp"
 #include "falkana/gameplay/enter_easing_batch.hpp"
+#include "falkana/gameplay/area_transform_scale_batch.hpp"
 
 #include <array>
 #include <atomic>
@@ -78,5 +79,28 @@ int main() {
         if (serial.valid[i]) assert(serial.values[i] == parallel.values[i]);
     }
     assert(parallel.valid.back() == 0U);
+
+    // The recovered Area Transform routine computes per-object scale deltas
+    // from already-resolved easing and object snapshots. Compare serial and
+    // worker execution; no GameObject writes occur in this kernel.
+    std::vector<falkana::gameplay::AreaTransformScaleSample> areaSamples;
+    areaSamples.reserve(4096U);
+    for (std::size_t i = 0; i < 4096U; ++i) {
+        const float p = static_cast<float>(i % 1001U) / 1000.0F;
+        const float sx = 0.5F + static_cast<float>(i % 7U) * 0.25F;
+        const float sy = 0.75F + static_cast<float>(i % 5U) * 0.2F;
+        const float ox = static_cast<float>(static_cast<int>(i % 31U) - 15);
+        const float oy = static_cast<float>(static_cast<int>(i % 23U) - 11);
+        areaSamples.push_back({p, sx, sy, ox, oy});
+    }
+    const auto areaSerial =
+        falkana::gameplay::evaluateAreaTransformScaleBatch(areaSamples);
+    const auto areaParallel =
+        falkana::gameplay::evaluateAreaTransformScaleBatch(areaSamples, &pool, 64U);
+    assert(areaSerial.size() == areaParallel.size());
+    for (std::size_t i = 0; i < areaSerial.size(); ++i) {
+        assert(areaSerial[i].x == areaParallel[i].x);
+        assert(areaSerial[i].y == areaParallel[i].y);
+    }
     return 0;
 }

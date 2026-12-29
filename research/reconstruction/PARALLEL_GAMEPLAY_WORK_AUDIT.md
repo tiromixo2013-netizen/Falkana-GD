@@ -175,3 +175,32 @@ No new live gameplay worker region is approved. `moveObjects` confirms that obje
 The latest evidence strengthens a narrow rule: only detached numeric work can be parallelized. Candidate calculations include special-key arithmetic and easing/geometry calculations after all object virtual reads, group resolution, random inputs, and source fields have been captured into immutable per-item records. Apply all resulting changes in original source order on the main simulation thread. Group creation, target resolution against mutable containers, area action fan-out, object rotation/movement, transition writes, callbacks, and advanced-follow sorting/compaction remain serial.
 
 No new worker dispatch was added. The next implementation step is a field-access/dependency map for the five area handlers and advanced-follow chain, then identify exact snapshot inputs and verify their producer lifetime before creating any parallel calculation batch.
+
+
+
+## Heavy physics and area-transform helper recovery — run 52548744604
+
+- Workflow run `52548744604`: success; branch head `8fd42e677a2a826ce1c8c9b45a695c6cd49dbe794a2ee30e598f0a51d1677670`.
+- Artifact ID `18157282102`, 634,756 bytes; SHA-256 `0f976921b68b6c86a8bedd8c9e2844108cbee06921ebaacf4e070874da3e0772`.
+- Exact-address decompilation emitted for the new area-transform, color, follow and physics helpers.
+
+### Newly inspected heavy routines
+
+| Routine | VA | Evidence from recovered body | Parallel decision |
+|---|---:|---|---|
+| `rotateAreaObjects` | `0x00971a90` | Iterates group objects; flushes pending movement/rotation offsets, updates per-step stamps and cached rectangles, prepares shared transform parents, applies affine transforms, dirtifies bounds and invokes layer callbacks. | Keep the routine serial. Only detached transform-matrix / point math could later be precomputed from immutable snapshots. |
+| `transformAreaObjects` | `0x00972c54` | Iterates the target group and applies transform-parent / object state changes with per-object cache and rectangle updates. | Keep serial; object writes, parent state and callbacks are shared. |
+| `modifyObjectPhysics` | `0x00963938` | Applies randomized velocity multipliers and follow-speed adjustments; consumes several calls to `fast_rand_0_1`, then updates the physics record. | Keep serial as-is: shared RNG consumption and physics-state writes make naive parallel execution nondeterministic. |
+| `transformColor` | `0x00680df0` | Converts RGB↔HSV, applies hue/saturation/value transforms and clamps channels. It also uses a shared last-input/result cache. | Arithmetic is a parallel candidate only after replacing the shared cache with a pure snapshot-based helper or proving thread-safe cache isolation. |
+| `getMultipliedHSV` / `multipliedColorValue` | `0x006812c0` / `0x00681070` | Small color multiplier arithmetic helpers. | Candidate pure math once arguments are copied; no worker dispatch until exact callers and data lifetimes are mapped. |
+| `convertToClosestDirection` | `0x009634c8` | Numeric angle quantization using absolute value, division and integer truncation. | Pure arithmetic candidate with validated nonzero divisor and captured inputs. |
+| `getTargetGroupOrigin` | `0x00960b2c` | Small group-origin lookup helper. | Container stability and object lifetime must be established before any parallel read. |
+| `tryGetObject`, `getLastPosition`, `getUnmodifiedPosition` | various | Object / cached-position reads. | Only safe against immutable snapshots; do not read live mutable objects from worker threads. |
+
+### Heavy-function rule carried forward
+
+Do not forget the expensive gameplay routines already identified: `updateMove`, `updateJump`, `processAreaEffects`, the five area group handlers, `rotateAreaObjects`, `transformAreaObjects`, `processAdvancedFollowActions`, and `processAdvancedFollowAction`. Their recovered bodies contain stateful iteration, callbacks, RNG, group/container changes, or cross-object writes. They remain serial until a specific read-only numeric substage is extracted and validated.
+
+The immediate worker candidates are narrow calculations only: AABB overlap prefilter (already implemented against immutable snapshots), angle quantization, color math without shared cache, and transform/position math computed from immutable per-object records. Worker results must be committed in original object/group order. No RNG, object mutation, group lookup/create, parent preparation, callbacks, or collision resolution moves to workers in this pass.
+
+The artifact also confirms that extraction is not implementation: these decompiled bodies are evidence for reconstruction, not drop-in C++ ports. No live Axmol wiring or phone performance gain is claimed.

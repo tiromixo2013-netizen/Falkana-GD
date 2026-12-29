@@ -22,11 +22,11 @@ struct PlayLayerFactoryCreatedObject {
 };
 
 struct PlayLayerFactoryCallbacks {
-    // The stable handle is allocated by the engine-neutral PlayLayer registry
-    // and supplied before visuals are created. Adapters must not derive it from
-    // a Sprite/Node address or replace it with a renderer identity.
     std::function<std::optional<PlayLayerFactoryCreatedObject>(
         const GameObjectFactoryPlan&, std::uint64_t logicalHandle)> instantiate;
+    // Called if logical registration rejects an already-created presentation.
+    // The adapter must detach its visual and erase the logical->visual mapping.
+    std::function<void(std::uint64_t logicalHandle)> discardVisual;
 };
 
 struct PlayLayerFactoryResult {

@@ -1,61 +1,80 @@
-# Parallel gameplay work audit
+# Recovered gameplay action bodies — dependency audit
 
-## Scope
-Audit the recovered `GJBaseGameLayer::update(float)` and
-`processMoveActionsStep(float, bool)` ordering before introducing more worker
-pool work. This is a safety gate, not a claim that the original game has been
-fully reconstructed or integrated.
+## Run and source identity
+- Targeted Ghidra workflow run: `52414609478` — completed successfully.
+- Source Android64 analysis run reused: `52307581186`.
+- Artifact: `falkana-targeted-ghidra-recovery-52414609478` (215 files; 475,519 bytes).
+- Artifact SHA-256: `b830fd151f18a0b2c50f3e37d3513e2090eb24c20cad30c7e2aa885d6594dae2`.
+- Library: `libcocos2dcpp.so`; the decompiler recovered the seven action routines below as C source, plus ARM64 assembly, xrefs, and variable-storage CSVs.
 
-## Evidence currently available
-- `GJBaseGameLayer::update(float)` at VA `0x0099D808` provides the frame and
-  substep ordering documented in `GAMEPLAY_UPDATE_COORDINATOR_EVIDENCE.md`.
-- `processMoveActionsStep(float, bool)` establishes this serial sequence:
-  queued command marking, dynamic-object actions (phase 1), transform actions,
-  rotation actions, dynamic-object actions (phase 0), move actions, player
-  follow, advanced follow, follow actions, area actions, then editor quick
-  updates.
-- The currently checked-in decompiler evidence does not include complete,
-  validated bodies for `processAreaActions`, `processTransformActions`,
-  `processRotationActions`, or the dynamic-object action routines. Their
-  internal read/write sets and cross-object dependencies therefore remain
-  unknown.
-- The name `processAreaEffects` is not established by the inspected
-  decompiled source. Do not conflate it with the confirmed
-  `processAreaActions` call.
+## Exact recovered routines
 
-## Parallelization decision
+| Routine | VA | Body bytes | Evidence files |
+|---|---:|---:|---|
+| `processAreaActions(float,bool)` | `0x0099cdc4` | 1008 | C, ASM, xrefs, variables |
+| `processTransformActions(bool)` | `0x0096ea88` | 2836 | C, ASM, xrefs, variables |
+| `processRotationActions()` | `0x0096e35c` | 1832 | C, ASM, xrefs, variables |
+| `processDynamicObjectActions(int,float)` | `0x009797fc` | 1752 | C, ASM, xrefs, variables |
+| `processPlayerFollowActions(float)` | `0x0096328c` | 568 | C, ASM, xrefs, variables |
+| `processAdvancedFollowActions(float)` | `0x0099661c` | 972 | C, ASM, xrefs, variables |
+| `processFollowActions()` | `0x00963b48` | 672 | C, ASM, xrefs, variables |
 
-| Work unit | Decision | Reason |
+All seven are called from `processMoveActionsStep` at `0x0099d1b4`; their exact call sites in that coordinator are preserved in the xref files. The order documented in `GAMEPLAY_UPDATE_COORDINATOR_EVIDENCE.md` remains the required serial commit order.
+
+## What the bodies establish
+
+### Area actions — serial mutation path
+- Starts by setting a per-step index and calls `processAreaEffects` three times for area-action types 2, 1, and 0.
+- Iterates a pending `GameObject*` collection and directly changes object flags, position/offset-related fields, per-step stamps, and cached rectangle values.
+- Calls virtual object methods and `GameObject::dirtifyObjectRect`; calls back into the layer through a virtual slot when position-related deltas are nonzero.
+- Compacts/requeues pending objects and may grow a vector; a later pass writes object fields again.
+- Therefore this routine is not safe to parallelize as-is. The nested `processAreaEffects` body must be recovered before its semantics can be fully mapped.
+
+### Transform actions — serial group/parent mutation path
+- Saves and restores state from the camera/view object at `this+0x1030`.
+- Copies a transform-action collection into a temporary buffer, then iterates it.
+- Uses group lookup variants, `tryGetMainObject`, `prepareTransformParent`, `claimMoveAction`, and `claimRotationAction`.
+- Mutates object scale/rotation/position-related state; invokes `addToCustomScaleX/Y`, `fastRotateObject`, `calculateOrientedBox`, and `dirtifyObjectRect`.
+- Group membership, transform-parent relationships, claims, and object updates are shared state. No safe per-object worker boundary is proven.
+
+### Rotation actions — serial group/parent mutation path
+- Uses the same group lookup, transform-parent preparation, move/rotation claim, object bounds, and dirtification helpers as transform actions.
+- Calls `GameObject::addRotation` and affine point transformation while iterating grouped objects.
+- Its dependency on transform-parent state and the shared claim helpers means it must remain serial relative to transform actions and other group mutations.
+
+### Dynamic-object actions — serial command-graph path
+- Processes effect-manager command structures and invokes `getMoveCommandNode`, `getTempGroupCommand`, `registerRotationCommand`, and `GroupCommandObject2::stepTransformCommand`.
+- Uses an internal hash-table insertion path and temporary vector/memory operations.
+- This changes command-graph / effect-manager state; parallel command processing is not approved without recovering the command-node and manager mutation contracts.
+
+### Player-follow and follow actions — serial object fan-out
+- Player-follow reads player old-position data and group membership, then updates object position/rect bookkeeping and invokes layer callbacks.
+- Follow actions compute deltas from current and cached object positions, update follow-instance state, query/update effect-manager following state, iterate group members, and mutate their positions.
+- These are order-sensitive cross-object writes, not independent object-local calculations.
+
+### Advanced-follow actions — serial ordering and container mutation
+- Sorts `AdvancedFollowInstance` entries using the recovered comparator path, calls `processAdvancedFollowAction`, removes/compacts inactive entries, and mutates a linked/hash-bucket-like structure.
+- Sorting, per-instance processing, compaction, and container mutation must remain serial until the callee's semantics and stable partition boundaries are established.
+
+## Parallelization decision after this recovery
+
+| Work | Decision | Reason |
 |---|---|---|
-| AABB overlap prefilter over immutable snapshots | Allowed | Independent read-only candidate tests; results compacted and callbacks run serially in original order. |
-| Collision narrowphase callbacks / membership mutation | Serial | Callbacks may mutate state and section membership. |
-| Player update, jump, and internal actions | Serial | Stateful player transitions and recovered ordering must remain intact. |
-| Transform / rotation action routines | Not approved yet | Full bodies and object dependency graph are not available in current evidence. |
-| Dynamic-object actions | Not approved yet | Phase ordering is known, but per-object read/write sets are not. |
-| Player-follow / advanced-follow / follow actions | Not approved yet | Potential dependency on player and previously updated object state. |
-| Area actions | Not approved yet | Full routine and mutation behavior not yet recovered. |
+| Existing AABB overlap prefilter over immutable snapshots | Keep parallel | Pure per-candidate reads with ordered serial callback/compaction stage. |
+| Area, transform, rotation, dynamic-object, player-follow, advanced-follow, follow routines | Keep serial | Each routine mutates shared game objects, group/manager/container state, emits callbacks, or depends on previous phase results. |
+| Potential transform math precompute | Candidate for a later isolated experiment only | Must first recover helper bodies and prove immutable inputs, no parent/group dependencies, and ordered commit. Not approved for runtime dispatch now. |
 
-## Required evidence before adding a worker stage
-1. Recover the complete ARM64 decompilation and raw disassembly for the exact
-   routine, including all direct callees and relevant global/table references.
-2. Identify each object's inputs, outputs, shared state, and mutation points.
-3. Establish whether each candidate can be evaluated from an immutable
-   pre-step snapshot without observing another candidate's writes.
-4. Preserve original ordering for reductions, event emission, callbacks,
-   object-list changes, and all state commits.
-5. Add deterministic serial-versus-parallel tests, including adversarial
-   cross-object dependencies and repeated runs.
-6. Benchmark on both target Android devices before enabling the worker path by
-   default. No phone speedup is claimed by this audit.
+## Next targeted extraction
 
-## Current implementation boundary
-The worker pool remains suitable for independent read-only calculations such
-as the existing AABB prefilter. This audit does not add speculative worker
-dispatch to the game-layer action pipeline. The typed action coordinator is
-still an ordered callback seam; it is not the original action implementation.
+Recover the direct callees that define the mutation contracts:
+- `processAreaEffects` (`0x0099c22c`)
+- `processAdvancedFollowAction` (`0x00983aa8`)
+- `prepareTransformParent` (`0x00962884`)
+- `claimMoveAction` (`0x00962dd0`)
+- `claimRotationAction` (`0x0096e04c`)
+- `getMoveCommandNode` (`0x009aec0c`)
+- `getTempGroupCommand` (`0x009a9be0`)
+- `stepTransformCommand` (`0x00b6b9cc`)
+- `getRotateCommandAngleDelta` (`0x00963528`)
 
-## Next extraction target
-Recover the exact bodies and xrefs for `processAreaActions` and
-`processTransformActions`, then inspect their callees and object mutation
-sites. Choose a parallel candidate only after the dependency graph is
-demonstrably safe.
+Then build a field-level read/write and alias graph. Do not add worker dispatch until an isolated read-only calculation can be separated from all mutations and tested against the original serial output. No phone speedup is claimed; M14 and A05 measurements remain pending.

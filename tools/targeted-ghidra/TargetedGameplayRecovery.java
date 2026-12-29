@@ -522,6 +522,16 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionsByName(out, summary, "processPlayerFollowActions");
             exportFunctionsByName(out, summary, "processAdvancedFollowActions");
             exportFunctionsByName(out, summary, "processFollowActions");
+            // Recover callees that own shared object/group/command mutations.
+            exportFunctionAtAddress(out, summary, "0099c22c", "processAreaEffects");
+            exportFunctionAtAddress(out, summary, "00983aa8", "processAdvancedFollowAction");
+            exportFunctionAtAddress(out, summary, "00962884", "prepareTransformParent");
+            exportFunctionAtAddress(out, summary, "00962dd0", "claimMoveAction");
+            exportFunctionAtAddress(out, summary, "0096e04c", "claimRotationAction");
+            exportFunctionAtAddress(out, summary, "009aec0c", "getMoveCommandNode");
+            exportFunctionAtAddress(out, summary, "009a9be0", "getTempGroupCommand");
+            exportFunctionAtAddress(out, summary, "00b6b9cc", "stepTransformCommand");
+            exportFunctionAtAddress(out, summary, "00963528", "getRotateCommandAngleDelta");
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

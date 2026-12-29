@@ -520,6 +520,9 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);
             scanRawFunctionPointers(out, summary, "00978b60", "addToSection", 0x510L);
             exportNamedVtables(out, summary);
+            // Locate GameObject destructor entries in raw read-only data even when RTTI/vtable names are stripped.
+            scanRawFunctionPointers(out, summary, "00741cd8", "GameObject_complete_destructor_vtable_entries", 0L);
+            scanRawFunctionPointers(out, summary, "00741e0c", "GameObject_base_destructor_vtable_entries", 0L);
             // Ordered gameplay action phases: recover complete bodies, callees, callers and variable storage.
             exportFunctionsByName(out, summary, "processAreaActions");
             exportFunctionsByName(out, summary, "processTransformActions");

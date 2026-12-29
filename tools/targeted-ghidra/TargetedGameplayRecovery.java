@@ -537,6 +537,25 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "0095c2d0", "applyPositionLimits");
             exportFunctionAtAddress(out, summary, "00962f04", "moveObjects");
             exportFunctionAtAddress(out, summary, "00963034", "moveObject");
+            // Area-effect value and group handlers: preserve the exact group/action fan-out.
+            exportFunctionAtAddress(out, summary, "00b6bc60", "EnterEffectInstance::setValue");
+            exportFunctionAtAddress(out, summary, "0095846c", "GJBaseGameLayer::getEnterEasingValue");
+            exportFunctionAtAddress(out, summary, "00961abc", "processAreaFadeGroupAction");
+            exportFunctionAtAddress(out, summary, "00961e40", "processAreaTintGroupAction");
+            exportFunctionAtAddress(out, summary, "00970b50", "processAreaMoveGroupAction");
+            exportFunctionAtAddress(out, summary, "009724c8", "processAreaRotateGroupAction");
+            exportFunctionAtAddress(out, summary, "00973818", "processAreaTransformGroupAction");
+            // Advanced-follow dependencies: key/group resolution, physics snapshots and transforms.
+            exportFunctionAtAddress(out, summary, "00960a10", "GJBaseGameLayer::getSpecialKey");
+            exportFunctionAtAddress(out, summary, "00960b04", "GJBaseGameLayer::getTargetGroup");
+            exportFunctionAtAddress(out, summary, "0095d980", "GJBaseGameLayer::tryGetMainObject");
+            exportFunctionAtAddress(out, summary, "0095d2bc", "GJBaseGameLayer::getGroup");
+            exportFunctionAtAddress(out, summary, "009837f0", "getSavedPosition");
+            exportFunctionAtAddress(out, summary, "00963768", "getFollowSpeedVal");
+            exportFunctionAtAddress(out, summary, "00962808", "GJBaseGameLayer::rotateObject");
+            exportFunctionAtAddress(out, summary, "009628ec", "GJBaseGameLayer::rotateObjects");
+            exportFunctionAtAddress(out, summary, "00980b00", "GJGameState::getGameObjectPhysics");
+
         }
         println("TARGETED GAMEPLAY RECOVERY COMPLETE: " + summary);
     }

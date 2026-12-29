@@ -9,6 +9,8 @@ using namespace falkana::gameplay;
 
 int main() {
     PlayLayerObjectRegistryState registry;
+    GameObjectSectionIndex sectionIndex;
+    registry.sectionIndex = &sectionIndex;
     PlayLayerObjectRegistrationCallbacks registration;
     int instantiated = 0;
     int groupAdds = 0;
@@ -33,6 +35,7 @@ int main() {
         created.registration.objectId = plan.serializedObjectId;
         created.registration.classType = 0;
         created.registration.maximumXCandidate = plan.transform.x;
+        created.registration.sectionInsertion = SectionInsertion{104, {0, 0}, false, false, false};
         return created;
     };
     factory.discardVisual = [&](std::uint64_t handle) {
@@ -113,5 +116,19 @@ int main() {
     assert(afterExhaustion.logicalHandle == 0);
     assert(handlesSeenByAdapter.size() == 2);
     assert(handlesSeenByAdapter[0] == 1 && handlesSeenByAdapter[1] == 2);
+
+    // Removing the logical object clears every PlayLayer registry and its
+    // section-index membership, then recomputes the maximum X from survivors.
+    assert(sectionIndex.objectCount() == 1);
+    assert(removePlayLayerObject(registry, ready.logicalHandle));
+    assert(registry.logicalObjects.empty());
+    assert(registry.allObjects.empty());
+    assert(registry.startObjects.empty());
+    assert(registry.counterObjects.empty());
+    assert(registry.specialObjects.empty());
+    assert(registry.speedObjects.empty());
+    assert(sectionIndex.objectCount() == 0);
+    assert(!registry.maximumGameplayX);
+    assert(!removePlayLayerObject(registry, ready.logicalHandle));
     return 0;
 }

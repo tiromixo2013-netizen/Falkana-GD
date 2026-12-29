@@ -58,6 +58,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         {"0098B248", "GJBaseGameLayer", "destroyObject"},
         {"00960B54", "GJBaseGameLayer", "removeObjectFromSection"},
         {"007448F4", "GameObject", "destroyObject"},
+        {"00741CD8", "GameObject", "~GameObject"},
         {"00AB2CE4", "GameObject", "playDestroyObjectAnim"},
         {"006CC088", "PlayLayer", "playEndAnimationToPos"},
         {"006CDAD8", "PlayLayer", "applyEnterEffect"},

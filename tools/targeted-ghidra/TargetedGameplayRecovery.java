@@ -514,6 +514,16 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00960d40", "GJBaseGameLayer::updatePlayerCollisionBlocks");
             exportFunctionAtAddress(out, summary, "009614c8", "GJBaseGameLayer::updateObjectSection");
             exportFunctionAtAddress(out, summary, "00960e4c", "GJBaseGameLayer::updateCollisionBlocks");
+            // Resolve virtual lifecycle slots found in the recovered GameObject vtable.
+            // Object vptr is the Itanium address point (symbol + 0x10):
+            // vptr+0x208 => symbol+0x218 removeMeAndCleanup;
+            // vptr+0x510 => symbol+0x520 deactivateObject for GameObject,
+            // while GJBaseGameLayer's corresponding slot is addToSection.
+            exportFunctionAtAddress(out, summary, "00bcaa54", "removeMeAndCleanup");
+            exportFunctionAtAddress(out, summary, "007414e8", "GameObject::deactivateObject");
+            exportFunctionsByName(out, summary, "removeGlow");
+            exportFunctionsByName(out, summary, "removeSpecial");
+            exportFunctionsByName(out, summary, "deleteObject");
             exportFloatConstant(out, "009614c4", "updateCollisionBlocks section scale clamp");
             exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
             // Resolve named lifecycle/section routines from Ghidra's symbol database;

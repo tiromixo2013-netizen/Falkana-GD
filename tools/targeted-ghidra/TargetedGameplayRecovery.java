@@ -521,6 +521,9 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             // while GJBaseGameLayer's corresponding slot is addToSection.
             exportFunctionAtAddress(out, summary, "00bcaa54", "removeMeAndCleanup");
             exportFunctionAtAddress(out, summary, "007414e8", "GameObject::deactivateObject");
+            exportFunctionAtAddress(out, summary, "00bcaa24", "CCNode::removeFromParentAndCleanup");
+            exportFunctionAtAddress(out, summary, "00741070", "GameObject::setVisible");
+            exportFunctionAtAddress(out, summary, "00741ba8", "EnhancedGameObject::deactivateObject override");
             exportFunctionsByName(out, summary, "removeGlow");
             exportFunctionsByName(out, summary, "removeSpecial");
             exportFunctionsByName(out, summary, "deleteObject");

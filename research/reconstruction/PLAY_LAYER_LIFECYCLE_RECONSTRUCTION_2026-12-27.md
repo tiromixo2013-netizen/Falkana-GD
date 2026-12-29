@@ -30,3 +30,38 @@ The lifecycle coordinator remains engine-neutral. The Axmol adapter must bind sc
 
 ## Verification
 Dedicated lifecycle and gameplay-core GitHub Actions must complete successfully before claiming CI pass. Android shared-library linking is not equivalent to runtime validation on M14/A05.
+
+
+## GameObject destruction / opacity dispatch (Android64, 2026-12-29)
+
+### Evidence
+Targeted Ghidra recovery run #37 (artifact `18186602592`, source library `libcocos2dcpp.so`):
+- `GameObject::destroyObject` — VA `0x007448f4`
+- `GameObject::setOpacity` — VA `0x0074453c`
+- non-virtual `GameObject::setOpacity` thunk — VA `0x00744780`
+- `GameObject::~GameObject` — VA `0x00741cd8`
+- `GJBaseGameLayer::destroyObject` — VA `0x0098b248`
+- `GJBaseGameLayer::removeObjectFromSection` — VA `0x00960b54`
+
+### ABI-correct virtual slot interpretation
+The recovered `_ZTV10GameObject` candidate begins at `0x012534a0`; its address point used by the object is `vtable + 0x10`. In the symbol-relative dump:
+- `vtable + 0x380` is `getOpacity` (`0x00bcacec`).
+- `vtable + 0x390` is `GameObject::setOpacity` (`0x0074453c`).
+Consequently, the call at `vptr + 0x380` in `GameObject::destroyObject` resolves to symbol-relative `vtable + 0x390`, i.e. `setOpacity(0)`. This resolves the earlier apparent get/set ambiguity; do not interpret the call offset against the vtable symbol start.
+
+### Recovered destroy sequence (only what is proven)
+`GameObject::destroyObject` sets byte flags at object offsets `+0x3ba` and `+0x306`, then virtually dispatches `setOpacity(0)`. `GameObject::setOpacity` stores the requested opacity at `+0x520`, applies the `+0x434` multiplier and `+0x306` destroyed/hidden gate, then propagates opacity to the sprite, glow, attached child objects and related visual components. The `+0x306` flag therefore suppresses the base visual opacity during destruction. This is a visual transition, not proof of deallocation or section removal.
+
+### Derived opacity overrides recovered
+- `PlayerObject::setOpacity` — `0x00720ca0`, calls base and propagates opacity to its attached visual nodes.
+- `AnimatedGameObject::setOpacity` — `0x0084af98`, propagates to animation/particle children.
+- `EffectGameObject::setOpacity` — `0x0084b06c`, updates its associated effect controller.
+- `KeyframeGameObject::setOpacity` — `0x0084b0ac`, includes its half-opacity state and child propagation.
+- `LabelGameObject::setOpacity` — `0x0084b154`, updates its associated label component.
+Several derived vtables override the same virtual slot; the recovered candidate dumps agree on the symbol-relative `+0x390) slot.
+
+### Lifecycle boundary still unresolved
+`GJBaseGameLayer::destroyObject` runs pickup effects where applicable, calls `playDestroyObjectAnim`, then `GameObject::destroyObject`, and finally handles the type-0x15 game event. The recovered body does not directly call `removeObjectFromSection`. That helper separately removes section-indexed entries and updates section bookkeeping. Do not connect `removePlayLayerObject` or Axmol visual cleanup to this path until callers, ownership, and ordering are recovered. `GameObject::~GameObject` releases several retained references and arrays, but its destructor is not evidence of when the game invokes it.
+
+### Verification status
+This section records static ARM64 decompilation and vtable evidence only. It does not claim live runtime integration, object deallocation timing, or a complete destroy pipeline.

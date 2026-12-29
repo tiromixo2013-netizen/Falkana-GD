@@ -1,16 +1,17 @@
 #include "falkana/axmol/game_object_visual_factory.hpp"
 
-#include <cstdint>
-#include <utility>
-
 namespace falkana::axmol_adapter {
 
 CreatedGameObjectVisual createGameObjectVisual(
     ax::Node& parent,
+    std::uint64_t logicalHandle,
     const gameplay::GameObjectFactoryPlan& plan,
-    const GameObjectAssetResolver& resolveAsset) {
-    if (plan.status != gameplay::GameObjectFactoryPlanStatus::ready ||
-        plan.factoryKey <= 0 || !resolveAsset) {
+    const GameObjectAssetResolver& resolveAsset,
+    GameObjectVisualRegistry& visuals) {
+    if (logicalHandle == 0 ||
+        plan.status != gameplay::GameObjectFactoryPlanStatus::ready ||
+        plan.factoryKey <= 0 || !resolveAsset ||
+        visuals.resolve(logicalHandle) != nullptr) {
         return {};
     }
 
@@ -28,12 +29,12 @@ CreatedGameObjectVisual createGameObjectVisual(
         plan.fields.scaleX.value_or(1.0F),
         plan.fields.scaleY.value_or(1.0F));
 
-    const int zOrder = plan.fields.zOrder.value_or(0);
-    parent.addChild(sprite, zOrder);
+    // Bind by logical identity before scene attachment. No pointer-to-integer
+    // conversion is permitted to leak into gameplay object registration.
+    if (!visuals.bind(logicalHandle, sprite)) return {};
 
-    const auto handle = static_cast<std::uint64_t>(
-        reinterpret_cast<std::uintptr_t>(sprite));
-    return {sprite, handle};
+    parent.addChild(sprite, plan.fields.zOrder.value_or(0));
+    return {sprite, logicalHandle};
 }
 
 } // namespace falkana::axmol_adapter

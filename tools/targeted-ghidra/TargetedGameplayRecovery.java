@@ -516,15 +516,15 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00960e4c", "GJBaseGameLayer::updateCollisionBlocks");
             exportFloatConstant(out, "009614c4", "updateCollisionBlocks section scale clamp");
             exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
-            // Direct callers of removeObjectFromSection: distinguish true object deletion
-            // from section relocation, checkpoint cleanup, collision-block refresh and UI bookkeeping.
-            exportFunctionAtAddress(out, summary, "0076589c", "GJBaseGameLayer::removeObject");
-            exportFunctionAtAddress(out, summary, "006d2d38", "PlayLayer::removeCheckpoint");
-            exportFunctionAtAddress(out, summary, "00a74afc", "GJBaseGameLayer::onDisableObject");
-            exportFunctionAtAddress(out, summary, "0097849c", "GJBaseGameLayer::addUIObject");
-            exportFunctionAtAddress(out, summary, "00961610", "GJBaseGameLayer::updateExtendedCollision");
-            exportFunctionAtAddress(out, summary, "007724ac", "GJBaseGameLayer::handleAction");
-            exportFunctionAtAddress(out, summary, "00960d08", "GJBaseGameLayer::reorderObjectSection");
+            // Resolve named lifecycle/section routines from Ghidra's symbol database;
+            // do not assume unverified addresses or equate these routines with destruction.
+            exportFunctionsByName(out, summary, "removeObject");
+            exportFunctionsByName(out, summary, "removeCheckpoint");
+            exportFunctionsByName(out, summary, "onDisableObject");
+            exportFunctionsByName(out, summary, "addUIObject");
+            exportFunctionsByName(out, summary, "updateExtendedCollision");
+            exportFunctionsByName(out, summary, "handleAction");
+            exportFunctionsByName(out, summary, "reorderObjectSection");
 
             exportFunctionsByName(out, summary, "addToSection");
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "falkana/gameplay/logical_game_object_state.hpp"
+
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -39,6 +41,8 @@ struct PlayLayerObjectRegistrationInput {
 };
 
 struct PlayLayerObjectRegistryState {
+    // Authoritative engine-neutral object records; visual nodes are adapters only.
+    std::vector<LogicalGameObjectState> logicalObjects;
     std::vector<std::uint64_t> allObjects;
     std::vector<std::uint64_t> startObjects;
     std::vector<std::uint64_t> counterObjects;

@@ -3,6 +3,7 @@
 #include "falkana/gameplay/game_object_factory_plan.hpp"
 
 #include <cstdint>
+#include <vector>
 
 namespace falkana::gameplay {
 
@@ -17,5 +18,22 @@ struct LogicalGameObjectState {
     GameObjectFactoryTransform transform{};
     GameObjectColorSetupPlan colors{};
 };
+
+[[nodiscard]] inline LogicalGameObjectState* findLogicalGameObject(
+    std::vector<LogicalGameObjectState>& objects, std::uint64_t handle) noexcept {
+    for (auto& object : objects) {
+        if (object.handle == handle) return &object;
+    }
+    return nullptr;
+}
+
+[[nodiscard]] inline const LogicalGameObjectState* findLogicalGameObject(
+    const std::vector<LogicalGameObjectState>& objects,
+    std::uint64_t handle) noexcept {
+    for (const auto& object : objects) {
+        if (object.handle == handle) return &object;
+    }
+    return nullptr;
+}
 
 } // namespace falkana::gameplay

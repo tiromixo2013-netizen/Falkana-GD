@@ -55,6 +55,9 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
     logical.serializedFields = result.plan.fields;
     logical.transform = result.plan.transform;
     logical.colors = result.plan.colors;
+    logical.maximumXCandidate = registrationInput.maximumXCandidate;
+    if (registrationInput.sectionInsertion)
+        logical.sectionObjectId = registrationInput.sectionInsertion->object;
     registry.logicalObjects.push_back(std::move(logical));
 
     if (!registerPlayLayerObject(registrationInput, registry, registration)) {

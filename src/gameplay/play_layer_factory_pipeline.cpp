@@ -1,5 +1,7 @@
 #include "falkana/gameplay/play_layer_factory_pipeline.hpp"
 
+#include <utility>
+
 namespace falkana::gameplay {
 
 PlayLayerFactoryResult createAndRegisterPlayLayerObject(
@@ -39,6 +41,18 @@ PlayLayerFactoryResult createAndRegisterPlayLayerObject(
         result.status = PlayLayerFactoryResultStatus::instantiationFailed;
         return result;
     }
+
+    // Persist the logical object independently of its Axmol presentation.
+    // The opaque handle is supplied by the runtime factory and is never
+    // interpreted here as a renderer or scene-node pointer.
+    LogicalGameObjectState logical;
+    logical.handle = created->registration.objectHandle;
+    logical.serializedObjectId = result.plan.serializedObjectId;
+    logical.factoryKey = result.plan.factoryKey;
+    logical.serializedFields = result.plan.fields;
+    logical.transform = result.plan.transform;
+    logical.colors = result.plan.colors;
+    registry.logicalObjects.push_back(std::move(logical));
 
     result.status = PlayLayerFactoryResultStatus::registered;
     return result;

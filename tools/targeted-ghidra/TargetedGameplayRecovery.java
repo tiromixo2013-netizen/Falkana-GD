@@ -563,7 +563,13 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00ab0ccc", "updateSyncedAnimation");
             exportFunctionAtAddress(out, summary, "00c16784", "CCNode_removeChild_virtual_0x218");
             exportFunctionAtAddress(out, summary, "00bcaa74", "CCNode_removeChild_base");
+            // Actual three-argument CCNode::removeChild implementation reached by removeFromParentAndCleanup.
+            exportFunctionAtAddress(out, summary, "00bcc9ec", "CCNode_removeChild_cleanup_impl");
             exportFunctionAtAddress(out, summary, "00bcd1a8", "CCNode_cleanup");
+            // GameObject deleting destructor: verify whether it calls operator delete(this).
+            exportFunctionAtAddress(out, summary, "00741e0c", "GameObject_deleting_destructor");
+            // Reference-counting ownership path used by CCNode child removal.
+            exportFunctionsByName(out, summary, "CCObject");
             // Recover callees that own shared object/group/command mutations.
             exportFunctionAtAddress(out, summary, "0099c22c", "processAreaEffects");
             exportFunctionAtAddress(out, summary, "00983aa8", "processAdvancedFollowAction");

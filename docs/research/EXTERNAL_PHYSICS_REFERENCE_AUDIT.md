@@ -81,6 +81,40 @@ The original ARM64 Ghidra export was re-opened from workflow artifact `516462364
 - `GameObject::slopeYPos(float)` VA `0x007479F4`, `slopeYPos(CCRect)` VA `0x00747B2C`, and `slopeYPos(GameObject*)` VA `0x00747B8C` were recovered. The rectangle overload selects minX or maxX according to `slopeFloorTop` and the orientation flag at `GameObject +0x428`; the float overload uses the normal object rect vtable getter `+0x520`, the slope height/width ratio, orientation, and an optional ±4 offset when `GameObject +0x430` is set.
 - `GameObject::slopeFloorTop()` VA `0x007479D0` tests the slope type at `+0x42C` using the recovered bit expression. Ghidra rendered the float-returning slope method as `void`, so its return register and the meanings of the two local slope-dimension fields must be checked against ARM64 disassembly before implementing it. Do not infer the dimensions from decompiler local names.
 
+## GDP (camila314/gdp, branch 2.2) source audit
+
+Repository: https://github.com/camila314/gdp/tree/2.2
+
+The complete branch tree was enumerated. Relevant source files include `PlayerObject_updateJump.cpp`, `PlayerObject_collidedWithObjectInternal.cpp`, `PlayerObject_collidedWithSlopeInternal.cpp`, `GameObject_slopeYPos.cpp`, `PlayerObject_updateRotation.cpp`, and `PlayerObject_updateShipRotation.cpp`. There is **no `PlayerObject_updateMove.cpp` or separately named updateMove implementation** in this branch; do not claim GDP supplies it.
+
+### updateJump findings (full 483-line source inspected)
+
+- Input precedence: when left and right are both held, `m_leftPressedFirst` decides which direction wins.
+- Platformer slope guard: steep slopes clear grounded state at 40 degrees on ice blocks and 80 degrees otherwise.
+- A per-step jump-related random/state value is updated before the vehicle-specific branches; preserve its ordering and RNG side effects rather than parallelizing it.
+- Gravity source is selected by vehicle: ball, flying modes, and spider use the 0.9582 base; other ground modes use `m_gravity`; all are then modified by `m_gravityMod`.
+- Mini sizing changes the jump/flight scale (including the 0.8/0.85 branches). Flying behavior then splits into swing, bird/UFO, dart/wave-like, and ship paths, with acceleration state, ring-jump handling, game events, and distinct gravity coefficients.
+- Grounded jump requires the grounded flag, buffered input/ring state, no dash, and the platformer sliding gate. Spider delegates to `spiderTestJump`; ball flips gravity and scales resulting Y velocity by 0.6; robot changes its jump animation and uses half base jump velocity.
+- Slope jump carry uses the slope velocity and a 1.4× cap, with a distinct modified-slope-velocity path and ball exception.
+- Robot held-jump acceleration, boosted/falling state transitions, terminal vertical velocity clamp (+15/-15), fall rotation, sprite fall animations, and final buffered-input history updates are part of this same routine.
+- The source contains an RNG/state sequence whose semantics should be recovered from the Android target rather than copied blindly. GDP's branch and its bindings-repository commit are not proof of exact parity with our Android 2.2081 binary.
+
+### collidedWithObjectInternal findings
+
+The full source covers moving/scaling platform velocity, snap thresholds affected by scale/platformer/slope state, gravity inversion, passable objects, breakable blocks, top/bottom collision response, collision logging, head-hit events, no-auto-jump/flip-gravity state, and platformer left/right wall response. It is a valuable response-phase checklist, but it does not replace Android `GJBaseGameLayer::collisionCheckObjects` candidate filtering and dispatch.
+
+### collidedWithSlopeInternal findings
+
+The full source includes moving-slope velocity, uphill/downhill classification, player radius correction using cosine of slope angle, new-slope transitions, hazard and inverted-slope handling, platformer-specific hitboxes, grounded collision callbacks, slope velocity carry, ball rotation, and slope rotation. These branches should be reconciled with the Android source before implementation.
+
+### slopeYPos cross-check
+
+GDP's `GameObject_slopeYPos.cpp` computes the slope height from the object's rectangle, slope direction, and height/width ratio; hazard slopes offset the result by ±4 according to `slopeFloorTop()`. This is useful for interpreting the Android decompilation, but Android's own `slopeYPos(float)` and overloads remain the authority.
+
+### Implementation decision
+
+Do not transplant GDP files wholesale. Use GDP to enumerate missing branches and state transitions, then validate each candidate against the ARM64 Android 2.2081 binary (function boundaries, field offsets, call order, constants, return values, and side effects). Keep `updateJump`, slope response, collision response, and movement/position integration separate. No GDP source was copied into runtime code in this audit.
+
 ## Implementation rules
 
 1. Do not wholesale-copy code from either repository into Falkana. The inspected repositories do not provide a verified license basis for importing their code; use them as research references unless licensing is confirmed.

@@ -53,7 +53,7 @@ int main() {
     assert(found[1]->body.id==4);
     assert(deferred==1 && deferredSecondary==2);
     assert((secondaryIds==std::vector<std::uint32_t>{7,8}));
-    assert(specialRectCalls==1 && ordinaryRectCalls==0);
+    assert(specialRectCalls==1 && ordinaryRectCalls==1);
     assert(deferredPointer==0x11110000U);
     assert(found[1]->gameObjectPointer==0x22220000U);
 

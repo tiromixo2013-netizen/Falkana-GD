@@ -24,6 +24,7 @@ struct PlayerVerticalAccelerationResult {
     double accelerationDelta{};
     double jumpTimer810{};
     bool setFlag92A{};
+    bool accelerationApplied{};
     bool jumpTimerChanged{};
 };
 

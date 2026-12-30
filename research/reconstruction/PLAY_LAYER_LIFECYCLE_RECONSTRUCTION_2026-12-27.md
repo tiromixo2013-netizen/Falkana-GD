@@ -148,3 +148,18 @@ The two paths differ: checkpoint removal requests cleanup-enabled parent removal
 - The deleteObject name match is EditorUI::deleteObject; it is not a generic GameObject free/delete routine.
 
 Static decompilation and vtable mapping only; no runtime behavior or immediate-free guarantee is claimed.
+### Derived deactivation and visibility behavior from targeted run #41 (2026-12-29)
+
+Artifact 18191306209 (966,426 bytes), run 52629812567, completed successfully. The three newly targeted bodies all decompiled to C.
+
+- EnhancedGameObject::deactivateObject(bool), 0x00741ba8, is a wrapper around GameObject::deactivateObject(this, param_1). It snapshots byte +0x305 before the base call. Afterward it returns unless the object was previously active, is now inactive, and bytes +0x579 and +0x55a are both nonzero. Only then it dispatches a virtual call through vptr+0x728 with arguments (0, this, -1) and calls waitForAnimationTrigger(this). This is additional enhanced-object animation/trigger cleanup, not a direct destructor/free.
+- CCNode::removeFromParentAndCleanup(bool), 0x00bcaa24, reads the parent pointer at node+0xd8. If non-null, it dispatches parent vptr+0x218 with (parent, this, cleanupFlag). The function itself delegates removal to the parent; the cleanup flag is forwarded unchanged. This body alone does not prove the child's allocation is freed.
+- GameObject::setVisible(bool), 0x00741070, has a nontrivial state path. It may call the base CCSprite visibility method directly, or start/stop the particle system at +0x308, invoke GameObject virtual hooks at vptr+0x568/+0x570/+0x578, update the glow node at +0x2f0, and propagate visibility to the child node at +0x368. Thus setVisible(false) is not simply a sprite flag write; it also coordinates particles, glow, and child visuals.
+- The EnhancedGameObject vtable confirms the common scene-graph slots: vptr+0x200 maps to removeFromParent; vptr+0x208 maps to removeFromParentAndCleanup; vptr+0x210 maps to removeMeAndCleanup. (The table file stores symbol-relative offsets, which are 0x10 larger than vptr-relative offsets.)
+- The derived deactivateObject body calls the base implementation first. The additional virtual slot vptr+0x728 has not yet been resolved: the current vtable dump stops at symbol-relative offset 0x580, so it must not be assigned a guessed method name.
+
+#### Updated interpretation
+
+Editor deactivation on an EnhancedGameObject first executes the base GameObject deactivation (including its attached-state removal and state resets), then conditionally performs an additional virtual action and waits for an animation trigger. The base deactivation's visibility/scene-graph effects must be kept separate from object ownership and final destruction. GameObject::setVisible can stop/reset particles and synchronize glow/child visibility; removeFromParentAndCleanup only delegates to the parent with the supplied cleanup flag.
+
+Next evidence needed: extend the vtable dump to include symbol-relative offset 0x738 (the derived virtual slot called at vptr+0x728), export waitForAnimationTrigger, resolve the parent's removeChild implementation/cleanup semantics, and trace retain/release paths and destructor callers. No immediate-free guarantee is established.

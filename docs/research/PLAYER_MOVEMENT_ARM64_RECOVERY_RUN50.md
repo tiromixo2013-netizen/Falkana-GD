@@ -27,7 +27,7 @@ The two `updateTimeMod` entries are different class methods, not overloads of on
 
 ### Behavior confirmed from the Android C output
 
-- PlayerObject time-mod stores the selected speed at `+0x9CC), updates speed-dependent state fields at `+0x798`, `+0x7A0`, and `+0x7A8`, and coordinates speed particles, robot animation speed, ball rotation action, and ship streak settings.
+- PlayerObject time-mod stores the selected speed at `+0x9CC`, updates speed-dependent state fields at `+0x798`, `+0x7A0`, and `+0x7A8`, and coordinates speed particles, robot animation speed, ball rotation action, and ship streak settings.
 - The one-argument rotation update dispatches to slope or ship rotation when applicable, handles grounded/robot/fall/rotation-lock branches, and applies the accumulated rotation-speed term.
 - The two-argument rotation overload smooths toward a target through `Slerp2D`; its rate depends on player mode and speed.
 - Ship rotation derives an angle from player movement deltas, with separate branches for bird/ship/swing/dart, reverse direction, platformer state, and slope handling.

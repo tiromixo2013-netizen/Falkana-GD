@@ -8,15 +8,15 @@ Source: ARM64 disassembly from targeted Ghidra run 50, Android64 libcocos2dcpp.s
 |---:|---|---|---|
 | +0x996 | PlayerObject::toggleSpiderMode | 0x00730bf8 stores w1 to [x19,#0x996] after reading the previous byte at 0x00730bdc | High: spider-mode flag |
 | +0x995 | PlayerObject::toggleRobotMode | 0x007318dc stores w1 to [x19,#0x995] after reading the previous byte at 0x007318c0 | High: robot-mode flag |
-| +0x991 | PlayerObject::toggleFlyMode | Routine reads this byte at 0x00730fe8 while processing the fly-mode transition | Medium: flying-mode state; setter sequence needs full block review |
-| +0x992 | PlayerObject::toggleBirdMode | Routine reads this byte at 0x007312ac while processing the bird-mode transition | Medium: bird-mode state; setter sequence needs full block review |
-| +0x994 | PlayerObject::toggleDartMode | Routine reads this byte at 0x00731528 and again at 0x0073155c during dart-mode transition | Medium: dart-mode state; setter sequence needs full block review |
-| +0x993 | PlayerObject::toggleRollMode | Routine reads this byte at 0x007317e4 during roll-mode transition; updateTimeMod also uses it to choose the ball rotation action | Medium: roll/ball-related state, exact interpretation requires call-site context |
+| +0x991 | PlayerObject::toggleFlyMode | Reads previous value at 0x00730f78 and stores w21 at 0x00730f94 through [x0,#0x991] | High: flying-mode flag |
+| +0x992 | PlayerObject::toggleBirdMode | Reads previous value at 0x00731240 and stores w21 at 0x00731258 through [x0,#0x992] | High: bird-mode flag |
+| +0x994 | PlayerObject::toggleDartMode | Reads previous value at 0x007314b8 and stores w20 at 0x007314d4 through [x0,#0x994] | High: dart-mode flag |
+| +0x993 | PlayerObject::toggleRollMode | Reads previous value at 0x0073174c and stores w20 at 0x00731768 through [x0,#0x993] | High: roll-mode flag; updateTimeMod also checks it before the ball rotation action |
 | +0x997 | PlayerObject::flipGravity | Routine stores w20 to [x19,#0x997] at 0x0072e804; other mode routines inspect it | High: gravity-direction/inversion state |
 | +0x999 | Several mode-transition routines | toggleSwingMode, toggleFlyMode, toggleBirdMode, toggleDartMode and flipGravity clear this byte | High: shared transition/reset flag; exact semantic name not yet established |
 | +0x9E4 | Several mode-transition routines | toggleSwingMode, toggleFlyMode, toggleBirdMode and toggleDartMode clear this byte | High: shared mode-transition state; exact semantic name not yet established |
 
-The +0x991/+0x992/+0x994 reads are associated with their corresponding named transition routines, but the disassembly scan has not yet established their exact write instructions. Keep these as provisional mode-state mappings until the full basic blocks are traced.
+The setter instructions for +0x991, +0x992, and +0x994 use x0 directly because the incoming this-pointer has not yet been copied to x19 at those instruction addresses. Including both register forms establishes the setter paths.
 
 ## Cross-check against updateMove and updateJump
 

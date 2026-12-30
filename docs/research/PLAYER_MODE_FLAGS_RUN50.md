@@ -70,3 +70,25 @@ This is direct instruction evidence (e.g. swing: 0x00730874–0x007308A8; fly: 0
 ### Reset-path boundary
 
 Run 50 includes C output for PlayLayer::resetLevel (0x006E5158) and GJBaseGameLayer::resetLevelVariables (0x0098A930). The latter resets broad game-layer collections/state and calls PlayerObject::releaseAllButtons for both player pointers. The inspected output does not directly show stores to PlayerObject mode bytes +0x991–+0x99C. Therefore it is not evidence that these mode flags are initialized or cleared by resetLevelVariables. PlayerObject constructor/initialization and explicit player reset paths remain to be located.
+
+
+## Run 51 lifecycle verification (2026-12-30)
+
+Source: Targeted Ghidra Run 51, artifact `falkana-targeted-ghidra-recovery-52826586389`, SHA-256 `669e01741aae69994895ba67590c7a1b83d03c80e751ea304a7a414378703050`. The artifact contains 1,302 files; the lifecycle scan matched 21 PlayerObject methods. Relevant C outputs: `0x0073e8b0_create`, `0x0073d500_init`, `0x007322fc_resetObject`, and `0x00732260_resetStateVariables`.
+
+### Object construction and initial mode bytes
+
+- `PlayerObject::create` allocates `0xC40` bytes, initializes the PlayerObject/Cocos2d object fields, then calls `init(...)`; on successful init it autoreleases the object.
+- In the create/constructor path, byte offsets +0x991 through +0x99C are explicitly initialized to zero, including the mode bytes previously identified (Fly +0x991, Bird +0x992, Roll +0x993, Dart +0x994, Robot +0x995, Spider +0x996, gravity direction +0x997, Swing +0x99C). This establishes their initial zero state for a freshly created object.
+- The same constructor initializes +0x978 as an 8-byte zero value, +0x908 as an 8-byte zero value, +0x9BC as a zero byte, +0x9CC from a constant, and +0xAC8/+0xA70 as zeroed 8-byte fields.
+
+### init versus resetObject
+
+- `PlayerObject::init` sets +0x9CC from a speed/time-mod constant and, later in the routine, clears +0x9F4, +0x999, +0x9E4, and +0x998. It does not directly clear the mode bytes +0x991–+0x997 or +0x99C in the inspected C output.
+- `PlayerObject::resetObject` is a much broader gameplay reset. It clears +0xAC8, +0x9A8/+0x9B0, several movement/transition bytes, sets +0x9E4 to 1, clears +0x999, +0x7C3 and +0x998, resets +0x908 and +0xA70, calls `flipGravity(false,false)`, calls `switchedToMode(6)`, resets scale/rotation, and restores the time modifier through `updateTimeMod`.
+- Important distinction: resetObject does not visibly store zero directly to every mode byte +0x991–+0x997/+0x99C. Its call to `switchedToMode(this,6)` is the central mode-transition path and must be inspected before claiming which flags it clears. The next targeted pass now exports `switchedToMode` at `0x00730A6C`.
+- `resetStateVariables` clears numeric movement/state fields +0xB44, +0xB48, +0xB50, +0xB4C, +0xAAC, +0xAB4, +0xAB8, +0xABC, +0xAC0, +0xB58 and resets the associated point and ordered map. This is a distinct helper called by resetObject.
+
+### Interpretation boundary
+
+The constructor's zero stores establish initial object state, not the semantic meaning of each byte. In particular, +0x997 is the gravity-direction/inversion byte based on the `flipGravity` setter, while +0x99C is the Swing mode byte based on `toggleSwingMode`. Other offsets retain the earlier setter-based labels. Do not assume `init` and `resetObject` are interchangeable, and do not map +0x978 to a named physics quantity until the central mode transition and its consumers are inspected.

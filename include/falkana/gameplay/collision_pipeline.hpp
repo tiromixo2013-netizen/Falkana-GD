@@ -139,7 +139,8 @@ struct CollisionQuery {
 
 struct CollisionCallbacks {
     std::function<bool(const CollisionCandidate&)> canCollide;
-    // Supplies the engine-selected collision rectangle; required for exact type-0x19 handling.
+    // Supplies the engine-selected rectangle for every candidate: the adapter chooses
+    // GameObject::getObjectRect (+0x520) or the widened type-0x19 getter (+0x528).
     std::function<Aabb(const CollisionCandidate&)> collisionBounds;
     std::function<bool(const CollisionCandidate&)> circleOverlap;
     std::function<bool(const CollisionCandidate&)> canTouch;

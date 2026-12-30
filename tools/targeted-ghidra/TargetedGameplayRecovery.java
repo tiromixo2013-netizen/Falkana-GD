@@ -335,7 +335,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
                 Path file = out.resolve("VTABLE_CANDIDATE_" + safe(name) + "_" + base + ".txt");
                 try (BufferedWriter table = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                     table.write("symbol=" + name + " address=" + base + "\n");
-                    for (int offset = 0; offset <= 0x580 && !monitor.isCancelled(); offset += 8) {
+                    for (int offset = 0; offset <= 0x800 && !monitor.isCancelled(); offset += 8) {
                         Address slot = base.add(offset);
                         try {
                             long raw = getLong(slot);
@@ -527,6 +527,7 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionsByName(out, summary, "removeGlow");
             exportFunctionsByName(out, summary, "removeSpecial");
             exportFunctionsByName(out, summary, "deleteObject");
+            exportFunctionsByName(out, summary, "waitForAnimationTrigger");
             exportFloatConstant(out, "009614c4", "updateCollisionBlocks section scale clamp");
             exportFunctionAtAddress(out, summary, "00761284", "GJBaseGameLayer::removePlayerCollisionBlock");
             // Resolve named lifecycle/section routines from Ghidra's symbol database;

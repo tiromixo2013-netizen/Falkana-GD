@@ -9,6 +9,17 @@ int main() {
     assert((Aabb{{0, 0}, {10, 10}}).overlaps({{8, 8}, {12, 12}}));
     assert(!(Aabb{{0, 0}, {10, 10}}).overlaps({{11, 11}, {12, 12}}));
     assert((Obb{{0, 0}, {2, 1}, 0}).overlaps({{0, 0}, {2, 1}, 0.785398163f}));
+    // Android OBB2D::overlaps1Way (+0x68DA54) uses inclusive projection
+    // intervals; exact edge contact is overlap, any positive gap is separation.
+    const Obb axisAligned{{0, 0}, {2, 1}, 0};
+    assert(axisAligned.overlaps({{4, 0}, {2, 1}, 0}));
+    assert(!axisAligned.overlaps({{4.001f, 0}, {2, 1}, 0}));
+    assert(axisAligned.overlaps({{0, 2}, {2, 1}, 0}));
+    assert(!axisAligned.overlaps({{0, 2.001f}, {2, 1}, 0}));
+    // Both directional passes matter for rotated boxes; a single-axis
+    // projection pass is not a complete separating-axis test.
+    assert((Obb{{0, 0}, {3, 0.25f}, 0.785398163f})
+        .overlaps({{0, 0}, {3, 0.25f}, -0.785398163f}));
 
     PlayerState player;
     player.position = {0, 10};

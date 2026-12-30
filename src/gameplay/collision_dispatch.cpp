@@ -212,4 +212,23 @@ bool dispatchTriggerCollisionObject(
     return true;
 }
 
+
+bool dispatchDualModeCollisionObject(
+    int objectType, const CollisionDualModeDispatchCallbacks& cb) {
+    if (objectType != 0x17 && objectType != 0x18) return false;
+    if (!cb.canActivate || !cb.canActivate()) return true;
+
+    if (cb.capturePortalPosition) cb.capturePortalPosition();
+    const bool enabled = objectType == 0x17;
+    if (enabled && cb.setTransientDualModeFlag)
+        cb.setTransientDualModeFlag(true);
+    if (cb.toggleDualMode) cb.toggleDualMode(enabled);
+    if (enabled && cb.setTransientDualModeFlag)
+        cb.setTransientDualModeFlag(false);
+    if (cb.playShine) cb.playShine();
+    if (cb.objectCallback5c0) cb.objectCallback5c0();
+    if (cb.gameEvent) cb.gameEvent(enabled ? 0x39 : 0x3a);
+    return true;
+}
+
 } // namespace falkana::gameplay

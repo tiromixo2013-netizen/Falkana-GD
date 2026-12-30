@@ -105,4 +105,19 @@ struct CollisionTriggerDispatchCallbacks {
 [[nodiscard]] bool dispatchTriggerCollisionObject(
     int objectType, const CollisionTriggerDispatchCallbacks& callbacks);
 
+
+struct CollisionDualModeDispatchCallbacks {
+    std::function<bool()> canActivate;
+    std::function<void()> capturePortalPosition; // GameObject +0xC0 -> PlayerObject +0x9D8/+0xA50.
+    std::function<void(bool)> setTransientDualModeFlag; // GJBaseGameLayer +0xE00 +0xA78.
+    std::function<void(bool enabled)> toggleDualMode;
+    std::function<void()> playShine;
+    std::function<void()> objectCallback5c0;
+    std::function<void(int eventId)> gameEvent;
+};
+// Dual-mode portal cases 0x17/0x18. Type 0x17 brackets toggleDualMode
+// with the transient +0xA78 flag; type 0x18 does not set that flag.
+[[nodiscard]] bool dispatchDualModeCollisionObject(
+    int objectType, const CollisionDualModeDispatchCallbacks& callbacks);
+
 } // namespace falkana::gameplay

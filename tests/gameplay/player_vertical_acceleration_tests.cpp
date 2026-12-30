@@ -11,6 +11,7 @@ int main() {
     input.forceStateB58 = 1;
     auto result = PlayerVerticalAcceleration::calculate(input);
     assert(result.selectedCoefficient == 1.0F);
+    assert(result.accelerationApplied);
     assert(result.accelerationDelta == static_cast<double>(0.9F * 10.0F * 1.0F));
     assert(result.setFlag92A);
     assert(result.jumpTimerChanged);
@@ -56,8 +57,14 @@ int main() {
     assert(result.selectedCoefficient == 0.5875F);
 
     input.forceStateB58 = 0;
+    input.jumpTimer810 = 7.0;
     result = PlayerVerticalAcceleration::calculate(input);
     assert(result.selectedCoefficient == 0.1F);
+    assert(!result.accelerationApplied);
+    assert(result.accelerationDelta == 0.0);
+    assert(!result.setFlag92A);
+    assert(!result.jumpTimerChanged);
+    assert(result.jumpTimer810 == 7.0);
 
     // Gravity inversion reverses the timer-accumulation sign gate.
     input.forceStateB58 = 1;

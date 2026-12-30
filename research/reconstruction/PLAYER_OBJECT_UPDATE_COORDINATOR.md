@@ -66,7 +66,7 @@ When the resulting double delta is nonzero, the routine sets `+0x92A`. It also a
 
 `timer += (delta / 12.9399995803833) * 1.5`
 
-The implementation keeps the raw offsets, exact branch priority, float product order, double timer arithmetic, and sign gate in:
+The implementation keeps the raw offsets, exact branch priority, the \`+0xB58 < 1\` bypass, float product order, double timer arithmetic, and sign gate in:
 
 - `include/falkana/gameplay/player_vertical_acceleration.hpp`
 - `src/gameplay/player_vertical_acceleration.cpp`

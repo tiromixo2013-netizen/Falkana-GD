@@ -462,6 +462,44 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
         }
         println("NAME_MATCH_COUNT " + fragment + " " + matches);
     }
+    // Export only PlayerObject lifecycle entry points; avoid dumping the entire class.
+    private void exportPlayerObjectLifecycleFunctions(Path out, Path report) throws Exception {
+        String[] fragments = {"PlayerObject", "init", "reset", "create", "spawn", "revive", "respawn", "startDashing"};
+        int matches = 0;
+        FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
+        while (it.hasNext() && !monitor.isCancelled()) {
+            Function fn = it.next();
+            if (!fn.getParentNamespace().getName().equals("PlayerObject")) continue;
+            String name = fn.getName();
+            boolean selected = name.equals("PlayerObject");
+            for (int i = 1; i < fragments.length && !selected; i++)
+                selected = name.toLowerCase().contains(fragments[i].toLowerCase());
+            if (!selected) continue;
+            matches++;
+            String fullName = fn.getParentNamespace().getName() + "::" + name;
+            try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.APPEND)) {
+                w.write("PLAYEROBJECT_LIFECYCLE_MATCH " + fullName + " entry=" + fn.getEntryPoint() +
+                    " bytes=" + fn.getBody().getNumAddresses() + "\\n");
+            }
+            String stem = "0x" + fn.getEntryPoint().toString().replace(":", "_") + "_" + safe(name);
+            writeVariables(out.resolve(stem + ".variables.csv"), fn);
+            exportAssemblyAndReferences(out, fn);
+            String status = exportAttempt(out, fn, "decompile", 240);
+            if ("FAILED".equals(status)) status = exportAttempt(out, fn, "normalize", 240);
+            if ("FAILED".equals(status)) status = exportAttempt(out, fn, "firstpass", 240);
+            try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.APPEND)) {
+                w.write("PLAYEROBJECT_LIFECYCLE_FINAL_STATUS " + fullName + " " + status + "\\n");
+            }
+        }
+        try (BufferedWriter w = Files.newBufferedWriter(report, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            w.write("\\nPLAYEROBJECT_LIFECYCLE_MATCH_COUNT " + matches + "\\n");
+        }
+        println("PLAYEROBJECT_LIFECYCLE_MATCH_COUNT " + matches);
+    }
+
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
@@ -544,6 +582,8 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionsByName(out, summary, "updateRotation");
             exportFunctionsByName(out, summary, "updateShipRotation");
             exportFunctionsByName(out, summary, "updateSlopeRotation");
+            // Constructor/init/reset paths are needed to establish initial mode and movement state.
+            exportPlayerObjectLifecycleFunctions(out, summary);
 
             exportFunctionsByName(out, summary, "addToSection");
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);

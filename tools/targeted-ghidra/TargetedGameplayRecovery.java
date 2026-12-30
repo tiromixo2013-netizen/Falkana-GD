@@ -584,6 +584,8 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionsByName(out, summary, "updateSlopeRotation");
             // Constructor/init/reset paths are needed to establish initial mode and movement state.
             exportPlayerObjectLifecycleFunctions(out, summary);
+            // ResetObject calls this central mode transition; export its complete body next pass.
+            exportFunctionAtAddress(out, summary, "00730a6c", "PlayerObject::switchedToMode");
 
             exportFunctionsByName(out, summary, "addToSection");
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);

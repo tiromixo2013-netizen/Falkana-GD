@@ -565,6 +565,15 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00bcaa74", "CCNode_removeChild_base");
             // Actual three-argument CCNode::removeChild implementation reached by removeFromParentAndCleanup.
             exportFunctionAtAddress(out, summary, "00bcc9ec", "CCNode_removeChild_cleanup_impl");
+            // Trace the child-detachment implementation: it owns array removal and the child release decision.
+            exportFunctionAtAddress(out, summary, "00bcc920", "CCNode_detachChild_impl");
+            // Inspect the actual CCArray removal/release path and both CCObject destructor variants.
+            exportFunctionAtAddress(out, summary, "00bd4618", "CCArray_removeObject");
+            exportFunctionAtAddress(out, summary, "00bd4620", "CCArray_removeObjectAtIndex");
+            exportFunctionAtAddress(out, summary, "00bd4628", "CCArray_removeObjectAtIndexChild");
+            exportFunctionAtAddress(out, summary, "00bd2a28", "CCObject_deleting_destructor");
+            exportFunctionAtAddress(out, summary, "00bd2ac4", "CCObject_release");
+
             exportFunctionAtAddress(out, summary, "00bcd1a8", "CCNode_cleanup");
             // GameObject deleting destructor: verify whether it calls operator delete(this).
             exportFunctionAtAddress(out, summary, "00741e0c", "GameObject_deleting_destructor");

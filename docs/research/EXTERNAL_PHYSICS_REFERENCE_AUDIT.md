@@ -70,6 +70,17 @@ These are especially useful because our Android Ghidra export marked `PlayerObje
 | Deferred solids/hazards | Our Android scan has separate deferred queues and later passes | iArtie shows separate solid/hazard lists | Preserve exact order and re-test behavior after each callback |
 | Trigger/portal dispatch | Falkana has type dispatch and callback-order tests | iArtie provides a readable switch reference | Compare type IDs and side effects; Android binary wins on conflicts |
 
+## Direct Android recovery: OBB projection and slope geometry
+
+The original ARM64 Ghidra export was re-opened from workflow artifact `51646236498` and confirms:
+
+- `OBB2D::computeAxes` VA `0x0068D340`: derives two edge axes from corners 0→1 and 0→3. Each edge vector is scaled by the reciprocal of its squared length; this is a scale-equivalent projection axis for the separating-axis comparison.
+- `OBB2D::overlaps1Way` VA `0x0068DA54`: projects all four corners of the other OBB onto each of this OBB's two axes, compares against the inclusive interval `[axisOrigin, axisOrigin + 1]`, then repeats for the second axis.
+- `OBB2D::overlaps` VA `0x0068DC50`: calls `overlaps1Way(this, other)`, returns false on separation, then calls `overlaps1Way(other, this)`. Both directional passes are required.
+- Falkana's current `Obb::overlaps` uses the equivalent four-axis SAT formulation (two axes from each box) and strict separation comparisons, so edge-touch remains overlap. New tests cover exact edge contact, a small positive gap, and rotated boxes. No second OBB implementation is warranted.
+- `GameObject::slopeYPos(float)` VA `0x007479F4`, `slopeYPos(CCRect)` VA `0x00747B2C`, and `slopeYPos(GameObject*)` VA `0x00747B8C` were recovered. The rectangle overload selects minX or maxX according to `slopeFloorTop` and the orientation flag at `GameObject +0x428`; the float overload uses the normal object rect vtable getter `+0x520`, the slope height/width ratio, orientation, and an optional ±4 offset when `GameObject +0x430` is set.
+- `GameObject::slopeFloorTop()` VA `0x007479D0` tests the slope type at `+0x42C` using the recovered bit expression. Ghidra rendered the float-returning slope method as `void`, so its return register and the meanings of the two local slope-dimension fields must be checked against ARM64 disassembly before implementing it. Do not infer the dimensions from decompiler local names.
+
 ## Implementation rules
 
 1. Do not wholesale-copy code from either repository into Falkana. The inspected repositories do not provide a verified license basis for importing their code; use them as research references unless licensing is confirmed.

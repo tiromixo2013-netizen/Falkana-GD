@@ -176,7 +176,7 @@ int main() {
     gravity.portalBoolean = [] { return true; };
     gravity.flipGravity = [&](bool inverted, std::optional<bool> extra) {
         gravityCalls.push_back(inverted ? 5 : 50);
-        assert(!extra.has_value());
+        assert(extra.has_value() && *extra); // +0x404=true preserves successful activation as true.
     };
     assert(dispatchGravityCollisionObject(3, gravity));
     assert((gravityCalls == std::vector<int>{1, 4, 5, 6, 7, 0x32}));

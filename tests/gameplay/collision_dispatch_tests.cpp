@@ -231,4 +231,33 @@ int main() {
     // Missing adapter callbacks are valid: the dispatcher remains null-safe.
     assert(dispatchImmediateCollisionObject(8, {}));
     assert(dispatchImmediateCollisionObject(0x19, {}));
+
+
+    // Dual-mode portals: +0x17 brackets toggleDualMode with transient +0xA78;
+    // +0x18 performs the inverse toggle without touching that transient flag.
+    std::vector<int> dualCalls;
+    CollisionDualModeDispatchCallbacks dual;
+    dual.canActivate = [&] { dualCalls.push_back(1); return true; };
+    dual.capturePortalPosition = [&] { dualCalls.push_back(2); };
+    dual.setTransientDualModeFlag = [&](bool enabled) {
+        dualCalls.push_back(enabled ? 3 : 4);
+    };
+    dual.toggleDualMode = [&](bool enabled) {
+        dualCalls.push_back(enabled ? 5 : 6);
+    };
+    dual.playShine = [&] { dualCalls.push_back(7); };
+    dual.objectCallback5c0 = [&] { dualCalls.push_back(8); };
+    dual.gameEvent = [&](int id) { dualCalls.push_back(id); };
+
+    assert(dispatchDualModeCollisionObject(0x17, dual));
+    assert((dualCalls == std::vector<int>{1, 2, 3, 5, 4, 7, 8, 0x39}));
+    dualCalls.clear();
+    assert(dispatchDualModeCollisionObject(0x18, dual));
+    assert((dualCalls == std::vector<int>{1, 2, 6, 7, 8, 0x3a}));
+    dualCalls.clear();
+    dual.canActivate = [&] { dualCalls.push_back(1); return false; };
+    assert(dispatchDualModeCollisionObject(0x17, dual));
+    assert((dualCalls == std::vector<int>{1}));
+    assert(!dispatchDualModeCollisionObject(0x16, dual));
+
 }

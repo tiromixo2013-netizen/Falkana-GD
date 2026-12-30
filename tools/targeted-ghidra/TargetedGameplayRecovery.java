@@ -571,6 +571,10 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00bd4618", "CCArray_removeObject");
             exportFunctionAtAddress(out, summary, "00bd4620", "CCArray_removeObjectAtIndex");
             exportFunctionAtAddress(out, summary, "00bd4628", "CCArray_removeObjectAtIndexChild");
+            // Follow CCArray inline wrappers to the real refcount-mutating C implementations.
+            exportFunctionAtAddress(out, summary, "00c21774", "ccArrayRemoveObject_impl");
+            exportFunctionAtAddress(out, summary, "00c212d8", "ccArrayRemoveObjectAtIndex_impl");
+            exportFunctionAtAddress(out, summary, "00c21348", "ccArrayRemoveObjectAtIndexChild_impl");
             exportFunctionAtAddress(out, summary, "00bd2a28", "CCObject_deleting_destructor");
             exportFunctionAtAddress(out, summary, "00bd2ac4", "CCObject_release");
 

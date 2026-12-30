@@ -1,0 +1,87 @@
+# External Geometry Dash Physics Reference Audit
+
+Branch: `toolchain/reverse-engineering-lab`
+
+## Purpose
+
+Record what can safely be learned from public decompilation projects before extending Falkana's independently recovered Android Geometry Dash 2.2081 collision and physics implementation. These repositories are references, not proof that their code matches our Android binary.
+
+## Sources inspected
+
+- `iArtie/GD-2.2081-Decompiled`, default branch `main`.
+  - README describes a 2.2081 reconstruction with 608 C++ source files and 608 headers.
+  - README explicitly says it has never been compiled and that large classes may be incomplete or incorrectly reconstructed.
+  - Inspected: `src/Layers/GJBaseGameLayer.cpp`, `src/Objects/PlayerObject.cpp`, `src/Objects/GameObject.cpp`, `src/Utils/OBB2D.cpp`.
+- `camila314/gdp`, branch `2.2`, tree SHA `43e2c361348ad1bdc7e5948aa719a4fb5a037d07`.
+  - Inspected the full source bodies for player object collision response, slope collision response, jump update, and snap-to-object behavior.
+  - The collision implementation comments say its member definitions match bindings commit `20ae4b1`; the repository README itself does not claim Android 2.2081 parity.
+
+## Confirmed useful overlap
+
+### iArtie: layer-level collision candidate traversal
+
+`GJBaseGameLayer::collisionCheckObjects` includes a useful readable implementation of:
+
+1. Filtering decorations, group-disabled objects, and disabled objects.
+2. Routing solids/breakables and hazards into separate later collision lists.
+3. Skipping the collision-block object family in this pass.
+4. Calling the per-player activation guard before geometric tests.
+5. Using a widened rectangle for slopes (2.0, 2.0), otherwise the normal object rectangle.
+6. Choosing rectangle overlap for non-circular objects and the player-circle test for positive-radius objects.
+7. Applying the two-direction OBB test under the radius-fix setting gate.
+8. Calling `canTouchObject` only after the geometric checks.
+9. Dispatching portals, pads, rings, coins, dual portals, slopes, teleporters, collectibles, and other interaction types.
+10. Refreshing the player's collision rectangle after slope, teleport, and selected ring interactions.
+
+This is a strong structural cross-check for our recovered `GJBaseGameLayer::collisionCheckObjects` at Android ELF VA `0x0098b734`, but our own Ghidra output remains authoritative for the target binary.
+
+### iArtie: known gaps in the published reconstruction
+
+The inspected 2.2081 reconstruction contains explicit placeholders in critical geometry/player methods:
+
+- `PlayerObject::collidedWithObject(...)` returns `false`.
+- `OBB2D::overlaps1Way()` returns `false`.
+- `GameObject::slopeYPos()` returns `0.0`.
+
+Therefore, do not treat iArtie's repository as a complete working collision/physics implementation. Its layer-level dispatch is useful, but these stubs prevent it from serving as a complete drop-in collision engine.
+
+### GDP: detailed player response and movement references
+
+The GDP branch contains substantial implementations for:
+
+- `PlayerObject::collidedWithObjectInternal`
+- `PlayerObject::collidedWithSlopeInternal`
+- `PlayerObject::updateJump`
+- `PlayerObject::checkSnapJumpToObject`
+- `PlayerObject::updateRotation` and `updateShipRotation`
+- `GameObject::slopeYPos`
+- `GJBaseGameLayer::update`
+
+These are especially useful because our Android Ghidra export marked `PlayerObject::updateJump` and `PlayerObject::updateMove` as failed decompilations. GDP can guide control-flow recovery and identify state dependencies, but its branch/version and member layout must be verified against our 2.2081 ELF before adopting any constants or behavior.
+
+## Cross-reference against Falkana's recovered Android 2.2081 work
+
+| Area | Falkana Android recovery | External reference value | Next verification |
+|---|---|---|---|
+| Layer collision scan | `checkCollisions` VA `0x00994970`; `collisionCheckObjects` VA `0x0098b734` | iArtie has readable layer scan and type dispatch | Compare every gate, loop order, queue order, and post-collision bounds refresh |
+| OBB narrowphase | Android path recovered; OBB checks are directional and require both directions | iArtie exposes the gate but its `overlaps1Way` body is a stub | Recover exact OBB projection math from our binary; do not use the stub |
+| Player object response | `updateJump` VA `0x00734c40` and `updateMove` VA `0x0072b290` failed decompilation | GDP supplies readable jump/collision/slope response bodies | Compare call graph, constants, fields, and ARM64 disassembly |
+| Slope response | Layer routes type 0x19 to slope handler and refreshes bounds | GDP has detailed slope response and `slopeYPos` | Verify slope coordinate conventions, sideways mode, and hazard transitions |
+| Deferred solids/hazards | Our Android scan has separate deferred queues and later passes | iArtie shows separate solid/hazard lists | Preserve exact order and re-test behavior after each callback |
+| Trigger/portal dispatch | Falkana has type dispatch and callback-order tests | iArtie provides a readable switch reference | Compare type IDs and side effects; Android binary wins on conflicts |
+
+## Implementation rules
+
+1. Do not wholesale-copy code from either repository into Falkana. The inspected repositories do not provide a verified license basis for importing their code; use them as research references unless licensing is confirmed.
+2. Prefer our Android 2.2081 Ghidra pseudocode, disassembly, vtable offsets, and runtime evidence for final behavior.
+3. Use iArtie primarily for 2.2081 class organization and layer-level flow, while treating its explicit stubs as missing implementations.
+4. Use GDP to guide reconstruction of player response and movement functions that Ghidra failed to decompile, then validate each behavior against our Android binary.
+5. Keep candidate collection and all state-mutating collision callbacks serial and in recovered source order. Parallelize only independent read-only candidate preparation against an immutable snapshot.
+6. Do not claim full physics parity until deterministic tests cover cube, ship, ball, UFO, wave, robot, spider, swing, slopes, moving objects, portals, and platformer behavior.
+
+## Immediate next tasks
+
+1. Compare GDP's `collidedWithObjectInternal` and `collidedWithSlopeInternal` against the matching Android function call graph and field offsets.
+2. Recover the failed Android `PlayerObject::updateJump` and `updateMove` functions using GDP as a control-flow checklist, not as a replacement.
+3. Recover Android `OBB2D::overlaps1Way` from the original binary and add projection-axis edge-case tests.
+4. Extend collision tests only after each source condition and callback order has a matching Android evidence note.

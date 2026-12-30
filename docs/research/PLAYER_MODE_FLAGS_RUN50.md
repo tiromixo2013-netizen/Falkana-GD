@@ -43,3 +43,30 @@ The setter instructions for +0x991, +0x992, and +0x994 use x0 directly because t
 ## Next reverse-engineering pass
 
 Trace all loads and stores in the complete basic blocks of toggleFlyMode, toggleBirdMode, toggleDartMode, toggleRollMode, and toggleSwingMode. Then cross-reference constructors/reset paths to determine initial values and whether the mode flags are mutually exclusive or may coexist (e.g. dual/mode overlays).
+
+
+## Additional direct evidence: swing flag and transition scaling
+
+The complete Run 50 disassembly pass confirms a dedicated swing-mode byte:
+
+| Offset | Setter routine | Instruction evidence | Confidence |
+|---:|---|---|---|
+| +0x99C | PlayerObject::toggleSwingMode | Reads the previous byte at 0x00730838 and stores the requested value at 0x00730858 through [x0,#0x99C]; it reads the resulting byte again at 0x007308AC | High: swing-mode flag |
+
+This fills the previous gap: toggleSwingMode does have its own direct mode setter, at +0x99C. updateJump also reads +0x99C twice in the Run 50 access inventory.
+
+### Shared transition side effects observed in disassembly
+
+When disabling swing, fly, bird, or dart mode, each routine follows the same numeric transition pattern:
+
+1. Load the 8-byte value at +0x978.
+2. Multiply it by the double constant 0.5.
+3. Store the 8-byte result back to +0x978.
+4. Clear bytes +0x9E4, +0x999, and +0x7C3.
+5. Call the shared follow-up routine at 0x0072E240.
+
+This is direct instruction evidence (e.g. swing: 0x00730874–0x007308A8; fly: 0x00730FB0–0x00730FE4; bird: 0x00731274–0x007312A8; dart: 0x007314F0–0x00731524). Do not rename +0x978 or infer its physical meaning yet; only its 8-byte width and halving behavior on these disable paths are established.
+
+### Reset-path boundary
+
+Run 50 includes C output for PlayLayer::resetLevel (0x006E5158) and GJBaseGameLayer::resetLevelVariables (0x0098A930). The latter resets broad game-layer collections/state and calls PlayerObject::releaseAllButtons for both player pointers. The inspected output does not directly show stores to PlayerObject mode bytes +0x991–+0x99C. Therefore it is not evidence that these mode flags are initialized or cleared by resetLevelVariables. PlayerObject constructor/initialization and explicit player reset paths remain to be located.

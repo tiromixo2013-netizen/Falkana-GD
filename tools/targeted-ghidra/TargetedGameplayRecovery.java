@@ -559,6 +559,11 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionsByName(out, summary, "processPlayerFollowActions");
             exportFunctionsByName(out, summary, "processAdvancedFollowActions");
             exportFunctionsByName(out, summary, "processFollowActions");
+            // Lifecycle follow-up: resolve EnhancedGameObject vptr+0x728 and parent removeChild dispatch.
+            exportFunctionAtAddress(out, summary, "00ab0ccc", "updateSyncedAnimation");
+            exportFunctionAtAddress(out, summary, "00c16784", "CCNode_removeChild_virtual_0x218");
+            exportFunctionAtAddress(out, summary, "00bcaa74", "CCNode_removeChild_base");
+            exportFunctionAtAddress(out, summary, "00bcd1a8", "CCNode_cleanup");
             // Recover callees that own shared object/group/command mutations.
             exportFunctionAtAddress(out, summary, "0099c22c", "processAreaEffects");
             exportFunctionAtAddress(out, summary, "00983aa8", "processAdvancedFollowAction");
@@ -610,10 +615,6 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "007440d8", "getUnmodifiedPosition");
             exportFunctionAtAddress(out, summary, "00681e94", "fast_rand_0_1");
             exportFunctionAtAddress(out, summary, "00992848", "advancedFollowInsertionSort");
-            // Lifecycle follow-up: resolve EnhancedGameObject vptr+0x728 and parent removeChild dispatch.
-            exportFunctionAtAddress(out, summary, "00ab0ccc", "updateSyncedAnimation");
-            exportFunctionAtAddress(out, summary, "00c16784", "CCNode_removeChild_virtual_0x218");
-            exportFunctionAtAddress(out, summary, "00bcaa74", "CCNode_removeChild_base");
 
 
         }

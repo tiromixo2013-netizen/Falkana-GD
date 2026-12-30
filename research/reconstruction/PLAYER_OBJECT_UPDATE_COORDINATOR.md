@@ -39,6 +39,41 @@ Files:
 
 The helper is a pure source-backed slice. It is not yet wired into an engine-facing PlayerObject adapter.
 
+## Mode-dependent vertical acceleration — now ported
+
+The C decompilation selects a float coefficient after `updateJump`, then evaluates the acceleration as two float multiplications in order:
+
+`float delta = (jumpDelta * float(+0xB60)) * selectedCoefficient`
+
+Only after both FMUL operations is the result widened to double and passed to `addToYVelocity`.
+
+The coefficient branch priority and exact binary float values are:
+
+| Condition (in priority order) | Coefficient |
+|---|---:|
+| signed `+0xB58 < 1` | 0.1 |
+| `+0x991` and `+0x9C8 == 1.0f` | 0.47 |
+| `+0x991` and `+0x9C8 != 1.0f` | 0.5875 |
+| `+0x992` and `+0x9C8 == 1.0f` | 0.58 |
+| `+0x992` and `+0x9C8 != 1.0f` | 0.725 |
+| `+0x99C` and `+0x9C8 == 1.0f` | 0.4 |
+| `+0x99C` and `+0x9C8 != 1.0f` | 0.6153846383 |
+| `+0x993 || +0x996` | 0.6 |
+| none of the above and `+0x995` clear | 1.0 |
+| none of the above and `+0x995` set | retain initial 0.9 |
+
+When the resulting double delta is nonzero, the routine sets `+0x92A`. It also accumulates into double `+0x810` only when the delta sign matches the gravity direction (`+0x997` clear with positive delta, or set with negative delta):
+
+`timer += (delta / 12.9399995803833) * 1.5`
+
+The implementation keeps the raw offsets, exact branch priority, float product order, double timer arithmetic, and sign gate in:
+
+- `include/falkana/gameplay/player_vertical_acceleration.hpp`
+- `src/gameplay/player_vertical_acceleration.cpp`
+- `tests/gameplay/player_vertical_acceleration_tests.cpp`
+
+The companion entry clamp is implemented in `PlayerVelocityBounds`. Both remain pure helpers pending integration through a complete engine-facing PlayerObject state adapter.
+
 ## Confirmed motion/update order
 
 When `+0x998` is clear and `+0xA02` is clear, the decompiled coordinator shows:

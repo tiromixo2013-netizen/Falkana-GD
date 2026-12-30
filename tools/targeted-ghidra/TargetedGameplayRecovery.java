@@ -585,6 +585,10 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionAtAddress(out, summary, "00741e0c", "GameObject_deleting_destructor");
             // Reference-counting ownership path used by CCNode child removal.
             exportFunctionsByName(out, summary, "CCObject");
+            // Autorelease ownership: pool manager, pool lifetime and array retain/release callers.
+            exportFunctionsByName(out, summary, "CCPoolManager");
+            exportFunctionsByName(out, summary, "CCAutoreleasePool");
+            exportFunctionsByName(out, summary, "ccArray");
             // Recover callees that own shared object/group/command mutations.
             exportFunctionAtAddress(out, summary, "0099c22c", "processAreaEffects");
             exportFunctionAtAddress(out, summary, "00983aa8", "processAdvancedFollowAction");

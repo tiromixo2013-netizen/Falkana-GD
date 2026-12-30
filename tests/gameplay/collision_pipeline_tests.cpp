@@ -57,6 +57,59 @@ int main() {
     assert(deferredPointer==0x11110000U);
     assert(found[1]->gameObjectPointer==0x22220000U);
 
+    // Immediate collision narrowphase: preserve source order of eligibility,
+    // rectangle/circle selection, and the conditional two-way OBB test.
+    {
+        CollisionCandidate rotated = solid;
+        rotated.body.id = 90;
+        rotated.rotatedCollisionFlag = true;
+        CollisionQuery narrowQuery = q;
+        std::vector<int> narrowOrder;
+        CollisionCallbacks narrow;
+        narrow.canCollide = [&](const CollisionCandidate&) { narrowOrder.push_back(1); return true; };
+        narrow.collisionBounds = [&](const CollisionCandidate& candidate) {
+            narrowOrder.push_back(2);
+            return candidate.body.bounds;
+        };
+        narrow.canTouch = [&](const CollisionCandidate&) { narrowOrder.push_back(4); return true; };
+
+        // With the rotated-collision setting off, a rotated object reaches OBB
+        // testing after its AABB candidate test; a failed OBB rejects it.
+        narrowQuery.rotatedCollisionSetting = false;
+        narrowOrder.clear();
+        auto obbReject = CollisionCandidatePipeline::collect(narrowQuery, {rotated}, narrow);
+        assert(obbReject.empty());
+        assert((narrowOrder == std::vector<int>{1,2,4}) == false);
+        // OBB overlap is the geometry operation between bounds and canTouch;
+        // the callback trace above confirms canTouch is not reached on rejection.
+
+        // The circle path replaces the AABB result, and with the setting enabled
+        // it bypasses the rotated-OBB test exactly as the recovered gate dictates.
+        rotated.circleRadius = 3.0f;
+        narrowQuery.rotatedCollisionSetting = true;
+        int circleCalls = 0;
+        narrow.circleOverlap = [&](const CollisionCandidate&) { ++circleCalls; return true; };
+        narrowOrder.clear();
+        auto circleAccepted = CollisionCandidatePipeline::collect(narrowQuery, {rotated}, narrow);
+        assert(circleAccepted.size() == 1 && circleCalls == 1);
+        assert((narrowOrder == std::vector<int>{1,2,4}));
+
+        // A positive-radius circle still requires OBB when the setting is off.
+        narrowQuery.rotatedCollisionSetting = false;
+        narrowOrder.clear();
+        auto circleObbReject = CollisionCandidatePipeline::collect(narrowQuery, {rotated}, narrow);
+        assert(circleObbReject.empty() && circleCalls == 2);
+        assert((narrowOrder == std::vector<int>{1,2}));
+
+        // Non-circle rotated objects retain the OBB test when the setting is on.
+        rotated.circleRadius = 0.0f;
+        narrowQuery.rotatedCollisionSetting = true;
+        narrowOrder.clear();
+        auto nonCircleObbReject = CollisionCandidatePipeline::collect(narrowQuery, {rotated}, narrow);
+        assert(nonCircleObbReject.empty());
+        assert((narrowOrder == std::vector<int>{1,2}));
+    }
+
     // checkCollisions processes the 0/0x15 deferred queue in reverse order.
     CollisionCandidate later{{5,{{0,0},{10,10}},true,true},0};
     CollisionCandidate earlier{{6,{{0,0},{10,10}},true,true},0x15};

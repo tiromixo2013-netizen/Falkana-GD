@@ -1,0 +1,112 @@
+name: Inspect Windows Geometry Dash archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-windows-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Download private ZIP from Dropbox (temporary runner storage)
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, urllib.parse, urllib.request
+          key=os.environ.get("DROPBOX_APP_KEY","")
+          secret=os.environ.get("DROPBOX_APP_SECRET","")
+          refresh=os.environ.get("DROPBOX_REFRESH_TOKEN","")
+          if not all((key,secret,refresh)):
+              raise SystemExit("Missing Dropbox Actions secrets. Configure DROPBOX_APP_KEY, DROPBOX_APP_SECRET and DROPBOX_REFRESH_TOKEN in this repository.")
+          req=urllib.request.Request(
+            "https://api.dropbox.com/oauth2/token",
+            data=urllib.parse.urlencode({"grant_type":"refresh_token","refresh_token":refresh}).encode(),
+            headers={"Authorization":"Basic "+base64.b64encode((key+":"+secret).encode()).decode(),
+                     "Content-Type":"application/x-www-form-urlencoded"}, method="POST")
+          with urllib.request.urlopen(req,timeout=60) as r:
+            token=json.loads(r.read())["access_token"]
+          req=urllib.request.Request(
+            "https://content.dropboxapi.com/2/files/download",
+            headers={"Authorization":"Bearer "+token,
+                     "Dropbox-API-Arg":json.dumps({"path":"id:FkOObmxZX2QAAAAAAAAChw"})})
+          with urllib.request.urlopen(req,timeout=240) as r, open("windows-source.zip","wb") as f:
+            while True:
+              chunk=r.read(1024*1024)
+              if not chunk: break
+              f.write(chunk)
+          PY
+          test "$(stat -c%s windows-source.zip)" -eq 274991973
+      - name: Install inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full binutils file
+          python3 -m pip install --quiet pefile
+      - name: Inventory and inspect PE binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p report extracted
+          7z x -y windows-source.zip -oextracted >/dev/null
+          find extracted -type f -printf '%P\t%s bytes\n' | sort > report/file-inventory.tsv
+          {
+            echo "# Windows Geometry Dash archive inspection"
+            echo
+            echo "- Archive size: $(stat -c%s windows-source.zip) bytes"
+            echo "- Archive SHA-256: $(sha256sum windows-source.zip | cut -d' ' -f1)"
+            echo "- steam_appid.txt: $(find extracted -name steam_appid.txt -type f -print -quit | xargs -r cat)"
+            echo
+            echo "## PE files"
+          } > report/summary.md
+          find extracted -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0 | while IFS= read -r -d '' f; do
+            rel="${f#extracted/}"
+            safe="$(printf '%s' "$rel" | tr '/ ' '__')"
+            {
+              echo
+              echo "### $rel"
+              file "$f"
+              sha256sum "$f"
+              objdump -f "$f" 2>&1 | head -20 || true
+              objdump -p "$f" 2>&1 | grep -E 'DLL Name:|The Export Tables|The Import Tables|Time/Date|ImageBase|Subsystem|Magic|Debug Directory|RSDS|PDB' | head -160 || true
+            } >> report/summary.md
+            python3 - "$f" "report/$safe.pe.json" <<'PY'
+          import sys,json,pefile
+          p=pefile.PE(sys.argv[1],fast_load=False)
+          d={"machine":hex(p.FILE_HEADER.Machine),"timestamp":p.FILE_HEADER.TimeDateStamp,
+             "image_base":hex(p.OPTIONAL_HEADER.ImageBase),"entrypoint":hex(p.OPTIONAL_HEADER.AddressOfEntryPoint),
+             "subsystem":p.OPTIONAL_HEADER.Subsystem,"sections":[],"imports":[],"exports":[],"debug":[]}
+          for s in p.sections:
+            d["sections"].append({"name":s.Name.rstrip(b"\\0").decode(errors="replace"),
+              "virtual_address":hex(s.VirtualAddress),"virtual_size":s.Misc_VirtualSize,
+              "raw_size":s.SizeOfRawData,"entropy":round(s.get_entropy(),3)})
+          if hasattr(p,"DIRECTORY_ENTRY_IMPORT"):
+            d["imports"]=[{"dll":x.dll.decode(errors="replace"),
+              "symbols":[(i.name.decode(errors="replace") if i.name else f"ordinal:{i.ordinal}") for i in x.imports]}
+              for x in p.DIRECTORY_ENTRY_IMPORT]
+          if hasattr(p,"DIRECTORY_ENTRY_EXPORT"):
+            d["exports"]=[x.name.decode(errors="replace") if x.name else f"ordinal:{x.ordinal}" for x in p.DIRECTORY_ENTRY_EXPORT.symbols]
+          if hasattr(p,"DIRECTORY_ENTRY_DEBUG"):
+            for x in p.DIRECTORY_ENTRY_DEBUG:
+              raw=p.get_data(x.struct.AddressOfRawData,x.struct.SizeOfData)
+              d["debug"].append({"type":x.struct.Type,"data":raw[:256].hex(),
+                "pdb_path":raw[24:].split(b"\\0",1)[0].decode(errors="replace") if raw.startswith(b"RSDS") else None})
+          with open(sys.argv[2],"w") as f: json.dump(d,f,indent=2)
+          PY
+          done
+          find extracted -type f \( -iname '*.h' -o -iname '*.hpp' -o -iname '*.hh' -o -iname '*.pdb' -o -iname '*.lib' -o -iname '*.exp' \) -printf '%P\t%s bytes\n' | sort > report/dev-files.tsv
+          grep -RInaE 'GeometryDash|cocos2d|gd::|GJBaseGameLayer|PlayerObject|RobTop|RobTopGames' extracted --include='*.txt' --include='*.ini' --include='*.json' --include='*.xml' 2>/dev/null | head -500 > report/text-symbol-hits.txt || true
+          rm -f windows-source.zip
+      - name: Upload inspection reports only
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-gd-pe-inspection
+          path: report/
+          if-no-files-found: error
+          retention-days: 7

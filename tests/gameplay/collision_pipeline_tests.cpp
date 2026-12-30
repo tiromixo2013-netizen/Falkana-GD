@@ -79,7 +79,7 @@ int main() {
         narrowOrder.clear();
         auto obbReject = CollisionCandidatePipeline::collect(narrowQuery, {rotated}, narrow);
         assert(obbReject.empty());
-        assert((narrowOrder == std::vector<int>{1,2,4}) == false);
+        assert((narrowOrder == std::vector<int>{1,2}));
         // OBB overlap is the geometry operation between bounds and canTouch;
         // the callback trace above confirms canTouch is not reached on rejection.
 

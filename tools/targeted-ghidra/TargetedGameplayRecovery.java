@@ -539,6 +539,11 @@ public class TargetedGameplayRecovery extends ghidra.app.script.GhidraScript {
             exportFunctionsByName(out, summary, "updateExtendedCollision");
             exportFunctionsByName(out, summary, "handleAction");
             exportFunctionsByName(out, summary, "reorderObjectSection");
+            // Complete the requested PlayerObject movement bundle: resolve every overload by symbol name.
+            exportFunctionsByName(out, summary, "updateTimeMod");
+            exportFunctionsByName(out, summary, "updateRotation");
+            exportFunctionsByName(out, summary, "updateShipRotation");
+            exportFunctionsByName(out, summary, "updateSlopeRotation");
 
             exportFunctionsByName(out, summary, "addToSection");
             exportReferenceSites(out, summary, "00978b60", "addToSection", 0x510L);

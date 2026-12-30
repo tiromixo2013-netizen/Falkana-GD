@@ -73,6 +73,6 @@ int main() {
     result = PlayerVerticalAcceleration::calculate(input);
     assert(result.accelerationDelta < 0.0);
     assert(result.jumpTimerChanged);
-    assert(result.jumpTimer810 > 5.0);
+    assert(result.jumpTimer810 < 5.0);
     return 0;
 }

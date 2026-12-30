@@ -7,7 +7,10 @@ PlayerVerticalAccelerationResult PlayerVerticalAcceleration::calculate(
     // Initial S-register value is 0.9f. The force-state fast path overrides it
     // with 0.1f and skips all vehicle/mode coefficient selection.
     float coefficient = 0.9F;
-    if (input.forceStateB58 < 1) {
+    const bool accelerationApplied = input.forceStateB58 >= 1;
+    if (!accelerationApplied) {
+        // update() jumps directly to its movement label when +0xB58 < 1;
+        // 0.1f is retained for later branches, not applied as gravity here.
         coefficient = 0.1F;
     } else if (input.flag991) {
         coefficient = input.vehicleScale9C8 == 1.0F ? 0.47F : 0.5875F;
@@ -23,8 +26,11 @@ PlayerVerticalAccelerationResult PlayerVerticalAcceleration::calculate(
     }
 
     // Original evaluates both products in float, then widens the result to double.
-    float deltaFloat = input.jumpDelta * input.fieldB60;
-    deltaFloat = deltaFloat * coefficient;
+    float deltaFloat = 0.0F;
+    if (accelerationApplied) {
+        deltaFloat = input.jumpDelta * input.fieldB60;
+        deltaFloat = deltaFloat * coefficient;
+    }
     const double delta = static_cast<double>(deltaFloat);
 
     double timer = input.jumpTimer810;
@@ -36,7 +42,7 @@ PlayerVerticalAccelerationResult PlayerVerticalAcceleration::calculate(
         timerChanged = true;
     }
 
-    return {coefficient, delta, timer, delta != 0.0, timerChanged};
+    return {coefficient, delta, timer, delta != 0.0, accelerationApplied, timerChanged};
 }
 
 } // namespace falkana::gameplay

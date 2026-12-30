@@ -163,3 +163,35 @@ Artifact 18191306209 (966,426 bytes), run 52629812567, completed successfully. T
 Editor deactivation on an EnhancedGameObject first executes the base GameObject deactivation (including its attached-state removal and state resets), then conditionally performs an additional virtual action and waits for an animation trigger. The base deactivation's visibility/scene-graph effects must be kept separate from object ownership and final destruction. GameObject::setVisible can stop/reset particles and synchronize glow/child visibility; removeFromParentAndCleanup only delegates to the parent with the supplied cleanup flag.
 
 Next evidence needed: extend the vtable dump to include symbol-relative offset 0x738 (the derived virtual slot called at vptr+0x728), export waitForAnimationTrigger, resolve the parent's removeChild implementation/cleanup semantics, and trace retain/release paths and destructor callers. No immediate-free guarantee is established.
+
+### Resolved enhanced deactivation dispatch from targeted run #42 (Android64, 2026-12-30)
+
+Artifact `18214982913` from workflow run `52689138588` completed successfully. The extended `EnhancedGameObject` vtable dump now reaches the previously missing slot:
+
+- The deactivation body calls through object `vptr+0x728`.
+- With the Itanium vtable address point at symbol+0x10, this is symbol-relative offset `0x738`.
+- `_ZTV18EnhancedGameObject` at `0x01253c70` maps symbol-relative `+0x738` to `updateSyncedAnimation` at `0x00ab0ccc`.
+- Therefore the previously unresolved virtual dispatch is now identified as `EnhancedGameObject::updateSyncedAnimation`; it is not `updateAnimateOnTrigger` (the adjacent symbol-relative slot `+0x740`, target `0x00abece8`).
+
+The same run exported `EnhancedGameObject::waitForAnimationTrigger` at `0x00ab0c8c` (64 bytes). Its body:
+1. clears byte `+0x581`,
+2. sets byte `+0x306`,
+3. zeros four 32-bit fields at `+0x544`, `+0x540`, `+0x53c`, and `+0x538`,
+4. calls the virtual function at object `vptr+0x380` with argument `0`.
+
+The caller xrefs include `EnhancedGameObject::deactivateObject` at `0x00741c0c`, confirming this helper is part of the enhanced deactivation path. Its indirect target at `vptr+0x380` is not yet semantically identified here.
+
+#### Parent removal dispatch clarification
+
+`CCNode::removeFromParentAndCleanup(bool)` at `0x00bcaa24` reads the parent pointer at child offset `+0xd8` and dispatches through the **parent** vtable at `parent vptr+0x218`, forwarding `(child, cleanupFlag)`. In the EnhancedGameObject vtable candidate, symbol-relative `+0x228` (address-point-relative `+0x218`) resolves to `0x00c16784`, a `removeChild` overload. This is the relevant parent-side target to inspect; the adjacent `0x00bcaa74` slot is symbol-relative `+0x220` and must not be substituted for the `+0x218` dispatch.
+
+The run #42 artifact does not yet contain a decompilation of `updateSyncedAnimation` or the parent-side `removeChild` target, so their internal behavior remains open. It also does not establish the final retain/release count or the exact point at which a removed GameObject allocation is destroyed.
+
+#### Next targeted recovery
+
+The follow-up Ghidra pass explicitly exports:
+- `updateSyncedAnimation` at `0x00ab0ccc`,
+- the parent `removeChild` dispatch target at `0x00c16784`,
+- adjacent base `removeChild` routine at `0x00bcaa74`.
+
+This is static binary reconstruction only; runtime ownership and deallocation remain unverified.

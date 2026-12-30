@@ -130,3 +130,25 @@ Do not transplant GDP files wholesale. Use GDP to enumerate missing branches and
 2. Recover the failed Android `PlayerObject::updateJump` and `updateMove` functions using GDP as a control-flow checklist, not as a replacement.
 3. Recover Android `OBB2D::overlaps1Way` from the original binary and add projection-axis edge-case tests.
 4. Extend collision tests only after each source condition and callback order has a matching Android evidence note.
+
+
+## Newly confirmed reusable PlayerObject implementations
+
+A targeted source scan found that iArtie's 2.2081 reconstruction contains full, non-stub bodies for both:
+
+- `PlayerObject::updateJump(float)` in `src/Objects/PlayerObject.cpp` (approximately 14,995 characters).
+- `PlayerObject::updateMove(float)` in the same file (approximately 5,077 characters).
+
+This changes the implementation strategy: these two routines should be treated as primary porting candidates, not merely conceptual references. The jump routine contains the vehicle-specific branches, gravity, ring jumps, robot/spider handling, slope carry, fall transitions, and buffered-input bookkeeping. The movement routine contains platformer input arbitration, slope/ice/sliding behavior, horizontal acceleration, and ball rotation. The published source still has unrelated stubs elsewhere, so each candidate must be checked for called methods/fields that are missing or stubbed before linking it into Falkana.
+
+GDP additionally supplies compact implementations for `updateRotation(float)`, `updateRotation(float,float)`, and `updateTimeMod(float,bool)`. iArtie's `updateTimeMod` has the same speed presets and side effects at source level. These are high-value reuse candidates, but GDP's rotation interpolation differs from iArtie's reconstruction in some branches; prefer iArtie's 2.2081 source as the first port candidate and use GDP to flag semantic differences.
+
+### Porting order
+
+1. Port iArtie's `updateTimeMod` and rotation helpers first, after mapping their state/API dependencies.
+2. Port iArtie's `updateJump` and `updateMove` as source-level candidates, retaining their original branch order and callback/RNG ordering.
+3. Replace any called method that is a known stub in iArtie with the corresponding Android-recovered Falkana implementation.
+4. Compare the port against Android ARM64 call sites, offsets, constants, and state writes. Do not copy iArtie's class layout or headers wholesale.
+5. Run parity-oriented unit tests and Android build before marking a routine integrated.
+
+The failed Ghidra decompilations of Android `PlayerObject::updateJump` (VA `0x00734c40`) and `updateMove` (VA `0x0072b290`) remain important validation targets. Source reuse accelerates reconstruction; it does not establish binary parity by itself.

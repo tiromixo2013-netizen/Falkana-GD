@@ -159,7 +159,11 @@ std::vector<const CollisionCandidate*> collectOrderedCandidates(
             continue;
         }
         if (callbacks.canCollide && !callbacks.canCollide(object)) continue;
-        const Aabb bounds = object.specialRectType19 && callbacks.collisionBounds
+        // The original calls GameObject::getObjectRect (+0x520) for
+        // ordinary candidates and the special widened rectangle getter
+        // (+0x528) for type 0x19. The adapter callback represents that
+        // engine-selected rectangle in both cases.
+        const Aabb bounds = callbacks.collisionBounds
             ? callbacks.collisionBounds(object) : object.body.bounds;
         bool hit = query.playerBounds.overlaps(bounds);
         if (object.circleRadius > 0.0f) hit = callbacks.circleOverlap && callbacks.circleOverlap(object);

@@ -48,7 +48,7 @@ void EnhancedGameObject::updateUserCoin_reconstructed() {
 
     auto* particle = createAndAddParticle(
         *reinterpret_cast<const int*>(this + 0x388),
-        "coinEffect.plist", 0, cocos2d::kCCPositionTypeFree);
+        "coinEffect.plist", 0, /* raw position-type value */ 2);
 
     if (particle &&
         *reinterpret_cast<const int*>(this + 0x3f4) != 0x8e) {

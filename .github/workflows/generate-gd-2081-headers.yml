@@ -45,6 +45,7 @@ jobs:
           test -s "$ROOT/cmake/CPM.cmake"
           echo "BINDINGS_SHA=$BINDINGS_SHA" >> "$GITHUB_ENV"
           echo "UPSTREAM_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "Pinned source archive: $ARCHIVE"
           echo "Fetched pinned Geode source archive; files: $(find "$ROOT/codegen" "$ROOT/bindings/2.2081" -type f | wc -l)"
 
       - name: Build Geode Codegen

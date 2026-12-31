@@ -68,6 +68,7 @@ if(ANDROID)
         EngineAdapter/AxmolGdLevelScene.cpp
         App/Android/AxmolMotionDepthCapture.cpp
         EngineAdapter/Gd22AxmolRuntime.cpp
+        EngineAdapter/AxmolCoinEffectAdapter.cpp
         EngineAdapter/TemporalAuxiliaryTarget.cpp
         EngineAdapter/TemporalAuxiliaryShader.cpp
         EngineAdapter/TemporalAuxiliaryCapture.cpp

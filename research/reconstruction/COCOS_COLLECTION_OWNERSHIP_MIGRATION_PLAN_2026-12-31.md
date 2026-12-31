@@ -49,15 +49,18 @@ Source: `research/reconstruction/original-gameplay-core.decompiled.c`, function 
 
 Evidence:
 - The original function reads `PlayLayer + 0x37c0` as a `CCArray*`.
-- It checks `count()`, then directly accesses the legacy CCArray internal storage and calls `qsort` on its pointer buffer, using `xCompRealPos` as comparator.
+- During object construction, it checks each created object's vtable-dispatched type/mode value for `0x1f`; only those objects are appended to this array, and insertion is capped at three entries. The same object is also passed to the main `addObject(this, GameObject*)` path.
+- `createObjectsFromSetupFinished()` checks `count()`, then directly accesses legacy CCArray internal storage and calls `qsort` on its pointer buffer, using `xCompRealPos` as comparator.
 - It then indexes the first up-to-three entries with `objectAtIndex(i)`, casts each to `EnhancedGameObject*`, assigns `i + 1` at object offset `0x6f0`, and calls `EnhancedGameObject::updateUserCoin()`.
+- At the end of the function, the original code calls `removeAllObjects()`, releases the CCArray itself, and clears the `PlayLayer + 0x37c0` pointer. This is explicit teardown evidence, but the excerpt does not yet show where/how the array was initially created.
 - The matching generated Geode header `win64/Geode/binding/PlayLayer.hpp` identifies the field at this location as `cocos2d::CCArray* m_unk37c0`. The HPP name is still unknown/placeholder; the decompiled usage establishes a likely user-coin/ordered-enhanced-object role, but does not justify renaming the field yet.
 
 Migration implication:
 - This is a strong first candidate for `ax::Vector<EnhancedGameObject*>` **only after** the migrated `EnhancedGameObject` derives from `ax::Object` and ownership is traced.
-- The legacy `qsort` against CCArray's private storage must not be carried over. Use Axmol Vector iterators with `std::sort(begin(), end(), comparator)` after verifying the exact `xCompRealPos` comparator semantics.
-- Preserve the null check on the collection, ordering, and first-three-only update behavior. Check whether the original array may contain nulls or duplicate pointers before using Axmol Vector, whose insertion asserts non-null.
-- Do not convert this member by changing only its declared type: all writers, readers, destructor/cleanup paths, and the sort call must migrate together.
+- The legacy `qsort` against CCArray's private storage must not be carried over. Use Axmol Vector iterators with `std::sort(begin(), end(), comparator)` after recovering the exact `xCompRealPos` comparator semantics. The comparator definition is not yet present in the searched decompiled C file; its imported/function-pointer target still needs resolution.
+- Preserve the null check on the collection, ordering, first-three-only insertion cap, first-three update behavior, and explicit teardown. Check duplicate-pointer behavior before using Axmol Vector, whose insertion asserts non-null.
+- The original teardown explicitly empties the array before releasing the array object. The Axmol member would instead be a value member whose destructor/clear releases its elements; do not mechanically retain the legacy container-pointer teardown sequence.
+- Do not convert this member by changing only its declared type: all writers, readers, initialization, cleanup, and the sort call must migrate together.
 
 This is the first concrete typed collection identified from both decompiled use and Geode member inventory. It is not yet an implemented migration.
 
@@ -105,7 +108,7 @@ Do not assume all edge cases match automatically: null insertion, duplicate entr
 
 ## Next concrete step
 
-For the PlayLayer coin-order collection, trace all writers and cleanup/destructor paths for `+0x37c0`, then inspect `xCompRealPos` and the relevant `EnhancedGameObject` ownership path. If those confirm Axmol ownership, migrate the entire field and sort together to `ax::Vector<EnhancedGameObject*>` with tests. Do not create a generic Cocos emulation layer.
+For the PlayLayer coin-order collection, locate the initialization of `+0x37c0`, recover the `xCompRealPos` comparator, and trace the lifetime of the selected `EnhancedGameObject` objects through the main `addObject` ownership path. Confirm whether `EnhancedGameObject` is migrated to derive from `ax::Object`; only then migrate the entire field and sort together to `ax::Vector<EnhancedGameObject*>` with tests. Do not create a generic Cocos emulation layer.
 
 ## Explicit limits
 

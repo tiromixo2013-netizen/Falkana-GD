@@ -1,0 +1,95 @@
+name: Generate Geometry Dash 2.2081 C++ headers
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Which target headers to generate"
+        required: true
+        type: choice
+        options:
+          - Android64
+          - Win64
+          - Both
+        default: Both
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang jq zip
+
+      - name: Fetch pinned Geode bindings and Codegen sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          BINDINGS_SHA="761093ae54525edd1ffb291e393fd7e91cacea79"
+          ROOT="$RUNNER_TEMP/geode-bindings"
+          mkdir -p "$ROOT"
+          curl -fsSL "https://api.github.com/repos/geode-sdk/bindings/git/trees/$BINDINGS_SHA?recursive=1" -o "$RUNNER_TEMP/tree.json"
+          jq -r '.tree[] | select(.type == "blob") | .path | select(startswith("codegen/") or . == "cmake/CPM.cmake" or (startswith("bindings/2.2081/") and endswith(".bro")))' "$RUNNER_TEMP/tree.json" > "$RUNNER_TEMP/paths.txt"
+          test -s "$RUNNER_TEMP/paths.txt"
+          while IFS= read -r path; do
+            mkdir -p "$ROOT/$(dirname "$path")"
+            curl --retry 3 --retry-delay 2 -fsSL "https://raw.githubusercontent.com/geode-sdk/bindings/$BINDINGS_SHA/$path" -o "$ROOT/$path"
+          done < "$RUNNER_TEMP/paths.txt"
+          test -s "$ROOT/bindings/2.2081/Entry.bro"
+          test -s "$ROOT/codegen/src/Main.cpp"
+          echo "BINDINGS_SHA=$BINDINGS_SHA" >> "$GITHUB_ENV"
+          echo "UPSTREAM_ROOT=$ROOT" >> "$GITHUB_ENV"
+
+      - name: Build Geode Codegen
+        run: |
+          cmake -S "$UPSTREAM_ROOT/codegen" -B "$RUNNER_TEMP/codegen-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
+          cmake --build "$RUNNER_TEMP/codegen-build" --parallel 2
+          test -x "$RUNNER_TEMP/codegen-build/Codegen"
+
+      - name: Generate selected platform headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p generated
+          if [[ "$INPUT_PLATFORMS" == "Android64" || "$INPUT_PLATFORMS" == "Both" ]]; then
+            "$RUNNER_TEMP/codegen-build/Codegen" Android64 "$UPSTREAM_ROOT/bindings/2.2081" "$PWD/generated/android64" --skip-pugixml
+          fi
+          if [[ "$INPUT_PLATFORMS" == "Win64" || "$INPUT_PLATFORMS" == "Both" ]]; then
+            "$RUNNER_TEMP/codegen-build/Codegen" Win64 "$UPSTREAM_ROOT/bindings/2.2081" "$PWD/generated/win64" --skip-pugixml
+          fi
+          find generated -type f -name '*.hpp' -print | sort > generated/headers-index.txt
+          HEADER_COUNT="$(wc -l < generated/headers-index.txt | tr -d ' ')"
+          test "$HEADER_COUNT" -gt 0
+          {
+            echo "# Geometry Dash 2.2081 generated bindings"
+            echo
+            echo "- Upstream: geode-sdk/bindings"
+            echo "- Pinned commit: $BINDINGS_SHA"
+            echo "- Platforms: $INPUT_PLATFORMS"
+            echo "- Generated .hpp files: $HEADER_COUNT"
+            echo
+            echo "These are generated Geode binding/interface headers from Broma definitions. They are not original RobTop source headers and do not contain the game's full function implementations. They require the matching Geode support headers/runtime and must be adapted before use with Axmol."
+          } > generated/README.md
+          zip -qr "$RUNNER_TEMP/gd-2.2081-generated-bindings.zip" generated
+          echo "HEADER_COUNT=$HEADER_COUNT" >> "$GITHUB_ENV"
+
+      - name: Upload generated headers
+        uses: actions/upload-artifact@v4
+        with:
+          name: gd-2.2081-generated-bindings-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gd-2.2081-generated-bindings.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Report
+        if: always()
+        run: |
+          echo "Upstream commit: ${BINDINGS_SHA:-not fetched}"
+          echo "Generated headers: ${HEADER_COUNT:-0}"
+          ls -lh "$RUNNER_TEMP/gd-2.2081-generated-bindings.zip" 2>/dev/null || true

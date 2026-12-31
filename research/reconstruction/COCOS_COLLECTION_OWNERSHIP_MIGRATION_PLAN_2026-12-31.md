@@ -43,6 +43,30 @@ The repository's `research/reconstruction/ORIGINAL_ENGINE_GAME_BOUNDARY_CALLGRAP
 
 The decompiled gameplay export also shows indexed `CCArray` iteration, `CCDictionary::objectForKey` lookups, and an autoreleased object passed to `CCDictionary::setObject`. These are concrete semantic patterns; reconstructed decompiler types are not authoritative declarations.
 
+## First concrete collection traced: PlayLayer coin ordering
+
+Source: `research/reconstruction/original-gameplay-core.decompiled.c`, function `PlayLayer::createObjectsFromSetupFinished()` (decompiled source section beginning at address label `006d7cb0`).
+
+Evidence:
+- The original function reads `PlayLayer + 0x37c0` as a `CCArray*`.
+- It checks `count()`, then directly accesses the legacy CCArray internal storage and calls `qsort` on its pointer buffer, using `xCompRealPos` as comparator.
+- It then indexes the first up-to-three entries with `objectAtIndex(i)`, casts each to `EnhancedGameObject*`, assigns `i + 1` at object offset `0x6f0`, and calls `EnhancedGameObject::updateUserCoin()`.
+- The matching generated Geode header `win64/Geode/binding/PlayLayer.hpp` identifies the field at this location as `cocos2d::CCArray* m_unk37c0`. The HPP name is still unknown/placeholder; the decompiled usage establishes a likely user-coin/ordered-enhanced-object role, but does not justify renaming the field yet.
+
+Migration implication:
+- This is a strong first candidate for `ax::Vector<EnhancedGameObject*>` **only after** the migrated `EnhancedGameObject` derives from `ax::Object` and ownership is traced.
+- The legacy `qsort` against CCArray's private storage must not be carried over. Use Axmol Vector iterators with `std::sort(begin(), end(), comparator)` after verifying the exact `xCompRealPos` comparator semantics.
+- Preserve the null check on the collection, ordering, and first-three-only update behavior. Check whether the original array may contain nulls or duplicate pointers before using Axmol Vector, whose insertion asserts non-null.
+- Do not convert this member by changing only its declared type: all writers, readers, destructor/cleanup paths, and the sort call must migrate together.
+
+This is the first concrete typed collection identified from both decompiled use and Geode member inventory. It is not yet an implemented migration.
+
+## Other observed collection candidates
+
+- `GJBaseGameLayer + 0xe10`: the decompiled export repeatedly appends `GameObject*` values through `CCArray::addObject`, including objects created or cloned in the shown function, and later iterates the array as `GameObject*`. The Geode HPP has `GJBaseGameLayer::m_objects` as a `CCArray*`, but this excerpt alone does not prove that the +0xe10 offset is that field. Keep the offset-to-member association provisional until verified against the exact target ABI layout.
+- `GJBaseGameLayer + 0x38a0`: a separate `CCArray::addObject` site for selected `GameObject*` modes; member identity and lifetime remain unverified.
+- `PlayLayer + 0x3278`: used as a `CCDictionary*`; `allKeys()` returns a `CCArray*` of `CCString*`, then the function iterates keys and calls `objectForKey`. This is a separate dictionary/key conversion migration, not part of the first Vector conversion.
+
 ## Migration mapping
 
 | Legacy GD surface | Axmol / C++ target | Notes |
@@ -81,7 +105,7 @@ Do not assume all edge cases match automatically: null insertion, duplicate entr
 
 ## Next concrete step
 
-Prioritize the high-frequency `CCArray::addObject` sites. Trace the concrete arrays and element classes in the original decompiled export, correlate them with Geode HPP member offsets/type evidence, then migrate the first verified Axmol-owned collection using `ax::Vector`. Do not build a generic Cocos emulation layer.
+For the PlayLayer coin-order collection, trace all writers and cleanup/destructor paths for `+0x37c0`, then inspect `xCompRealPos` and the relevant `EnhancedGameObject` ownership path. If those confirm Axmol ownership, migrate the entire field and sort together to `ax::Vector<EnhancedGameObject*>` with tests. Do not create a generic Cocos emulation layer.
 
 ## Explicit limits
 

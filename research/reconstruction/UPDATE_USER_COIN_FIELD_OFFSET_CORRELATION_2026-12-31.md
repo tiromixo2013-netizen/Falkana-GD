@@ -16,15 +16,14 @@ This note correlates binary offsets observed in `EnhancedGameObject::updateUserC
 
 ## Still unresolved
 
-- `+0x289`: the binary tests a byte and early-returns when nonzero. It lies in the inherited GameObject field region near the group/disable flags. The generated HPP ordering alone does not justify assigning a unique member name, so retain it as an unknown guard byte.
-- The GameManager pointer read at `+0x1d8` is consistent with a game-layer pointer in the GameManager binding, but do not label it `m_playLayer` or `m_gameLayer` solely from the HPP member list without checking the actual offset. The hasUniqueCoin call receiver must be confirmed against its own instruction sequence.
+- The GameManager pointer read at `+0x1d8` is consistent with a game-layer pointer in the GameManager binding. The HPP declares `m_playLayer` followed by `m_levelEditorLayer` and `m_gameLayer`; retain the raw offset in the reconstruction until a layout assertion or independent binary access confirms which pointer is loaded.
 
 ## Reconstructed meaning of the known accesses
 
+- `this+0x289`: editor-enabled guard; return immediately when true.
 - `this+0x388`: object type passed to `createAndAddParticle`.
 - `this+0x3f4`: object ID; special value `0x8e` suppresses particle color tint changes.
 - `this+0x31c`: particle offset reset to (0,-19).
 - `this+0x596`: cached unique-coin result.
-- `this+0x289`: unknown early-return guard; do not rename.
 
 No production port is made in this note. The Core implementation should use named semantic fields in an engine-neutral state structure, with the EngineAdapter responsible for actual Axmol particle creation and color operations. A binary-layout struct overlay is not an acceptable substitute for explicit conversion.

@@ -1,6 +1,9 @@
 name: Generate Geometry Dash 2.2081 C++ headers
 
 on:
+  push:
+    paths:
+      - '.github/workflows/generate-gd-2081-headers.yml'
   workflow_dispatch:
     inputs:
       platforms:

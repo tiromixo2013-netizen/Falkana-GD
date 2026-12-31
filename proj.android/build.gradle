@@ -1,6 +1,9 @@
 buildscript {
     repositories {
         google()
+        // Maven Central can rate-limit fresh CI runners (HTTP 429).
+        // Keep Central as the canonical source and add its public mirror as fallback.
+        maven { url 'https://maven.aliyun.com/repository/central' }
         mavenCentral()
     }
     dependencies {

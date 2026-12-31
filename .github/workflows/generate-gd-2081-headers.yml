@@ -53,6 +53,8 @@ jobs:
 
       - name: Generate selected platform headers
         shell: bash
+        env:
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
         run: |
           set -euo pipefail
           mkdir -p generated

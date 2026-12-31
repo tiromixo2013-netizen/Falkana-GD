@@ -107,3 +107,11 @@ add_test(NAME gd22_real_position_order_tests COMMAND gd22_real_position_order_te
 add_executable(gd22_user_coin_effect_tests tests/gd22_user_coin_effect_tests.cpp)
 target_link_libraries(gd22_user_coin_effect_tests PRIVATE falkana_core)
 add_test(NAME gd22_user_coin_effect_tests COMMAND gd22_user_coin_effect_tests)
+
+add_executable(axmol_coin_effect_adapter_tests
+    tests/axmol_coin_effect_adapter_tests.cpp
+    ../EngineAdapter/AxmolCoinEffectAdapter.cpp
+)
+target_include_directories(axmol_coin_effect_adapter_tests PRIVATE ../EngineAdapter)
+target_link_libraries(axmol_coin_effect_adapter_tests PRIVATE falkana_core)
+add_test(NAME axmol_coin_effect_adapter_tests COMMAND axmol_coin_effect_adapter_tests)
